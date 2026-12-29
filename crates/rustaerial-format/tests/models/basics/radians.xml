@@ -1,0 +1,16 @@
+<!-- The compiler section counts for the whole file, also for what is before it. -->
+<mujoco model="radians">
+  <worldbody>
+    <body name="a" euler="0.1 0.2 0.3">
+      <joint name="a" ref="0.5" range="-1 1.5" limited="true"/>
+      <inertial pos="0 0 0" mass="0.001" diaginertia="1 1 5"/>
+    </body>
+    <body name="b" axisangle="0 0 1 0.7">
+      <joint name="b" axis="0 1 0" range="1 2" limited="false"/>
+      <inertial pos="0 0 0" mass="3" diaginertia="0.001 0.2 0.2"/>
+    </body>
+  </worldbody>
+  <compiler angle="degree" eulerseq="xyz" boundmass="0.5"/>
+  <compiler angle="radian" eulerseq="ZyX" autolimits="false" boundinertia="0.1"
+            balanceinertia="true"/>
+</mujoco>

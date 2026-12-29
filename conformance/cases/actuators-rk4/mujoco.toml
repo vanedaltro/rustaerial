@@ -1,0 +1,4 @@
+model = "../actuators-euler/mujoco.xml"
+integrator = "RK4"
+duration = 2.0
+sample_interval = 0.1

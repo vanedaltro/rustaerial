@@ -1,0 +1,342 @@
+//! `asset`: meshes, textures and materials, and where their files are. The checks
+//! are those of MuJoCo 4.2.0, see THIRD-PARTY.md.
+
+mod hull;
+mod mesh;
+mod read;
+
+use rustaerial_math::{Quat, Vec3};
+use rustaerial_model::scene::{Material, Mesh};
+
+use super::bodies::Item;
+use super::{Context, Scope, Source};
+use crate::document::Element;
+use crate::files::Files;
+use crate::names::Kind;
+use crate::paths;
+use crate::report::Report;
+use crate::settings::Settings;
+use crate::value::Layers;
+
+pub(super) use mesh::Extent;
+use mesh::{Change, Method};
+use read::{Format, Triangles};
+
+/// What the scene does not say about its assets.
+#[derive(Default)]
+pub(super) struct Assets {
+    /// Of each mesh in the scene. `None` if the mesh is wrong or not supported,
+    /// which was then reported.
+    pub extents: Vec<Option<Extent>>,
+    /// The material of each mesh, for shapes that name none.
+    pub materials: Vec<Option<usize>>,
+    /// How many textures there are.
+    textures: usize,
+}
+
+pub(super) fn check_default(layers: &Layers<'_>, report: &mut Report) {
+    let is = |name: &str| layers.elements().iter().any(|element| element.name() == name);
+    if is("mesh") {
+        read_defaults(layers, report);
+    } else if is("material") {
+        layers.numbers::<4>("rgba", report);
+    }
+}
+
+/// Compiles the assets of a model, for the attached models each time they are
+/// attached: the scope says how the names begin.
+pub(super) fn compile(context: &mut Context<'_, '_>, scope: &Scope, assets: &mut Assets) {
+    let sources = context.sources;
+    // Materials refer to textures and meshes to materials, wherever they stand.
+    for kind in ["texture", "material", "mesh"] {
+        for element in sources[scope.source].section("asset") {
+            if element.name() != kind {
+                continue;
+            }
+            if !context.count(element) {
+                return;
+            }
+            let item = Item { element, scope: scope.clone() };
+            match kind {
+                "texture" => texture(context, &item, assets),
+                "material" => material(context, &item),
+                _ => mesh(context, &item, assets),
+            }
+        }
+    }
+}
+
+/// The name of a mesh or texture. Without one it is that of the file.
+fn name(element: Element<'_>) -> &str {
+    let given = element.value("name").unwrap_or_default();
+    let file = paths::file_name(element.value("file").unwrap_or_default());
+    if given.is_empty() { file.rfind('.').map_or(file, |dot| &file[..dot]) } else { given }
+}
+
+/// Pictures are not read, since nothing shows them yet. A missing one is still a
+/// mistake.
+fn texture(context: &mut Context<'_, '_>, item: &Item<'_>, assets: &mut Assets) {
+    const FILES: [&str; 7] =
+        ["file", "fileright", "fileleft", "fileup", "filedown", "filefront", "fileback"];
+    let Item { element, scope } = item;
+    let Source { settings, folder, .. } = &context.sources[scope.source];
+    for attribute in FILES {
+        let Some(file) = element.value(attribute).filter(|file| !file.is_empty()) else { continue };
+        let path = find(file, *element, folder, &settings.texture_folder, settings, context.files);
+        if !context.files.exists(&path) {
+            context.report.error_at(*element, attribute, format!("there is no file '{path}'"));
+        }
+    }
+    let (name, index) = (name(*element), assets.textures);
+    context.names.add_as(Kind::Texture, name, *element, scope, index, context.report);
+    assets.textures += 1;
+}
+
+fn material<'a>(context: &mut Context<'a, '_>, item: &Item<'a>) {
+    let Item { element, scope } = item;
+    let layers = context.layers(*element, scope);
+    if element.value("name").is_none_or(str::is_empty) {
+        context.report.error(*element, "a material needs a name");
+    }
+    reference(context, item, &layers, Kind::Texture, "texture");
+    for layer in element.children_named("layer") {
+        let layer = Layers::only(layer);
+        layer.require(&["role", "texture"], context.report);
+        reference(context, item, &layer, Kind::Texture, "texture");
+    }
+    if element.value("texture").is_some()
+        && let Some(layer) = element.children_named("layer").next()
+    {
+        context.report.error(layer, "a material has either 'texture' or layers");
+    }
+    let color = layers.numbers("rgba", context.report).unwrap_or([1.0; 4]);
+    let index = context.scene.materials.len();
+    let name = context.names.add(Kind::Material, *element, scope, index, context.report);
+    context.scene.materials.push(Material { name, color });
+}
+
+/// The number of the asset that an attribute names.
+pub(super) fn reference<'a>(
+    context: &mut Context<'a, '_>,
+    item: &Item<'a>,
+    layers: &Layers<'a>,
+    kind: Kind,
+    attribute: &str,
+) -> Option<usize> {
+    let name = layers.text(attribute).filter(|name| !name.is_empty())?;
+    // The attribute can be that of a default.
+    let has = |element: &&Element<'a>| element.attribute(attribute).is_some();
+    let element = *layers.elements().iter().rev().find(has)?;
+    let name = format!("{}{name}", item.scope.affixes.assets);
+    let found = context.names.find(kind, &name, element, attribute, context.report)?;
+    Some(found.index)
+}
+
+fn mesh<'a>(context: &mut Context<'a, '_>, item: &Item<'a>, assets: &mut Assets) {
+    let Item { element, scope } = item;
+    let layers = context.layers(*element, scope);
+    let written = name(*element);
+    if written.is_empty() {
+        context.report.error(*element, "a mesh needs a name or a file");
+    }
+    let index = context.scene.meshes.len();
+    let name = context.names.add_as(Kind::Mesh, written, *element, scope, index, context.report);
+    let material = reference(context, item, &layers, Kind::Material, "material");
+    let (mesh, extent) = match compile_mesh(context, item, &layers) {
+        Ok(Some((mesh, extent))) => (Mesh { name, ..mesh }, Some(extent)),
+        Ok(None) => (Mesh { name, ..Mesh::default() }, None),
+        Err(problem) => {
+            context.report.error(*element, format!("the mesh '{written}' {problem}"));
+            (Mesh::default(), None)
+        }
+    };
+    context.scene.meshes.push(mesh);
+    assets.extents.push(extent);
+    assets.materials.push(material);
+}
+
+/// The attributes that can also stand in a default class.
+fn read_defaults(layers: &Layers<'_>, report: &mut Report) -> (Method, Vec3<f64>) {
+    const METHODS: [(&str, Method); 4] = [
+        ("legacy", Method::Legacy),
+        ("exact", Method::Exact),
+        ("convex", Method::Convex),
+        ("shell", Method::Shell),
+    ];
+    let method = layers.word("inertia", &METHODS, report).unwrap_or(Method::Legacy);
+    let scale = layers.numbers("scale", report).map_or(Vec3::splat(1.0), Vec3::from_array);
+    let most = layers.integer("maxhullvert", report).unwrap_or(-1);
+    if let Some(&element) = layers.elements().last()
+        && most != -1
+    {
+        if most < 4 {
+            report.error_at(element, "maxhullvert", "a hull has at least 4 vertices");
+        } else if method == Method::Convex {
+            let text = "'maxhullvert' has no effect: the mass is that of the whole hull, while \
+                        MuJoCo takes a smaller one";
+            report.warn_at(element, "maxhullvert", text);
+        }
+    }
+    (method, scale)
+}
+
+/// The error completes the sentence "the mesh ...". Nothing is returned if there
+/// was another message.
+fn compile_mesh(
+    context: &mut Context<'_, '_>,
+    item: &Item<'_>,
+    layers: &Layers<'_>,
+) -> Result<Option<(Mesh, Extent)>, String> {
+    let element = item.element;
+    let (method, scale) = read_defaults(layers, context.report);
+    let own = Layers::only(element);
+    let errors = context.report.errors();
+    let origin = own.numbers("refpos", context.report).map_or(Vec3::ZERO, Vec3::from_array);
+    let axes = own.numbers("refquat", context.report).map_or(Quat::IDENTITY, Quat::from_array);
+    if !(axes.norm() >= 1e-14 && axes.is_finite()) {
+        context.report.error_at(element, "refquat", "a quaternion must be finite and not zero");
+    }
+    let given = in_xml(element, context.report);
+    // Those with a plugin or `builtin` have a warning.
+    let has_plugin = element.children_named("plugin").next().is_some();
+    if context.report.errors() > errors || has_plugin || element.value("builtin").is_some() {
+        return Ok(None);
+    }
+    let surface = match element.value("file").filter(|file| !file.is_empty()) {
+        Some(file) => {
+            let read = read_file(context, item, file)?;
+            if !read.faces.is_empty() && !given.faces.is_empty() {
+                return Err("has triangles both in its file and in 'face'".into());
+            }
+            if !read.vertices.is_empty() && !given.vertices.is_empty() {
+                return Err("has vertices both in its file and in 'vertex'".into());
+            }
+            let faces = if read.faces.is_empty() { given.faces } else { read.faces };
+            let vertices = if read.vertices.is_empty() { given.vertices } else { read.vertices };
+            Triangles { vertices, faces }
+        }
+        None if given.vertices.is_empty() => return Err("needs 'file' or 'vertex'".into()),
+        None => given,
+    };
+    let change = Change { origin, axes: axes.normalized(), scale };
+    mesh::compile(surface.joined()?, method, &change).map(Some)
+}
+
+/// The vertices and triangles that are written in the model itself.
+fn in_xml(element: Element<'_>, report: &mut Report) -> Triangles {
+    let layers = Layers::only(element);
+    let mut list = |name: &str, group: usize| {
+        let values = layers.list(name, report).unwrap_or_default();
+        if !values.len().is_multiple_of(group) {
+            let text = format!("'{name}' needs groups of {group} numbers");
+            report.error_at(element, name, text);
+        }
+        values
+    };
+    let vertices = list("vertex", 3);
+    list("normal", 3);
+    let texture = list("texcoord", 2).len() / 2;
+    let (corners, texture_corners) = (list("face", 3), list("facetexcoord", 3));
+    let mut whole = |name: &str, corners: &[f64]| {
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "it is checked")]
+        let number = |corner: &f64| {
+            let is_number = corner.fract() == 0.0 && (0.0..=f64::from(u32::MAX)).contains(corner);
+            is_number.then_some(*corner as u32)
+        };
+        let numbers: Option<Vec<u32>> = corners.iter().map(number).collect();
+        if numbers.is_none() {
+            report.error_at(element, name, format!("'{name}' needs whole numbers from zero"));
+        }
+        numbers.unwrap_or_default()
+    };
+    let faces = whole("face", &corners);
+    let texture_faces = whole("facetexcoord", &texture_corners);
+    let exists = |corner: &u32| (*corner as usize) < texture;
+    if !texture_faces.is_empty()
+        && (texture_faces.len() != faces.len() || !texture_faces.iter().all(exists))
+        && element.value("file").is_none()
+    {
+        let text = "'facetexcoord' needs the number of a 'texcoord' for each number of 'face'";
+        report.error_at(element, "facetexcoord", text);
+    }
+    if texture_faces.is_empty()
+        && !vertices.is_empty()
+        && ![0, vertices.len() / 3].contains(&texture)
+    {
+        let text = "without 'facetexcoord', 'texcoord' needs two numbers for each vertex";
+        report.error_at(element, "texcoord", text);
+    }
+    #[allow(clippy::cast_possible_truncation, reason = "MuJoCo keeps 32 bits too")]
+    let vertices: Vec<f32> = vertices.into_iter().map(|value| value as f32).collect();
+    let (vertices, faces) = (vertices.as_chunks().0.to_vec(), faces.as_chunks().0.to_vec());
+    Triangles { vertices, faces }
+}
+
+fn read_file(context: &Context<'_, '_>, item: &Item<'_>, file: &str) -> Result<Triangles, String> {
+    let Item { element, scope } = item;
+    let Source { settings, folder, .. } = &context.sources[scope.source];
+    let content_type = element.value("content_type").unwrap_or_default();
+    let Some(format) = Format::of(file, content_type) else {
+        return Err("must be an STL, OBJ or MSH file".into());
+    };
+    let path = find(file, *element, folder, &settings.mesh_folder, settings, context.files);
+    let content = context.files.read(&path);
+    let content = content.map_err(|error| format!("cannot be read from '{path}': {error}"))?;
+    format.read(&content).map_err(|problem| format!("cannot be used: the file '{path}' {problem}"))
+}
+
+/// The path of a file that an element names, such as that of a mesh.
+///
+/// `model` is the folder of the main file, and `folder` one of those in the
+/// settings. An element of an included file may also mean a file beside it, if
+/// there is none in the usual place.
+fn find(
+    file: &str,
+    element: Element<'_>,
+    model: &str,
+    folder: &str,
+    settings: &Settings,
+    files: &dyn Files,
+) -> String {
+    let folder = paths::join(model, folder);
+    if settings.ignores_folders {
+        return paths::join(&folder, paths::file_name(file));
+    }
+    let usual = paths::join(&folder, file);
+    let beside = element.included_from().map(|included| paths::join(included, file));
+    match beside {
+        Some(beside) if !files.exists(&usual) && files.exists(&beside) => beside,
+        _ => usual,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::files::Memory;
+    use crate::include;
+
+    #[test]
+    fn files_of_included_elements_can_be_beside_them() {
+        let files = Memory::new()
+            .with("m/main.xml", "<m><mesh/><include file='sub/part.xml'/></m>")
+            .with("m/sub/part.xml", "<m><mesh/></m>")
+            .with("m/meshes/a.obj", "")
+            .with("m/sub/a.obj", "")
+            .with("m/sub/b.obj", "");
+        let mut report = Report::default();
+        let document = include::read_file("m/main.xml", &files, &mut report).unwrap();
+        let elements: Vec<_> = document.root().children().collect();
+        let mut settings = Settings::default();
+        let find = |file, element, settings: &Settings| {
+            super::find(file, element, "m/", "meshes", settings, &files)
+        };
+        assert_eq!(find("a.obj", elements[0], &settings), "m/meshes/a.obj");
+        assert_eq!(find("b.obj", elements[0], &settings), "m/meshes/b.obj");
+        assert_eq!(find("a.obj", elements[1], &settings), "m/meshes/a.obj");
+        assert_eq!(find("b.obj", elements[1], &settings), "m/sub/b.obj");
+        settings.ignores_folders = true;
+        assert_eq!(find("x/b.obj", elements[1], &settings), "m/meshes/b.obj");
+        assert!(report.is_empty(), "{report}");
+    }
+}

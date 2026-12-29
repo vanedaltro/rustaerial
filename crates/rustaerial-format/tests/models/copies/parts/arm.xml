@@ -1,0 +1,24 @@
+<mujoco model="arm">
+  <compiler angle="radian" meshdir="shapes"/>
+  <default><geom density="500"/><default class="soft"><joint damping="0.3"/></default></default>
+  <asset>
+    <mesh name="tip" file="tip.obj" material="paint"/>
+    <material name="paint" rgba="0 1 0 1"/>
+    <model name="hand" file="hand.xml"/>
+  </asset>
+  <worldbody>
+    <frame name="base" pos="0 0 0.5" euler="0 0 0.5">
+      <body name="upper" pos="0.1 0 0" childclass="soft">
+        <joint name="shoulder" axis="0 1 0" range="-1 1"/>
+        <geom name="bone" type="capsule" size="0.05" fromto="0 0 0 0 0 0.5"/>
+        <body name="lower" pos="0 0 0.5" euler="0.1 0.2 0.3">
+          <joint name="elbow"/>
+          <geom name="end" type="mesh" mesh="tip"/>
+          <attach model="hand" body="palm" prefix="h_"/>
+        </body>
+        <site name="mark"/>
+      </body>
+    </frame>
+    <geom name="post" type="cylinder" size="0.1 0.5"/>
+  </worldbody>
+</mujoco>

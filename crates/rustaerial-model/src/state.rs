@@ -25,6 +25,11 @@ pub struct State<T> {
     pub positions: Vec<T>,
     /// The velocities of all joints, MuJoCo's `qvel`.
     pub velocities: Vec<T>,
+    /// The internal states of actuators that have one, MuJoCo's `act`.
+    pub activations: Vec<T>,
+    /// The control value of each actuator, MuJoCo's `ctrl`. They stay until
+    /// changed.
+    pub controls: Vec<T>,
     /// Forces that the user applies to joints, one for each velocity, MuJoCo's
     /// `qfrc_applied`. They stay until changed.
     pub joint_forces: Vec<T>,
@@ -49,6 +54,8 @@ impl<T: Real> State<T> {
             key: RandomKey::default(),
             positions: model.reference_positions().to_vec(),
             velocities: vec![T::ZERO; model.velocity_count()],
+            activations: vec![T::ZERO; model.activation_count()],
+            controls: vec![T::ZERO; model.actuators().len()],
             joint_forces: vec![T::ZERO; model.velocity_count()],
             body_forces: vec![SpatialForce::ZERO; model.bodies().len()],
             masses: model.bodies().iter().map(|body| body.mass).collect(),
@@ -83,11 +90,11 @@ impl<T: Real> State<T> {
         self.time_carry = T::ZERO;
     }
 
-    /// Whether time, its carry, positions and velocities are finite. If not, the
-    /// simulation of this copy has failed.
+    /// Whether time, its carry, positions, velocities and activations are finite.
+    /// If not, the simulation of this copy has failed.
     #[must_use]
     pub fn is_finite(&self) -> bool {
-        let motion = self.positions.iter().chain(&self.velocities);
+        let motion = self.positions.iter().chain(&self.velocities).chain(&self.activations);
         let time = self.time.is_finite() && self.time_carry.is_finite();
         time && motion.copied().all(Real::is_finite)
     }
@@ -104,6 +111,8 @@ impl<T: Real> State<T> {
             Quantity::TimeCarry => self.time_carry.is_finite(),
             Quantity::Positions => list(&self.positions),
             Quantity::Velocities => list(&self.velocities),
+            Quantity::Activations => list(&self.activations),
+            Quantity::Controls => list(&self.controls),
             Quantity::JointForces => list(&self.joint_forces),
             Quantity::BodyForces => self.body_forces.iter().all(force),
             Quantity::Masses => self.masses.iter().all(mass),
@@ -127,6 +136,8 @@ impl<T: Real> State<T> {
             Quantity::Time | Quantity::TimeCarry => 1,
             Quantity::Positions => self.positions.len(),
             Quantity::Velocities => self.velocities.len(),
+            Quantity::Activations => self.activations.len(),
+            Quantity::Controls => self.controls.len(),
             Quantity::JointForces => self.joint_forces.len(),
             Quantity::BodyForces => self.body_forces.len() * FORCE_SIZE,
             Quantity::Masses => self.masses.len() * MASS_SIZE,
@@ -170,6 +181,10 @@ pub enum Quantity {
     Positions,
     /// The velocities of all joints.
     Velocities,
+    /// The internal states of actuators.
+    Activations,
+    /// The control value of each actuator.
+    Controls,
     /// The applied force for each velocity.
     JointForces,
     /// For each body 6 numbers: torque, force.
@@ -183,11 +198,13 @@ impl Quantity {
     /// How many there are.
     pub const COUNT: usize = Self::ALL.len();
     /// All of them, in the order in which they are stored.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 9] = [
         Self::Time,
         Self::TimeCarry,
         Self::Positions,
         Self::Velocities,
+        Self::Activations,
+        Self::Controls,
         Self::JointForces,
         Self::BodyForces,
         Self::Masses,
@@ -201,6 +218,8 @@ impl Quantity {
             Self::Time | Self::TimeCarry => 1,
             Self::Positions => model.position_count(),
             Self::Velocities | Self::JointForces => model.velocity_count(),
+            Self::Activations => model.activation_count(),
+            Self::Controls => model.actuators().len(),
             Self::BodyForces => model.bodies().len() * FORCE_SIZE,
             Self::Masses => model.bodies().len() * MASS_SIZE,
         }

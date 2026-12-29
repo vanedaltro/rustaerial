@@ -3,8 +3,8 @@ use std::collections::HashSet;
 use rustaerial_math::{MINIMUM, Quat, Real, Vec3};
 
 use crate::{
-    Body, BuildError, Element, Ellipsoid, FluidCoefficients, Joint, JointKind, MassProperties,
-    Model, Options,
+    ActuatorSpec, Body, BuildError, Dynamics, Element, Ellipsoid, FluidCoefficients, Joint,
+    JointKind, MassProperties, Model, Options, Range, TargetSpec, actuator,
 };
 
 /// A body that was added to a [`ModelBuilder`].
@@ -58,6 +58,9 @@ pub struct JointSpec {
     pub reference: f64,
     /// Inertia added to each velocity, such as that of a motor behind a gear.
     pub armature: f64,
+    /// The limits of the sum of all actuator forces on it. Unused by free and ball
+    /// joints.
+    pub actuator_force_range: Option<Range<f64>>,
 }
 
 /// A hinge about z, as in MuJoCo.
@@ -73,6 +76,7 @@ impl Default for JointSpec {
             spring_reference: 0.0,
             reference: 0.0,
             armature: 0.0,
+            actuator_force_range: None,
         }
     }
 }
@@ -90,7 +94,7 @@ pub struct EllipsoidSpec {
     pub coefficients: FluidCoefficients<f64>,
 }
 
-/// Collects bodies and compiles them.
+/// Collects bodies and actuators and compiles them.
 ///
 /// ```
 /// use rustaerial_math::Vec3;
@@ -123,6 +127,7 @@ pub struct ModelBuilder {
     /// The settings of the model.
     pub options: Options<f64>,
     bodies: Vec<(BodyHandle, BodySpec)>,
+    actuators: Vec<ActuatorSpec>,
 }
 
 impl ModelBuilder {
@@ -138,6 +143,35 @@ impl ModelBuilder {
         BodyHandle(self.bodies.len())
     }
 
+    /// Adds an actuator, and returns its number in the compiled model.
+    /// Mistakes are reported by [`build`](Self::build).
+    pub fn add_actuator(&mut self, actuator: ActuatorSpec) -> usize {
+        self.actuators.push(actuator);
+        self.actuators.len() - 1
+    }
+
+    /// The bodies so far, in the order in which they were added, without the
+    /// world.
+    pub fn bodies(&self) -> impl ExactSizeIterator<Item = (BodyHandle, &BodySpec)> {
+        self.bodies.iter().enumerate().map(|(index, (_, body))| (BodyHandle(index + 1), body))
+    }
+
+    /// A body, to change it. `None` for the world.
+    pub fn body_mut(&mut self, body: BodyHandle) -> Option<&mut BodySpec> {
+        self.bodies.get_mut(body.0.checked_sub(1)?).map(|(_, body)| body)
+    }
+
+    /// The actuators so far.
+    #[must_use]
+    pub fn actuators(&self) -> &[ActuatorSpec] {
+        &self.actuators
+    }
+
+    /// The actuators so far, to change them.
+    pub fn actuators_mut(&mut self) -> &mut [ActuatorSpec] {
+        &mut self.actuators
+    }
+
     /// Compiles the model for one number type.
     ///
     /// Bodies are put in depth-first order, the children of a body in the order
@@ -145,12 +179,26 @@ impl ModelBuilder {
     ///
     /// # Errors
     ///
-    /// Names the first body, joint or option that is impossible.
+    /// Names the first option, body, joint or actuator that is impossible.
+    /// [`problems`](Self::problems) gives all of them.
     pub fn build<T: Real>(&self) -> Result<Model<T>, BuildError> {
-        check_options::<T>(&self.options)?;
-        self.check_bodies::<T>()?;
-        self.check_moving_mass::<T>()?;
-        Ok(self.compile())
+        match self.problems::<T>().into_iter().next() {
+            Some(problem) => Err(problem),
+            None => Ok(self.compile()),
+        }
+    }
+
+    /// Everything that keeps [`build`](Self::build) from working: for each
+    /// option set, body, joint, ellipsoid and actuator the first thing that is
+    /// wrong.
+    #[must_use]
+    pub fn problems<T: Real>(&self) -> Vec<BuildError> {
+        let mut problems = Vec::new();
+        problems.extend(check_options::<T>(&self.options).err());
+        self.check_bodies::<T>(&mut problems);
+        self.check_moving_mass::<T>(&mut problems);
+        self.check_actuators::<T>(&mut problems);
+        problems
     }
 
     /// The order of the bodies, by the numbers of their handles.
@@ -178,6 +226,8 @@ impl ModelBuilder {
                 wind: o.wind.cast(),
                 density: T::from_f64(o.density),
                 viscosity: T::from_f64(o.viscosity),
+                implicit_damping: o.implicit_damping,
+                actuation: o.actuation,
             },
             bodies: vec![Body {
                 parent: 0,
@@ -191,11 +241,15 @@ impl ModelBuilder {
             }],
             joints: Vec::new(),
             ellipsoids: Vec::new(),
+            actuators: Vec::with_capacity(self.actuators.len()),
             reference_positions: Vec::new(),
             spring_positions: Vec::new(),
             velocities: 0,
+            activations: 0,
+            chains: 0,
             body_names: vec!["world".into()],
             joint_names: Vec::new(),
+            actuator_names: Vec::with_capacity(self.actuators.len()),
             numbers: vec![0; self.bodies.len() + 1],
         };
         for handle in self.depth_first().into_iter().skip(1) {
@@ -204,72 +258,122 @@ impl ModelBuilder {
             let parent = model.numbers[parent.0];
             add_compiled(&mut model, parent, spec);
         }
+        for spec in &self.actuators {
+            actuator::add_compiled(&mut model, spec);
+        }
         model
     }
 
-    fn check_bodies<T: Real>(&self) -> Result<(), BuildError> {
+    fn check_bodies<T: Real>(&self, problems: &mut Vec<BuildError>) {
         let mut body_names = HashSet::from(["world"]);
         let mut joint_names = HashSet::new();
         for (index, (parent, body)) in self.bodies.iter().enumerate() {
             let number = index + 1;
-            let fail =
-                |problem: String| Err(BuildError::new(Element::Body(number), &body.name, problem));
-            if parent.0 >= number {
-                return fail("its parent was not added to this builder before it".into());
-            }
-            if !body.name.is_empty() && !body_names.insert(&body.name) {
-                return fail("another body has the same name".into());
-            }
-            if !fits::<T>(&body.position.to_array()) {
-                return fail("position must be finite".into());
-            }
-            if !is_attitude(body.attitude) {
-                return fail("attitude must be finite and not zero".into());
-            }
-            if let Err(problem) = body.mass.check().and(body.mass.cast::<T>().check()) {
-                return fail(problem.to_string());
+            let is_new = body.name.is_empty() || body_names.insert(&body.name);
+            if let Err(problem) = check_body::<T>(body, number, *parent, is_new) {
+                problems.push(BuildError::new(Element::Body(number), &body.name, problem));
             }
             for (joint, spec) in body.joints.iter().enumerate() {
-                let fail = |problem: &str| {
-                    let element = Element::Joint { body: number, joint };
-                    Err(BuildError::new(element, &spec.name, problem))
+                let is_new = spec.name.is_empty() || joint_names.insert(&spec.name);
+                let checked = if is_new {
+                    check_joint::<T>(spec, &body.joints[..joint], *parent)
+                } else {
+                    Err("another joint has the same name")
                 };
-                if !spec.name.is_empty() && !joint_names.insert(&spec.name) {
-                    return fail("another joint has the same name");
-                }
-                if let Err(problem) = check_joint::<T>(spec, &body.joints[..joint], *parent) {
-                    return fail(problem);
+                if let Err(problem) = checked {
+                    let element = Element::Joint { body: number, joint };
+                    problems.push(BuildError::new(element, &spec.name, problem));
                 }
             }
             for (ellipsoid, spec) in body.ellipsoids.iter().enumerate() {
                 if let Err(problem) = check_ellipsoid::<T>(spec) {
                     let element = Element::Ellipsoid { body: number, ellipsoid };
-                    return Err(BuildError::new(element, &body.name, problem));
+                    problems.push(BuildError::new(element, &body.name, problem));
                 }
             }
         }
-        Ok(())
     }
 
     /// A body that moves needs mass, its own or that of a body fixed to it.
     /// Otherwise any force would accelerate it without limit.
-    fn check_moving_mass<T: Real>(&self) -> Result<(), BuildError> {
+    fn check_moving_mass<T: Real>(&self, problems: &mut Vec<BuildError>) {
         let mut has_mass = vec![false; self.bodies.len() + 1];
+        let first = problems.len();
         // Children come after their parents, so going backwards collects them.
         for (index, (parent, body)) in self.bodies.iter().enumerate().rev() {
             let number = index + 1;
             let mass = body.mass.cast::<T>();
             let Vec3 { x, y, z } = mass.principal;
             has_mass[number] |= [mass.mass, x, y, z].iter().all(|v| v.to_f64() > MINIMUM);
+            let body_has_mass = has_mass[number];
             if body.joints.is_empty() {
-                has_mass[parent.0] |= has_mass[number];
-            } else if !has_mass[number] {
+                // A wrong parent is reported already.
+                if let Some(parent) = has_mass.get_mut(parent.0) {
+                    *parent |= body_has_mass;
+                }
+            } else if !body_has_mass {
                 let problem = "a body with joints needs mass and three moments of inertia above \
                                zero, or a body with them fixed to it";
-                return Err(BuildError::new(Element::Body(number), &body.name, problem));
+                problems.push(BuildError::new(Element::Body(number), &body.name, problem));
             }
         }
-        Ok(())
+        problems[first..].reverse();
+    }
+
+    fn check_actuators<T: Real>(&self, problems: &mut Vec<BuildError>) {
+        /// A step of the implicit integrator needs two numbers for each of these
+        /// actuators and each velocity.
+        const MAX_COUPLED: usize = 1 << 23;
+        let mut names = HashSet::new();
+        let joints = self.bodies.iter().flat_map(|(_, body)| &body.joints);
+        let velocities: usize = joints.map(|joint| joint.kind.velocities()).sum();
+        let mut coupled = 0;
+        for (number, spec) in self.actuators.iter().enumerate() {
+            let is_new = spec.name.is_empty() || names.insert(&spec.name);
+            let checked = if is_new {
+                self.check_target(spec).and_then(|()| check_actuator::<T>(spec))
+            } else {
+                Err("another actuator has the same name")
+            };
+            let is_coupled = matches!(spec.target, TargetSpec::Site { reference: Some(_), .. });
+            coupled += if is_coupled { velocities } else { 0 };
+            let checked =
+                if is_coupled && (MAX_COUPLED..MAX_COUPLED + velocities).contains(&coupled) {
+                    Err("this model is too large for so many actuators between two sites")
+                } else {
+                    checked
+                };
+            if let Err(problem) = checked {
+                problems.push(BuildError::new(Element::Actuator(number), &spec.name, problem));
+            }
+        }
+    }
+
+    fn check_target(&self, spec: &ActuatorSpec) -> Result<(), &'static str> {
+        let has_own_values = (spec.damping, spec.armature) != (0.0, 0.0);
+        match &spec.target {
+            TargetSpec::Joint { body, joint, .. } => {
+                let index = body.0.checked_sub(1);
+                let body = index.and_then(|index| self.bodies.get(index));
+                match body.and_then(|(_, body)| body.joints.get(*joint)) {
+                    Some(_) => Ok(()),
+                    None => Err("there is no such joint"),
+                }
+            }
+            _ if has_own_values => Err("only an actuator of a joint can have damping or armature"),
+            TargetSpec::Nothing => Ok(()),
+            TargetSpec::Site { site, reference } => {
+                for mount in [site].into_iter().chain(reference) {
+                    if mount.body.0 > self.bodies.len() {
+                        return Err("there is no such body");
+                    }
+                    if !mount.position.is_finite() || !is_attitude(mount.attitude) {
+                        return Err("its place must be finite, and its attitude not zero");
+                    }
+                }
+                Ok(())
+            }
+        }
     }
 }
 
@@ -295,6 +399,10 @@ fn add_compiled<T: Real>(model: &mut Model<T>, parent: usize, spec: &BodySpec) {
             damping: T::from_f64(joint.damping),
             stiffness: T::from_f64(joint.stiffness),
             armature: T::from_f64(joint.armature),
+            actuator_force_range: joint
+                .actuator_force_range
+                .filter(|_| joint.kind.velocities() == 1)
+                .map(Range::cast),
         });
         model.joint_names.push(joint.name.clone());
         model.velocities += joint.kind.velocities();
@@ -360,7 +468,7 @@ fn is_attitude(attitude: Quat<f64>) -> bool {
 }
 
 fn check_options<T: Real>(options: &Options<f64>) -> Result<(), BuildError> {
-    let Options { timestep, gravity, integrator: _, wind, density, viscosity } = options;
+    let Options { timestep, gravity, wind, density, viscosity, .. } = options;
     let problem = if !fits::<T>(&[*timestep]) || T::from_f64(*timestep) <= T::ZERO {
         "timestep must be finite and above zero"
     } else if !fits::<T>(&gravity.to_array()) || !fits::<T>(&wind.to_array()) {
@@ -373,6 +481,28 @@ fn check_options<T: Real>(options: &Options<f64>) -> Result<(), BuildError> {
     Err(BuildError::new(Element::Options, "", problem))
 }
 
+/// Checks a body without its joints and shapes.
+fn check_body<T: Real>(
+    body: &BodySpec,
+    number: usize,
+    parent: BodyHandle,
+    is_new: bool,
+) -> Result<(), String> {
+    if parent.0 >= number {
+        return Err("its parent was not added to this builder before it".into());
+    }
+    if !is_new {
+        return Err("another body has the same name".into());
+    }
+    if !fits::<T>(&body.position.to_array()) {
+        return Err("position must be finite".into());
+    }
+    if !is_attitude(body.attitude) {
+        return Err("attitude must be finite and not zero".into());
+    }
+    body.mass.check().and(body.mass.cast::<T>().check()).map_err(|problem| problem.to_string())
+}
+
 /// Checks a joint, given the joints of the same body `before` it. The rules for
 /// combinations are MuJoCo's.
 fn check_joint<T: Real>(
@@ -380,6 +510,9 @@ fn check_joint<T: Real>(
     before: &[JointSpec],
     parent: BodyHandle,
 ) -> Result<(), &'static str> {
+    // Each joint has one or more velocities. Without this, thousands of joints
+    // in one body would each look at all the others.
+    let before = &before[..before.len().min(6)];
     let velocities: usize = before.iter().chain([joint]).map(|j| j.kind.velocities()).sum();
     let turns = matches!(joint.kind, JointKind::Ball | JointKind::Hinge);
     if joint.kind == JointKind::Free && parent != BodyHandle::WORLD {
@@ -406,7 +539,15 @@ fn check_joint<T: Real>(
     if !fits_and_not_negative::<T>(&[joint.damping, joint.armature]) {
         return Err("damping and armature must be finite and not negative");
     }
+    if joint.actuator_force_range.is_some_and(|range| !is_range::<T>(range)) {
+        return Err("the range of actuator forces must go from a smaller to a larger number");
+    }
     Ok(())
+}
+
+fn is_range<T: Real>(range: Range<f64>) -> bool {
+    let Range { lower, upper } = range.cast::<T>();
+    lower < upper
 }
 
 fn check_ellipsoid<T: Real>(shape: &EllipsoidSpec) -> Result<(), &'static str> {
@@ -424,6 +565,27 @@ fn check_ellipsoid<T: Real>(shape: &EllipsoidSpec) -> Result<(), &'static str> {
     }
     if !fits_and_not_negative::<T>(&coefficients) {
         return Err("coefficients must be finite and not negative");
+    }
+    Ok(())
+}
+
+/// Checks an actuator without its target.
+fn check_actuator<T: Real>(spec: &ActuatorSpec) -> Result<(), &'static str> {
+    let time = match spec.dynamics {
+        Dynamics::None | Dynamics::Integrator => 0.0,
+        Dynamics::Filter(time) | Dynamics::ExactFilter(time) => time,
+    };
+    let own = [spec.damping, spec.armature, time];
+    let square = spec.gear[0] * spec.gear[0];
+    if ![&spec.gear[..], &spec.gain, &spec.bias].into_iter().all(fits::<T>) {
+        return Err("gear, gain and bias must be finite");
+    }
+    if !fits_and_not_negative::<T>(&own) || !fits::<T>(&own.map(|value| value * square)) {
+        return Err("damping, armature and time constant must be finite and not negative");
+    }
+    let ranges = [spec.control_range, spec.force_range, spec.activation_range];
+    if !ranges.into_iter().flatten().all(is_range::<T>) {
+        return Err("a range must go from a smaller to a larger number");
     }
     Ok(())
 }

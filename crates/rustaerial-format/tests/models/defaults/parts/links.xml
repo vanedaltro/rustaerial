@@ -1,0 +1,9 @@
+<mujocoinclude>
+  <joint name="first"/>
+  <inertial pos="0 0 0" mass="2" diaginertia="1 1 1"/>
+  <body name="second">
+    <joint name="second" axis="0 1 0"/>
+    <!-- Beside this file, not beside the main one. -->
+    <include file="mass.xml"/>
+  </body>
+</mujocoinclude>

@@ -1,0 +1,9 @@
+<mujoco>
+  <asset><mesh name="nail" vertex="0 0 0 0.1 0 0 0 0.12 0 0 0 0.15" inertia="exact"/></asset>
+  <worldbody>
+    <body name="palm" pos="0 0 0.2" euler="0 0 45">
+      <geom type="box" size="0.05 0.05 0.01"/>
+      <body name="finger"><joint name="knuckle"/><geom type="mesh" mesh="nail"/></body>
+    </body>
+  </worldbody>
+</mujoco>

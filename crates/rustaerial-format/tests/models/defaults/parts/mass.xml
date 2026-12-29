@@ -1,0 +1,3 @@
+<mujoco>
+  <inertial pos="0 0 1" mass="3" diaginertia="1 1 1"/>
+</mujoco>

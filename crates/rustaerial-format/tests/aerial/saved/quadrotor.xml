@@ -1,0 +1,51 @@
+<mujoco model="quadrotor">
+  <compiler angle="radian"/>
+
+  <option integrator="RK4"/>
+
+  <worldbody>
+    <geom name="floor" size="5 5 0.1" type="plane"/>
+    <light pos="0 0 3"/>
+    <body name="chassis" pos="0 0 1">
+      <inertial pos="0 0 0" mass="1.2" diaginertia="0.01 0.01 0.02"/>
+      <joint type="free"/>
+      <geom size="0.1 0.1 0.02" type="box"/>
+      <site name="s1" pos="0.15 0.15 0.02"/>
+      <site name="s2" pos="-0.15 0.15 0.02"/>
+      <site name="s3" pos="-0.15 -0.15 0.02"/>
+      <site name="s4" pos="0.15 -0.15 0.02"/>
+      <site name="imu"/>
+    </body>
+  </worldbody>
+
+  <actuator>
+    <general name="m1" site="s1" ctrlrange="0 8" gear="0 0 1 0 0 0.016"/>
+    <general name="m2" site="s2" ctrlrange="0 8" gear="0 0 1 0 0 -0.016"/>
+    <general name="m3" site="s3" ctrlrange="0 8" gear="0 0 1 0 0 0.016"/>
+    <general name="m4" site="s4" ctrlrange="0 8" gear="0 0 1 0 0 -0.016"/>
+  </actuator>
+
+  <sensor>
+    <accelerometer site="imu" name="accel"/>
+    <gyro site="imu" name="gyro"/>
+  </sensor>
+
+  <custom>
+    <text name="rustaerial"><![CDATA[
+<aerial version="1">
+  <battery name="pack" cells="4" capacity="1.5 Ah" resistance="0.012"/>
+
+  <default>
+    <rotor diameter="0.24" inertia="4e-5" ct="0.11" cp="0.045" battery="pack">
+      <motor kv="920 rpm/V" resistance="0.12" no_load_current="0.6"/>
+    </rotor>
+  </default>
+  <rotor name="front_left" actuator="m1" spin="cw"/>
+  <rotor name="rear_left" actuator="m2" spin="ccw"/>
+  <rotor name="rear_right" actuator="m3" spin="cw"/>
+  <rotor name="front_right" actuator="m4" spin="ccw"/>
+  <drag body="chassis" area="0.012 0.012 0.035" cd="1.1"/>
+</aerial>
+    ]]></text>
+  </custom>
+</mujoco>

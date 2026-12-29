@@ -1,0 +1,157 @@
+{
+  "source": {
+    "program": "mujoco",
+    "version": "4.2.0",
+    "script": "conformance/references/generate.py",
+    "inputs": [
+      {
+        "file": "mujoco.toml",
+        "sha256": "cae92bc4446d28ff7a84381576a0736143f022edb1cf664485af5c37546359a0"
+      },
+      {
+        "file": "../../../examples/quadrotor.xml",
+        "sha256": "43bb2174701665f0d0bdacd9d46f0d72487971fa161f21b60b47b9abd2f991ea"
+      }
+    ]
+  },
+  "options": {
+    "timestep": 0.002,
+    "gravity": [0.0, 0.0, -9.81],
+    "integrator": "RK4",
+    "wind": [0.0, 0.0, 0.0],
+    "density": 0.0,
+    "viscosity": 0.0
+  },
+  "bodies": [
+    {
+      "name": "chassis",
+      "parent": 0,
+      "position": [0.0, 0.0, 1.0],
+      "attitude": [1.0, 0.0, 0.0, 0.0],
+      "mass": 1.2,
+      "center": [0.0, 0.0, 0.0],
+      "principal_moments": [0.01, 0.01, 0.02],
+      "principal_attitude": [1.0, 0.0, 0.0, 0.0],
+      "joints": [
+        {
+          "name": "",
+          "kind": "free",
+          "axis": [0.0, 0.0, 1.0],
+          "anchor": [0.0, 0.0, 0.0],
+          "damping": 0.0,
+          "stiffness": 0.0,
+          "spring_reference": 0.0,
+          "reference": 0.0,
+          "armature": 0.0
+        }
+      ],
+      "ellipsoids": []
+    }
+  ],
+  "start": {
+    "positions": [0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0],
+    "velocities": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    "joint_forces": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    "body_forces": [],
+    "controls": [2.993, 2.893, 2.993, 2.893],
+    "activations": []
+  },
+  "actuators": [
+    {
+      "name": "m1",
+      "target": {
+        "site": {
+          "site": {
+            "body": 1,
+            "position": [0.15, 0.15, 0.02],
+            "attitude": [1.0, 0.0, 0.0, 0.0]
+          },
+          "reference": null
+        }
+      },
+      "gear": [0.0, 0.0, 1.0, 0.0, 0.0, 0.016],
+      "dynamics": "none",
+      "time_constant": 1.0,
+      "gain": [1.0, 0.0, 0.0],
+      "bias": [0.0, 0.0, 0.0],
+      "control_range": [0.0, 8.0],
+      "force_range": null,
+      "activation_range": null,
+      "acts_early": false,
+      "damping": 0.0,
+      "armature": 0.0
+    },
+    {
+      "name": "m2",
+      "target": {
+        "site": {
+          "site": {
+            "body": 1,
+            "position": [-0.15, 0.15, 0.02],
+            "attitude": [1.0, 0.0, 0.0, 0.0]
+          },
+          "reference": null
+        }
+      },
+      "gear": [0.0, 0.0, 1.0, 0.0, 0.0, -0.016],
+      "dynamics": "none",
+      "time_constant": 1.0,
+      "gain": [1.0, 0.0, 0.0],
+      "bias": [0.0, 0.0, 0.0],
+      "control_range": [0.0, 8.0],
+      "force_range": null,
+      "activation_range": null,
+      "acts_early": false,
+      "damping": 0.0,
+      "armature": 0.0
+    },
+    {
+      "name": "m3",
+      "target": {
+        "site": {
+          "site": {
+            "body": 1,
+            "position": [-0.15, -0.15, 0.02],
+            "attitude": [1.0, 0.0, 0.0, 0.0]
+          },
+          "reference": null
+        }
+      },
+      "gear": [0.0, 0.0, 1.0, 0.0, 0.0, 0.016],
+      "dynamics": "none",
+      "time_constant": 1.0,
+      "gain": [1.0, 0.0, 0.0],
+      "bias": [0.0, 0.0, 0.0],
+      "control_range": [0.0, 8.0],
+      "force_range": null,
+      "activation_range": null,
+      "acts_early": false,
+      "damping": 0.0,
+      "armature": 0.0
+    },
+    {
+      "name": "m4",
+      "target": {
+        "site": {
+          "site": {
+            "body": 1,
+            "position": [0.15, -0.15, 0.02],
+            "attitude": [1.0, 0.0, 0.0, 0.0]
+          },
+          "reference": null
+        }
+      },
+      "gear": [0.0, 0.0, 1.0, 0.0, 0.0, -0.016],
+      "dynamics": "none",
+      "time_constant": 1.0,
+      "gain": [1.0, 0.0, 0.0],
+      "bias": [0.0, 0.0, 0.0],
+      "control_range": [0.0, 8.0],
+      "force_range": null,
+      "activation_range": null,
+      "acts_early": false,
+      "damping": 0.0,
+      "armature": 0.0
+    }
+  ]
+}

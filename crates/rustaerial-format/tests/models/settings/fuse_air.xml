@@ -1,0 +1,14 @@
+<!-- In a fluid only bodies without mass can be fused, or those in the world. -->
+<mujoco model="fuse_air">
+  <compiler fusestatic="true"/>
+  <option density="1.2"/>
+  <worldbody>
+    <body name="base"><geom name="a" size="0.1"/>
+      <body name="moving" pos="1 0 0"><joint/><geom name="b" size="0.1"/>
+        <body name="with_mass"><geom name="c" size="0.1"/></body>
+        <body name="without"><geom name="d" size="0.1" mass="0"/></body>
+        <body name="ellipsoid"><geom name="e" size="0.1" mass="0" fluidshape="ellipsoid"/></body>
+      </body>
+    </body>
+  </worldbody>
+</mujoco>

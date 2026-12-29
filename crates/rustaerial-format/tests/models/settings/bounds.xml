@@ -1,0 +1,11 @@
+<!-- The smallest mass and inertia, and inertia that no body can have. -->
+<mujoco model="bounds">
+  <compiler boundmass="0.5" boundinertia="0.01" balanceinertia="true"/>
+  <worldbody>
+    <body name="empty" pos="1 2 3" euler="10 20 30"/>
+    <body name="light"><joint/><geom size="0.01"/></body>
+    <body name="heavy"><joint/><geom size="0.3"/></body>
+    <body name="impossible"><joint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 5"/></body>
+    <body name="flat"><joint/><inertial pos="0.1 0 0" mass="1" diaginertia="0 1 1" euler="10 0 0"/></body>
+  </worldbody>
+</mujoco>

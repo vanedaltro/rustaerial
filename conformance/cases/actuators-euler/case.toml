@@ -1,0 +1,209 @@
+description = "Every kind of actuator, on joints and at sites, with Euler steps"
+features = ["mjcf-actuators", "joint-trees", "integrator-euler"]
+
+[subject]
+kind = "engine"
+signals = [
+    "shoulder.position", "shoulder.velocity", "elbow.position", "elbow.velocity",
+    "extend.position", "hand.attitude", "tool.x", "spin.position", "spin.velocity",
+    "hinge.position", "hinge.velocity", "ball.attitude", "ball.wy", "raft.x", "raft.y",
+    "raft.z", "raft.attitude", "raft.wz", "lean.position", "lean.velocity",
+    "elbow_servo.activation", "wrist_turn.activation", "spin_angle.activation",
+    "flap_second.activation", "shoulder_servo.force", "elbow_servo.force",
+    "extend_speed.force", "wrist_turn.force", "spin_angle.force", "spin_brake.force",
+    "flap_second.force", "socket_world.force", "tip_push.force", "reach.force",
+    "hold_top.force", "tether.force", "energy",
+]
+
+# Both programs calculate the same steps, so only rounding differs. README.md
+# explains the estimate: 2 * 1000 steps * 8.9e-16 * 9.13 (the largest number) *
+# growth, which `generate.py --growth actuators-euler` shows.
+
+[[reference]]
+program = "mujoco"
+file = "reference-mujoco.csv"
+
+[reference.tolerance."shoulder.position"]
+absolute = 1.6e-11
+relative = 0.0
+reason = "Rounding with growth 1"
+
+[reference.tolerance."shoulder.velocity"]
+absolute = 1.0e-10
+relative = 0.0
+reason = "Rounding with growth 6.2"
+
+[reference.tolerance."elbow.position"]
+absolute = 1.6e-11
+relative = 0.0
+reason = "Rounding with growth 1"
+
+[reference.tolerance."elbow.velocity"]
+absolute = 1.5e-10
+relative = 0.0
+reason = "Rounding with growth 9.37"
+
+[reference.tolerance."extend.position"]
+absolute = 1.6e-11
+relative = 0.0
+reason = "Rounding with growth 1"
+
+[reference.tolerance."hand.attitude"]
+absolute = 1.6e-11
+relative = 0.0
+reason = "Rounding with growth 1"
+
+[reference.tolerance."tool.x"]
+absolute = 4.9e-12
+relative = 0.0
+reason = "Rounding with growth 0.302"
+
+[reference.tolerance."spin.position"]
+absolute = 1.6e-11
+relative = 0.0
+reason = "Rounding with growth 1"
+
+[reference.tolerance."spin.velocity"]
+absolute = 1.1e-10
+relative = 0.0
+reason = "Rounding with growth 6.94"
+
+[reference.tolerance."hinge.position"]
+absolute = 4.0e-11
+relative = 0.0
+reason = "Rounding with growth 2.45"
+
+[reference.tolerance."hinge.velocity"]
+absolute = 3.5e-10
+relative = 0.0
+reason = "Rounding with growth 21.9"
+
+[reference.tolerance."ball.attitude"]
+absolute = 1.6e-11
+relative = 0.0
+reason = "Rounding with growth 1"
+
+[reference.tolerance."ball.wy"]
+absolute = 9.8e-11
+relative = 0.0
+reason = "Rounding with growth 6.01"
+
+[reference.tolerance."raft.x"]
+absolute = 1.6e-11
+relative = 0.0
+reason = "Rounding with growth 1"
+
+[reference.tolerance."raft.y"]
+absolute = 1.6e-11
+relative = 0.0
+reason = "Rounding with growth 1"
+
+[reference.tolerance."raft.z"]
+absolute = 1.6e-11
+relative = 0.0
+reason = "Rounding with growth 1"
+
+[reference.tolerance."raft.attitude"]
+absolute = 1.6e-11
+relative = 0.0
+reason = "Rounding with growth 1"
+
+[reference.tolerance."raft.wz"]
+absolute = 4.2e-11
+relative = 0.0
+reason = "Rounding with growth 2.58"
+
+[reference.tolerance."lean.position"]
+absolute = 1.6e-11
+relative = 0.0
+reason = "Rounding with growth 1"
+
+[reference.tolerance."lean.velocity"]
+absolute = 2.1e-10
+relative = 0.0
+reason = "Rounding with growth 12.9"
+
+[reference.tolerance."elbow_servo.activation"]
+absolute = 1.6e-11
+relative = 0.0
+reason = "Rounding with growth 1"
+
+[reference.tolerance."wrist_turn.activation"]
+absolute = 1.6e-11
+relative = 0.0
+reason = "Rounding with growth 1"
+
+[reference.tolerance."spin_angle.activation"]
+absolute = 1.6e-11
+relative = 0.0
+reason = "Rounding with growth 1"
+
+[reference.tolerance."flap_second.activation"]
+absolute = 1.6e-11
+relative = 0.0
+reason = "Rounding with growth 1"
+
+[reference.tolerance."shoulder_servo.force"]
+absolute = 4.9e-10
+relative = 0.0
+reason = "Rounding with growth 30"
+
+[reference.tolerance."elbow_servo.force"]
+absolute = 6.5e-11
+relative = 0.0
+reason = "Rounding with growth 3.98"
+
+[reference.tolerance."extend_speed.force"]
+absolute = 2.3e-10
+relative = 0.0
+reason = "Rounding with growth 13.9"
+
+[reference.tolerance."wrist_turn.force"]
+absolute = 6.4e-12
+relative = 0.0
+reason = "Rounding with growth 0.392"
+
+[reference.tolerance."spin_angle.force"]
+absolute = 8.1e-11
+relative = 0.0
+reason = "Rounding with growth 5"
+
+[reference.tolerance."spin_brake.force"]
+absolute = 1.1e-11
+relative = 0.0
+reason = "Rounding with growth 0.694"
+
+[reference.tolerance."flap_second.force"]
+absolute = 3.7e-11
+relative = 0.0
+reason = "Rounding with growth 2.25"
+
+[reference.tolerance."socket_world.force"]
+absolute = 4.4e-12
+relative = 0.0
+reason = "Rounding with growth 0.273"
+
+[reference.tolerance."tip_push.force"]
+absolute = 1.7e-11
+relative = 0.0
+reason = "Rounding with growth 1.05"
+
+[reference.tolerance."reach.force"]
+absolute = 4.6e-11
+relative = 0.0
+reason = "Rounding with growth 2.84"
+
+[reference.tolerance."hold_top.force"]
+absolute = 1.0e-11
+relative = 0.0
+reason = "Rounding with growth 0.614"
+
+[reference.tolerance."tether.force"]
+absolute = 6.0e-12
+relative = 0.0
+reason = "Rounding with growth 0.369"
+
+[reference.tolerance."energy"]
+absolute = 2.1e-10
+relative = 0.0
+reason = "Rounding with growth 13"

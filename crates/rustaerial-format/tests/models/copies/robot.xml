@@ -1,0 +1,12 @@
+<!-- A robot from a URDF file, once as a whole and once a part of it. -->
+<mujoco>
+  <asset><model name="arm" file="parts/arm.urdf"/></asset>
+  <worldbody>
+    <body name="vehicle" pos="0 0 1">
+      <freejoint/>
+      <geom name="hull" size="0.1"/>
+      <frame pos="0.2 0 0" euler="0 0 90"><attach model="arm" body="base" prefix="left_"/></frame>
+      <frame pos="-0.2 0 0"><attach model="arm" body="tool" prefix="right_"/></frame>
+    </body>
+  </worldbody>
+</mujoco>

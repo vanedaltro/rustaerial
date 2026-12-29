@@ -2,6 +2,7 @@ use rustaerial_math::{Quat, Real, Vec3};
 use rustaerial_model::{Integrator, Joint, JointKind, Model, Quantity, Stages, State, StateError};
 
 use crate::Workspace;
+use crate::actuation::advance;
 use crate::forward::{Implicit, evaluate, is_free_body};
 use crate::kinematics::{attitude, vector};
 
@@ -11,10 +12,14 @@ pub(crate) struct Memory<T> {
     /// The state at the start of the step.
     positions: Vec<T>,
     velocities: Vec<T>,
+    activations: Vec<T>,
     /// The rates at which the positions change, in the places of the velocities.
     rates: Vec<T>,
     mean_rates: Vec<T>,
     mean_accelerations: Vec<T>,
+    mean_activation_rates: Vec<T>,
+    /// The length of each actuator at the start of the step.
+    lengths: Vec<T>,
 }
 
 impl<T: Real> Memory<T> {
@@ -23,9 +28,12 @@ impl<T: Real> Memory<T> {
         Self {
             positions: vec![T::ZERO; model.position_count()],
             velocities: zeros.clone(),
+            activations: vec![T::ZERO; model.activation_count()],
             rates: zeros.clone(),
             mean_rates: zeros.clone(),
             mean_accelerations: zeros,
+            mean_activation_rates: vec![T::ZERO; model.activation_count()],
+            lengths: vec![T::ZERO; model.actuators().len()],
         }
     }
 
@@ -36,10 +44,10 @@ impl<T: Real> Memory<T> {
 
 /// Makes one step with the integrator and timestep of the model.
 ///
-/// The applied forces and the masses in the state stay the same during the step.
-/// Allocates nothing, unless `workspace` was made for a model of another size.
-/// Afterwards `workspace` holds what was last calculated within the step, not
-/// the motion of the new state.
+/// The applied forces, the control values and the masses in the state stay the
+/// same during the step. Allocates nothing, unless `workspace` was made for a
+/// model of another size. Afterwards `workspace` holds what was last calculated
+/// within the step, not the motion of the new state.
 ///
 /// # Errors
 ///
@@ -58,6 +66,7 @@ pub fn step<T: Real>(
     workspace.fit(model, state)?;
     workspace.memory.positions.copy_from_slice(&state.positions);
     workspace.memory.velocities.copy_from_slice(&state.velocities);
+    workspace.memory.activations.copy_from_slice(&state.activations);
     let start = state.time;
     match model.options().integrator {
         Integrator::Euler | Integrator::ImplicitFast => euler(model, stages, state, workspace),
@@ -68,10 +77,17 @@ pub fn step<T: Real>(
         state.advance(model.options().timestep);
         return Ok(());
     }
-    let is_finite = state.velocities.iter().all(|value| value.is_finite());
-    let result = if is_finite { Quantity::Positions } else { Quantity::Velocities };
+    let is_finite = |values: &[T]| values.iter().all(|value| value.is_finite());
+    let result = if !is_finite(&state.velocities) {
+        Quantity::Velocities
+    } else if !is_finite(&state.positions) {
+        Quantity::Positions
+    } else {
+        Quantity::Activations
+    };
     state.positions.copy_from_slice(&workspace.memory.positions);
     state.velocities.copy_from_slice(&workspace.memory.velocities);
+    state.activations.copy_from_slice(&workspace.memory.activations);
     Err(StateError::NotFinite { quantity: state.not_finite().unwrap_or(result) })
 }
 
@@ -85,9 +101,14 @@ fn euler<T: Real>(
 ) {
     let time = model.options().timestep;
     evaluate(model, stages, state, workspace, Implicit::of_step(model), is_free_body(model));
-    let Workspace { accelerations, memory, .. } = workspace;
+    let Workspace { accelerations, actuation, memory, .. } = workspace;
     add(&memory.velocities, accelerations, time, &mut state.velocities);
     move_positions(model, &memory.positions, &state.velocities, time, &mut state.positions);
+    if !state.activations.is_empty() {
+        let lengths = actuation.drives.iter().map(|drive| drive.length);
+        let Memory { activations, .. } = &*memory;
+        advance(model, activations, &actuation.rates, lengths, &mut state.activations);
+    }
 }
 
 /// The classical method: E. Hairer, S. P. Nørsett, G. Wanner, *Solving Ordinary
@@ -100,21 +121,37 @@ fn runge_kutta<T: Real>(
 ) {
     let (step, start) = (model.options().timestep, state.time);
     let (outer, inner) = (T::from_f64(1.0 / 6.0), T::from_f64(1.0 / 3.0));
+    // Without them there is nothing to do for the actuators here.
+    let has_activations = !state.activations.is_empty();
     // Rates of another copy could be infinite, and zero times that is NaN.
     workspace.memory.rates.fill(T::ZERO);
     workspace.memory.mean_rates.fill(T::ZERO);
     workspace.memory.mean_accelerations.fill(T::ZERO);
+    workspace.memory.mean_activation_rates.fill(T::ZERO);
     for (part, weight) in [(T::ZERO, outer), (T::HALF, inner), (T::HALF, inner), (T::ONE, outer)] {
         let time = part * step;
         // The start of the first is the state itself.
         if part > T::ZERO {
-            let Workspace { accelerations, memory, .. } = &*workspace;
+            let Workspace { accelerations, actuation, memory, .. } = &*workspace;
             add(&memory.velocities, accelerations, time, &mut state.velocities);
+            if has_activations {
+                add(&memory.activations, &actuation.rates, time, &mut state.activations);
+            }
             move_positions(model, &memory.positions, &memory.rates, time, &mut state.positions);
             state.time = start + time;
         }
         evaluate(model, stages, state, workspace, Implicit::NONE, is_free_body(model));
-        let Workspace { accelerations, memory, .. } = &mut *workspace;
+        let Workspace { accelerations, actuation, memory, .. } = &mut *workspace;
+        if has_activations {
+            if part == T::ZERO {
+                for (length, drive) in memory.lengths.iter_mut().zip(&actuation.drives) {
+                    *length = drive.length;
+                }
+            }
+            for (mean, rate) in memory.mean_activation_rates.iter_mut().zip(&actuation.rates) {
+                *mean += weight * *rate;
+            }
+        }
         set_rates(model, &state.velocities, time, &mut memory.rates);
         for (mean, rate) in memory.mean_rates.iter_mut().zip(&memory.rates) {
             *mean += weight * *rate;
@@ -126,6 +163,10 @@ fn runge_kutta<T: Real>(
     let memory = &workspace.memory;
     add(&memory.velocities, &memory.mean_accelerations, step, &mut state.velocities);
     move_positions(model, &memory.positions, &memory.mean_rates, step, &mut state.positions);
+    if has_activations {
+        let Memory { activations, mean_activation_rates: rates, lengths, .. } = memory;
+        advance(model, activations, rates, lengths.iter().copied(), &mut state.activations);
+    }
 }
 
 /// `to = from + rates * time`

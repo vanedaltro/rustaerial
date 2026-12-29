@@ -1,0 +1,94 @@
+<!-- Every kind of actuator that the engine has, for one case with each integrator.
+
+     Axes, anchors and sites are turned or moved, and most gears differ from one,
+     so that no term drops out. The controls stay constant. Some are outside of
+     their range, and some forces reach their limits. -->
+<mujoco model="actuators">
+  <option gravity="0 0 -9.81" timestep="0.002" integrator="Euler"/>
+  <compiler angle="radian"/>
+  <default>
+    <joint damping="0.05" armature="0.01"/>
+  </default>
+  <worldbody>
+    <!-- An arm with an actuator on each joint. -->
+    <body name="upper" pos="0 0 1">
+      <joint name="shoulder" axis="0.2 1 0.1" pos="-0.03 0.01 0.02"/>
+      <inertial pos="0.1 0.01 0" quat="0.9 0.2 0 0.1" mass="0.5" diaginertia="0.002 0.004 0.005"/>
+      <site name="shoulder_side" pos="0.05 0.03 0.04" quat="0.9 0.2 0.1 0"/>
+      <body name="lower" pos="0.25 0 0" quat="0.9 0 0.3 0.1">
+        <joint name="elbow" axis="0 1 0.3"/>
+        <inertial pos="0.1 0 0.02" mass="0.3" diaginertia="0.001 0.0015 0.002"/>
+        <body name="tool" pos="0.2 0 0">
+          <joint name="extend" type="slide" axis="1 0.1 0" stiffness="30"/>
+          <inertial pos="0.02 0 0.01" mass="0.2" diaginertia="0.0004 0.0006 0.0005"/>
+          <site name="tip" pos="0.05 0.01 0" quat="0.8 0.1 0.3 -0.2"/>
+          <body name="hand" pos="0.06 0 0">
+            <joint name="wrist" type="ball" stiffness="0.3"/>
+            <inertial pos="0 0.01 -0.05" mass="0.1" diaginertia="0.0004 0.0003 0.0002"/>
+          </body>
+        </body>
+      </body>
+    </body>
+    <!-- Joints that need no other body. -->
+    <body name="wheel" pos="1 0 1">
+      <joint name="spin" axis="0 1 0"/>
+      <inertial pos="0.05 0 0" mass="0.4" diaginertia="0.002 0.003 0.002"/>
+    </body>
+    <body name="flap" pos="2 0 1">
+      <joint name="hinge" axis="0 1 0" stiffness="0.5" actuatorfrcrange="-0.4 0.6"/>
+      <inertial pos="0.1 0 0" mass="0.1" diaginertia="0.001 0.002 0.001"/>
+    </body>
+    <body name="ball" pos="3 0 1">
+      <joint name="socket" type="ball" stiffness="1"/>
+      <inertial pos="0 0.02 -0.1" mass="0.3" diaginertia="0.003 0.002 0.001"/>
+    </body>
+    <!-- A free body on a spring, which is pushed and turned at sites. -->
+    <body name="raft" pos="0 2 1">
+      <joint name="float" type="free" stiffness="40" damping="0.8"/>
+      <inertial pos="0.02 -0.01 0.03" quat="0.8 0.3 0.4 -0.2" mass="1" diaginertia="0.02 0.03 0.04"/>
+      <site name="jet" pos="0.2 0.1 0" quat="0.9 0.1 0.2 0"/>
+      <body name="mast" pos="0 0 0.1">
+        <joint name="lean" axis="1 0.2 0" stiffness="4"/>
+        <inertial pos="0 0 0.15" mass="0.2" diaginertia="0.002 0.002 0.0005"/>
+        <site name="top" pos="0 0.02 0.3" quat="0.7 0 0.1 0.6"/>
+      </body>
+    </body>
+  </worldbody>
+  <actuator>
+    <!-- Its control is above the range. -->
+    <position name="shoulder_servo" joint="shoulder" kp="20" kv="0.8" gear="1.5" ctrlrange="-0.6 0.4"
+              damping="0.1" armature="0.004"/>
+    <!-- With a filter, whose activation starts away from the control. -->
+    <position name="elbow_servo" joint="elbow" kp="8" kv="0.2" timeconst="0.05" forcerange="-2 2"/>
+    <velocity name="extend_speed" joint="extend" kv="6" gear="-2"/>
+    <general name="wrist_turn" joint="wrist" gear="0.3 -0.2 0.5" dyntype="filter" dynprm="0.1"
+             gainprm="0.4" biastype="affine" biasprm="0.02 -0.1 -0.05" actearly="true"/>
+    <!-- Its activation reaches the end of the range. -->
+    <intvelocity name="spin_angle" joint="spin" kp="5" kv="0.3" actrange="-0.5 0.7"/>
+    <damper name="spin_brake" joint="spin" kv="0.2" ctrlrange="0 2"/>
+    <!-- Together they are more than the joint allows. -->
+    <motor name="flap_first" joint="hinge" gear="0.5"/>
+    <general name="flap_second" joint="hinge" dyntype="integrator" gaintype="affine" gainprm="0.3 0.2 -0.1"
+             actlimited="true" actrange="-1 1"/>
+    <motor name="socket_push" joint="socket" gear="0.1 0.2 -0.1"/>
+    <general name="socket_world" jointinparent="socket" gear="-0.1 0.3 0.2" gainprm="0.5"
+             biastype="affine" biasprm="0 -0.2 -0.15"/>
+    <!-- Sites: alone, against one of the same chain, and against one of another tree. -->
+    <general name="tip_push" site="tip" gear="0.5 0.2 -0.3 0.02 0.01 -0.03" biastype="affine" biasprm="0.1 0 -0.4"/>
+    <position name="reach" site="tip" refsite="shoulder_side" gear="1 0.5 0 0.1 0 0.2" kp="4" kv="0.5"/>
+    <motor name="thrust" site="jet" gear="0 0 1 0 0 0.05" ctrlrange="0 5"/>
+    <general name="hold_top" site="top" refsite="jet" gear="0 1 0.2 0.05 0 0.1" gainprm="3"
+             biastype="affine" biasprm="0 -3 -0.2"/>
+    <general name="tether" site="top" refsite="tip" gear="0.3 0.1 0.2 0 0 0.05" gainprm="1"
+             biastype="affine" biasprm="0 -1 -0.1"/>
+  </actuator>
+  <!-- Positions: shoulder, elbow, extend, wrist 4, spin, hinge, socket 4, float 7,
+       lean. Activations: elbow_servo, wrist_turn, spin_angle, flap_second. -->
+  <keyframe>
+    <key qpos="0.3 0.4 0.02  0.96 0.2 -0.1 0.17  0.1 -0.2  0.95 0.2 0.1 -0.1
+               0.05 2.02 1.03 0.98 0.1 -0.1 0.05  0.2"
+         qvel="0.5 -0.8 0.1  0.6 -0.4 0.8  -1 0.7  0.4 -0.5 0.9  0.1 -0.2 0.1 0.3 0.2 -0.4  0.5"
+         act="0.1 0.3 0.2 0.5"
+         ctrl="0.9 0.5 0.2 0.6 1.2 0.5 0.8 -1.5 0.7 0.4 0.6 0.3 2.5 0.1 0.2"/>
+  </keyframe>
+</mujoco>

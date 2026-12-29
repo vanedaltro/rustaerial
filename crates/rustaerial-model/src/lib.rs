@@ -7,6 +7,10 @@
 //! 3. A [`BatchState`] stores the states of many copies.
 //! 4. A [`ForceStage`] adds forces to the bodies and joints of one copy. The
 //!    integrator runs the [`Stages`] and knows nothing about them.
+//! 5. An [`Actuator`] turns a control value of the state into a force. It is part
+//!    of the model, not a stage.
+//! 6. A [`Scene`](scene::Scene) holds what a file says about a model and the
+//!    engine does not need.
 //!
 //! # Conventions
 //!
@@ -21,17 +25,22 @@
 //! | hinge | 1 angle | 1 |
 //! | slide | 1 distance | 1 |
 
+mod actuator;
 mod batch;
 mod builder;
 mod error;
 mod force;
 mod mass;
 mod model;
+pub mod scene;
 mod state;
 
 #[cfg(test)]
 mod tests;
 
+pub use actuator::{
+    Actuator, ActuatorSpec, Coupling, Dynamics, Mount, MountSpec, Range, Target, TargetSpec,
+};
 pub use batch::{BatchState, BlockMut, BlocksMut, CopyMut, CopyRef, Lane, LaneMut};
 pub use builder::{BodyHandle, BodySpec, EllipsoidSpec, JointSpec, ModelBuilder};
 pub use error::{BuildError, Element, MassError, StateError};

@@ -1,0 +1,187 @@
+# Sizes that are missing or wrong
+<mujoco>
+  <worldbody>
+    <geom/>
+    <geom type="capsule" size="1"/>
+    <geom type="box" size="1 -1 1"/>
+    <geom type="plane" size="1 1"/>
+    <geom type="bax" size="1"/>
+    <geom size="1 2 3 4"/>
+    <site size="0"/>
+    <site type="plane"/>
+  </worldbody>
+</mujoco>
+> main.xml:3:5: error: <geom>: 'size' must have 1 number above zero for this shape, but has 0
+> main.xml:4:26: error: <geom>: 'size' must have 2 numbers above zero for this shape, but has 0
+> main.xml:5:22: error: <geom>: 'size' must have 3 numbers above zero for this shape, but has -1
+> main.xml:6:24: error: <geom>: 'size' needs a third number above zero, the distance of the lines that are drawn on it
+> main.xml:7:11: error: <geom>: attribute 'type' must be 'plane' or 'hfield' or 'sphere' or 'capsule' or 'ellipsoid' or 'cylinder' or 'box' or 'mesh' or 'sdf'; did you mean 'box'?
+> main.xml:8:11: error: <geom>: attribute 'size' has more than 3 numbers
+> main.xml:9:11: error: <site>: 'size' must have 1 number above zero for this shape, but has 0
+> main.xml:10:11: error: <site>: a site cannot have this type
+# Shapes between two points
+<mujoco>
+  <worldbody>
+    <geom fromto="0 0 0 0 0 1" size="1"/>
+    <geom type="capsule" fromto="0 0 1 0 0 1" size="1"/>
+    <geom type="capsule" fromto="0 0 0 0 0 1" size="1" pos="1 0 0"/>
+    <geom type="capsule" fromto="0 0 0 0 0" size="1"/>
+    <site type="sphere" fromto="0 0 0 0 0 1"/>
+  </worldbody>
+</mujoco>
+> main.xml:3:11: error: <geom>: 'fromto' is only possible for a capsule, cylinder, ellipsoid or box
+> main.xml:4:26: error: <geom>: 'fromto' needs two points that are apart
+> main.xml:5:26: error: <geom>: 'fromto' already gives the position, so 'pos' cannot be given too
+> main.xml:6:26: error: <geom>: attribute 'fromto' needs 6 numbers, not 5
+> main.xml:7:25: error: <site>: 'fromto' is only possible for a capsule, cylinder, ellipsoid or box
+# Shapes that need another element
+<mujoco>
+  <asset><material name="red"/></asset>
+  <worldbody>
+    <geom type="mesh"/>
+    <geom type="mesh" mesh="m"/>
+    <geom size="1" material="rad"/>
+    <site type="mesh"/>
+  </worldbody>
+</mujoco>
+> main.xml:4:5: error: <geom>: a shape of type 'mesh' needs the name of one in 'mesh'
+> main.xml:5:23: error: <geom>: there is no mesh 'm'
+> main.xml:6:20: error: <geom>: there is no material 'rad'; did you mean 'red'?
+> main.xml:7:5: error: <site>: a site of type 'mesh' needs the name of one in 'mesh'
+# Site with a mesh that has another type
+<mujoco>
+  <asset><mesh name="m" vertex="0 0 0 1 0 0 0 1 0 0 0 1"/></asset>
+  <worldbody><site mesh="m"/></worldbody>
+</mujoco>
+> main.xml:3:14: error: <site>: only a site of type 'mesh' can have a mesh
+# Shapes with a mesh and what does not go with it
+<mujoco>
+  <asset><mesh name="m" vertex="0 0 0 1 0 0 0 1 0 0 0 1"/></asset>
+  <worldbody>
+    <geom type="mesh" mesh="m" shellinertia="true"/>
+    <geom type="capsule" mesh="m" fromto="0 0 0 0 0 1" size="1"/>
+    <geom type="plane" mesh="m" size="1 1 1"/>
+  </worldbody>
+</mujoco>
+> main.xml:4:32: error: <geom>: the inertia of a mesh is chosen with 'inertia' of the <mesh>
+> main.xml:5:35: error: <geom>: 'fromto' cannot be used with a mesh
+> main.xml:6:24: error: <geom>: a plane cannot be fitted to a mesh
+# Negative mass
+<mujoco>
+  <worldbody>
+    <body><geom size="1" mass="-1"/></body>
+    <body><geom size="1" density="-1"/></body>
+  </worldbody>
+</mujoco>
+> main.xml:3:11: error: <geom>: the mass and density of a shape cannot be below zero
+> main.xml:4:11: error: <geom>: the mass and density of a shape cannot be below zero
+# Negative mass that does not count
+<mujoco><worldbody><geom size="1" mass="-1"/></worldbody></mujoco>
+# Plane that moves
+<mujoco>
+  <worldbody>
+    <body><joint/><geom size="1"/><body><geom type="plane" size="1 1 1"/></body></body>
+  </worldbody>
+</mujoco>
+> main.xml:3:41: error: <geom>: a plane can only be in a body that never moves
+# Shapes that are not supported
+<mujoco>
+  <asset><hfield name="h" nrow="2" ncol="2" size="1 1 1 1"/></asset>
+  <worldbody><geom type="hfield" hfield="h"/></worldbody>
+</mujoco>
+> main.xml:2:10: warning: <hfield>: this element is not supported yet and has no effect; add-contact brings it
+> main.xml:3:14: warning: <geom>: shapes of this type are not supported yet; add-contact brings them. This one has no effect
+> main.xml:3:34: warning: <geom>: attribute 'hfield' is not supported yet and has no effect; add-contact brings it
+# Shapes that could touch
+<mujoco>
+  <worldbody>
+    <geom size="1"/>
+    <geom size="1"/>
+    <body><joint/><geom size="1" contype="2" conaffinity="4"/><geom size="1" contype="0"/><geom size="1"/></body>
+  </worldbody>
+</mujoco>
+> main.xml:5:63: warning: <geom>: contact is not supported yet, so this shape and others go through each other; add-contact brings it
+# Shapes that cannot touch
+<mujoco>
+  <worldbody>
+    <geom size="1" contype="0" conaffinity="8"/>
+    <body><joint/><geom size="1" contype="6" conaffinity="6"/><body><geom size="1" contype="4"/></body></body>
+  </worldbody>
+</mujoco>
+# Bodies that a program moves
+<mujoco>
+  <worldbody>
+    <body mocap="true"/>
+    <body mocap="true"><joint/><geom size="1"/></body>
+    <body><body mocap="true"/></body>
+  </worldbody>
+</mujoco>
+> main.xml:3:11: warning: <body>: nothing can move a body with 'mocap' yet, so it stays where it is
+> main.xml:4:11: error: <body>: a body with 'mocap' must be directly in the world and have no joints
+> main.xml:5:17: error: <body>: a body with 'mocap' must be directly in the world and have no joints
+# Cameras
+<mujoco>
+  <worldbody>
+    <camera fovy="180"/>
+    <camera focal="1 1"/>
+    <camera sensorsize="1 1" resolution="0 1"/>
+    <camera mode="targetbody" target="b"/>
+    <camera mode="target"/>
+    <camera resolution="1.5 1"/>
+  </worldbody>
+</mujoco>
+> main.xml:3:5: error: <camera>: the field of view must be below 180 degrees
+> main.xml:4:5: error: <camera>: a focal length or principal point also needs 'sensorsize'
+> main.xml:5:5: error: <camera>: 'sensorsize' needs a 'resolution' above zero
+> main.xml:6:31: error: <camera>: there is no body 'b'
+> main.xml:7:13: error: <camera>: attribute 'mode' must be 'fixed' or 'track' or 'trackcom' or 'targetbody' or 'targetbodycom'
+> main.xml:8:13: error: <camera>: attribute 'resolution' must be 2 whole numbers
+# Lights
+<mujoco>
+  <worldbody>
+    <light dir="0 0 0"/>
+    <light type="spot" directional="true"/>
+    <light target="b"/>
+    <light texture="t"/>
+  </worldbody>
+</mujoco>
+> main.xml:3:12: error: <light>: the direction must be finite and not zero
+> main.xml:4:24: error: <light>: 'type' and 'directional' mean the same, so only one can be given
+> main.xml:5:12: error: <light>: there is no body 'b'
+> main.xml:6:12: error: <light>: there is no texture 't'
+# Camera without its target
+<mujoco><worldbody><camera mode="targetbody"/></worldbody></mujoco>
+> main.xml:1:20: warning: <camera>: without a body in 'target', this 'mode' has no effect
+# Default shapes
+<mujoco>
+  <default>
+    <geom size="a"/>
+    <site type="spere"/>
+    <camera fovy="x"/>
+    <light dir="1"/>
+    <mesh scale="1"/>
+    <material rgba="red"/>
+  </default>
+</mujoco>
+> main.xml:3:11: error: <geom>: attribute 'size' has 'a', which is not a number
+> main.xml:4:11: error: <site>: attribute 'type' must be 'plane' or 'hfield' or 'sphere' or 'capsule' or 'ellipsoid' or 'cylinder' or 'box' or 'mesh' or 'sdf'; did you mean 'sphere'?
+> main.xml:5:13: error: <camera>: attribute 'fovy' has 'x', which is not a number
+> main.xml:6:12: error: <light>: attribute 'dir' needs 3 numbers, not 1
+> main.xml:7:11: error: <mesh>: attribute 'scale' needs 3 numbers, not 1
+> main.xml:8:15: error: <material>: attribute 'rgba' has 'red', which is not a number
+# Settings that discard shapes with mass
+<mujoco>
+  <compiler discardvisual="true" inertiafromgeom="true"/>
+  <worldbody><body><geom size="1" contype="0" conaffinity="0"/></body></worldbody>
+</mujoco>
+> main.xml:3:14: error: <body>: 'discardvisual' would change the mass of this body, because with 'inertiafromgeom' as 'true' it is always that of the shapes
+# Two inertias in frames (accepted by MuJoCo)
+<mujoco>
+  <worldbody>
+    <body>
+      <inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/>
+      <frame><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></frame>
+    </body>
+  </worldbody>
+</mujoco>
+> main.xml:5:14: error: <inertial>: a body can have only one, and has one at main.xml:4:7

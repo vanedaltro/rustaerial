@@ -27,9 +27,11 @@ pub enum Element {
         /// The ellipsoid among those of the body.
         ellipsoid: usize,
     },
+    /// An actuator. They count from 0.
+    Actuator(usize),
 }
 
-/// A model that cannot be built. The text names the body or joint.
+/// A model that cannot be built. The text names the part that is wrong.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BuildError {
     element: Element,
@@ -67,6 +69,7 @@ impl Display for BuildError {
             Element::Ellipsoid { body, ellipsoid } => {
                 write!(f, "ellipsoid {ellipsoid} of body {body} '{name}': {problem}")
             }
+            Element::Actuator(actuator) => write!(f, "actuator {actuator} '{name}': {problem}"),
         }
     }
 }

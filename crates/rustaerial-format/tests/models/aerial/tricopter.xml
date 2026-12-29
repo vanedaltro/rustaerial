@@ -1,0 +1,55 @@
+<!-- Written by hand in the plain form. ../../models/aerial has the portable form
+     of the same file, as our writer makes it. -->
+<!-- Comments with -- and ]]> are hard to keep. -->
+<mujoco model="tri &lt;copter&gt; &amp; &quot;é&quot;">
+  <compiler angle="degree"/>
+  <option timestep="0.002"/>
+  <!-- before the block ]]> -->
+  <custom>
+    <text name="rustaerial"><![CDATA[
+<aerial version="1.0">
+  <!-- in the block: ]] > -- <b> & "é" -->
+  <default>
+    <battery resistance="8 mOhm"/>
+    <rotor diameter="10 inch" ct="0.1" cp="0.04" spin="cw">
+      <motor kv="900 rpm/V" resistance="0.1"/>
+    </rotor>
+    <default class="tail ]]&gt; &amp;">
+      <rotor diameter="0.2" spin="ccw" command="speed">
+        <motor no_load_current="400 mA"/>
+      </rotor>
+    </default>
+  </default>
+  <battery name="pack ]]&gt; &lt;&amp;&quot;'" body="frame" cells="3" capacity="2200 mAh"/>
+  <rotor name="left" actuator="left ]]&gt;" battery="pack ]]&gt; &lt;&amp;&quot;'"/>
+  <rotor name="right" actuator="right" battery="pack ]]&gt; &lt;&amp;&quot;'" spin="ccw" inertia="250 g*cm2"/>
+  <!-- Its site is on a body with a hinge, so its thrust tilts. -->
+  <rotor name="tail&#10;rotor" class="tail ]]&gt; &amp;" site="tail"/>
+  <drag body="frame" area="150 150 400 cm2" cd="1.1"/>
+</aerial>
+    ]]></text>
+  </custom>
+  <!-- behind the block -->
+  <custom>
+    <numeric name="other" data="1 2 3"/>
+    <text name="note" data="not ours: &lt;aerial/&gt;"/>
+  </custom>
+  <worldbody>
+    <body name="frame" pos="0 0 1">
+      <freejoint name="free"/>
+      <inertial pos="0 0 0" mass="1.4" diaginertia="0.012 0.011 0.02"/>
+      <site name="left" pos="0.1 0.2 0.02"/>
+      <site name="right" pos="0.1 -0.2 0.02"/>
+      <body name="tilt" pos="-0.2 0 0">
+        <joint name="tilt" axis="1 0 0"/>
+        <inertial pos="0 0 0" mass="0.1" diaginertia="0.0001 0.0001 0.0001"/>
+        <site name="tail" pos="0 0 0.02"/>
+      </body>
+    </body>
+  </worldbody>
+  <actuator>
+    <motor name="left ]]&gt;" site="left" gear="0 0 1 0 0 0.016"/>
+    <motor name="right" site="right" gear="0 0 1 0 0 -0.016"/>
+  </actuator>
+</mujoco>
+<!-- after everything -->

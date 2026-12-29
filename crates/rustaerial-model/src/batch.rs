@@ -473,6 +473,18 @@ impl<'a, T: Real> CopyRef<'a, T> {
         self.quantity(Quantity::Velocities)
     }
 
+    /// The internal states of actuators.
+    #[must_use]
+    pub fn activations(&self) -> Lane<'a, T> {
+        self.quantity(Quantity::Activations)
+    }
+
+    /// The control value of each actuator.
+    #[must_use]
+    pub fn controls(&self) -> Lane<'a, T> {
+        self.quantity(Quantity::Controls)
+    }
+
     /// The applied force for each velocity.
     #[must_use]
     pub fn joint_forces(&self) -> Lane<'a, T> {
@@ -500,6 +512,8 @@ impl<'a, T: Real> CopyRef<'a, T> {
             key,
             positions,
             velocities,
+            activations,
+            controls,
             joint_forces,
             body_forces,
             masses,
@@ -510,6 +524,8 @@ impl<'a, T: Real> CopyRef<'a, T> {
         *key = self.key;
         refill(positions, self.positions().iter());
         refill(velocities, self.velocities().iter());
+        refill(activations, self.activations().iter());
+        refill(controls, self.controls().iter());
         refill(joint_forces, self.joint_forces().iter());
         refill(body_forces, self.quantity(Quantity::BodyForces).groups().map(force_from_array));
         refill(masses, self.quantity(Quantity::Masses).groups().map(MassProperties::from_array));
@@ -551,6 +567,18 @@ impl<'a, T: Real> CopyMut<'a, T> {
     #[must_use]
     pub fn velocities_mut(&mut self) -> &mut LaneMut<'a, T> {
         self.quantity_mut(Quantity::Velocities)
+    }
+
+    /// The internal states of actuators.
+    #[must_use]
+    pub fn activations_mut(&mut self) -> &mut LaneMut<'a, T> {
+        self.quantity_mut(Quantity::Activations)
+    }
+
+    /// The control value of each actuator. They stay until changed.
+    #[must_use]
+    pub fn controls_mut(&mut self) -> &mut LaneMut<'a, T> {
+        self.quantity_mut(Quantity::Controls)
     }
 
     /// The applied force for each velocity.
@@ -597,7 +625,8 @@ impl<'a, T: Real> CopyMut<'a, T> {
         self.check(state)?;
         state.masses.iter().try_for_each(MassProperties::check).map_err(StateError::Mass)?;
         self.write_motion(state);
-        let State { joint_forces, body_forces, masses, .. } = state;
+        let State { controls, joint_forces, body_forces, masses, .. } = state;
+        self.controls_mut().write(0, controls.iter().copied());
         self.joint_forces_mut().write(0, joint_forces.iter().copied());
         let forces = body_forces.iter().copied().flat_map(force_to_array);
         self.quantity_mut(Quantity::BodyForces).write(0, forces);
@@ -606,8 +635,8 @@ impl<'a, T: Real> CopyMut<'a, T> {
         Ok(())
     }
 
-    /// Writes what a step changes: time, positions and velocities. Faster than
-    /// [`store`](Self::store) if the state came from this copy.
+    /// Writes what a step changes: time, positions, velocities and activations.
+    /// Faster than [`store`](Self::store) if the state came from this copy.
     ///
     /// # Errors
     ///
@@ -629,6 +658,7 @@ impl<'a, T: Real> CopyMut<'a, T> {
         *self.steps = state.steps;
         self.positions_mut().write(0, state.positions.iter().copied());
         self.velocities_mut().write(0, state.velocities.iter().copied());
+        self.activations_mut().write(0, state.activations.iter().copied());
     }
 
     fn write_group<const SIZE: usize>(

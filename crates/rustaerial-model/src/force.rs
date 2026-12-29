@@ -1,4 +1,5 @@
 use std::fmt::{self, Debug, Formatter};
+use std::ops::RangeBounds;
 
 use rustaerial_math::{Frame, Real, SpatialForce, SpatialMatrix, SpatialMotion, Vec3};
 
@@ -214,7 +215,8 @@ pub enum StageKind {
     Aerodynamics,
     /// Rotors, motors and engines.
     Propulsion,
-    /// Actuators and controllers.
+    /// Controllers. The [`Actuator`](crate::Actuator)s of the model come after
+    /// the stages of this kind.
     Control,
     /// Contact with other bodies and the ground.
     Contact,
@@ -259,7 +261,17 @@ impl<T: Real> Stages<T> {
 
     /// Lets every stage add its forces.
     pub fn apply(&self, input: &StageInput<'_, T>, forces: &mut Forces<T>) {
-        for (_, stage) in &self.list {
+        self.apply_some(.., input, forces);
+    }
+
+    /// Lets the stages of some kinds add their forces.
+    pub fn apply_some(
+        &self,
+        kinds: impl RangeBounds<StageKind>,
+        input: &StageInput<'_, T>,
+        forces: &mut Forces<T>,
+    ) {
+        for (_, stage) in self.list.iter().filter(|(kind, _)| kinds.contains(kind)) {
             stage.apply(input, forces);
         }
     }

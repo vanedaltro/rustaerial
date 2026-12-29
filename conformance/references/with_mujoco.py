@@ -20,6 +20,13 @@ JOINTS = {
     int(mujoco.mjtJoint.mjJNT_HINGE): ("hinge", 1, 1),
     int(mujoco.mjtJoint.mjJNT_SLIDE): ("slide", 1, 1),
 }
+# By MuJoCo's number.
+DYNAMICS = {
+    int(mujoco.mjtDyn.mjDYN_NONE): "none",
+    int(mujoco.mjtDyn.mjDYN_INTEGRATOR): "integrator",
+    int(mujoco.mjtDyn.mjDYN_FILTER): "filter",
+    int(mujoco.mjtDyn.mjDYN_FILTEREXACT): "exact_filter",
+}
 
 
 class Case:
@@ -52,6 +59,11 @@ class Case:
             if len(force) != size:
                 raise Problem(f"the force on joint {name!r} needs {size} numbers")
             self.joint_forces[start : start + size] = force
+        # Instead of those in the keyframe.
+        self.controls = {
+            self.find("actuator", name): value
+            for name, value in self.run.get("controls", {}).items()
+        }
         # The force and then the torque at the centre of mass, in world axes.
         self.body_forces = np.zeros((model.nbody, 6))
         for name, load in self.run.get("body_forces", {}).items():
@@ -73,6 +85,8 @@ class Case:
         data = mujoco.MjData(self.model)
         if self.model.nkey:
             mujoco.mj_resetDataKeyframe(self.model, data, 0)
+        for actuator, value in self.controls.items():
+            data.ctrl[actuator] = value
         data.qfrc_applied[:] = self.joint_forces
         data.xfrc_applied[:] = self.body_forces
         return data
@@ -87,8 +101,10 @@ class Case:
 
         def read(data):
             view.qpos[:], view.qvel[:] = data.qpos, data.qvel
+            view.ctrl[:], view.act[:] = data.ctrl, data.act
             mujoco.mj_fwdPosition(model, view)
             mujoco.mj_fwdVelocity(model, view)
+            mujoco.mj_fwdActuation(model, view)
             mujoco.mj_energyPos(model, view)
             mujoco.mj_energyVel(model, view)
             return [data.time, *(value for part in parts for value in part())]
@@ -108,6 +124,13 @@ class Case:
             if quantity == "position":
                 return lambda: [view.qpos[model.jnt_qposadr[joint]]]
             return lambda: [view.qvel[model.jnt_dofadr[joint]]]
+        if quantity in ("force", "activation"):
+            actuator = self.find("actuator", name)
+            if quantity == "force":
+                return lambda: [view.actuator_force[actuator]]
+            if not model.actuator_actnum[actuator]:
+                raise Problem(f"{signal!r}: this actuator has no activation")
+            return lambda: [view.act[model.actuator_actadr[actuator]]]
         body = self.find("body", name)
         if quantity == "attitude":
             return lambda: view.xquat[body]
@@ -140,15 +163,17 @@ class Case:
     def growth(self, signals):
         """How strongly a small change of the start changes each signal.
 
-        Moves every position and velocity of the start by 1e-7, one at a time,
-        and returns for each sample the largest change divided by 1e-7. Also
-        returns the largest position or velocity, and the number of steps.
+        Moves every position, velocity and activation of the start by 1e-7, one
+        at a time, and returns for each sample the largest change divided by
+        1e-7. Also returns the largest of these numbers, and the number of steps.
         """
         model, step, change = self.model, self.model.opt.timestep, 1e-7
         read, largest, runs = self.reader(signals), 1.0, []
-        for index in range(-1, 2 * model.nv):
+        for index in range(-1, 2 * model.nv + model.na):
             data = self.start()
-            if index >= model.nv:
+            if index >= 2 * model.nv:
+                data.act[index - 2 * model.nv] += change
+            elif index >= model.nv:
                 data.qvel[index - model.nv] += change
             elif index >= 0:
                 direction = np.zeros(model.nv)
@@ -157,7 +182,8 @@ class Case:
 
             def row():
                 nonlocal largest
-                largest = max(largest, np.abs(data.qpos).max(), np.abs(data.qvel).max())
+                for values in (data.qpos, data.qvel, data.act):
+                    largest = max(largest, np.abs(values).max(initial=0.0))
                 return read(data)
 
             runs.append(sample(self.run, step, lambda: self.advance(data), row))
@@ -238,7 +264,70 @@ class Case:
                 ],
             },
         }
+        # Models without these stay as they were before we had actuators.
+        if model.opt.disableflags:
+            content["options"]["implicit_damping"] = False
+        if model.nu:
+            content["actuators"] = [self.actuator(number) for number in range(model.nu)]
+            content["start"]["controls"] = numbers(start.ctrl)
+            content["start"]["activations"] = numbers(start.act)
         return compact(content)
+
+    def actuator(self, number):
+        model = self.model
+
+        def numbers(values):
+            return [float(value) + 0.0 for value in values]
+
+        def limits(name):
+            limited = getattr(model, f"actuator_{name}limited")[number]
+            return numbers(getattr(model, f"actuator_{name}range")[number]) if limited else None
+
+        def mount(site):
+            return {
+                "body": int(model.site_bodyid[site]),
+                "position": numbers(model.site_pos[site]),
+                "attitude": numbers(model.site_quat[site]),
+            }
+
+        def parameters(kind):
+            shape = int(getattr(model, f"actuator_{kind}type")[number])
+            values = numbers(getattr(model, f"actuator_{kind}prm")[number, :3])
+            # Constant gain and no bias are both 0, affine is 1.
+            if shape > 1:
+                raise Problem(f"actuator {number}: this {kind} cannot be exported")
+            constant = values[:1] if kind == "gain" else [0.0]
+            return values if shape == 1 else [*constant, 0.0, 0.0][:3]
+
+        first, second = (int(target) for target in model.actuator_trnid[number])
+        kind = int(model.actuator_trntype[number])
+        if kind == mujoco.mjtTrn.mjTRN_JOINT:
+            target = {"joint": first}
+        elif kind == mujoco.mjtTrn.mjTRN_JOINTINPARENT:
+            target = {"joint_in_parent": first}
+        elif kind == mujoco.mjtTrn.mjTRN_SITE:
+            reference = mount(second) if second >= 0 else None
+            target = {"site": {"site": mount(first), "reference": reference}}
+        else:
+            raise Problem(f"actuator {number}: what it acts on cannot be exported")
+        dynamics = DYNAMICS.get(int(model.actuator_dyntype[number]))
+        if dynamics is None:
+            raise Problem(f"actuator {number}: its dynamics cannot be exported")
+        return {
+            "name": model.actuator(number).name,
+            "target": target,
+            "gear": numbers(model.actuator_gear[number]),
+            "dynamics": dynamics,
+            "time_constant": float(model.actuator_dynprm[number, 0]),
+            "gain": parameters("gain"),
+            "bias": parameters("bias"),
+            "control_range": limits("ctrl"),
+            "force_range": limits("force"),
+            "activation_range": limits("act"),
+            "acts_early": bool(model.actuator_actearly[number]),
+            "damping": float(model.actuator_damping[number]),
+            "armature": float(model.actuator_armature[number]),
+        }
 
     def joint(self, joint):
         model = self.model
@@ -248,7 +337,7 @@ class Case:
         for name in ("dof_damping", "dof_armature"):
             if len(set(getattr(model, name)[velocity : velocity + velocities])) != 1:
                 raise Problem(f"joint {joint}: {name} differs between its velocities")
-        return {
+        content = {
             "name": model.joint(joint).name,
             "kind": kind,
             "axis": [float(value) + 0.0 for value in model.jnt_axis[joint]],
@@ -259,6 +348,9 @@ class Case:
             "reference": float(model.qpos0[position]) if single else 0.0,
             "armature": float(model.dof_armature[velocity]),
         }
+        if model.jnt_actfrclimited[joint]:
+            content["actuator_force_range"] = [float(v) for v in model.jnt_actfrcrange[joint]]
+        return content
 
     def semi_axes(self, geom):
         """The ellipsoid that MuJoCo's fluid model uses for a shape."""
@@ -279,8 +371,11 @@ class Case:
         model = self.model
         world = model.geom_bodyid == 0
         for what, there in {
-            "option flags": model.opt.disableflags or model.opt.enableflags,
-            "actuators": model.nu,
+            "option flags": (model.opt.disableflags & ~int(mujoco.mjtDisableBit.mjDSBL_EULERDAMP))
+            or model.opt.enableflags
+            or model.opt.disableactuator,
+            "nonlinear actuator damping": model.actuator_dampingpoly.any(),
+            "delayed actuators": model.actuator_delay.any(),
             "equalities": model.neq,
             "tendons": model.ntendon,
             "flexible bodies": model.nflex,

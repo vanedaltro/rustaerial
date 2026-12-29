@@ -1,0 +1,9 @@
+<!-- A given total mass. -->
+<mujoco model="total">
+  <compiler settotalmass="10"/>
+  <worldbody>
+    <geom size="3"/>
+    <body><freejoint/><geom size="0.3"/><body pos="1 0 0"><joint/><geom type="box" size="0.1 0.2 0.3"/></body></body>
+    <body><joint/><inertial pos="0 0 0" mass="3" diaginertia="1 1 1"/></body>
+  </worldbody>
+</mujoco>

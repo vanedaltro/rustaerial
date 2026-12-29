@@ -1,0 +1,39 @@
+<!-- Every shape, solid and as a shell, with mass and density. -->
+<mujoco model="solids">
+  <compiler angle="radian"/>
+  <default>
+    <geom rgba="0.1 0.2 0.3 1"/>
+    <default class="shell"><geom shellinertia="true" density="3" group="2"/></default>
+  </default>
+  <asset><material name="red" rgba="0.9 0.1 0 0.5"/></asset>
+  <worldbody>
+    <geom name="ground" type="plane" size="0 0 0.1" pos="0 0 -1" material="red"/>
+    <geom name="tilted" type="plane" size="2 3 0.1" euler="0.1 0 0" rgba="0.5 0.5 0.5 1" material="red"/>
+    <body name="sphere" pos="1 0 0"><freejoint/><geom size="0.3"/></body>
+    <body name="capsule" pos="2 0 0"><freejoint/><geom type="capsule" size="0.1 0.3" pos="0.1 0.2 0.3" euler="0.3 0.2 0.1"/></body>
+    <body name="ellipsoid" pos="3 0 0"><freejoint/><geom type="ellipsoid" size="0.1 0.2 0.3" mass="2"/></body>
+    <body name="cylinder" pos="4 0 0"><freejoint/><geom type="cylinder" size="0.2 0.3" density="10"/></body>
+    <body name="box" pos="5 0 0"><freejoint/><geom type="box" size="0.1 0.2 0.3" quat="1 0.2 0.3 0.4"/></body>
+    <body name="shell_sphere" childclass="shell" pos="1 1 0"><freejoint/><geom size="0.3"/></body>
+    <body name="shell_capsule" childclass="shell" pos="2 1 0"><freejoint/><geom type="capsule" size="0.1 0.3"/></body>
+    <body name="shell_ellipsoid" childclass="shell" pos="3 1 0"><freejoint/><geom type="ellipsoid" size="0.1 0.2 0.3"/></body>
+    <body name="shell_cylinder" childclass="shell" pos="4 1 0"><freejoint/><geom type="cylinder" size="0.2 0.3" mass="0.5"/></body>
+    <body name="shell_box" childclass="shell" pos="5 1 0"><freejoint/><geom type="box" size="0.1 0.2 0.3"/></body>
+    <body name="several" pos="6 0 0">
+      <joint axis="0 1 0"/>
+      <geom size="0.1" pos="0.1 0 0"/>
+      <geom type="box" size="0.1 0.05 0.02" pos="-0.2 0.1 0" euler="0.2 0.5 0"/>
+      <frame pos="0 0 0.5" euler="0 0.4 0">
+        <geom type="cylinder" size="0.05 0.2" pos="0 0.1 0" contype="0" conaffinity="0"/>
+        <geom type="capsule" size="0.02 0.1" mass="0"/>
+        <geom type="capsule" size="0.02 0.1" group="6"/>
+      </frame>
+    </body>
+    <body name="given" pos="7 0 0">
+      <joint/>
+      <inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/>
+      <geom size="0.5" contype="6" conaffinity="-1"/>
+    </body>
+    <body name="nothing" pos="8 0 0"/>
+  </worldbody>
+</mujoco>

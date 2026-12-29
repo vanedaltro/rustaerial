@@ -1,0 +1,260 @@
+# Everything wrong in one block (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+  <defualt/>
+  <battery name="pack" cells="4.5" capacity="1.5 V" voltage="14"/>
+  <rotor name="a" actuator="fornt" diameter="10 kg" spin="left" ct="-1" battery="pakc"/>
+  <drag body="hul" area="1 2" cd="nan"/>
+  some text
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/><site name="nose"/></body></worldbody>
+<actuator><motor name="front" site="nose"/></actuator>
+</mujoco>
+> main.xml:3:3: error: <defualt>: this element is unknown inside <aerial>; did you mean 'default'?
+> main.xml:4:3: warning: <battery>: this battery is read but not simulated yet; add-rotor-propulsion brings it
+> main.xml:4:24: error: <battery>: attribute 'cells' must be a whole number from 1 to 1000
+> main.xml:4:36: error: <battery>: attribute 'capacity' has the unit 'V', but a charge is in C, Ah, mAh
+> main.xml:4:53: error: <battery>: unknown attribute 'voltage'
+> main.xml:5:3: warning: <rotor>: this rotor is read but not simulated yet, so the actuator keeps its plain thrust; add-rotor-propulsion brings it
+> main.xml:5:3: error: <rotor>: a rotor needs the attribute 'cp' or a table C_POWER
+> main.xml:5:19: error: <rotor>: there is no actuator 'fornt'; did you mean 'front'?
+> main.xml:5:36: error: <rotor>: attribute 'diameter' has the unit 'kg', but a length is in m, cm, mm, inch, in, ft
+> main.xml:5:53: error: <rotor>: attribute 'spin' must be 'cw' or 'ccw'
+> main.xml:5:65: error: <rotor>: attribute 'ct' must not be negative
+> main.xml:6:3: warning: <drag>: this drag is read but not simulated yet; add-rotor-propulsion brings it
+> main.xml:6:9: error: <drag>: there is no body 'hul'; did you mean 'hull'?
+> main.xml:6:20: error: <drag>: attribute 'area' needs 3 numbers
+> main.xml:6:31: error: <drag>: attribute 'cd' needs one number, and 'nan' is none
+> main.xml:6:41: error: <aerial>: text has no meaning here
+# A newer version. Nothing else is said about the block (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="2.1"><new/></aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/><site name="nose"/></body></worldbody>
+<actuator><motor name="front" site="nose"/></actuator>
+</mujoco>
+> main.xml:2:9: error: <aerial>: version 2.1 of the block is newer than version 1, which this program reads
+# Version 0 (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="0"/>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/><site name="nose"/></body></worldbody>
+<actuator><motor name="front" site="nose"/></actuator>
+</mujoco>
+> main.xml:2:9: error: <aerial>: there is no version 0 of the block; this program reads version 1
+# No version (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial/>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/><site name="nose"/></body></worldbody>
+<actuator><motor name="front" site="nose"/></actuator>
+</mujoco>
+> main.xml:2:1: error: <aerial>: attribute 'version' is missing
+# A version with letters (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1.x"/>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/><site name="nose"/></body></worldbody>
+<actuator><motor name="front" site="nose"/></actuator>
+</mujoco>
+> main.xml:2:9: error: <aerial>: attribute 'version' must be a number such as 1 or 1.2
+# What later changes bring (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1"><wing/><wind/><rotors/></aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/><site name="nose"/></body></worldbody>
+<actuator><motor name="front" site="nose"/></actuator>
+</mujoco>
+> main.xml:2:21: error: <wing>: this element is not supported yet; add-vtol-aerodynamics brings it
+> main.xml:2:28: error: <wind>: this element is not supported yet; add-atmosphere-and-wind brings it
+> main.xml:2:35: error: <rotors>: this element is unknown inside <aerial>; did you mean 'rotor'?
+# Missing attributes, with and without defaults (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+  <default><rotor diameter="1"><motor kv="1"/></rotor><default class="x"/></default>
+  <battery/>
+  <rotor actuator="front"/>
+  <rotor site="nose" class="y" spin="cw" ct="1" cp="1"><motor/><motor/></rotor>
+  <drag/>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/><site name="nose"/></body></worldbody>
+<actuator><motor name="front" site="nose"/></actuator>
+</mujoco>
+> main.xml:4:3: error: <battery>: attribute 'cells' is missing
+> main.xml:4:3: error: <battery>: attribute 'capacity' is missing
+> main.xml:4:3: warning: <battery>: this battery is read but not simulated yet; add-rotor-propulsion brings it
+> main.xml:5:3: error: <rotor>: attribute 'spin' is missing
+> main.xml:5:3: error: <rotor>: its <motor> needs the attribute 'resistance'
+> main.xml:5:3: warning: <rotor>: this rotor and its motor are read but not simulated yet, so the actuator keeps its plain thrust; add-rotor-propulsion brings it
+> main.xml:5:3: error: <rotor>: a rotor needs the attribute 'ct' or a table C_THRUST
+> main.xml:5:3: error: <rotor>: a rotor needs the attribute 'cp' or a table C_POWER
+> main.xml:6:3: warning: <rotor>: this rotor and its motor are read but not simulated yet; add-rotor-propulsion brings it
+> main.xml:6:22: error: <rotor>: there is no default class 'y'
+> main.xml:6:64: error: <motor>: <rotor> can have only one, and has one at main.xml:6:56
+> main.xml:6:64: error: <motor>: attribute 'resistance' is missing
+> main.xml:7:3: error: <drag>: attribute 'body' is missing
+> main.xml:7:3: error: <drag>: attribute 'area' is missing
+> main.xml:7:3: error: <drag>: attribute 'cd' is missing
+> main.xml:7:3: warning: <drag>: this drag is read but not simulated yet; add-rotor-propulsion brings it
+# Where a rotor is (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+  <default><rotor diameter="1" spin="cw" ct="1" cp="1"/></default>
+  <rotor/>
+  <rotor site="nose" actuator="front"/>
+  <rotor actuator="front" name="a"/>
+  <rotor actuator="front" name="a"/>
+  <rotor site="nose"><table name="C_THRUST" file="ct.csv"/><table name="C_POWR" file=" "/></rotor>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/><site name="nose"/></body></worldbody>
+<actuator><motor name="front" site="nose"/></actuator>
+</mujoco>
+> main.xml:4:3: warning: <rotor>: this rotor is read but not simulated yet; add-rotor-propulsion brings it
+> main.xml:4:3: error: <rotor>: a rotor needs either an 'actuator' or a 'site'
+> main.xml:5:3: warning: <rotor>: this rotor is read but not simulated yet, so the actuator keeps its plain thrust; add-rotor-propulsion brings it
+> main.xml:5:3: error: <rotor>: a rotor needs either an 'actuator' or a 'site', not both
+> main.xml:6:3: warning: <rotor>: this rotor is read but not simulated yet, so the actuator keeps its plain thrust; add-rotor-propulsion brings it
+> main.xml:7:3: warning: <rotor>: this rotor is read but not simulated yet, so the actuator keeps its plain thrust; add-rotor-propulsion brings it
+> main.xml:7:10: error: <rotor>: the rotor at main.xml:6:3 replaces this actuator already
+> main.xml:7:27: error: <rotor>: the name 'a' is already that of the rotor at main.xml:6:3
+> main.xml:8:3: warning: <rotor>: this rotor is read but not simulated yet; add-rotor-propulsion brings it
+> main.xml:8:45: error: <table>: there is no file 'ct.csv'
+> main.xml:8:67: error: <table>: attribute 'name' must be 'C_THRUST' or 'C_POWER'; did you mean 'C_POWER'?
+> main.xml:8:81: error: <table>: attribute 'file' must name a file
+# Mistakes in defaults that nothing uses (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+  <default class="a">
+    <rotor name="a" diameter="0"/>
+    <rotor/>
+    <default><drag area="1 1 -1"/></default>
+  </default>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/><site name="nose"/></body></worldbody>
+<actuator><motor name="front" site="nose"/></actuator>
+</mujoco>
+> main.xml:3:12: error: <default>: the outermost default class is always 'main' and has no other name
+> main.xml:4:12: error: <rotor>: unknown attribute 'name'
+> main.xml:4:21: error: <rotor>: attribute 'diameter' must be greater than 0
+> main.xml:5:5: error: <rotor>: <default> can have only one, and has one at main.xml:4:5
+> main.xml:6:5: error: <default>: a default class inside another needs a name in 'class'
+> main.xml:6:20: error: <drag>: attribute 'area' must not be negative
+# Wrong units and numbers (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+  <default><rotor diameter="0.3m" ct="0.1 m" cp="1e999" inertia="1 kg m2"><motor resistance="1 mohm" kv="1 rpm" no_load_current=""/></rotor></default>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/><site name="nose"/></body></worldbody>
+<actuator><motor name="front" site="nose"/></actuator>
+</mujoco>
+> main.xml:3:19: error: <rotor>: attribute 'diameter' needs one number, and '0.3m' is none
+> main.xml:3:35: error: <rotor>: attribute 'ct' has no unit, but 'm' is behind the number
+> main.xml:3:46: error: <rotor>: attribute 'cp' has a number that is too large: 1e999
+> main.xml:3:57: error: <rotor>: attribute 'inertia' has something behind the unit
+> main.xml:3:82: error: <motor>: attribute 'resistance' has the unit 'mohm', but a resistance is in Ohm, mOhm; did you mean 'mOhm'?
+> main.xml:3:102: error: <motor>: attribute 'kv' has the unit 'rpm', but a speed constant is in rad/s/V, rpm/V
+> main.xml:3:113: error: <motor>: attribute 'no_load_current' needs one number
+# Not XML inside CDATA (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+  <rotor>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/><site name="nose"/></body></worldbody>
+<actuator><motor name="front" site="nose"/></actuator>
+</mujoco>
+> main.xml:4:1: error: the XML is malformed: expected 'rotor' tag, not 'aerial'
+# Another element in the text (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<areial version="1"/>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/><site name="nose"/></body></worldbody>
+<actuator><motor name="front" site="nose"/></actuator>
+</mujoco>
+> main.xml:2:1: error: <areial>: an aerial block begins with <aerial>; did you mean 'aerial'?
+# Text outside of CDATA has no effect
+<mujoco><custom><text name="rustaerial">
+ here <![CDATA[<aerial version="1"/>]]></text></custom></mujoco>
+> main.xml:1:41: warning: <text>: MuJoCo and rustaerial read only the text in <![CDATA[...]]>
+# No CDATA
+<mujoco><custom>
+<text name="rustaerial">&lt;aerial version="1"/&gt;</text></custom></mujoco>
+> main.xml:2:1: error: <text>: this text must hold the aerial block, in <![CDATA[...]]> or in 'data'
+> main.xml:2:25: warning: <text>: MuJoCo and rustaerial read only the text in <![CDATA[...]]>
+# CDATA and an attribute
+<mujoco><custom>
+<text name="rustaerial" data="&lt;aerial version='1'/>"><![CDATA[<aerial version="1"/>]]></text></custom></mujoco>
+> main.xml:2:25: error: <text>: a text has either 'data' or <![CDATA[...]]>, not both
+# CDATA twice
+<mujoco><custom>
+<text name="rustaerial"><![CDATA[<aerial version="1"/>]]> <![CDATA[]]></text></custom></mujoco>
+> main.xml:2:1: error: <text>: a text can have only one <![CDATA[...]]>
+# A mistake in an escaped block (accepted by MuJoCo)
+<mujoco><custom>
+<text name="rustaerial" data="&lt;aerial version='1'>
+ &lt;drag bdy='hull'/>&lt;/aerial>"/></custom></mujoco>
+> main.xml:3:2: error: <drag>: attribute 'body' is missing
+> main.xml:3:2: error: <drag>: attribute 'area' is missing
+> main.xml:3:2: error: <drag>: attribute 'cd' is missing
+> main.xml:3:2: warning: <drag>: this drag is read but not simulated yet; add-rotor-propulsion brings it
+> main.xml:3:11: error: <drag>: unknown attribute 'bdy'; did you mean 'body'?
+# The file of the block is missing (accepted by MuJoCo)
+<mujoco><custom>
+<text name="rustaerial" data="file:a.xml"/></custom></mujoco>
+> main.xml:2:25: error: <text>: cannot read 'a.xml': no such file
+# The file of the block is the model (accepted by MuJoCo)
+<mujoco><custom>
+<text name="rustaerial" data="file:main.xml"/></custom></mujoco>
+> main.xml:2:25: error: <text>: the file 'main.xml' is already part of the model
+# A mistake in the file of the block (accepted by MuJoCo)
+<mujoco><custom>
+<text name="rustaerial" data="file:a.xml"/></custom></mujoco>
+@ a.xml
+<aerial version="1">
+  <drag body="hull"/>
+</aerial>
+> a.xml:2:3: error: <drag>: attribute 'area' is missing
+> a.xml:2:3: error: <drag>: attribute 'cd' is missing
+> a.xml:2:3: warning: <drag>: this drag is read but not simulated yet; add-rotor-propulsion brings it
+> a.xml:2:9: error: <drag>: there is no body 'hull'
+# Two blocks, one plain
+<mujoco><custom><text name="rustaerial"><![CDATA[<aerial version="1"/>]]></text></custom>
+<aerial version="1"/></mujoco>
+> main.xml:1:17: error: <text>: a model has only one aerial block, and has one at main.xml:2:1
+# A block as the main file
+<aerial version="1"/>
+> main.xml:1:1: error: <aerial>: an aerial block is a part of a model: put it into <mujoco>, or name this file in a custom text there
+# Tables twice and a battery that does not exist (accepted by MuJoCo)
+<mujoco>
+<worldbody><site name="s"/></worldbody>
+<custom><text name="rustaerial"><![CDATA[<aerial version="1">
+  <battery name="main" cells="4" capacity="1 Ah"/>
+  <rotor site="s" spin="cw" diameter="1" ct="0.1" battery="mian">
+    <table name="C_POWER" file="main.xml"/>
+    <table name="C_POWER" file="main.xml"/>
+  </rotor>
+</aerial>]]></text></custom>
+</mujoco>
+> main.xml:4:3: warning: <battery>: this battery is read but not simulated yet; add-rotor-propulsion brings it
+> main.xml:5:3: warning: <rotor>: this rotor is read but not simulated yet; add-rotor-propulsion brings it
+> main.xml:5:51: error: <rotor>: there is no battery 'mian'; did you mean 'main'?
+> main.xml:7:12: error: <table>: this rotor has the same table already at main.xml:6:5
+# A battery that is on none of the vehicles (accepted by MuJoCo)
+<mujoco>
+<worldbody>
+  <replicate count="2" offset="1 0 0"><body name="b"/></replicate>
+  <site name="s"/>
+</worldbody>
+<custom><text name="rustaerial"><![CDATA[<aerial version="1">
+  <battery name="main" cells="4" capacity="1 Ah" body="b"/>
+  <rotor site="s" spin="cw" diameter="1" ct="0.1" cp="0.1" battery="main"/>
+</aerial>]]></text></custom>
+</mujoco>
+> main.xml:7:3: warning: <battery>: this battery is read but not simulated yet; add-rotor-propulsion brings it
+> main.xml:8:3: warning: <rotor>: this rotor is read but not simulated yet; add-rotor-propulsion brings it
+> main.xml:8:60: error: <rotor>: the battery 'main' has 2 copies, and none is on this vehicle

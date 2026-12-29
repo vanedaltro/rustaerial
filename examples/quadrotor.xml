@@ -5,10 +5,10 @@
   <custom>
     <text name="rustaerial"><![CDATA[
 <aerial version="1">
-  <battery name="pack" cells="4" capacity="1.5" resistance="0.012"/>
+  <battery name="pack" cells="4" capacity="1.5 Ah" resistance="0.012"/>
   <default>
     <rotor diameter="0.24" inertia="4e-5" ct="0.11" cp="0.045" battery="pack">
-      <motor kv="920" resistance="0.12" no_load_current="0.6"/>
+      <motor kv="920 rpm/V" resistance="0.12" no_load_current="0.6"/>
     </rotor>
   </default>
   <rotor name="front_left"  actuator="m1" spin="cw"/>

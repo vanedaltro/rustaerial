@@ -4,21 +4,23 @@ use std::sync::Arc;
 
 use rustaerial_math::{Quat, Random, Real, SpatialForce, Vec3};
 use rustaerial_model::{
-    BatchState, BodyHandle, BodySpec, EllipsoidSpec, ForceStage, Forces, Integrator, JointKind,
-    JointSpec, MassProperties, Model, ModelBuilder, StageInput, StageKind, Stages, State,
+    ActuatorSpec, BatchState, BodyHandle, BodySpec, Dynamics, EllipsoidSpec, ForceStage, Forces,
+    Integrator, JointKind, JointSpec, MassProperties, Model, ModelBuilder, MountSpec, Range,
+    StageInput, StageKind, Stages, State, TargetSpec,
 };
 
 pub const INTEGRATORS: [Integrator; 3] =
     [Integrator::Euler, Integrator::ImplicitFast, Integrator::RungeKutta4];
 
-/// A winged drone with an arm of a ball, a hinge and a slide, in wind.
+/// A winged drone with an arm of a ball, a hinge and a slide, in wind, with
+/// actuators.
 pub fn drone<T: Real>(integrator: Integrator) -> Arc<Model<T>> {
     let mut builder = ModelBuilder::new();
     builder.options.integrator = integrator;
     builder.options.density = 1.2;
     builder.options.viscosity = 1.8e-5;
     builder.options.wind = Vec3::new(2.0, -1.0, 0.3);
-    let mut parent = BodyHandle::WORLD;
+    let mut bodies = vec![BodyHandle::WORLD];
     let kinds = [JointKind::Free, JointKind::Ball, JointKind::Hinge, JointKind::Slide];
     for (kind, mass) in kinds.into_iter().zip([1.5, 0.4, 0.3, 0.2]) {
         let is_free = kind == JointKind::Free;
@@ -45,9 +47,44 @@ pub fn drone<T: Real>(integrator: Integrator) -> Arc<Model<T>> {
             ellipsoids: if is_free { vec![wing] } else { Vec::new() },
             ..BodySpec::default()
         };
-        parent = builder.add_body(parent, body);
+        bodies.push(builder.add_body(bodies[bodies.len() - 1], body));
     }
+    add_actuators(&mut builder, &bodies);
     Arc::new(builder.build().unwrap())
+}
+
+/// One for each way in which the damping of an actuator is implicit, with every
+/// kind of dynamics.
+fn add_actuators(builder: &mut ModelBuilder, bodies: &[BodyHandle]) {
+    let joint = |body: usize| TargetSpec::Joint { body: bodies[body], joint: 0, in_parent: false };
+    let mount = |body: usize| MountSpec {
+        body: bodies[body],
+        position: Vec3::new(0.1, 0.02, 0.0),
+        attitude: Quat::IDENTITY,
+    };
+    let site = |body, reference: Option<usize>| TargetSpec::Site {
+        site: mount(body),
+        reference: reference.map(mount),
+    };
+    let range = Some(Range { lower: -0.5, upper: 0.5 });
+    for (target, dynamics, gain, bias) in [
+        (site(1, None), Dynamics::ExactFilter(0.05), [20.0, 0.0, 0.0], [10.0, 0.0, -0.1]),
+        (joint(2), Dynamics::None, [0.3, 0.0, 0.0], [0.0, -0.3, -0.01]),
+        (joint(3), Dynamics::Integrator, [0.5, 0.0, 0.0], [0.0, -0.5, -0.02]),
+        (joint(4), Dynamics::Filter(0.1), [2.0, 0.1, -0.1], [0.0, 0.0, -0.2]),
+        (site(4, Some(1)), Dynamics::None, [1.0, 0.0, 0.0], [0.0, -1.0, -0.1]),
+    ] {
+        builder.add_actuator(ActuatorSpec {
+            target,
+            gear: [0.3, 0.1, 1.0, 0.02, 0.0, 0.01],
+            dynamics,
+            gain,
+            bias,
+            control_range: range,
+            activation_range: range.filter(|_| dynamics.has_activation()),
+            ..ActuatorSpec::default()
+        });
+    }
 }
 
 /// Gives every copy its own start, applied forces and masses.
@@ -69,6 +106,9 @@ pub fn start<T: Real>(model: &Model<T>, copy: usize) -> State<T> {
     }
     for value in &mut state.joint_forces[6..] {
         *value = next(0.1);
+    }
+    for value in state.controls.iter_mut().chain(&mut state.activations) {
+        *value = next(1.5);
     }
     state.body_forces[1] =
         SpatialForce::new(Vec3::ZERO, Vec3::new(next(5.0), next(5.0), next(30.0)));

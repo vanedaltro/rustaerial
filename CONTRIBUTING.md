@@ -35,6 +35,16 @@ Crates come from crates.io. The only exception is rustscape, as a git dependency
 
 The minimum supported Rust version is the latest stable release minus two. It is set once, in `Cargo.toml`.
 
+## Fuzzing
+
+The normal tests load 5000 damaged models. After a change of a reader, try more:
+
+```sh
+cargo run -p rustaerial-format --example fuzz -- --minutes 60 --jobs 4 --seed 1
+```
+
+A failure prints its seed and number, and `--seed 1 --input <number>` repeats it. Use another seed to try other damage.
+
 ## Reference data
 
 Physics needs a comparison with a reference that does not come from our own code. [conformance/README.md](conformance/README.md) explains how to add one.

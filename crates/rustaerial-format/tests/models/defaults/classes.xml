@@ -1,0 +1,52 @@
+<!-- What a class takes over from the one around it, and when. -->
+<mujoco model="classes">
+  <default>
+    <joint damping="1 0 0" stiffness="10"/>
+    <default class="early">
+      <joint armature="0.1"/>
+      <default class="inner">
+        <joint damping="3" type="slide"/>
+      </default>
+    </default>
+    <site pos="1 2 3"/>
+  </default>
+  <worldbody>
+    <body name="plain">
+      <joint name="plain"/>
+      <joint name="own" stiffness="20" axis="1 0 0"/>
+      <joint name="empty" stiffness="" class="early" axis="0 1 0"/>
+      <inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/>
+      <site name="plain"/>
+      <site name="late" class="late"/>
+      <site name="early" class="early"/>
+    </body>
+    <body name="with_class" childclass="inner">
+      <joint name="inner"/>
+      <joint name="main" class="main"/>
+      <inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/>
+      <body name="child">
+        <joint name="child"/>
+        <inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/>
+        <frame childclass="late">
+          <joint name="in_frame" axis="1 0 0"/>
+          <body name="child_of_frame">
+            <joint name="child_of_frame"/>
+            <inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/>
+          </body>
+        </frame>
+      </body>
+      <body name="other_class" childclass="early">
+        <joint name="other_class"/>
+        <inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/>
+      </body>
+    </body>
+  </worldbody>
+  <!-- A second section continues the main class, but not the classes made before. -->
+  <default class="main">
+    <joint stiffness="11" ref="5"/>
+    <site pos="4 5 6"/>
+    <default class="late">
+      <joint armature="0.2"/>
+    </default>
+  </default>
+</mujoco>

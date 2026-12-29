@@ -34,6 +34,10 @@ SOFTWARE.
 
 `crates/rustaerial-flight/src/ellipsoid.rs` adapts parts of `engine_passive.c` and `engine_setconst.c` from [MuJoCo](https://github.com/google-deepmind/mujoco) 4.2.0: the angular drag of an ellipsoid, the limits below which something counts as zero, and the quadrature of the added mass. They were rewritten in Rust for any number type.
 
+`crates/rustaerial-dynamics/src/actuation.rs` adapts `mj_transmission`, `mj_fwdActuation`, `mj_nextActivation` and `mjd_actuator_vel`: the lengths, forces, activations and damping of actuators.
+
+`crates/rustaerial-format` follows its reader: `src/pose.rs` adapts `ResolveOrientation` and `mjuu_z2quat` from `user_objects.cc` and `user_util.cc`, `src/paths.rs` the class `FilePath` from `user_util.cc`, `src/compile/joints.rs` the checks of `mjCJoint::Compile`, `src/compile/mass.rs` those of `mjCBody::Compile` and the function `mjuu_eig3`, `src/compile/shapes.rs`, `src/compile/sites.rs` and `src/compile/views.rs` the formulas and checks of `mjCGeom`, `mjCSite`, `mjCCamera` and `mjCLight`, `src/compile/assets.rs` and `src/compile/assets/mesh.rs` those of `mjCMesh` in `user_mesh.cc`, `src/compile/bodies/reduce.rs` the functions `mjCModel::DiscardVisual` and `mjCModel::FuseStatic`, `src/compile/actuators.rs` the function `OneActuator`, `xml_shortcut.cc` and the checks of `mjCActuator::Compile`, `src/compile/tuning.rs` the functions `AutoSpringDamper` and `setDampRatio`, `src/urdf` follows `xml_urdf.cc` in what a URDF file means, and the names in `src/known` are those of its schema.
+
 ```text
 Copyright 2021 DeepMind Technologies Limited
 
@@ -51,3 +55,31 @@ limitations under the License.
 ```
 
 The licence is in [licenses/Apache-2.0.txt](licenses/Apache-2.0.txt).
+
+## tinyobjloader
+
+`crates/rustaerial-format/src/compile/assets/read.rs` adapts from [tinyobjloader](https://github.com/tinyobjloader/tinyobjloader), commit `2945a967c5303b2c8c14174117c45f3302591150`, which MuJoCo uses, how numbers and faces of OBJ files are read and how faces with more than three corners are cut into triangles.
+
+```text
+The MIT License (MIT)
+
+Copyright (c) 2012-Present, Syoyo Fujita and many contributors.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+```

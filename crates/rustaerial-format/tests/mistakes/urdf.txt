@@ -1,0 +1,172 @@
+# URDF: names and numbers, all at once
+<robot name="a">
+  <link name="base"/>
+  <lnk name="b"/>
+  <link name="arm">
+    <inertial>
+      <origin xyz="0 0"/>
+      <mass value="x"/>
+      <inertia ixx="1" iyy="1" ixy="0" ixz="0" iyz="0"/>
+    </inertial>
+  </link>
+  <joint name="j" type="revolut">
+    <parent link="bsae"/>
+    <child link="arm"/>
+  </joint>
+  <joint name="k" type="revolute">
+    <parent link="base"/>
+    <child link="arm"/>
+    <axis xyz="0 0 0"/>
+  </joint>
+</robot>
+> main.xml:3:3: warning: <lnk>: elements of this name are not read here and have no effect; did you mean 'link'?
+> main.xml:6:15: error: <origin>: attribute 'xyz' needs 3 numbers, not 2
+> main.xml:7:13: error: <mass>: attribute 'value' has 'x', which is not a number
+> main.xml:8:7: error: <inertia>: attribute 'izz' is missing
+> main.xml:11:19: error: <joint>: attribute 'type' must be 'revolute' or 'continuous' or 'prismatic' or 'fixed' or 'floating' or 'planar' or 'spherical'; did you mean 'revolute'?
+> main.xml:12:13: error: <parent>: there is no link 'bsae'; did you mean 'base'?
+> main.xml:18:11: error: <axis>: the axis must not be zero
+# URDF: missing elements
+<robot>
+  <link/>
+  <link name="a"><inertial/><visual/><collision><geometry/></collision></link>
+  <joint name="j" type="fixed"><parent/></joint>
+</robot>
+> main.xml:2:3: error: <link>: attribute 'name' is missing
+> main.xml:3:18: error: <inertial>: the element <mass> is missing
+> main.xml:3:18: error: <inertial>: the element <inertia> is missing
+> main.xml:3:29: error: <visual>: the element <geometry> is missing
+> main.xml:3:49: error: <geometry>: a geometry needs a <box>, <cylinder>, <sphere>, <capsule> or <mesh>
+> main.xml:4:3: error: <joint>: the element <child> is missing
+> main.xml:4:32: error: <parent>: attribute 'link' is missing
+# URDF: a loop
+<robot><link name="a"/><link name="b"/><link name="c"/>
+  <joint name="j" type="fixed"><parent link="b"/><child link="c"/></joint>
+  <joint name="k" type="fixed"><parent link="c"/><child link="b"/></joint>
+</robot>
+> main.xml:1:24: error: <link>: the joints of this link and those before it form a loop
+> main.xml:1:40: error: <link>: the joints of this link and those before it form a loop
+# URDF: a link that is its own parent
+<robot><link name="a"/><joint name="j" type="fixed"><parent link="a"/><child link="a"/></joint></robot>
+> main.xml:1:8: error: <link>: the joints of this link and those before it form a loop
+# URDF: two parents
+<robot><link name="a"/><link name="b"/><link name="c"/>
+  <joint name="j" type="fixed"><parent link="a"/><child link="c"/></joint>
+  <joint name="k" type="fixed"><parent link="b"/><child link="c"/></joint>
+</robot>
+> main.xml:3:3: error: <joint>: the link 'c' is already the child of the joint at main.xml:2:3
+# URDF: the same name twice for links
+<robot><link name="a"/><link name="a"/></robot>
+> main.xml:1:30: error: <link>: the name 'a' is already that of the link at main.xml:1:8
+# URDF: the same name twice for joints (accepted by MuJoCo)
+<robot><link name="a"/><link name="b"><inertial><mass value="1"/><inertia ixx="1" iyy="1" izz="1" ixy="0" ixz="0" iyz="0"/></inertial></link><link name="c"><inertial><mass value="1"/><inertia ixx="1" iyy="1" izz="1" ixy="0" ixz="0" iyz="0"/></inertial></link>
+  <joint name="j" type="floating"><parent link="a"/><child link="b"/></joint>
+  <joint name="j" type="floating"><parent link="a"/><child link="c"/></joint>
+</robot>
+> main.xml:3:10: error: <joint>: the name 'j' is already that of the joint at main.xml:2:3
+# URDF: an element twice
+<robot><link name="a"><inertial><mass value="1"/><mass value="1"/><inertia ixx="1" iyy="1" izz="1" ixy="0" ixz="0" iyz="0"/></inertial></link></robot>
+> main.xml:1:50: error: <mass>: <inertial> can have only one, and has one at main.xml:1:33
+# URDF: a body that cannot exist
+<robot><link name="a"><inertial><mass value="1"/><inertia ixx="1" iyy="1" izz="3" ixy="0" ixz="0" iyz="0"/></inertial></link></robot>
+> main.xml:1:8: error: <link>: each principal moment of inertia must be at most the sum of the other two
+# URDF: a tensor with a moment below zero
+<robot><link name="a"><inertial><mass value="1"/><inertia ixx="1" iyy="1" izz="1" ixy="2" ixz="0" iyz="0"/></inertial></link></robot>
+> main.xml:1:50: error: <inertial>: the inertia must have three principal moments above zero
+# URDF: a link that moves and has no mass
+<robot><link name="a"/><link name="b"/>
+  <joint name="j" type="revolute"><parent link="a"/><child link="b"/></joint>
+</robot>
+> main.xml:1:24: error: <link>: a body with joints needs mass and three moments of inertia above zero, or a body with them fixed to it
+# URDF: a link that floats inside another
+<robot><link name="a"/><link name="b"><inertial><mass value="1"/><inertia ixx="1" iyy="1" izz="1" ixy="0" ixz="0" iyz="0"/></inertial></link>
+  <joint name="i" type="revolute"><parent link="a"/><child link="b"/></joint>
+  <link name="c"><inertial><mass value="1"/><inertia ixx="1" iyy="1" izz="1" ixy="0" ixz="0" iyz="0"/></inertial></link>
+  <joint name="j" type="floating"><parent link="b"/><child link="c"/></joint>
+</robot>
+> main.xml:4:3: error: <joint>: a free joint is only possible for a body directly in the world
+# URDF: the world is not the root (accepted by MuJoCo)
+<robot><link name="a"/><link name="world"/>
+  <joint name="j" type="fixed"><parent link="a"/><child link="world"/></joint>
+</robot>
+> main.xml:2:3: error: <joint>: only the root can be the link 'world'
+# URDF: the world has mass
+<robot><link name="world"><inertial><mass value="1"/><inertia ixx="1" iyy="1" izz="1" ixy="0" ixz="0" iyz="0"/></inertial></link></robot>
+> main.xml:1:27: warning: <inertial>: the link 'world' is the world itself, so its mass has no effect
+# URDF: shapes without size
+<robot><link name="a">
+  <collision><geometry><box size="1 1"/></geometry></collision>
+  <collision><geometry><box size="1 0 1"/></geometry></collision>
+  <collision><geometry><sphere/></geometry></collision>
+  <collision><geometry><cylinder radius="-1"/></geometry></collision>
+  <collision><geometry><mesh/></geometry></collision>
+</link></robot>
+> main.xml:2:29: error: <box>: attribute 'size' needs 3 numbers, not 2
+> main.xml:3:24: error: <box>: all lengths of a shape must be above zero
+> main.xml:4:24: error: <sphere>: attribute 'radius' is missing
+> main.xml:5:24: error: <cylinder>: attribute 'length' is missing
+> main.xml:6:24: error: <mesh>: attribute 'filename' is missing
+# URDF: an infinite position (accepted by MuJoCo)
+<robot><link name="a"/><link name="b"/>
+  <joint name="j" type="fixed"><parent link="a"/><child link="b"/><origin xyz="inf 0 0"/></joint>
+</robot>
+> main.xml:2:75: error: <origin>: attribute 'xyz' must be finite
+# URDF: xacro was not run (accepted by MuJoCo)
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro"><xacro:property name="a" value="1"/><link name="a"/></robot>
+> main.xml:1:52: error: <xacro:property>: this is a xacro file; run the program 'xacro' on it first
+# URDF: what has no effect
+<robot name="a" xmlns:drake="http://drake.mit.edu">
+  <mujoco><compiler angle="degree" meshdr="x"/><actuator/></mujoco>
+  <include file="other.xml"/>
+  <link name="base" type="x"/>
+  <link name="arm">
+    <inertial><mass value="1"/><inertia ixx="1" iyy="1" izz="1" ixy="0" ixz="0" iyz="0"/></inertial>
+  </link>
+  <link name="alone"/>
+  <joint name="j" type="revolute">
+    <parent link="base"/>
+    <child link="arm"/>
+    <dynamics friction="1"/>
+    <limit lower="1" upper="1" velocity="3"/>
+    <mimic joint="k"/>
+  </joint>
+  <transmission name="t"/>
+  <transmission name="u"/>
+  <gazebo><include><uri>model://x</uri></include></gazebo>
+</robot>
+> main.xml:2:21: warning: <compiler>: angles in URDF are always in radians
+> main.xml:2:36: warning: <compiler>: unknown attribute 'meshdr'; did you mean 'meshdir'?
+> main.xml:2:48: warning: <actuator>: elements of this name are not read here and have no effect
+> main.xml:3:3: warning: <include>: URDF has no includes, so this has no effect
+> main.xml:4:21: warning: <link>: unknown attribute 'type'
+> main.xml:8:3: warning: <link>: no joint connects this link with the first one, so it is fixed to the world by itself
+> main.xml:12:15: warning: <dynamics>: the friction of a joint is not supported yet and has no effect; add-contact brings it
+> main.xml:13:5: warning: <limit>: the limits have no effect, because 'lower' must be given and below 'upper'
+> main.xml:13:32: warning: <limit>: the limit of the velocity is not supported and has no effect
+> main.xml:14:5: warning: <mimic>: a joint that follows another is not supported yet, so this one moves freely; add-aerial-manipulation brings it
+> main.xml:16:3: warning: <transmission>: elements of this name are not read here and have no effect
+> main.xml:18:3: warning: <gazebo>: elements of this name are not read here and have no effect
+# URDF: limits that are not simulated
+<robot><link name="a"/><link name="b"><inertial><mass value="1"/><inertia ixx="1" iyy="1" izz="1" ixy="0" ixz="0" iyz="0"/></inertial></link>
+  <joint name="j" type="prismatic"><parent link="a"/><child link="b"/><limit lower="0" upper="1"/></joint>
+</robot>
+> main.xml:2:78: warning: <joint>: the limits of a joint are not supported yet and have no effect; add-contact brings them
+# URDF: nothing inside
+<robot/>
+# URDF: a link with a shape and without mass
+<robot><link name="a"/><link name="b"><inertial><mass value="1"/><inertia ixx="1" iyy="1" izz="1" ixy="0" ixz="0" iyz="0"/></inertial></link>
+  <joint name="j" type="continuous"><parent link="a"/><child link="b"/></joint>
+  <link name="c"><collision><geometry><sphere radius="1"/></geometry></collision></link>
+  <joint name="k" type="fixed"><parent link="b"/><child link="c"/></joint>
+</robot>
+> main.xml:3:3: warning: <link>: this link has no <inertial>, so it has no mass. MuJoCo would take one from its collision shapes, as <compiler inertiafromgeom="auto"/> in an element <mujoco> does here
+# URDF: a visual shape without size
+<robot><link name="a"><visual><geometry><sphere radius="0"/></geometry></visual></link></robot>
+> main.xml:1:41: warning: <sphere>: all lengths of a shape must be above zero, so this one is not shown
+# URDF: two shapes and a name twice
+<robot><link name="a">
+  <collision name="c"><geometry><sphere radius="1"/><box size="1 1 1"/></geometry></collision>
+  <collision name="c"><geometry><sphere radius="1"/></geometry></collision>
+</link></robot>
+> main.xml:2:33: warning: <sphere>: a geometry has one shape, so only the <box> has an effect
+> main.xml:3:14: warning: <collision>: another shape has this name, so this one gets none

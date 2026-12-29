@@ -1,0 +1,33 @@
+<!-- Inertias whose axes are turned, with two equal moments. The air pushes on a box
+     along these axes, so it matters which ones they are. -->
+<robot name="turned">
+  <mujoco>
+    <compiler fusestatic="false" discardvisual="false"/>
+    <option density="1.2" viscosity="0.1" wind="3 1 0"/>
+  </mujoco>
+  <link name="world"/>
+  <link name="yawed">
+    <inertial>
+      <origin xyz="0.1 0 -0.01" rpy="0 0 0.7"/>
+      <mass value="1.2"/>
+      <inertia ixx="0.01" iyy="0.01" izz="0.015" ixy="0" ixz="0" iyz="0"/>
+    </inertial>
+  </link>
+  <joint name="air" type="floating">
+    <parent link="world"/>
+    <child link="yawed"/>
+  </joint>
+  <link name="tilted">
+    <inertial>
+      <origin rpy="0.3 -1.1 2"/>
+      <mass value="0.5"/>
+      <inertia ixx="0.02" iyy="0.03" izz="0.04" ixy="0.002" ixz="-0.003" iyz="0.001"/>
+    </inertial>
+  </link>
+  <joint name="turn" type="continuous">
+    <parent link="yawed"/>
+    <child link="tilted"/>
+    <origin xyz="0.2 0 0" rpy="0.4 0 0"/>
+    <axis xyz="0 1 0"/>
+  </joint>
+</robot>

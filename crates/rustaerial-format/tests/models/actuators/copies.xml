@@ -1,0 +1,55 @@
+<!-- Copies of what actuators act on, and an attached model with actuators.
+     m8 and m9 name one copy. m6 has a reference that is copied more often. -->
+<mujoco>
+  <asset>
+    <model name="child" file="parts/child.xml" />
+  </asset>
+  <worldbody>
+    <body name="a">
+      <joint name="aj" />
+      <inertial pos="0 0 0" mass="1" diaginertia="1 1 1" />
+      <site name="as" />
+    </body>
+    <replicate count="2" offset="1 0 0">
+      <body name="r">
+        <joint name="rj" />
+        <inertial pos="0 0 0" mass="1" diaginertia="1 1 1" />
+        <site name="rs" />
+        <replicate count="2" sep="-" offset="0 1 0">
+          <body name="n">
+            <joint name="nj" />
+            <inertial pos="0 0 0" mass="1" diaginertia="1 1 1" />
+          </body>
+        </replicate>
+      </body>
+    </replicate>
+    <attach model="child" body="cb" prefix="p_" />
+    <replicate count="2" offset="1 0 0">
+      <attach model="child" body="cb" prefix="q_" />
+    </replicate>
+    <body name="z">
+      <joint name="zj" />
+      <inertial pos="0 0 0" mass="1" diaginertia="1 1 1" />
+    </body>
+    <replicate count="2" offset="1 0 0">
+      <body name="s">
+        <joint name="sj" />
+        <inertial pos="0 0 0" mass="1" diaginertia="1 1 1" />
+      </body>
+    </replicate>
+  </worldbody>
+  <actuator>
+    <motor name="m1" joint="sj" />
+    <motor name="m2" joint="rj" />
+    <motor name="m3" joint="aj" />
+    <motor name="m4" joint="nj" />
+    <motor name="m5" site="rs" refsite="as" />
+    <motor name="m6" site="as" refsite="rs" />
+    <motor name="m7" joint="zj" />
+    <motor name="m8" joint="rj0" />
+    <motor name="m9" joint="p_cj" />
+  </actuator>
+  <keyframe>
+    <key name="k" ctrl="1 2 3" qpos="1 2" />
+  </keyframe>
+</mujoco>

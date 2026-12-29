@@ -1,0 +1,15 @@
+<!-- Shapes fitted to the bounding box of a mesh, and a folder that is ignored. -->
+<mujoco model="boxes">
+  <compiler fitaabb="true" strippath="true" assetdir="files"/>
+  <asset><mesh name="w" file="somewhere/else/wedge.obj" inertia="exact"/></asset>
+  <worldbody>
+    <body>
+      <freejoint/>
+      <geom type="sphere" mesh="w"/>
+      <geom type="capsule" mesh="w"/>
+      <geom type="cylinder" mesh="w"/>
+      <geom type="ellipsoid" mesh="w" fitscale="0.5"/>
+      <geom type="box" mesh="w" pos="1 2 3" euler="10 20 30"/>
+    </body>
+  </worldbody>
+</mujoco>

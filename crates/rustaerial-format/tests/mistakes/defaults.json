@@ -1,0 +1,11 @@
+{
+ "Main class renamed": "XML Error: top-level default class 'main' cannot be renamed Element 'default', line 1",
+ "Class without a name": "XML Error: empty class name Element 'default', line 1",
+ "Class twice": "XML Error: repeated default class name Element 'default', line 4",
+ "Unknown class": "XML Error: unknown default class name 'moter' Element 'site', line 3",
+ "Unknown and empty childclass": "XML Error: unknown default childclass Element 'body', line 3",
+ "The same element twice in a class": "XML Error: Schema violation: unique element 'joint' found 2 times Element 'default', line 1",
+ "Name in a class": "XML Error: Schema violation: unrecognized attribute: 'name' Element 'joint', line 1",
+ "Free joint in a class": "XML Error: Schema violation: unrecognized element Element 'freejoint', line 1",
+ "Wrong value in a class that nothing uses": "XML Error: bad format in attribute 'damping' Element 'joint', line 1"
+}

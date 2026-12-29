@@ -2,8 +2,9 @@
 
 use rustaerial_math::{Quat, SpatialForce, Vec3};
 use rustaerial_model::{
-    BodyHandle, BodySpec, EllipsoidSpec, FluidCoefficients, Integrator, JointKind, JointSpec,
-    MassProperties, Model, ModelBuilder, Options, State,
+    ActuatorSpec, BodyHandle, BodySpec, Dynamics, EllipsoidSpec, FluidCoefficients, Integrator,
+    JointKind, JointSpec, MassProperties, Model, ModelBuilder, MountSpec, Options, Range, State,
+    TargetSpec,
 };
 use serde::Deserialize;
 use serde::de::IgnoredAny;
@@ -16,6 +17,10 @@ struct ModelFile {
     _source: IgnoredAny,
     options: OptionsEntry,
     bodies: Vec<BodyEntry>,
+    /// Left out if there are none, as in all files from before there were
+    /// actuators.
+    #[serde(default)]
+    actuators: Vec<ActuatorEntry>,
     start: StartEntry,
 }
 
@@ -28,6 +33,13 @@ struct OptionsEntry {
     wind: [f64; 3],
     density: f64,
     viscosity: f64,
+    /// The exporter writes it only if it is off.
+    #[serde(default = "yes")]
+    implicit_damping: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 /// `MuJoCo`'s names.
@@ -68,6 +80,8 @@ struct JointEntry {
     spring_reference: f64,
     reference: f64,
     armature: f64,
+    #[serde(default)]
+    actuator_force_range: Option<[f64; 2]>,
 }
 
 #[derive(Deserialize)]
@@ -91,11 +105,62 @@ struct EllipsoidEntry {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct ActuatorEntry {
+    name: String,
+    target: TargetEntry,
+    gear: [f64; 6],
+    dynamics: DynamicsName,
+    time_constant: f64,
+    gain: [f64; 3],
+    bias: [f64; 3],
+    control_range: Option<[f64; 2]>,
+    force_range: Option<[f64; 2]>,
+    activation_range: Option<[f64; 2]>,
+    acts_early: bool,
+    damping: f64,
+    armature: f64,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+enum TargetEntry {
+    /// By the number of the joint in the model.
+    Joint(usize),
+    JointInParent(usize),
+    Site {
+        site: MountEntry,
+        reference: Option<MountEntry>,
+    },
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MountEntry {
+    body: usize,
+    position: [f64; 3],
+    attitude: [f64; 4],
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum DynamicsName {
+    None,
+    Integrator,
+    Filter,
+    ExactFilter,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct StartEntry {
     positions: Vec<f64>,
     velocities: Vec<f64>,
     joint_forces: Vec<f64>,
     body_forces: Vec<BodyForceEntry>,
+    #[serde(default)]
+    controls: Vec<f64>,
+    #[serde(default)]
+    activations: Vec<f64>,
 }
 
 /// A constant load at the centre of mass, in world axes.
@@ -119,6 +184,17 @@ pub fn parse(text: &str) -> Result<(Model<f64>, State<f64>), String> {
         })?;
         handles.push(builder.add_body(parent, body_spec(body)));
     }
+    let joints: Vec<_> = builder
+        .bodies()
+        .flat_map(|(body, spec)| (0..spec.joints.len()).map(move |joint| (body, joint)))
+        .collect();
+    for entry in file.actuators {
+        let name = entry.name.clone();
+        let actuator = actuator_spec(entry, &handles, &joints);
+        builder.add_actuator(
+            actuator.ok_or_else(|| format!("actuator `{name}`: there is no such joint or body"))?,
+        );
+    }
     let model = builder.build::<f64>().map_err(|error| error.to_string())?;
     // Positions and forces are listed by MuJoCo's numbers.
     if handles.iter().enumerate().any(|(number, body)| model.body_number(*body) != Some(number)) {
@@ -126,11 +202,14 @@ pub fn parse(text: &str) -> Result<(Model<f64>, State<f64>), String> {
     }
 
     let mut state = State::new(&model);
-    let StartEntry { positions, velocities, joint_forces, body_forces } = file.start;
+    let StartEntry { positions, velocities, joint_forces, body_forces, controls, activations } =
+        file.start;
     for (what, target, values) in [
         ("positions", &mut state.positions, positions),
         ("velocities", &mut state.velocities, velocities),
         ("joint_forces", &mut state.joint_forces, joint_forces),
+        ("controls", &mut state.controls, controls),
+        ("activations", &mut state.activations, activations),
     ] {
         if values.len() != target.len() {
             let (found, expected) = (values.len(), target.len());
@@ -160,6 +239,8 @@ fn options(entry: &OptionsEntry) -> Options<f64> {
         wind: Vec3::from_array(entry.wind),
         density: entry.density,
         viscosity: entry.viscosity,
+        implicit_damping: entry.implicit_damping,
+        actuation: true,
     }
 }
 
@@ -195,7 +276,61 @@ fn joint_spec(entry: JointEntry) -> JointSpec {
         spring_reference: entry.spring_reference,
         reference: entry.reference,
         armature: entry.armature,
+        actuator_force_range: entry.actuator_force_range.map(range),
     }
+}
+
+fn range([lower, upper]: [f64; 2]) -> Range<f64> {
+    Range { lower, upper }
+}
+
+/// `None` if a number of a joint or body is too large.
+fn actuator_spec(
+    entry: ActuatorEntry,
+    bodies: &[BodyHandle],
+    joints: &[(BodyHandle, usize)],
+) -> Option<ActuatorSpec> {
+    let mount = |entry: &MountEntry| {
+        Some(MountSpec {
+            body: *bodies.get(entry.body)?,
+            position: Vec3::from_array(entry.position),
+            attitude: Quat::from_array(entry.attitude),
+        })
+    };
+    let target = match &entry.target {
+        TargetEntry::Joint(number) | TargetEntry::JointInParent(number) => {
+            let &(body, joint) = joints.get(*number)?;
+            let in_parent = matches!(entry.target, TargetEntry::JointInParent(_));
+            TargetSpec::Joint { body, joint, in_parent }
+        }
+        TargetEntry::Site { site, reference } => TargetSpec::Site {
+            site: mount(site)?,
+            reference: match reference {
+                Some(reference) => Some(mount(reference)?),
+                None => None,
+            },
+        },
+    };
+    Some(ActuatorSpec {
+        name: entry.name,
+        target,
+        gear: entry.gear,
+        dynamics: match entry.dynamics {
+            DynamicsName::None => Dynamics::None,
+            DynamicsName::Integrator => Dynamics::Integrator,
+            DynamicsName::Filter => Dynamics::Filter(entry.time_constant),
+            DynamicsName::ExactFilter => Dynamics::ExactFilter(entry.time_constant),
+        },
+        gain: entry.gain,
+        bias: entry.bias,
+        control_range: entry.control_range.map(range),
+        force_range: entry.force_range.map(range),
+        activation_range: entry.activation_range.map(range),
+        acts_early: entry.acts_early,
+        damping: entry.damping,
+        armature: entry.armature,
+        ..ActuatorSpec::default()
+    })
 }
 
 fn ellipsoid_spec(entry: &EllipsoidEntry) -> EllipsoidSpec {

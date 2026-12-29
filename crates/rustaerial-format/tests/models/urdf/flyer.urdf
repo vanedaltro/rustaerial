@@ -1,0 +1,32 @@
+<!-- A vehicle that flies: a link `world` is the world itself, and a floating joint
+     lets the vehicle leave it. -->
+<robot name="flyer">
+  <mujoco><compiler fusestatic="false" discardvisual="false" boundinertia="1e-6"/></mujoco>
+  <link name="world"/>
+  <link name="frame">
+    <inertial>
+      <origin xyz="0 0 -0.01"/>
+      <mass value="1.2"/>
+      <inertia ixx="0.01" iyy="0.01" izz="0.02" ixy="0" ixz="0" iyz="0"/>
+    </inertial>
+  </link>
+  <joint name="air" type="floating">
+    <parent link="world"/>
+    <child link="frame"/>
+    <origin xyz="0 0 1" rpy="0 0 0.5"/>
+    <limit lower="-1" upper="1" effort="3"/>
+  </joint>
+  <link name="arm">
+    <inertial>
+      <mass value="0.05"/>
+      <inertia ixx="1e-7" iyy="1e-5" izz="1e-5" ixy="0" ixz="0" iyz="0"/>
+    </inertial>
+  </link>
+  <joint name="fold" type="revolute">
+    <parent link="frame"/>
+    <child link="arm"/>
+    <origin xyz="0.1 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="0" upper="2" effort="1" velocity="1"/>
+  </joint>
+</robot>

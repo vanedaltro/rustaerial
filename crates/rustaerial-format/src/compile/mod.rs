@@ -1,0 +1,278 @@
+//! The second stage: from the description to the compiled model.
+//!
+//! Each file here has one area. They run in the order of [`compile`], so that
+//! names are known before others refer to them. A mistake never stops them:
+//! what is wrong is reported and replaced by its default, so that one run finds
+//! everything.
+
+mod actuators;
+mod assets;
+pub(crate) mod attach;
+mod bodies;
+mod joints;
+mod keyframes;
+mod mass;
+mod options;
+mod replicate;
+mod shapes;
+mod sites;
+mod tuning;
+mod views;
+
+use std::rc::Rc;
+
+use rustaerial_model::scene::Scene;
+use rustaerial_model::{BuildError, Element as Part, ModelBuilder};
+
+use tuning::Tuning;
+
+use crate::aerial;
+use crate::defaults::{ClassId, Classes};
+use crate::document::{Document, Element};
+use crate::files::Files;
+use crate::names::{Affixes, Names};
+use crate::paths;
+use crate::pose::Pose;
+use crate::report::{Message, Place, Report};
+use crate::settings::Settings;
+use crate::value::Layers;
+
+/// How many elements a compiled model may have. `replicate` can ask for any
+/// number with a few letters.
+const MAX_ELEMENTS: usize = 1_000_000;
+
+/// How many default elements may act on all elements together. Each copy of an
+/// element reads its defaults again.
+const MAX_LAYERS: usize = 10_000_000;
+
+/// One model file with its includes. The main file is the first, and the others
+/// are those of `<asset><model>`.
+pub(crate) struct Source<'a> {
+    pub document: &'a Document,
+    /// Its name in the source `parent`. The main file has neither.
+    pub name: &'a str,
+    pub parent: Option<usize>,
+    /// The folder of the file, for the files that it names.
+    pub folder: &'a str,
+    pub settings: Settings,
+    pub classes: Classes<'a>,
+}
+
+impl<'a> Source<'a> {
+    fn new(document: &'a Document, report: &mut Report) -> Self {
+        let folder = paths::folder(&document.root().place().file);
+        let settings = Settings::read(document, report);
+        let classes = Classes::read(document, report);
+        Self { document, name: "", parent: None, folder, settings, classes }
+    }
+
+    /// The elements in all sections with this name.
+    pub(crate) fn section<'n>(
+        &self,
+        name: &'n str,
+    ) -> impl Iterator<Item = Element<'a>> + use<'a, 'n> {
+        self.document.root().children_named(name).flat_map(|section| section.children())
+    }
+}
+
+/// What is around an element and changes what it means.
+#[derive(Clone, Debug)]
+pub(crate) struct Scope {
+    /// The number of its [`Source`].
+    pub source: usize,
+    /// The class of elements that name none.
+    pub class: ClassId,
+    /// What copying adds to names.
+    pub affixes: Rc<Affixes>,
+    /// Where the innermost `frame` is in the body.
+    pub frame: Pose,
+}
+
+impl Scope {
+    /// The outermost scope of a file.
+    pub(crate) fn new(source: usize) -> Self {
+        let affixes = Rc::default();
+        Self { source, class: ClassId::MAIN, affixes, frame: Pose::HERE }
+    }
+}
+
+/// What all areas share.
+pub(crate) struct Context<'a, 'c> {
+    pub sources: &'c [Source<'a>],
+    pub files: &'c dyn Files,
+    pub report: &'c mut Report,
+    /// Collects what the engine simulates.
+    pub builder: ModelBuilder,
+    /// Collects the rest. Elements get the next free number in their list.
+    pub scene: Scene,
+    pub names: Names,
+    /// What depends on the inertia of the whole model.
+    pub tuning: Tuning,
+    /// The groups of actuators that do nothing.
+    pub disabled_groups: Vec<i32>,
+    /// Whether there are actuators that we do not simulate. They may have other
+    /// numbers of control values and activations in MuJoCo.
+    pub has_other_actuators: bool,
+    /// Where the parts of the builder come from.
+    origins: Origins,
+    /// How many elements were made.
+    elements: usize,
+    /// How many defaults act on them.
+    layers: usize,
+}
+
+impl<'a> Context<'a, '_> {
+    /// An element with its defaults.
+    pub(crate) fn layers(&mut self, element: Element<'a>, scope: &Scope) -> Layers<'a> {
+        let layers = self.sources[scope.source].classes.layers(element, scope.class, self.report);
+        self.limited(layers, element)
+    }
+
+    /// Counts the defaults of an element. After too many it gets no more.
+    pub(crate) fn limited(&mut self, layers: Layers<'a>, element: Element<'a>) -> Layers<'a> {
+        let had_room = self.layers <= MAX_LAYERS;
+        self.layers += layers.elements().len() - 1;
+        if self.layers <= MAX_LAYERS {
+            return layers;
+        }
+        if had_room {
+            let text = format!("more than {MAX_LAYERS} defaults act on the elements of the model");
+            self.report.error(element, text);
+        }
+        Layers::only(element)
+    }
+
+    /// Counts an element, and says whether there may be one more. Whatever makes
+    /// elements stops when there may not.
+    pub(crate) fn count(&mut self, element: Element<'_>) -> bool {
+        self.elements += 1;
+        if self.elements == MAX_ELEMENTS + 1 {
+            let text = format!("the model has more than {MAX_ELEMENTS} elements");
+            self.report.error(element, text);
+        }
+        self.elements <= MAX_ELEMENTS
+    }
+}
+
+/// The places of the parts of a [`ModelBuilder`], for its mistakes.
+#[derive(Default)]
+struct Origins {
+    options: Option<Origin>,
+    /// Without the world.
+    bodies: Vec<BodyOrigin>,
+    actuators: Vec<Origin>,
+}
+
+#[derive(Clone)]
+struct Origin {
+    place: Place,
+    element: String,
+    /// Whether it has mistakes that are reported already. More would only follow
+    /// from them.
+    has_errors: bool,
+}
+
+struct BodyOrigin {
+    body: Origin,
+    joints: Vec<Origin>,
+}
+
+impl Origin {
+    /// `errors` is how many there were before the element was read.
+    fn new(element: Element<'_>, errors: usize, report: &Report) -> Self {
+        Self {
+            place: element.place().clone(),
+            element: element.name().to_owned(),
+            has_errors: report.errors() > errors,
+        }
+    }
+}
+
+impl Origins {
+    fn of(&self, part: Part) -> Option<&Origin> {
+        let body = |number: usize| self.bodies.get(number.checked_sub(1)?);
+        match part {
+            Part::Options => self.options.as_ref(),
+            Part::Joint { body: number, joint } => body(number)?.joints.get(joint),
+            Part::Actuator(number) => self.actuators.get(number),
+            Part::Body(number) | Part::Ellipsoid { body: number, .. } => Some(&body(number)?.body),
+        }
+    }
+
+    fn report(&self, error: &BuildError, main: &Place, report: &mut Report) {
+        let message = match self.of(error.element()) {
+            Some(origin) if origin.has_errors => return,
+            Some(origin) => {
+                Message::error(origin.place.clone(), error.problem()).about(&origin.element)
+            }
+            None => Message::error(main.clone(), error.to_string()),
+        };
+        report.add(message);
+    }
+}
+
+/// Compiles a description. What is returned has no meaning if there are errors
+/// in the report.
+pub(crate) fn compile(
+    main: &Document,
+    files: &dyn Files,
+    report: &mut Report,
+) -> (ModelBuilder, Scene) {
+    let checked = |document, report: &mut Report| attach::checked(document, files, report);
+    let attached = attach::read_models(main, files, checked, report);
+    let mut sources = vec![Source::new(main, report)];
+    for model in &attached {
+        let (name, parent) = (model.name.as_str(), Some(model.parent));
+        sources.push(Source { name, parent, ..Source::new(&model.document, report) });
+    }
+    let name = main.root().value("model").unwrap_or("MuJoCo Model");
+    let mut context = Context {
+        sources: &sources,
+        files,
+        report,
+        builder: ModelBuilder::new(),
+        scene: Scene { name: name.to_owned(), ..Scene::default() },
+        names: Names::default(),
+        tuning: Tuning::default(),
+        disabled_groups: Vec::new(),
+        has_other_actuators: false,
+        origins: Origins::default(),
+        elements: 0,
+        layers: 0,
+    };
+    check_defaults(&mut context);
+    options::compile(&mut context);
+    bodies::compile(&mut context);
+    actuators::compile(&mut context);
+    tuning::compile(&mut context);
+    options::apply_flags(&mut context);
+    keyframes::compile(&mut context);
+    aerial::compile(&mut context);
+
+    let Context { builder, scene, origins, report, .. } = context;
+    for problem in builder.problems::<f64>() {
+        origins.report(&problem, main.root().place(), report);
+    }
+    (builder, scene)
+}
+
+/// Reads the values of all default elements, which also must be right if nothing
+/// uses them.
+fn check_defaults(context: &mut Context<'_, '_>) {
+    let sources = context.sources;
+    for source in sources {
+        for element in source.classes.elements() {
+            let layers = Layers::only(element);
+            match element.name() {
+                "joint" => joints::check_default(&layers, source, context.report),
+                "geom" => shapes::check_default(&layers, source, context.report),
+                "site" => sites::check_default(&layers, source, context.report),
+                "camera" | "light" => views::check_default(&layers, source, context.report),
+                "mesh" | "texture" | "material" => assets::check_default(&layers, context.report),
+                // These give a warning, and nothing reads them.
+                "flex" | "pair" | "equality" | "tendon" => {}
+                _ => actuators::check_default(&layers, context.report),
+            }
+        }
+    }
+}

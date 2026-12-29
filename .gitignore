@@ -4,3 +4,5 @@
 __pycache__/
 .claude/settings.local.json
 .claude/worktrees/
+# Written by MuJoCo into the current folder when it warns.
+MUJOCO_LOG.TXT

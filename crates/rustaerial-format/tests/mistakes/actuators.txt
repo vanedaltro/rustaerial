@@ -1,0 +1,317 @@
+# No target
+<mujoco>
+<worldbody><body><joint name="j"/><joint name="s" type="slide"/><joint name="b" type="ball"/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/><site name="p"/></body></worldbody>
+<actuator>
+<motor/>
+<motor joint=''/>
+</actuator>
+</mujoco>
+> main.xml:4:1: error: <motor>: an actuator needs something to act on, such as 'joint' or 'site'
+> main.xml:5:1: error: <motor>: an actuator needs something to act on, such as 'joint' or 'site'
+# Unknown targets
+<mujoco>
+<worldbody><body><joint name="j"/><joint name="s" type="slide"/><joint name="b" type="ball"/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/><site name="p"/></body></worldbody>
+<actuator>
+<motor joint="k"/>
+<motor site="q"/>
+<motor site="p" refsite="pp"/>
+<motor jointinparent="p"/>
+</actuator>
+</mujoco>
+> main.xml:4:8: error: <motor>: there is no joint 'k'
+> main.xml:5:8: error: <motor>: there is no site 'q'
+> main.xml:6:17: error: <motor>: there is no site 'pp'
+> main.xml:7:8: error: <motor>: there is no joint 'p'
+# Attributes for another target
+<mujoco>
+<worldbody><body><joint name="j"/><joint name="s" type="slide"/><joint name="b" type="ball"/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/><site name="p"/></body></worldbody>
+<actuator>
+<motor joint="j" refsite="p"/>
+<motor site="p" cranklength="1"/>
+<motor joint="j" slidersite="p"/>
+</actuator>
+</mujoco>
+> main.xml:4:18: error: <motor>: 'refsite' is only possible together with 'site'
+> main.xml:5:17: error: <motor>: 'cranklength' is only possible together with 'cranksite'
+> main.xml:6:18: error: <motor>: 'slidersite' is only possible together with 'cranksite'
+# Words that do not exist
+<mujoco>
+<worldbody><body><joint name="j"/><joint name="s" type="slide"/><joint name="b" type="ball"/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/><site name="p"/></body></worldbody>
+<actuator>
+<general joint="j" gaintype="constant"/>
+<general joint="j" biastype="fixed"/>
+<general joint="j" dyntype="filterExact"/>
+<motor joint="j" ctrllimited="yes"/>
+</actuator>
+</mujoco>
+> main.xml:4:20: error: <general>: attribute 'gaintype' must be 'fixed' or 'affine' or 'muscle' or 'dcmotor' or 'so3' or 'pid' or 'user'
+> main.xml:5:20: error: <general>: attribute 'biastype' must be 'none' or 'affine' or 'muscle' or 'dcmotor' or 'so3' or 'user'
+> main.xml:6:20: error: <general>: attribute 'dyntype' must be 'none' or 'integrator' or 'filter' or 'filterexact' or 'muscle' or 'dcmotor' or 'pid' or 'user'; did you mean 'filterexact'?
+> main.xml:7:18: error: <motor>: attribute 'ctrllimited' must be 'false' or 'true' or 'auto'
+# Numbers that are none
+<mujoco>
+<worldbody><body><joint name="j"/><joint name="s" type="slide"/><joint name="b" type="ball"/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/><site name="p"/></body></worldbody>
+<actuator>
+<motor joint="j" gear="a"/>
+<motor joint="j" gear="1 2 3 4 5 6 7"/>
+<general joint="j" gainprm="1 2 x"/>
+<motor joint="j" ctrlrange="1"/>
+</actuator>
+</mujoco>
+> main.xml:4:18: error: <motor>: attribute 'gear' has 'a', which is not a number
+> main.xml:5:18: error: <motor>: attribute 'gear' has more than 6 numbers
+> main.xml:6:20: error: <general>: attribute 'gainprm' has 'x', which is not a number
+> main.xml:7:18: error: <motor>: attribute 'ctrlrange' needs 2 numbers, not 1
+# Limits in the wrong order
+<mujoco>
+<worldbody><body><joint name="j"/><joint name="s" type="slide"/><joint name="b" type="ball"/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/><site name="p"/></body></worldbody>
+<actuator>
+<motor joint="j" ctrllimited="true" ctrlrange="2 1"/>
+<motor joint="j" forcelimited="true"/>
+<general joint="j" dyntype="filter" actlimited="true" actrange="1 1"/>
+</actuator>
+</mujoco>
+> main.xml:4:37: error: <motor>: 'ctrlrange' needs two numbers, the smaller one first
+> main.xml:5:1: error: <motor>: 'forcerange' needs two numbers, the smaller one first
+> main.xml:6:55: error: <general>: 'actrange' needs two numbers, the smaller one first
+# Activation limits without activation
+<mujoco>
+<worldbody><body><joint name="j"/><joint name="s" type="slide"/><joint name="b" type="ball"/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/><site name="p"/></body></worldbody>
+<actuator>
+<general joint="j" actlimited="true" actrange="0 1"/>
+</actuator>
+</mujoco>
+> main.xml:4:38: error: <general>: an actuator without dynamics has no activation to limit
+# Number of activations
+<mujoco>
+<worldbody><body><joint name="j"/><joint name="s" type="slide"/><joint name="b" type="ball"/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/><site name="p"/></body></worldbody>
+<actuator>
+<general joint="j" actdim="2" dyntype="filter"/>
+<general joint="j" actdim="1"/>
+<general joint="j" actdim="0" dyntype="filter"/>
+</actuator>
+</mujoco>
+> main.xml:4:20: error: <general>: only 'user', 'dcmotor' and 'pid' can have several activations
+> main.xml:5:20: error: <general>: an actuator without dynamics has no activation
+> main.xml:6:20: error: <general>: an actuator with dynamics has one activation
+# Input of an affine gain
+<mujoco>
+<worldbody><body><joint name="j"/><joint name="s" type="slide"/><joint name="b" type="ball"/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/><site name="p"/></body></worldbody>
+<actuator>
+<general joint="j" input="ff"/>
+<general joint="j" input="vel pos"/>
+<general joint="j" input="speed"/>
+</actuator>
+</mujoco>
+> main.xml:4:20: error: <general>: with this gain, 'input' must be 'pos', 'vel' or 'pressure'
+> main.xml:5:20: error: <general>: attribute 'input' must be 'none', 'expmap', 'quat', or some of 'pos', 'vel', 'ff', 'voltage' and 'pressure' in this order
+> main.xml:6:20: error: <general>: attribute 'input' must be 'none', 'expmap', 'quat', or some of 'pos', 'vel', 'ff', 'voltage' and 'pressure' in this order
+# Negative parameters
+<mujoco>
+<worldbody><body><joint name="j"/><joint name="s" type="slide"/><joint name="b" type="ball"/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/><site name="p"/></body></worldbody>
+<actuator>
+<position joint="j" kv="-1"/>
+<position joint="j" dampratio="-1"/>
+<position joint="j" timeconst="-1"/>
+<intvelocity joint="j" kv="-1"/>
+<damper joint="j" kv="-1" ctrlrange="0 1"/>
+</actuator>
+</mujoco>
+> main.xml:4:21: error: <position>: 'kv' must not be negative
+> main.xml:5:21: error: <position>: 'dampratio' must not be negative
+> main.xml:6:21: error: <position>: 'timeconst' must not be negative
+> main.xml:7:24: error: <intvelocity>: 'kv' must not be negative
+> main.xml:8:19: error: <damper>: 'kv' must not be negative
+# Damping given twice
+<mujoco>
+<worldbody><body><joint name="j"/><joint name="s" type="slide"/><joint name="b" type="ball"/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/><site name="p"/></body></worldbody>
+<actuator>
+<position joint="j" kv="1" dampratio="1"/>
+</actuator>
+</mujoco>
+> main.xml:4:28: error: <position>: only one of 'kv' and 'dampratio' can give the damping
+# Range given twice
+<mujoco>
+<worldbody><body><joint name="j"/><joint name="s" type="slide"/><joint name="b" type="ball"/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/><site name="p"/></body></worldbody>
+<actuator>
+<position joint="j" ctrlrange="0 1" inheritrange="1"/>
+<intvelocity joint="j" actrange="0 1" inheritrange="1"/>
+</actuator>
+</mujoco>
+> main.xml:4:37: error: <position>: only one of 'ctrlrange' and 'inheritrange' can give the range
+> main.xml:4:37: error: <position>: the joint has no range to inherit
+> main.xml:5:39: error: <intvelocity>: only one of 'actrange' and 'inheritrange' can give the range
+> main.xml:5:39: error: <intvelocity>: the joint has no range to inherit
+# Range that cannot be inherited
+<mujoco>
+<worldbody><body><joint name="j"/><joint name="s" type="slide"/><joint name="b" type="ball"/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/><site name="p"/></body></worldbody>
+<actuator>
+<position joint="s" inheritrange="1"/>
+<position joint="b" inheritrange="1"/>
+<position site="p" inheritrange="1"/>
+</actuator>
+</mujoco>
+> main.xml:4:21: error: <position>: the joint has no range to inherit
+> main.xml:5:21: error: <position>: 'inheritrange' is only possible for a hinge or slide joint
+> main.xml:6:20: error: <position>: 'inheritrange' is only possible together with 'joint'
+# Negative control of a damper
+<mujoco>
+<worldbody><body><joint name="j"/><joint name="s" type="slide"/><joint name="b" type="ball"/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/><site name="p"/></body></worldbody>
+<actuator>
+<damper joint="j" ctrlrange="-1 1"/>
+</actuator>
+</mujoco>
+> main.xml:4:19: error: <damper>: the control value of a damper must not be negative
+# Damper without a range
+<mujoco>
+<worldbody><body><joint name="j"/><joint name="s" type="slide"/><joint name="b" type="ball"/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/><site name="p"/></body></worldbody>
+<actuator>
+<damper joint="j"/>
+</actuator>
+</mujoco>
+> main.xml:4:1: error: <damper>: 'ctrlrange' needs two numbers, the smaller one first
+# Damping and armature without a joint
+<mujoco>
+<worldbody><body><joint name="j"/><joint name="s" type="slide"/><joint name="b" type="ball"/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/><site name="p"/></body></worldbody>
+<actuator>
+<motor site="p" damping="1"/>
+<motor site="p" armature="1"/>
+</actuator>
+</mujoco>
+> main.xml:4:1: error: <motor>: only an actuator of a joint can have damping or armature
+> main.xml:5:1: error: <motor>: only an actuator of a joint can have damping or armature
+# Two actuators with one name
+<mujoco>
+<worldbody><body><joint name="j"/><joint name="s" type="slide"/><joint name="b" type="ball"/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/><site name="p"/></body></worldbody>
+<actuator>
+<motor name="a" joint="j"/>
+<motor name="a" joint="j"/>
+</actuator>
+</mujoco>
+> main.xml:5:8: error: <motor>: the name 'a' is already that of the actuator at main.xml:4:1
+# Ranges without limits
+<mujoco><compiler autolimits="false"/>
+<worldbody><body><joint name="j"/><joint name="s" type="slide"/><joint name="b" type="ball"/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/><site name="p"/></body></worldbody>
+<actuator>
+<motor joint="j" ctrlrange="0 1"/>
+<motor joint="j" forcerange="0 1"/>
+</actuator>
+</mujoco>
+> main.xml:4:18: error: <motor>: 'ctrlrange' also needs 'ctrllimited', because 'autolimits' is false
+> main.xml:5:18: error: <motor>: 'forcerange' also needs 'forcelimited', because 'autolimits' is false
+# Vectors of keyframes that are too long
+<mujoco>
+<worldbody><body><joint name="j"/><joint name="s" type="slide"/><joint name="b" type="ball"/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/><site name="p"/></body></worldbody>
+<actuator>
+<motor joint="j"/>
+</actuator>
+<keyframe>
+<key qpos="1 2 3 4 5 6 7"/>
+<key qvel="1 2 3 4 5 6"/>
+<key ctrl="1 2"/>
+<key act="1"/>
+</keyframe>
+</mujoco>
+> main.xml:7:6: error: <key>: 'qpos' must have at most 6 numbers, not 7
+> main.xml:8:6: error: <key>: 'qvel' must have at most 5 numbers, not 6
+> main.xml:9:6: error: <key>: 'ctrl' must have at most 1 numbers, not 2
+> main.xml:10:6: error: <key>: 'act' must have at most 0 numbers, not 1
+# Numbers that are not finite in keyframes
+<mujoco><worldbody><body><joint name="j"/><joint name="s" type="slide"/><joint name="b" type="ball"/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/><site name="p"/></body></worldbody>
+<keyframe>
+<key time="nan" qvel="1e999"/>
+</keyframe></mujoco>
+> main.xml:3:6: error: <key>: attribute 'time' must not be 'nan'
+> main.xml:3:17: error: <key>: attribute 'qvel' has the number '1e999', which is too large
+# Groups that do not exist
+<mujoco>
+<option actuatorgroupdisable="31"/>
+<option actuatorgroupdisable="-1"/>
+<option actuatorgroupdisable="a"/>
+</mujoco>
+> main.xml:2:9: error: <option>: attribute 'actuatorgroupdisable' must be whole numbers from 0 to 30
+> main.xml:3:9: error: <option>: attribute 'actuatorgroupdisable' must be whole numbers from 0 to 30
+> main.xml:4:9: error: <option>: attribute 'actuatorgroupdisable' must be whole numbers from 0 to 30
+# Flags
+<mujoco>
+<option><flag gravity="off"/></option>
+</mujoco>
+> main.xml:2:15: error: <flag>: attribute 'gravity' must be 'enable' or 'disable'
+# Spring and damper of joints
+<mujoco><worldbody><body><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/>
+<joint springdamper="1 0"/>
+<joint springdamper="-1 1"/>
+<joint springdamper="1"/>
+<joint actuatorfrcrange="1 0" actuatorfrclimited="true"/>
+</body></worldbody></mujoco>
+> main.xml:2:8: error: <joint>: both numbers of 'springdamper' must be above zero
+> main.xml:3:8: error: <joint>: both numbers of 'springdamper' must be above zero
+> main.xml:4:8: error: <joint>: attribute 'springdamper' needs 2 numbers, not 1
+> main.xml:5:8: error: <joint>: 'actuatorfrcrange' needs two numbers, the smaller one first
+# Mistakes in defaults
+<mujoco><default>
+<position kv="-1"/>
+<motor ctrlrange="1"/>
+<general input="x"/>
+</default></mujoco>
+> main.xml:2:11: error: <position>: 'kv' must not be negative
+> main.xml:3:8: error: <motor>: attribute 'ctrlrange' needs 2 numbers, not 1
+> main.xml:4:10: error: <general>: attribute 'input' must be 'none', 'expmap', 'quat', or some of 'pos', 'vel', 'ff', 'voltage' and 'pressure' in this order
+# Damping and armature of an actuator of a tendon
+<mujoco>
+  <worldbody><body><joint name="j"/><geom size="1"/></body></worldbody>
+  <tendon><fixed name="t"><joint joint="j" coef="1"/></fixed></tendon>
+  <actuator><motor tendon="t" armature="1" damping="1"/></actuator>
+</mujoco>
+> main.xml:3:11: warning: <fixed>: this element is not supported yet and has no effect; add-aerial-manipulation brings it
+> main.xml:4:20: warning: <motor>: attribute 'tendon' is not supported yet and has no effect; add-aerial-manipulation brings it
+# Site that is copied without its reference
+<mujoco>
+  <worldbody>
+    <site name="r"/>
+    <replicate count="2" offset="1 0 0"><site name="s"/></replicate>
+  </worldbody>
+  <actuator><motor site="s" refsite="r"/></actuator>
+</mujoco>
+> main.xml:6:29: warning: <motor>: the site and its reference are not copied together, so this actuator is left out, as in MuJoCo
+# Kinds of general actuators that are not simulated
+<mujoco>
+  <worldbody><body><joint name="j"/><geom size="1"/></body></worldbody>
+  <actuator>
+    <general joint="j" gaintype="muscle" biastype="muscle" dyntype="muscle" gainprm="0.75 1.05 -1 200 0.5 1.6 1.5 1.3 1.2" biasprm="0.75 1.05 -1 200 0.5 1.6 1.5 1.3 1.2" dynprm="0.01 0.04" lengthrange="0.1 1"/>
+    <general joint="j" biastype="user"/>
+    <general joint="j" gaintype="pid" biastype="affine" gainprm="0"/>
+  </actuator>
+  <keyframe><key ctrl="1 2 3 4"/><key act="1"/></keyframe>
+</mujoco>
+> main.xml:4:24: warning: <general>: actuators with 'muscle' are not supported and have no effect
+> main.xml:4:42: warning: <general>: actuators with 'muscle' are not supported and have no effect
+> main.xml:4:60: warning: <general>: actuators with 'muscle' are not supported and have no effect
+> main.xml:5:24: warning: <general>: actuators with 'user' are not supported and have no effect
+> main.xml:6:24: warning: <general>: actuators with 'pid' are not supported yet and have no effect; add-aerial-manipulation brings them
+> main.xml:8:18: warning: <key>: 'ctrl' has 4 numbers and is ignored, because the actuators that are simulated have 3
+> main.xml:8:39: warning: <key>: 'act' has 1 numbers and is ignored, because the actuators that are simulated have 0
+# Range that a filter cannot inherit
+<mujoco>
+  <worldbody><body><joint name="j" range="0 90"/><geom size="1"/></body></worldbody>
+  <actuator><general joint="j" gainprm="2" biastype="affine" biasprm="0 -2" dyntype="filter" inheritrange="1"/></actuator>
+</mujoco>
+> main.xml:2:36: warning: <joint>: the limits of a joint are not supported yet and have no effect; add-contact brings them
+> main.xml:3:94: error: <general>: 'inheritrange' is not possible with the dynamics 'filter'
+# Infinite and negative values (accepted by MuJoCo)
+<mujoco>
+  <worldbody><body><joint name="j"/><geom size="1"/></body></worldbody>
+  <actuator>
+    <motor joint="j" gear="inf"/>
+    <motor joint="j" armature="-1"/>
+  </actuator>
+</mujoco>
+> main.xml:4:5: error: <motor>: gear, gain and bias must be finite
+> main.xml:5:5: error: <motor>: damping, armature and time constant must be finite and not negative
+# Damping from a default class
+<mujoco>
+<default><general gaintype="affine" gainprm="0 0 2"/><default class="a"><damper ctrlrange="0 1"/></default></default>
+<worldbody><body><joint name="j"/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body></worldbody>
+<actuator><damper joint="j" ctrlrange="0 1"/></actuator>
+</mujoco>
+> main.xml:4:11: error: <damper>: the damping from its default class must not be negative

@@ -1,0 +1,100 @@
+# Not XML
+<mujoco>
+  <worldbody>
+</mujoco>
+> main.xml:3:1: error: the XML is malformed: expected 'worldbody' tag, not 'mujoco'
+# Empty file
+> main.xml:1:1: error: the XML is malformed: the document does not have a root node
+# Another program's file
+<sdf/>
+> main.xml:1:1: error: <sdf>: a model begins with <mujoco>, or with <robot> in URDF
+# Two roots (accepted by MuJoCo)
+<mujoco/>
+<mujoco/>
+> main.xml:2:1: error: the XML is malformed: unknown token
+# Capital letters in the root
+<MuJoCo/>
+> main.xml:1:1: error: <MuJoCo>: a model begins with <mujoco>, or with <robot> in URDF; did you mean 'mujoco'?
+# A text without its quotes
+<mujoco model=a/>
+> main.xml:1:15: error: the XML is malformed: expected a quote not 'a'
+# An attribute twice
+<mujoco model="a" model="b"/>
+> main.xml:1:19: error: the XML is malformed: attribute 'model' is already defined
+# A processing instruction inside
+<mujoco><?a b?></mujoco>
+> main.xml:1:9: error: MuJoCo refuses processing instructions inside a model
+# Unknown elements and attributes, all at once
+<mujoco>
+  <worldbody>
+    <body nam="a">
+      <joint damping="x" axi="0 0 1"/>
+      <inertial pos="0 0" mass="1" diaginertia="1 1 1"/>
+      <gem size="1"/>
+    </body>
+  </worldbody>
+  <worlbody/>
+</mujoco>
+> main.xml:3:11: error: <body>: unknown attribute 'nam'; did you mean 'name'?
+> main.xml:4:14: error: <joint>: attribute 'damping' has 'x', which is not a number
+> main.xml:4:26: error: <joint>: unknown attribute 'axi'; did you mean 'axis'?
+> main.xml:5:17: error: <inertial>: attribute 'pos' needs 3 numbers, not 2
+> main.xml:6:7: error: <gem>: this element is unknown inside <body>; did you mean 'geom'?
+> main.xml:9:3: error: <worlbody>: this element is unknown inside <mujoco>; did you mean 'worldbody'?
+# An unknown attribute inside a frame gives a warning
+<mujoco>
+  <worldbody><frame ops="1 2 3"><site poss="1 2 3"/></frame></worldbody>
+</mujoco>
+> main.xml:2:21: warning: <frame>: unknown attribute 'ops'; did you mean 'pos'?
+> main.xml:2:39: warning: <site>: unknown attribute 'poss'; did you mean 'pos'?
+# An unknown attribute of the root
+<mujoco moddel="a"/>
+> main.xml:1:9: error: <mujoco>: unknown attribute 'moddel'; did you mean 'model'?
+# Included file missing
+<mujoco>
+  <include file="part.xml"/>
+  <worldbody><sit/></worldbody>
+</mujoco>
+> main.xml:2:12: error: <include>: cannot read 'part.xml': no such file
+> main.xml:3:14: error: <sit>: this element is unknown inside <worldbody>; did you mean 'site'?
+# Included file without elements
+<mujoco><include file="part.xml"/></mujoco>
+@ part.xml
+<mujoco/>
+> main.xml:1:18: error: <include>: the file 'part.xml' has no elements
+# Included file malformed
+<mujoco><include file="part.xml"/></mujoco>
+@ part.xml
+<mujoco>
+  <option></mujoco>
+> part.xml:2:11: error: the XML is malformed: expected 'option' tag, not 'mujoco'
+# Included twice
+<mujoco>
+  <include file="part.xml"/>
+  <include file="./part.xml"/>
+</mujoco>
+@ part.xml
+<mujoco><option/></mujoco>
+> main.xml:3:12: error: <include>: the file 'part.xml' is already included
+# Including each other
+<mujoco><include file="a.xml"/></mujoco>
+@ a.xml
+<a><include file="b.xml"/></a>
+@ b.xml
+<b><include file="a.xml"/></b>
+> b.xml:1:13: error: <include>: the file 'a.xml' is already included
+# Include without a file
+<mujoco><include/></mujoco>
+> main.xml:1:9: error: <include>: attribute 'file' is missing
+# Include that is not empty
+<mujoco><include file="part.xml"><option/></include></mujoco>
+@ part.xml
+<mujoco><option/></mujoco>
+> main.xml:1:9: error: <include>: an include must be empty
+# Entities (accepted by MuJoCo)
+<!DOCTYPE mujoco [<!ENTITY a "b">]>
+<mujoco/>
+> main.xml:1:1: error: the XML is malformed: entity declarations are not supported
+# JSBSim file
+<fdm_config/>
+> main.xml:1:1: error: <fdm_config>: JSBSim files are not supported yet; add-jsbsim-models brings them

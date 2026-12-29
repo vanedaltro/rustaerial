@@ -1,0 +1,16 @@
+{
+ "Replicate": "XML Error: required attribute missing: 'count' Element 'replicate', line 3",
+ "Inertia in a replicate": null,
+ "Copies with the same name": "XML Error: Error: repeated name 'a1' in site Element 'site', line 4",
+ "Attach without saying what": "XML Error: required attribute missing: 'prefix' Element 'attach', line 1",
+ "Attach what does not exist": "XML Error: could not find body 'lates' in the current model for self-attachment Element 'attach', line 5",
+ "Attach with a name that exists": "XML Error: cannot self-attach: element ab already exists Element 'attach', line 5",
+ "Mistakes in an attached model": "XML Error: could not parse model file with error: XML Error: Schema violation: unrecognized attribute: 'nam' Element 'body', line 1 Element 'model', line 2",
+ "Attached model that is none": "XML Error: could not parse model file with error: XML Error: Unrecognized XML model type: 'sdf' Element 'model', line 2",
+ "Body that attaches itself (accepted by MuJoCo)": null,
+ "Class of an attached model (accepted by MuJoCo)": null,
+ "Attach a body and a frame": "XML Error: Schema violation: at most one of 'body', 'frame' can be specified Element 'attach', line 2",
+ "Keyframes of an attached model": null,
+ "Reference that is not attached": null,
+ "Robot that is attached": "Error: mass and inertia of moving bodies must be larger than mjMINVAL Element name 'ahand', id 2"
+}

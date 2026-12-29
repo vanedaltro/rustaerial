@@ -1,0 +1,23 @@
+<mujoco model="child">
+  <worldbody>
+    <body name="cb">
+      <joint name="cj" />
+      <inertial pos="0 0 0" mass="1" diaginertia="1 1 1" />
+      <site name="cs" />
+      <body name="cb2">
+        <joint name="cj2" />
+        <inertial pos="0 0 0" mass="1" diaginertia="1 1 1" />
+      </body>
+    </body>
+    <body name="other">
+      <joint name="oj" />
+      <inertial pos="0 0 0" mass="1" diaginertia="1 1 1" />
+    </body>
+  </worldbody>
+  <actuator>
+    <motor name="c1" joint="cj" />
+    <motor name="c2" joint="cj2" />
+    <motor name="co" joint="oj" />
+    <motor name="cr" site="cs" refsite="cs" />
+  </actuator>
+</mujoco>

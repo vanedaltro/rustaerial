@@ -1,8 +1,8 @@
-use std::ops::Range;
+use std::ops;
 
 use rustaerial_math::{Quat, Real, SpatialMotion, Vec3};
 
-use crate::MassProperties;
+use crate::{Actuator, MassProperties, Range};
 
 /// How a step is made.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -40,6 +40,13 @@ pub struct Options<T> {
     /// The viscosity of the air for the simple fluid models, in Pa s. Zero turns
     /// it off.
     pub viscosity: T,
+    /// Whether [`Integrator::Euler`] treats joint damping as implicit. MuJoCo's
+    /// `eulerdamp`.
+    pub implicit_damping: bool,
+    /// Whether actuators do anything. If not, their forces are zero, and their
+    /// activations stay as they are, even outside of their range. MuJoCo's
+    /// `actuation`.
+    pub actuation: bool,
 }
 
 impl<T: Real> Default for Options<T> {
@@ -51,6 +58,8 @@ impl<T: Real> Default for Options<T> {
             wind: Vec3::ZERO,
             density: T::ZERO,
             viscosity: T::ZERO,
+            implicit_damping: true,
+            actuation: true,
         }
     }
 }
@@ -105,13 +114,13 @@ pub struct Body<T> {
     /// Its mass at the start. The mass now is in the [`State`](crate::State).
     pub mass: MassProperties<T>,
     /// Its joints in [`Model::joints`], in the order in which they act.
-    pub joints: Range<usize>,
+    pub joints: ops::Range<usize>,
     /// Its part of the positions.
-    pub positions: Range<usize>,
+    pub positions: ops::Range<usize>,
     /// Its part of the velocities.
-    pub velocities: Range<usize>,
+    pub velocities: ops::Range<usize>,
     /// Its ellipsoids in [`Model::ellipsoids`].
-    pub ellipsoids: Range<usize>,
+    pub ellipsoids: ops::Range<usize>,
 }
 
 /// A compiled joint between a body and its parent.
@@ -138,6 +147,9 @@ pub struct Joint<T> {
     pub stiffness: T,
     /// Inertia added to each of its velocities, such as a motor's.
     pub armature: T,
+    /// The limits of the sum of all actuator forces on it. Only for hinge and
+    /// slide joints.
+    pub actuator_force_range: Option<Range<T>>,
 }
 
 impl<T: Real> Joint<T> {
@@ -207,11 +219,16 @@ pub struct Model<T> {
     pub(crate) bodies: Vec<Body<T>>,
     pub(crate) joints: Vec<Joint<T>>,
     pub(crate) ellipsoids: Vec<Ellipsoid<T>>,
+    pub(crate) actuators: Vec<Actuator<T>>,
     pub(crate) reference_positions: Vec<T>,
     pub(crate) spring_positions: Vec<T>,
     pub(crate) velocities: usize,
+    pub(crate) activations: usize,
+    /// How many actuators have [`Coupling::Chain`](crate::Coupling::Chain).
+    pub(crate) chains: usize,
     pub(crate) body_names: Vec<String>,
     pub(crate) joint_names: Vec<String>,
+    pub(crate) actuator_names: Vec<String>,
     /// The number of each body, by the order in which it was added.
     pub(crate) numbers: Vec<usize>,
 }
@@ -239,6 +256,26 @@ impl<T: Real> Model<T> {
     #[must_use]
     pub fn ellipsoids(&self) -> &[Ellipsoid<T>] {
         &self.ellipsoids
+    }
+
+    /// All actuators, in the order in which they were added. That is also the
+    /// order of the control values.
+    #[inline]
+    #[must_use]
+    pub fn actuators(&self) -> &[Actuator<T>] {
+        &self.actuators
+    }
+
+    /// How many actuators have an activation.
+    #[must_use]
+    pub fn activation_count(&self) -> usize {
+        self.activations
+    }
+
+    /// How many actuators have [`Coupling::Chain`](crate::Coupling::Chain).
+    #[must_use]
+    pub fn chain_count(&self) -> usize {
+        self.chains
     }
 
     /// How many numbers the positions of all joints are.
@@ -277,6 +314,18 @@ impl<T: Real> Model<T> {
     #[must_use]
     pub fn joint_name(&self, joint: usize) -> &str {
         self.joint_names.get(joint).map_or("", String::as_str)
+    }
+
+    /// The name of an actuator, empty if it has none.
+    #[must_use]
+    pub fn actuator_name(&self, actuator: usize) -> &str {
+        self.actuator_names.get(actuator).map_or("", String::as_str)
+    }
+
+    /// The number of the actuator with this name. Its control value has the same.
+    #[must_use]
+    pub fn actuator_named(&self, name: &str) -> Option<usize> {
+        find(&self.actuator_names, name)
     }
 
     /// The number of the body with this name.
