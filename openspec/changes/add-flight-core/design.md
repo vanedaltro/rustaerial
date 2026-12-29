@@ -13,7 +13,7 @@ JSBSim has one rigid body. MuJoCo has joint trees and a contact solver. A vehicl
 
 **Non-Goals:**
 
-- Contact (`add-contact`), a round Earth (`add-planet-model`), closed loops (`add-aerial-manipulation`).
+- Contact, joint limits and friction loss, which need the constraint solver of `add-contact`; a round Earth (`add-planet-model`), closed loops (`add-aerial-manipulation`).
 
 ## Decisions
 
