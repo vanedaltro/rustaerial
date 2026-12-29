@@ -1,0 +1,5 @@
+# How generate.py runs the model of falling-box, implicit in velocity.
+model = "../falling-box/mujoco.xml"
+integrator = "implicitfast"
+duration = 5.0
+sample_interval = 0.25

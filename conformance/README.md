@@ -1,6 +1,6 @@
 # Conformance
 
-Each case compares a result of ours with files that JSBSim or MuJoCo made. The comparison itself needs no Python:
+Each case compares a result of ours with files that JSBSim, MuJoCo or an exact solution made. The comparison itself needs no Python:
 
 ```sh
 cargo run -p rustaerial-conformance
@@ -15,10 +15,11 @@ It prints every result, writes `report.md` and `report.json` to `target/conforma
 | `features.toml` | The features whose status is reported |
 | `cases/<case>/case.toml` | What is tested, against what, and how exactly |
 | `cases/<case>/<program>.xml` | Model for the reference program, written by us |
-| `cases/<case>/<program>.toml` | How to run it: duration, sample interval, start values |
+| `cases/<case>/<program>.toml` | How to run it: duration, sample interval, start values, constant loads |
+| `cases/<case>/model.json` | For our engine: MuJoCo's compiled model with the start and loads, written by the script |
 | `cases/<case>/reference-<program>.csv` | Its results |
 | `cases/<case>/reference-<program>.toml` | Where they come from: program, version, script, input files, integrator, step, number of samples |
-| `references/` | The script that makes the results, and the pinned versions |
+| `references/` | The script `generate.py` that makes the results, its parts, and the pinned versions |
 
 ## Adding a case
 
@@ -30,7 +31,7 @@ It prints every result, writes `report.md` and `report.json` to `target/conforma
    features = ["free-fall"]            # ids from features.toml
 
    [subject]
-   kind = "closed-form"                # the only kind so far
+   kind = "closed-form"                # or "engine", see below
    parameters = { g = 9.81, h = 100.0 }
    signals = { "body.z" = "h - g*t^2/2", "body.vz" = "-g*t" }
 
@@ -57,7 +58,68 @@ It prints every result, writes `report.md` and `report.json` to `target/conforma
    python conformance/references/generate.py --check <case>
    ```
 
-4. Run the comparison. Then change a formula slightly and see the case fail, so that you know the tolerance is not too wide.
+4. Run the comparison. Then change a formula, or a number in `model.json`, slightly and see the case fail, so that you know the tolerance is not too wide.
+
+## Testing our engine
+
+An engine case has this subject:
+
+```toml
+[subject]
+kind = "engine"
+signals = ["drone.z", "drone.attitude", "energy"]
+```
+
+Nobody types the model twice. You write `mujoco.xml`; `generate.py --write` compiles it with MuJoCo and exports the result to `model.json`, which our engine reads. The step and the integrator are part of it. What the export does not cover, such as actuators or joint limits, is an error, and so is a contact during the run. The start is the first keyframe of the XML, or the described pose at rest.
+
+| Signal | Meaning |
+|---|---|
+| `<body>.x`, `.y`, `.z` | Position of the body's origin in the world |
+| `<body>.vx`, `.vy`, `.vz` | Its velocity, in world axes |
+| `<body>.attitude` | Attitude in the world. The CSV file has four columns, `<body>.attitude.w` to `.z` |
+| `<body>.wx`, `.wy`, `.wz` | Angular velocity in body axes |
+| `<joint>.position`, `.velocity` | Of a hinge or slide joint |
+| `energy` | Kinetic and potential energy, with springs, as MuJoCo defines it |
+
+An attitude is compared as the angle between ours and the reference, in rad. The sign of the quaternion does not matter. In the report, our value is that angle and the reference is 0.
+
+`mujoco.toml` can also hold:
+
+```toml
+model = "../tree-euler/mujoco.xml"    # the model of another case
+integrator = "RK4"                    # instead of the one in the model: Euler, RK4 or implicitfast
+
+[body_forces.drone]                   # constant, at the centre of mass, in world axes
+force = [1.0, 0.0, 0.0]
+torque = [0.0, 0.0, 0.1]
+
+[joint_forces]                        # constant, one number for each velocity
+hinge = [0.4]
+```
+
+The program `exact` is the exact solution of a free body that tumbles, in `references/exact.py`. It reads `model.json` as well.
+
+### Tolerances of engine cases
+
+With the same integrator and step as MuJoCo, only rounding differs. How much that matters depends on how fast small errors grow, which this command measures:
+
+```sh
+python conformance/references/generate.py --growth <case>
+```
+
+It moves each position and velocity of the start by 1e-7 and prints how many times larger the change of each signal gets. If the growth explodes during the run, the motion is chaotic: choose another start. The last column is the tolerance to use. It assumes that each step rounds by at most 4 units in the last place (8.9e-16) of the largest number, that all these errors add up, and that both programs make them: 2 * steps * 8.9e-16 * largest number * growth. That is a cautious estimate, not a proof.
+
+## References beside the cases
+
+Some tests need many small examples instead of a motion. Their data and the script that makes it are with the tests:
+
+| Script | Content |
+|---|---|
+| `crates/rustaerial-dynamics/tests/data/trees.py` | Accelerations and steps of 60 random joint trees, from MuJoCo |
+| `crates/rustaerial-flight/tests/data/fluid.py` | Fluid forces on 160 random bodies, from MuJoCo |
+| `crates/rustaerial-flight/tests/data/atmosphere.py` | The standard atmosphere, from JSBSim |
+
+Each takes `--write` or `--check`, and CI checks them all.
 
 ## Rules
 
@@ -74,5 +136,6 @@ For each reference, the report gives the largest error and the value that comes 
 |---|---|
 | unverified | No case covers it, or a case that does is not passing |
 | harness only | Its cases pass, but their subject is a closed form |
+| verified | Its cases pass, and at least one of them runs our engine |
 
-A closed form shows that the references and this harness are right. It runs none of our simulation code, so it proves nothing about the engine. That is why there is no status "verified" yet: it comes with `add-flight-core`, which adds the engine as a subject.
+A closed form shows that the references and this harness are right. It runs none of our simulation code, so it proves nothing about the engine.

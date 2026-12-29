@@ -1,0 +1,3 @@
+# When generate.py samples the exact solution for model.json.
+duration = 10.0
+sample_interval = 0.25

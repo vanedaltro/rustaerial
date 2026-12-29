@@ -1,0 +1,57 @@
+{
+  "source": {
+    "program": "mujoco",
+    "version": "4.2.0",
+    "script": "conformance/references/generate.py",
+    "inputs": [
+      {
+        "file": "mujoco.toml",
+        "sha256": "9a3217dee6a1eb5bb905217723705c77575c3f73f59f615c1d3e04442b52cc33"
+      },
+      {
+        "file": "mujoco.xml",
+        "sha256": "f4d65864164998b4a932c10b4acaee93ddead2e88d4289541c38e8d54e81cd80"
+      }
+    ]
+  },
+  "options": {
+    "timestep": 0.001,
+    "gravity": [0.0, 0.0, 0.0],
+    "integrator": "RK4",
+    "wind": [0.0, 0.0, 0.0],
+    "density": 0.0,
+    "viscosity": 0.0
+  },
+  "bodies": [
+    {
+      "name": "body",
+      "parent": 0,
+      "position": [0.0, 0.0, 0.0],
+      "attitude": [1.0, 0.0, 0.0, 0.0],
+      "mass": 1.0,
+      "center": [0.0, 0.0, 0.0],
+      "principal_moments": [0.01, 0.02, 0.025],
+      "principal_attitude": [1.0, 0.0, 0.0, 0.0],
+      "joints": [
+        {
+          "name": "",
+          "kind": "free",
+          "axis": [0.0, 0.0, 1.0],
+          "anchor": [0.0, 0.0, 0.0],
+          "damping": 0.0,
+          "stiffness": 0.0,
+          "spring_reference": 0.0,
+          "reference": 0.0,
+          "armature": 0.0
+        }
+      ],
+      "ellipsoids": []
+    }
+  ],
+  "start": {
+    "positions": [0.0, 0.0, 0.0, 0.8, 0.0, 0.6, 0.0],
+    "velocities": [0.0, 0.0, 0.0, 3.0, 0.0, 3.0],
+    "joint_forces": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    "body_forces": []
+  }
+}

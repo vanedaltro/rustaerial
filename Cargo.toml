@@ -12,6 +12,12 @@ license = "MIT"
 repository = "https://github.com/vanedaltro/rustaerial"
 
 [workspace.dependencies]
+rayon-core = "1.13"
+rustaerial-dynamics = { path = "crates/rustaerial-dynamics", version = "0.0.0" }
+rustaerial-flight = { path = "crates/rustaerial-flight", version = "0.0.0" }
+rustaerial-math = { path = "crates/rustaerial-math", version = "0.0.0" }
+rustaerial-model = { path = "crates/rustaerial-model", version = "0.0.0" }
+rustaerial-sim = { path = "crates/rustaerial-sim", version = "0.0.0" }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 tempfile = "3"
@@ -26,3 +32,13 @@ all = { level = "warn", priority = -1 }
 pedantic = { level = "warn", priority = -1 }
 # Tests compare exact values on purpose.
 float_cmp = "allow"
+# Formulas keep the letters of the literature.
+many_single_char_names = "allow"
+similar_names = "allow"
+# Reference values stay as the other program printed them.
+unreadable_literal = "allow"
+
+# Physics tests run many thousand steps, which takes minutes without this.
+# Overflow checks and debug assertions stay on.
+[profile.dev]
+opt-level = 1

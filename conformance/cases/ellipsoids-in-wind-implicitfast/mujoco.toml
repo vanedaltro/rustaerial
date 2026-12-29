@@ -1,0 +1,5 @@
+# How generate.py runs the model of ellipsoids-in-wind, implicit in velocity.
+model = "../ellipsoids-in-wind/mujoco.xml"
+integrator = "implicitfast"
+duration = 2.0
+sample_interval = 0.1

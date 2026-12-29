@@ -1,0 +1,149 @@
+use std::sync::Arc;
+
+use rustaerial_math::Real;
+use rustaerial_model::{BatchState, Model, Stages, State, StateError};
+
+use crate::{Backend, CpuBackend, Failure, SimulationError, Snapshot};
+
+/// Many copies of one model, or a single one, that move on their own.
+#[derive(Debug)]
+pub struct Simulation<T: Real, B = CpuBackend<T>> {
+    model: Arc<Model<T>>,
+    backend: B,
+    copies: Snapshot<T>,
+}
+
+impl<T: Real> Simulation<T> {
+    /// This many copies in the starting state of the model, on the processor with
+    /// one thread. The simple fluid forces act if the model has air.
+    ///
+    /// # Errors
+    ///
+    /// When there is no memory for so many.
+    pub fn new(model: Arc<Model<T>>, copies: usize) -> Result<Self, SimulationError> {
+        let backend = CpuBackend::new(Arc::clone(&model), Stages::new());
+        Self::with_backend(model, copies, backend)
+    }
+
+    /// Replaces all force stages by these, except for the simple fluid forces,
+    /// which are always added.
+    #[must_use]
+    pub fn with_stages(mut self, stages: Stages<T>) -> Self {
+        self.backend.set_stages(stages);
+        self
+    }
+
+    /// Shares the work among this many threads, at least one. More than the
+    /// machine has processors makes it slower.
+    ///
+    /// # Errors
+    ///
+    /// When the system does not give so many.
+    pub fn with_threads(mut self, threads: usize) -> Result<Self, SimulationError> {
+        self.backend.set_threads(threads)?;
+        Ok(self)
+    }
+}
+
+impl<T: Real, B: Backend<T>> Simulation<T, B> {
+    /// The same on another backend, which must have been made for this model.
+    ///
+    /// # Errors
+    ///
+    /// When there is no memory for so many copies.
+    pub fn with_backend(
+        model: Arc<Model<T>>,
+        copies: usize,
+        backend: B,
+    ) -> Result<Self, SimulationError> {
+        let states = BatchState::new(&model, copies)?;
+        let copies = Snapshot { states, failures: vec![None; copies] };
+        Ok(Self { model, backend, copies })
+    }
+
+    /// Chooses the random numbers. The seed is 0 otherwise.
+    #[must_use]
+    pub fn with_seed(mut self, seed: u64) -> Self {
+        self.copies.states.set_seed(seed);
+        self
+    }
+
+    /// The model.
+    #[must_use]
+    pub fn model(&self) -> &Arc<Model<T>> {
+        &self.model
+    }
+
+    /// The states of all copies.
+    #[must_use]
+    pub fn states(&self) -> &BatchState<T> {
+        &self.copies.states
+    }
+
+    /// The states of all copies, to change them. A copy that failed stays stopped
+    /// until [`reset`](Self::reset).
+    pub fn states_mut(&mut self) -> &mut BatchState<T> {
+        &mut self.copies.states
+    }
+
+    /// Makes `steps` steps with every copy that has not failed.
+    ///
+    /// # Errors
+    ///
+    /// When the states were replaced by some of other sizes, or the backend
+    /// fails. A copy that fails is not an error; see [`failures`](Self::failures).
+    ///
+    /// # Panics
+    ///
+    /// Only if a force stage panics.
+    pub fn step(&mut self, steps: usize) -> Result<(), SimulationError> {
+        self.copies.states.check(&self.model)?;
+        // Differs only if the user replaced the states by more or fewer.
+        self.copies.failures.resize(self.copies.states.copies(), None);
+        self.backend.step(&mut self.copies, steps)
+    }
+
+    /// The copies that stopped, and why.
+    pub fn failures(&self) -> impl Iterator<Item = &Failure<T>> {
+        self.copies.failures.iter().flatten()
+    }
+
+    /// Puts a copy into the starting state of the model, and lets it run again if
+    /// it had failed. Its number of steps goes on, so that it gets new random
+    /// numbers instead of those of its last run.
+    ///
+    /// # Errors
+    ///
+    /// When there is no such copy.
+    pub fn reset(&mut self, copy: usize) -> Result<(), StateError> {
+        let states = &mut self.copies.states;
+        let steps = states.copy(copy).map_or(0, |copy| copy.steps());
+        states.store(copy, &State { steps, ..State::new(&self.model) })?;
+        if let Some(failure) = self.copies.failures.get_mut(copy) {
+            *failure = None;
+        }
+        Ok(())
+    }
+
+    /// Everything that [`restore`](Self::restore) needs to continue from here.
+    #[must_use]
+    pub fn save(&self) -> Snapshot<T> {
+        self.copies.clone()
+    }
+
+    /// Goes back to a saved state, also one of another simulation of this model.
+    /// What follows is the same as it was then, if the stages are the same.
+    ///
+    /// The saved state must be of this model. Only the sizes are compared, so a
+    /// state of another model with the same bodies and joints is not noticed. The
+    /// masses in it then replace those of this model.
+    ///
+    /// # Errors
+    ///
+    /// When the saved state has other sizes. Nothing is changed then.
+    pub fn restore(&mut self, snapshot: &Snapshot<T>) -> Result<(), StateError> {
+        snapshot.states.check(&self.model)?;
+        self.copies.clone_from(snapshot);
+        Ok(())
+    }
+}

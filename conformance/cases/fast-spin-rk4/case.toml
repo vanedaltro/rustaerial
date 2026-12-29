@@ -1,0 +1,57 @@
+description = "Two bodies turn by more than half a turn in each RK4 step"
+features = ["integrator-rk4"]
+
+[subject]
+kind = "engine"
+signals = [
+    "body.attitude", "body.wx", "body.wy", "body.wz",
+    "top.attitude", "top.wx", "top.wy", "top.wz",
+]
+
+# Both programs calculate the same steps, so only rounding differs. README.md
+# explains the estimate: 2 * 10 steps * 8.9e-16 * 500 (the largest number) *
+# growth, which `generate.py --growth fast-spin-rk4` shows.
+
+[[reference]]
+program = "mujoco"
+file = "reference-mujoco.csv"
+
+[reference.tolerance."body.attitude"]
+absolute = 8.9e-12
+relative = 0.0
+reason = "Rounding with growth 1"
+
+[reference.tolerance."body.wx"]
+absolute = 8.9e-12
+relative = 0.0
+reason = "Rounding with growth 1"
+
+[reference.tolerance."body.wy"]
+absolute = 1.0e-11
+relative = 0.0
+reason = "Rounding with growth 1.17"
+
+[reference.tolerance."body.wz"]
+absolute = 8.9e-12
+relative = 0.0
+reason = "Rounding with growth 1"
+
+[reference.tolerance."top.attitude"]
+absolute = 8.9e-12
+relative = 0.0
+reason = "Rounding with growth 1"
+
+[reference.tolerance."top.wx"]
+absolute = 9.0e-12
+relative = 0.0
+reason = "Rounding with growth 1.01"
+
+[reference.tolerance."top.wy"]
+absolute = 1.3e-11
+relative = 0.0
+reason = "Rounding with growth 1.51"
+
+[reference.tolerance."top.wz"]
+absolute = 8.9e-12
+relative = 0.0
+reason = "Rounding with growth 1"

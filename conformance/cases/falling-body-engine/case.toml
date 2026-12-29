@@ -1,0 +1,23 @@
+description = "The body of falling-body falls in vacuum, simulated by our engine"
+features = ["free-fall", "integrator-rk4"]
+
+[subject]
+kind = "engine"
+signals = [
+    "body.z", "body.vz",
+]
+
+
+[[reference]]
+program = "mujoco"
+file = "reference-mujoco.csv"
+
+[reference.tolerance."body.z"]
+absolute = 3e-12
+relative = 0.0
+reason = "Rounding of 128 steps of RK4 in both programs, 1.5e-12 m each. falling-body has the sum"
+
+[reference.tolerance."body.vz"]
+absolute = 6e-13
+relative = 0.0
+reason = "Rounding of 128 steps of RK4 in both programs, 3e-13 m/s each. falling-body has the sum"

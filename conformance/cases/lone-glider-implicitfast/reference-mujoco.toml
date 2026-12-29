@@ -1,0 +1,15 @@
+# Written by generate.py. Do not edit.
+program = "mujoco"
+version = "4.2.0"
+script = "conformance/references/generate.py"
+integrator = "implicitfast"
+step = 0.002
+samples = 21
+
+[[input]]
+file = "mujoco.toml"
+sha256 = "667d8a73e71d3180970f1258dd6a421bccdaaf426dc03acf04660790262790cd"
+
+[[input]]
+file = "mujoco.xml"
+sha256 = "6260a62709da4910d51a5b328d722e9cda460b60990f51a6116efa297e0cd9f3"

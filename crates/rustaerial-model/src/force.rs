@@ -1,0 +1,266 @@
+use std::fmt::{self, Debug, Formatter};
+
+use rustaerial_math::{Frame, Real, SpatialForce, SpatialMatrix, SpatialMotion, Vec3};
+
+use crate::{Model, State};
+
+/// Where a body is and how it moves.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BodyMotion<T> {
+    /// Its pose in the world.
+    pub pose: Frame<T>,
+    /// Its velocity, in body axes and about the body origin.
+    pub velocity: SpatialMotion<T>,
+}
+
+/// At rest at the origin of the world.
+impl<T: Real> Default for BodyMotion<T> {
+    fn default() -> Self {
+        Self { pose: Frame::IDENTITY, velocity: SpatialMotion::ZERO }
+    }
+}
+
+impl<T: Real> BodyMotion<T> {
+    /// The velocity, relative to the air, of a point of the body. Point and
+    /// result are in body axes, `wind` is in world axes.
+    #[inline]
+    #[must_use]
+    pub fn air_velocity(&self, point: Vec3<T>, wind: Vec3<T>) -> Vec3<T> {
+        self.velocity.at_point(point) - self.pose.rotation.transpose_mul(wind)
+    }
+}
+
+/// What a force stage may read: one copy at one moment.
+///
+/// The moment can lie within a step. `state` then holds the time, positions and
+/// velocities of that moment, not those at the start of the step.
+#[derive(Clone, Copy, Debug)]
+pub struct StageInput<'a, T> {
+    /// The model.
+    pub model: &'a Model<T>,
+    /// The state.
+    pub state: &'a State<T>,
+    /// The motion of every body that follows from the state, by body number.
+    pub bodies: &'a [BodyMotion<T>],
+}
+
+/// The forces on one body, in body axes and about the body origin.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct BodyLoad<T> {
+    /// The sum of the forces.
+    pub force: SpatialForce<T>,
+    /// Minus the derivative of the force by the body's velocity. Drag makes it
+    /// positive. The implicit integrator adds this times the step to the inertia
+    /// of the body; the others ignore it. Lift and the like make it unsymmetric,
+    /// which only a standalone free body can use: elsewhere the symmetric part
+    /// counts.
+    pub damping: SpatialMatrix<T>,
+}
+
+impl<T: Real> BodyLoad<T> {
+    /// Adds a force that acts at a point, both in body axes.
+    #[inline]
+    pub fn add_force(&mut self, force: Vec3<T>, point: Vec3<T>) {
+        self.force += SpatialForce::at_point(force, point);
+    }
+
+    /// Adds a torque in body axes.
+    #[inline]
+    pub fn add_torque(&mut self, torque: Vec3<T>) {
+        self.force.angular += torque;
+    }
+
+    /// Adds a force that acts at a point, both in world axes. `pose` is that of
+    /// the body.
+    #[inline]
+    pub fn add_world_force(&mut self, pose: &Frame<T>, force: Vec3<T>, point: Vec3<T>) {
+        self.add_force(pose.rotation.transpose_mul(force), pose.point_to_child(point));
+    }
+
+    /// Adds a torque in world axes.
+    #[inline]
+    pub fn add_world_torque(&mut self, pose: &Frame<T>, torque: Vec3<T>) {
+        self.add_torque(pose.rotation.transpose_mul(torque));
+    }
+
+    /// Adds a force, and its damping if there is one, from a frame fixed to the
+    /// body, such as that of a wing. `frame` is the pose of that frame in the body.
+    #[inline]
+    pub fn add_from(
+        &mut self,
+        frame: &Frame<T>,
+        force: SpatialForce<T>,
+        damping: Option<&SpatialMatrix<T>>,
+    ) {
+        self.force += frame.force_to_parent(force);
+        if let Some(damping) = damping {
+            self.damping += frame.matrix_to_parent(damping);
+        }
+    }
+}
+
+/// The force along one velocity of a joint.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct JointLoad<T> {
+    /// The sum of the forces.
+    pub force: T,
+    /// Minus the derivative of the force by this velocity.
+    pub damping: T,
+}
+
+/// The sums of all forces on one copy, without gravity and without the damping,
+/// springs and armature of the joints, which the dynamics add themselves.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Forces<T> {
+    bodies: Vec<BodyLoad<T>>,
+    joints: Vec<JointLoad<T>>,
+    wants_damping: bool,
+}
+
+impl<T: Real> Forces<T> {
+    /// No forces, with space for this model.
+    #[must_use]
+    pub fn new(model: &Model<T>) -> Self {
+        Self {
+            bodies: vec![BodyLoad::default(); model.bodies().len()],
+            joints: vec![JointLoad::default(); model.velocity_count()],
+            wants_damping: false,
+        }
+    }
+
+    /// Sets all forces to zero. `wants_damping` says whether the integrator will
+    /// use the damping. Only then it is set to zero too, because it is much larger
+    /// than the forces. Otherwise it means nothing.
+    pub fn reset(&mut self, wants_damping: bool) {
+        if wants_damping {
+            self.bodies.fill(BodyLoad::default());
+        } else {
+            for load in &mut self.bodies {
+                load.force = SpatialForce::ZERO;
+            }
+        }
+        self.joints.fill(JointLoad::default());
+        self.wants_damping = wants_damping;
+    }
+
+    /// Whether a stage should also give the damping. If not, it can save the
+    /// work.
+    #[inline]
+    #[must_use]
+    pub fn wants_damping(&self) -> bool {
+        self.wants_damping
+    }
+
+    /// The load of each body, by body number. What is added to body 0, the
+    /// world, has no effect.
+    #[inline]
+    #[must_use]
+    pub fn bodies(&self) -> &[BodyLoad<T>] {
+        &self.bodies
+    }
+
+    /// The load of each body, to add to it.
+    #[inline]
+    pub fn bodies_mut(&mut self) -> &mut [BodyLoad<T>] {
+        &mut self.bodies
+    }
+
+    /// The load along each velocity.
+    #[inline]
+    #[must_use]
+    pub fn joints(&self) -> &[JointLoad<T>] {
+        &self.joints
+    }
+
+    /// The load along each velocity, to add to it.
+    #[inline]
+    pub fn joints_mut(&mut self) -> &mut [JointLoad<T>] {
+        &mut self.joints
+    }
+
+    /// Adds the forces that the user wrote into the state.
+    pub fn add_applied(&mut self, input: &StageInput<'_, T>) {
+        let State { body_forces, joint_forces, masses, .. } = input.state;
+        let bodies = body_forces.iter().zip(masses).zip(input.bodies);
+        for (load, ((applied, mass), motion)) in self.bodies.iter_mut().zip(bodies) {
+            let rotation = motion.pose.rotation;
+            load.add_force(rotation.transpose_mul(applied.linear), mass.center);
+            load.add_torque(rotation.transpose_mul(applied.angular));
+        }
+        for (load, applied) in self.joints.iter_mut().zip(joint_forces) {
+            load.force += *applied;
+        }
+    }
+}
+
+/// Something that adds forces, such as air or a rotor.
+///
+/// A stage keeps nothing between calls: what belongs to a copy is in its
+/// [`State`]. One stage therefore serves all copies and threads. It must not
+/// allocate memory, and must add the same forces for the same input.
+///
+/// An integrator may call it several times in a step.
+pub trait ForceStage<T: Real>: Send + Sync {
+    /// Adds its forces to `forces`.
+    fn apply(&self, input: &StageInput<'_, T>, forces: &mut Forces<T>);
+}
+
+/// The place of a stage in the order, which is that of this list.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum StageKind {
+    /// The simple fluid forces.
+    Air,
+    /// Wings, surfaces and aerodynamic tables.
+    Aerodynamics,
+    /// Rotors, motors and engines.
+    Propulsion,
+    /// Actuators and controllers.
+    Control,
+    /// Contact with other bodies and the ground.
+    Contact,
+}
+
+/// The force stages of a model, in their fixed order.
+pub struct Stages<T> {
+    list: Vec<(StageKind, Box<dyn ForceStage<T>>)>,
+}
+
+impl<T> Default for Stages<T> {
+    fn default() -> Self {
+        Self { list: Vec::new() }
+    }
+}
+
+impl<T> Debug for Stages<T> {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        f.debug_list().entries(self.list.iter().map(|(kind, _)| kind)).finish()
+    }
+}
+
+impl<T: Real> Stages<T> {
+    /// No stages.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Adds a stage at its place. Stages of one kind act in the order in which
+    /// they were added.
+    pub fn add(&mut self, kind: StageKind, stage: impl ForceStage<T> + 'static) {
+        let place = self.list.partition_point(|(other, _)| *other <= kind);
+        self.list.insert(place, (kind, Box::new(stage)));
+    }
+
+    /// Whether there are none.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.list.is_empty()
+    }
+
+    /// Lets every stage add its forces.
+    pub fn apply(&self, input: &StageInput<'_, T>, forces: &mut Forces<T>) {
+        for (_, stage) in &self.list {
+            stage.apply(input, forces);
+        }
+    }
+}

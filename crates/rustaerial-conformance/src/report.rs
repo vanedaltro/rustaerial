@@ -13,9 +13,6 @@ use crate::compare::Sample;
 use crate::features::{Feature, Origin};
 
 /// What the cases prove about a feature.
-///
-/// There is no status for a proven engine feature yet, because no case can
-/// test an engine. The change that adds such a subject adds the status.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]
 enum Status {
@@ -24,6 +21,8 @@ enum Status {
     /// All cases pass, but they compare formulas with the references. That
     /// proves the harness and says nothing about our engine.
     HarnessOnly,
+    /// All cases pass, and at least one of them runs our engine.
+    Verified,
 }
 
 #[derive(Debug, Serialize)]
@@ -168,11 +167,13 @@ impl Report {
             if !case.description.is_empty() {
                 let _ = writeln!(out, "{}\n", plain(&case.description));
             }
-            if case.subject == Some(SubjectKind::ClosedForm) {
-                out.push_str(
-                    "Compares a closed-form solution with the references, not an engine.\n",
-                );
-            }
+            out.push_str(match case.subject {
+                Some(SubjectKind::ClosedForm) => {
+                    "Compares a closed-form solution with the references, not our engine.\n"
+                }
+                Some(SubjectKind::Engine) => "Compares our engine with the references.\n",
+                None => "",
+            });
             let mut lines: Vec<String> =
                 case.problems.iter().map(|problem| format!("Error: {problem}")).collect();
             for reference in &case.references {
@@ -199,7 +200,8 @@ impl Report {
             "\n## Features\n\n\
              - **unverified**: no case covers it, or a case that does is not passing.\n\
              - **harness only**: the cases pass, but compare formulas with the references. This \
-             tests the harness and proves nothing about the engine.\n",
+             tests the harness and proves nothing about the engine.\n\
+             - **verified**: the cases pass, and at least one runs our engine.\n",
         );
         for (origin, title) in [
             (Origin::Jsbsim, "JSBSim"),
@@ -215,6 +217,7 @@ impl Report {
                 let status = match status {
                     Status::Unverified => "unverified",
                     Status::HarnessOnly => "harness only",
+                    Status::Verified => "verified",
                 };
                 let _ = writeln!(
                     out,
@@ -232,6 +235,8 @@ fn status(feature: Feature, cases: &[CaseResult]) -> FeatureStatus {
         cases.iter().filter(|case| case.features.contains(&feature.id)).collect();
     let status = if covering.is_empty() || covering.iter().any(|c| c.outcome != Outcome::Passed) {
         Status::Unverified
+    } else if covering.iter().any(|case| case.subject == Some(SubjectKind::Engine)) {
+        Status::Verified
     } else {
         Status::HarnessOnly
     };

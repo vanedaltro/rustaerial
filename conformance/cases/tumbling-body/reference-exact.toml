@@ -1,0 +1,18 @@
+# Written by generate.py. Do not edit.
+program = "exact"
+version = "with numpy 2.6.0"
+script = "conformance/references/generate.py"
+integrator = "none, exact solution"
+samples = 41
+
+[[input]]
+file = "exact.toml"
+sha256 = "66d02e8f21ebad283dce2209bc016907342e436ad43484023b54420328e74faf"
+
+[[input]]
+file = "model.json"
+sha256 = "d63aa0542c3765e797f9e9f77d2138a5af9f1b6ee400c9d5a5e3ac963d547cd1"
+
+[[input]]
+file = "../../references/exact.py"
+sha256 = "687b229ebc24f205fe09289f8b884ceaa6e72470aaabaeb1aec14acaf5c37f6d"

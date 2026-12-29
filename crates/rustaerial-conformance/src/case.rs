@@ -3,12 +3,18 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
+use std::sync::Arc;
 
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
+use rustaerial_model::{Model, State};
+
+use crate::attitude;
 use crate::compare::{Comparison, compare};
+use crate::engine::{self, Engine, Reading};
 use crate::expr::Expr;
+use crate::model;
 use crate::table::Table;
 
 /// The content of `case.toml`.
@@ -24,21 +30,41 @@ struct CaseFile {
 
 /// What is tested.
 #[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Subject {
-    kind: SubjectKind,
-    #[serde(default)]
-    parameters: BTreeMap<String, f64>,
-    signals: BTreeMap<String, String>,
+#[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
+enum Subject {
+    ClosedForm {
+        #[serde(default)]
+        parameters: BTreeMap<String, f64>,
+        signals: BTreeMap<String, String>,
+    },
+    Engine {
+        signals: Vec<String>,
+    },
 }
 
 /// Where our side of the comparison comes from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum SubjectKind {
     /// Formulas in the case file. They test the references and this harness,
     /// but no simulation code.
     ClosedForm,
+    /// Our engine, with the model in `model.json`.
+    Engine,
+}
+
+/// A subject that is ready to give results.
+enum Prepared {
+    ClosedForm {
+        parameters: BTreeMap<String, f64>,
+        formulas: BTreeMap<String, Expr>,
+    },
+    Engine {
+        model: Arc<Model<f64>>,
+        start: State<f64>,
+        signals: Vec<(String, Reading)>,
+        run: Engine,
+    },
 }
 
 #[derive(Debug, Deserialize)]
@@ -131,7 +157,12 @@ fn read(folder: &Path, name: &str) -> Result<String, String> {
 
 /// Runs the case in `folder`. `known` holds the listed features, or nothing if
 /// that list cannot be read, which is reported elsewhere.
-pub fn run(folder: &Path, name: String, known: Option<&BTreeSet<&str>>) -> CaseResult {
+pub fn run(
+    folder: &Path,
+    name: String,
+    known: Option<&BTreeSet<&str>>,
+    engine: Engine,
+) -> CaseResult {
     let mut result = CaseResult {
         name,
         outcome: Outcome::Error,
@@ -142,7 +173,7 @@ pub fn run(folder: &Path, name: String, known: Option<&BTreeSet<&str>>) -> CaseR
         problems: Vec::new(),
     };
     match read_toml::<CaseFile>(folder, "case.toml") {
-        Ok(case) => fill(&mut result, folder, case, known),
+        Ok(case) => fill(&mut result, folder, case, known, engine),
         Err(problem) => result.problems.push(problem),
     }
     result.outcome = if !result.problems.is_empty() {
@@ -155,7 +186,13 @@ pub fn run(folder: &Path, name: String, known: Option<&BTreeSet<&str>>) -> CaseR
     result
 }
 
-fn fill(result: &mut CaseResult, folder: &Path, case: CaseFile, known: Option<&BTreeSet<&str>>) {
+fn fill(
+    result: &mut CaseResult,
+    folder: &Path,
+    case: CaseFile,
+    known: Option<&BTreeSet<&str>>,
+    engine: Engine,
+) {
     let problems = &mut result.problems;
     if case.description.trim().is_empty() {
         problems.push("case.toml: the description is empty".to_owned());
@@ -173,8 +210,12 @@ fn fill(result: &mut CaseResult, folder: &Path, case: CaseFile, known: Option<&B
     }
     problems.extend(unlisted_references(folder, &case.references));
 
-    match formulas(&case.subject) {
-        Ok(formulas) => {
+    result.subject = Some(match case.subject {
+        Subject::ClosedForm { .. } => SubjectKind::ClosedForm,
+        Subject::Engine { .. } => SubjectKind::Engine,
+    });
+    match prepare(folder, case.subject, engine) {
+        Ok(subject) => {
             let mut programs = BTreeSet::new();
             for reference in &case.references {
                 if !programs.insert(&reference.program) {
@@ -184,16 +225,15 @@ fn fill(result: &mut CaseResult, folder: &Path, case: CaseFile, known: Option<&B
                     ));
                     continue;
                 }
-                match check_reference(folder, &case.subject, &formulas, reference) {
+                match check_reference(folder, &subject, reference) {
                     Ok(done) => result.references.push(done),
                     Err(problem) => problems.push(problem),
                 }
             }
         }
-        Err(problem) => problems.push(format!("case.toml: {problem}")),
+        Err(problem) => problems.push(problem),
     }
     result.description = case.description;
-    result.subject = Some(case.subject.kind);
     result.features = case.features;
 }
 
@@ -215,8 +255,42 @@ fn unlisted_references(folder: &Path, references: &[Reference]) -> Vec<String> {
     names.iter().map(|name| format!("{name} is not listed in case.toml")).collect()
 }
 
-fn formulas(subject: &Subject) -> Result<BTreeMap<String, Expr>, String> {
-    for (name, value) in &subject.parameters {
+fn prepare(folder: &Path, subject: Subject, engine: Engine) -> Result<Prepared, String> {
+    match subject {
+        Subject::ClosedForm { parameters, signals } => {
+            let formulas =
+                formulas(&parameters, &signals).map_err(|e| format!("case.toml: {e}"))?;
+            Ok(Prepared::ClosedForm { parameters, formulas })
+        }
+        Subject::Engine { signals } => {
+            let (model, start) = model::parse(&read(folder, "model.json")?)
+                .map_err(|problem| format!("model.json: {problem}"))?;
+            let signals =
+                readings(&model, signals).map_err(|problem| format!("case.toml: {problem}"))?;
+            Ok(Prepared::Engine { model: Arc::new(model), start, signals, run: engine })
+        }
+    }
+}
+
+fn readings(model: &Model<f64>, signals: Vec<String>) -> Result<Vec<(String, Reading)>, String> {
+    if signals.is_empty() {
+        return Err("the subject has no signals".to_owned());
+    }
+    let mut names = BTreeSet::new();
+    if let Some(signal) = signals.iter().find(|signal| !names.insert(*signal)) {
+        return Err(format!("signal `{signal}` appears twice"));
+    }
+    signals
+        .into_iter()
+        .map(|signal| Reading::parse(&signal, model).map(|reading| (signal, reading)))
+        .collect()
+}
+
+fn formulas(
+    parameters: &BTreeMap<String, f64>,
+    signals: &BTreeMap<String, String>,
+) -> Result<BTreeMap<String, Expr>, String> {
+    for (name, value) in parameters {
         if name == "t" || name == "pi" {
             return Err(format!("parameter `{name}` has a fixed meaning in formulas"));
         }
@@ -224,23 +298,51 @@ fn formulas(subject: &Subject) -> Result<BTreeMap<String, Expr>, String> {
             return Err(format!("parameter `{name}` is not a finite number"));
         }
     }
-    if subject.signals.is_empty() {
+    if signals.is_empty() {
         return Err("the subject has no signals".to_owned());
     }
-    subject
-        .signals
+    signals
         .iter()
-        .map(|(signal, source)| match Expr::parse(source, &subject.parameters) {
+        .map(|(signal, source)| match Expr::parse(source, parameters) {
             Ok(formula) => Ok((signal.clone(), formula)),
             Err(error) => Err(format!("signal `{signal}`: {error}")),
         })
         .collect()
 }
 
+impl Prepared {
+    /// The names of the columns that [`sample`](Self::sample) gives.
+    fn columns(&self) -> Vec<String> {
+        match self {
+            Self::ClosedForm { formulas, .. } => formulas.keys().cloned().collect(),
+            Self::Engine { signals, .. } => {
+                signals.iter().flat_map(|(signal, _)| attitude::columns(signal)).collect()
+            }
+        }
+    }
+
+    /// Our values at the times of a reference.
+    fn sample(&self, times: &[f64]) -> Result<BTreeMap<String, Vec<f64>>, String> {
+        match self {
+            Self::ClosedForm { parameters, formulas } => Ok(formulas
+                .iter()
+                .map(|(signal, formula)| {
+                    let at = |&time: &f64| formula.evaluate(time, parameters);
+                    (signal.clone(), times.iter().map(at).collect())
+                })
+                .collect()),
+            Self::Engine { model, start, signals, run } => {
+                let steps = engine::step_counts(times, model.options().timestep)?;
+                let moments = run(model, start, &steps)?;
+                Ok(engine::read(model, signals, &moments).into_iter().collect())
+            }
+        }
+    }
+}
+
 fn check_reference(
     folder: &Path,
-    subject: &Subject,
-    formulas: &BTreeMap<String, Expr>,
+    subject: &Prepared,
     reference: &Reference,
 ) -> Result<ReferenceResult, String> {
     let program = &reference.program;
@@ -263,7 +365,7 @@ fn check_reference(
         return Err(format!("{origin_file}: the version is empty"));
     }
 
-    let table = Table::parse(&read(folder, &file)?).map_err(|e| format!("{file}: {e}"))?;
+    let mut table = Table::parse(&read(folder, &file)?).map_err(|e| format!("{file}: {e}"))?;
     if table.times.len() != origin.samples {
         return Err(format!(
             "{file}: {} samples, but {origin_file} says {}",
@@ -272,9 +374,10 @@ fn check_reference(
         ));
     }
     let columns: BTreeSet<&str> = table.signals.iter().map(|(name, _)| name.as_str()).collect();
-    same_signals(&columns, &file, formulas.keys(), "the subject")?;
+    same_signals(&columns, &file, &subject.columns(), "the subject")?;
     let toleranced = format!("the tolerances for `{program}`");
-    same_signals(&columns, &file, reference.tolerances.keys(), &toleranced)?;
+    let tolerances = reference.tolerances.keys().flat_map(|signal| attitude::columns(signal));
+    same_signals(&columns, &file, &tolerances.collect::<Vec<_>>(), &toleranced)?;
     for (signal, tolerance) in &reference.tolerances {
         let context = format!("case.toml: tolerance of `{signal}` for `{program}`");
         // Not a number, infinite or negative limits would make no sense.
@@ -284,28 +387,27 @@ fn check_reference(
         if tolerance.reason.trim().is_empty() {
             return Err(format!("{context} has no reason"));
         }
+        // An angle is compared with zero.
+        if attitude::is_attitude(signal) && tolerance.relative != 0.0 {
+            return Err(format!("{context} must be absolute, in rad"));
+        }
     }
 
-    let actual = formulas
-        .iter()
-        .map(|(signal, formula)| {
-            let at = |&time: &f64| formula.evaluate(time, &subject.parameters);
-            (signal.clone(), table.times.iter().map(at).collect())
-        })
-        .collect();
-    let comparison =
-        compare(&table, &actual, &reference.tolerances).map_err(|e| format!("{program}: {e}"))?;
+    let named = |problem: String| format!("{program}: {problem}");
+    let mut actual = subject.sample(&table.times).map_err(named)?;
+    attitude::to_angles(&mut table, &mut actual).map_err(named)?;
+    let comparison = compare(&table, &actual, &reference.tolerances).map_err(named)?;
     Ok(ReferenceResult { program: program.clone(), version: origin.version, comparison })
 }
 
 /// Fails unless both name the same signals, so that none is left out unseen.
-fn same_signals<'a>(
+fn same_signals(
     columns: &BTreeSet<&str>,
     file: &str,
-    others: impl Iterator<Item = &'a String>,
+    others: &[String],
     owner: &str,
 ) -> Result<(), String> {
-    let others: BTreeSet<&str> = others.map(String::as_str).collect();
+    let others: BTreeSet<&str> = others.iter().map(String::as_str).collect();
     if let Some(signal) = columns.difference(&others).next() {
         return Err(format!("signal `{signal}` is in {file} but not in {owner}"));
     }

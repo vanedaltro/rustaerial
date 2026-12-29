@@ -1,0 +1,166 @@
+use std::error::Error;
+use std::fmt::{self, Display, Formatter};
+
+use crate::Quantity;
+
+/// The part of a description that an error is about.
+///
+/// Bodies count from 1 in the order in which they were added, because the world
+/// is body 0. The joints and ellipsoids of a body count from 0.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Element {
+    /// The options of the model.
+    Options,
+    /// A body.
+    Body(usize),
+    /// A joint of a body.
+    Joint {
+        /// The body.
+        body: usize,
+        /// The joint among those of the body.
+        joint: usize,
+    },
+    /// An ellipsoid of a body.
+    Ellipsoid {
+        /// The body.
+        body: usize,
+        /// The ellipsoid among those of the body.
+        ellipsoid: usize,
+    },
+}
+
+/// A model that cannot be built. The text names the body or joint.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BuildError {
+    element: Element,
+    name: String,
+    problem: String,
+}
+
+impl BuildError {
+    pub(crate) fn new(element: Element, name: &str, problem: impl Into<String>) -> Self {
+        Self { element, name: name.to_owned(), problem: problem.into() }
+    }
+
+    /// The part that is wrong, so that a file reader can find its line.
+    #[must_use]
+    pub fn element(&self) -> Element {
+        self.element
+    }
+
+    /// What is wrong with it.
+    #[must_use]
+    pub fn problem(&self) -> &str {
+        &self.problem
+    }
+}
+
+impl Display for BuildError {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        let Self { element, name, problem } = self;
+        match element {
+            Element::Options => write!(f, "options: {problem}"),
+            Element::Body(body) => write!(f, "body {body} '{name}': {problem}"),
+            Element::Joint { body, joint } => {
+                write!(f, "joint {joint} '{name}' of body {body}: {problem}")
+            }
+            Element::Ellipsoid { body, ellipsoid } => {
+                write!(f, "ellipsoid {ellipsoid} of body {body} '{name}': {problem}")
+            }
+        }
+    }
+}
+
+impl Error for BuildError {}
+
+/// Mass properties that no body can have.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MassError {
+    /// A value is infinite or NaN.
+    NotFinite,
+    /// The mass or a moment of inertia is below zero.
+    Negative,
+    /// The attitude of the principal axes is zero.
+    NoAttitude,
+    /// One moment of inertia is larger than the sum of the others.
+    Triangle,
+}
+
+impl Display for MassError {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::NotFinite => "mass, centre and inertia must be finite",
+            Self::Negative => "mass and moments of inertia must not be negative",
+            Self::NoAttitude => "the attitude of the principal axes must not be zero",
+            Self::Triangle => {
+                "each principal moment of inertia must be at most the sum of the other two"
+            }
+        })
+    }
+}
+
+impl Error for MassError {}
+
+/// A state that cannot be made, read or written.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StateError {
+    /// There is no memory for this many copies.
+    TooManyCopies {
+        /// The number of copies asked for.
+        copies: usize,
+    },
+    /// The model has fewer bodies.
+    NoSuchBody {
+        /// The body asked for.
+        body: usize,
+        /// The number of bodies, with the world.
+        bodies: usize,
+    },
+    /// No body can have this mass.
+    Mass(MassError),
+    /// The batch has fewer copies.
+    NoSuchCopy {
+        /// The copy asked for.
+        copy: usize,
+        /// The number of copies.
+        copies: usize,
+    },
+    /// A step gave infinite or NaN values.
+    NotFinite {
+        /// The first quantity that has them.
+        quantity: Quantity,
+    },
+    /// The state belongs to another model, because its size differs.
+    WrongSize {
+        /// The first quantity whose size differs.
+        quantity: Quantity,
+        /// The size in this model.
+        expected: usize,
+        /// The size in the other state.
+        found: usize,
+    },
+}
+
+impl Display for StateError {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::TooManyCopies { copies } => write!(f, "no memory for {copies} copies"),
+            Self::NoSuchBody { body, bodies } => {
+                write!(f, "there is no body {body}: the model has {bodies}, counted from 0")
+            }
+            Self::Mass(error) => error.fmt(f),
+            Self::NoSuchCopy { copy, copies } => {
+                write!(f, "there is no copy {copy}: the batch has {copies}, counted from 0")
+            }
+            Self::NotFinite { quantity } => write!(f, "{quantity:?}: a value is not finite"),
+            Self::WrongSize { quantity, expected, found } => {
+                write!(
+                    f,
+                    "the state is of another model: {quantity:?} has {found} numbers instead of {expected}"
+                )
+            }
+        }
+    }
+}
+
+impl Error for StateError {}

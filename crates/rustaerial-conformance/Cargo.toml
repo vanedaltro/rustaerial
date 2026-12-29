@@ -9,8 +9,13 @@ repository.workspace = true
 publish = false
 
 [dependencies]
+rustaerial-dynamics.workspace = true
+rustaerial-math.workspace = true
+rustaerial-model.workspace = true
+rustaerial-sim.workspace = true
 serde.workspace = true
-serde_json.workspace = true
+# Without the feature, numbers in model.json can lose their last digit.
+serde_json = { workspace = true, features = ["float_roundtrip"] }
 toml.workspace = true
 
 [dev-dependencies]

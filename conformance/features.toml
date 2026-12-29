@@ -9,6 +9,36 @@ name = "Free fall of a body without air"
 origin = "rustaerial"
 
 [[feature]]
+id = "free-rotation"
+name = "Rotation of a free body with three different moments of inertia"
+origin = "rustaerial"
+
+[[feature]]
+id = "joint-trees"
+name = "Trees of free, ball, hinge and slide joints, with springs, damping, armature and references"
+origin = "rustaerial"
+
+[[feature]]
+id = "applied-forces"
+name = "Constant forces and torques on bodies and joints"
+origin = "rustaerial"
+
+[[feature]]
+id = "integrator-euler"
+name = "Semi-implicit Euler steps"
+origin = "rustaerial"
+
+[[feature]]
+id = "integrator-rk4"
+name = "Runge-Kutta steps of fourth order"
+origin = "rustaerial"
+
+[[feature]]
+id = "integrator-implicitfast"
+name = "Steps that are implicit in velocity"
+origin = "rustaerial"
+
+[[feature]]
 id = "vtol-aerodynamics"
 name = "Wings by strips beyond stall, rotor wash on wings, rotors near ground and in their own wake"
 origin = "rustaerial"

@@ -2,16 +2,18 @@
 
     python generate.py --check [case ...]   make them again and compare
     python generate.py --write [case ...]   replace the stored files
+    python generate.py --growth [case ...]  show how fast small errors grow
 
 For each [[reference]] in cases/<case>/case.toml this runs the program on our
 own input files, <program>.xml (the model) and <program>.toml (how to run it).
-The signals are the ones that the reference has a tolerance for.
+The signals are the ones that the reference has a tolerance for. For a case that
+tests our engine, it first exports MuJoCo's compiled model to model.json.
 """
 
 import argparse
 import csv
-import hashlib
 import importlib.metadata
+import json
 import math
 import os
 import sys
@@ -21,94 +23,38 @@ from pathlib import Path
 if sys.version_info < (3, 12):
     sys.exit("generate.py needs Python 3.12 or newer, because the pinned numpy does")
 
-import tomllib
+# Only after the version check, because older versions have no tomllib.
+from common import (
+    Problem,
+    check_versions,
+    columns,
+    hashes,
+    pairs,
+    read_json,
+    read_toml,
+    sample,
+    write_text,
+)
 
 HERE = Path(__file__).resolve().parent
 CASES = HERE.parent / "cases"
-REQUIREMENTS = HERE / "requirements.txt"
 FOOT = 0.3048  # metres, exact by definition
 
 
-class Problem(Exception):
-    """Something the user has to fix; shown without a traceback."""
+def run_mujoco(case, signals):
+    from with_mujoco import Case
+
+    loaded = Case(case)
+    return *loaded.results(signals), loaded.inputs()
 
 
-def check_versions():
-    """Refuses to run with other versions than the pinned ones."""
-    wrong = []
-    for line in REQUIREMENTS.read_text(encoding="utf-8").splitlines():
-        line = line.partition("#")[0].strip()
-        if not line:
-            continue
-        name, _, wanted = line.partition("==")
-        try:
-            found = importlib.metadata.version(name)
-        except importlib.metadata.PackageNotFoundError:
-            found = "nothing"
-        if found != wanted:
-            wrong.append(f"  {name}: needs {wanted}, found {found}")
-    if wrong:
-        python = r".venv\Scripts\python" if os.name == "nt" else ".venv/bin/python"
-        raise Problem(
-            "the installed packages differ from requirements.txt:\n"
-            + "\n".join(wrong)
-            + "\nMake a virtual environment and use its Python:\n"
-            + "  python -m venv .venv\n"
-            + f'  {python} -m pip install -r "{REQUIREMENTS}"\n'
-            + f'  {python} "{HERE / "generate.py"}" --check'
-        )
+def run_exact(case, signals):
+    """The exact solution, for the model that our engine gets."""
+    import exact
 
-
-def whole_steps(seconds, step, what):
-    """The number of steps in a time span, which must come out whole."""
-    count = round(seconds / step)
-    if count < 1 or not math.isclose(count * step, seconds, rel_tol=1e-12):
-        raise Problem(f"{what} of {seconds} s is not a whole number of {step} s steps")
-    return count
-
-
-def sample(run, step, advance, read):
-    """Calls read() at the start and then after every sample interval."""
-    interval = whole_steps(run["sample_interval"], step, "sample_interval")
-    samples = whole_steps(run["duration"], run["sample_interval"], "duration")
-    rows = [read()]
-    for _ in range(samples):
-        for _ in range(interval):
-            advance()
-        rows.append(read())
-    return rows
-
-
-def run_mujoco(case, run, signals):
-    """Signals are named <body>.<x|y|z|vx|vy|vz>, in world axes."""
-    import mujoco
-
-    model = mujoco.MjModel.from_xml_path(str(case / "mujoco.xml"))
-    data = mujoco.MjData(model)
-
-    def reader(signal):
-        body, _, quantity = signal.rpartition(".")
-        joint = model.body(body).jntadr[0]
-        if joint < 0 or model.jnt_type[joint] != mujoco.mjtJoint.mjJNT_FREE:
-            raise Problem(f"body {body!r} has no free joint")
-        if quantity in ("x", "y", "z"):
-            index = model.jnt_qposadr[joint] + "xyz".index(quantity)
-            return lambda: data.qpos[index]
-        if quantity in ("vx", "vy", "vz"):
-            index = model.jnt_dofadr[joint] + "xyz".index(quantity[1])
-            return lambda: data.qvel[index]
-        raise Problem(f"no MuJoCo reading for signal {signal!r}")
-
-    readers = [reader(signal) for signal in signals]
-    step = model.opt.timestep
-    rows = sample(
-        run,
-        step,
-        lambda: mujoco.mj_step(model, data),
-        lambda: [data.time, *(read() for read in readers)],
-    )
-    integrator = mujoco.mjtIntegrator(model.opt.integrator).name.removeprefix("mjINT_")
-    return rows, integrator, step
+    rows = exact.results(case, signals)
+    files = ["exact.toml", "model.json", "../../references/exact.py"]
+    return rows, "none, exact solution", None, hashes(case, files)
 
 
 # JSBSim has one vehicle, called "body" here, and uses feet with z down.
@@ -126,7 +72,8 @@ JSBSIM_INTEGRATORS = {
 }
 
 
-def run_jsbsim(case, run, signals):
+def run_jsbsim(case, signals):
+    run = read_toml(case / "jsbsim.toml")
     # Read by JSBSim when it starts; keeps its banner out of our messages.
     os.environ["JSBSIM_DEBUG"] = "0"
     import jsbsim
@@ -159,18 +106,12 @@ def run_jsbsim(case, run, signals):
         JSBSIM_INTEGRATORS[int(fdm[f"simulation/integrator/{part}/translational"])]
         for part in ("position", "rate")
     )
-    return rows, f"{position} for position, {velocity} for velocity", step
+    return rows, f"{position} for position, {velocity} for velocity", step, hashes(
+        case, ["jsbsim.toml", "jsbsim.xml"]
+    )
 
 
-PROGRAMS = {"mujoco": run_mujoco, "jsbsim": run_jsbsim}
-
-
-def read_toml(path):
-    try:
-        with open(path, "rb") as file:
-            return tomllib.load(file)
-    except (OSError, tomllib.TOMLDecodeError) as error:
-        raise Problem(f"{path}: {error}") from error
+PROGRAMS = {"mujoco": run_mujoco, "jsbsim": run_jsbsim, "exact": run_exact}
 
 
 def generate(case, reference, folder):
@@ -179,34 +120,30 @@ def generate(case, reference, folder):
     if program not in PROGRAMS:
         raise Problem(f"unknown program {program!r}")
     signals = list(reference["tolerance"])
-    run = read_toml(case / f"{program}.toml")
-    rows, integrator, step = PROGRAMS[program](case, run, signals)
+    rows, integrator, step, inputs = PROGRAMS[program](case, signals)
     if not all(math.isfinite(value) for row in rows for value in row):
         raise Problem(f"{program} gave a value that is not finite")
 
     # 17 digits give back the same double. Adding 0.0 turns -0 into 0.
-    lines = [",".join(["time", *signals])]
+    lines = [",".join(["time", *columns(signals)])]
     lines += [",".join(format(float(value) + 0.0, ".17g") for value in row) for row in rows]
     result = folder / reference["file"]
     write_text(result, lines)
 
+    package = "numpy" if program == "exact" else program
+    version = importlib.metadata.version(package)
     origin = [
         "# Written by generate.py. Do not edit.",
         f'program = "{program}"',
-        f'version = "{importlib.metadata.version(program)}"',
+        f'version = "{version}"' if package == program else f'version = "with {package} {version}"',
         'script = "conformance/references/generate.py"',
         f'integrator = "{integrator}"',
-        f"step = {float(step)!r}",
+        *([] if step is None else [f"step = {float(step)!r}"]),
         f"samples = {len(rows)}",
     ]
-    for path in sorted(case.glob(f"{program}.*")):
-        digest = hashlib.sha256(path.read_bytes()).hexdigest()
-        origin += ["", "[[input]]", f'file = "{path.name}"', f'sha256 = "{digest}"']
+    for entry in inputs:
+        origin += ["", "[[input]]", f'file = "{entry["file"]}"', f'sha256 = "{entry["sha256"]}"']
     write_text(result.with_suffix(".toml"), origin)
-
-
-def write_text(path, lines):
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
 
 
 def read_results(path):
@@ -261,22 +198,56 @@ def differences(stored_folder, new_folder, reference):
             found.append(f"{name}: stored time {old[0]} s, now {new[0]} s")
             return found
 
-    for column, signal in enumerate(header[1:], start=1):
-        tolerance = reference["tolerance"][signal]
-        outside = []
-        for old, new in zip(stored_rows, new_rows):
-            difference = abs(new[column] - old[column])
-            allowed = tolerance["absolute"] + tolerance["relative"] * abs(old[column])
-            if difference > allowed:
-                outside.append((difference, allowed, old, new))
-        if outside:
-            difference, allowed, old, new = max(outside, key=lambda entry: entry[0])
-            found.append(
-                f"{signal} from {program} at {old[0]} s: stored {old[column]!r}, "
-                f"now {new[column]!r}, difference {difference:.3g} is over the "
-                f"tolerance {allowed:.3g} ({len(outside)} of {len(new_rows)} samples are)"
-            )
+    signals = list(reference["tolerance"])
+    outside = {}
+    for old, new in zip(stored_rows, new_rows):
+        for signal, (before, now) in pairs(signals, old[1:], new[1:]).items():
+            tolerance = reference["tolerance"][signal]
+            allowed = tolerance["absolute"] + tolerance["relative"] * abs(before)
+            if abs(now - before) > allowed:
+                entry = abs(now - before), allowed, old[0], before, now
+                outside.setdefault(signal, []).append(entry)
+    for signal, entries in outside.items():
+        difference, allowed, time, before, now = max(entries)
+        found.append(
+            f"{signal} from {program} at {time} s: stored {before!r}, now {now!r}, "
+            f"difference {difference:.3g} is over the tolerance {allowed:.3g} "
+            f"({len(entries)} of {len(new_rows)} samples are)"
+        )
     return found
+
+
+def update_model(case, write):
+    """Writes model.json, or describes how the stored one differs."""
+    from with_mujoco import Case, model_differences
+
+    text = Case(case).export()
+    path = case / "model.json"
+    if write:
+        write_text(path, [text])
+        return []
+    return model_differences(read_json(path), json.loads(text))
+
+
+def show_growth(name, case, signals):
+    """Prints how a small change of the start grows, and what rounding does then.
+
+    The estimate of rounding: each step makes an error of up to 4 units in the
+    last place of the largest number, in both programs, and each grows as
+    much as a change of the start does.
+    """
+    from with_mujoco import Case
+
+    growth, largest, steps = Case(case).growth(signals)
+    quarter = (len(growth) - 1) / 4
+    marks = [growth[round(quarter * part)] for part in range(1, 5)]
+    print(f"{name}: {steps} steps, largest number {largest:.3g}")
+    print("  growth at 1/4, 1/2, 3/4 and the end; the largest; rounding of two programs")
+    for signal in signals:
+        most = max(row[signal] for row in growth)
+        rounding = 2 * steps * 4 * sys.float_info.epsilon * largest * most
+        parts = "".join(f"{row[signal]:9.3g}" for row in marks)
+        print(f"  {signal:20}{parts}  {most:9.3g}  {rounding:.2g}")
 
 
 def main():
@@ -284,6 +255,7 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--check", action="store_true", help="make them again and compare")
     mode.add_argument("--write", action="store_true", help="replace the stored files")
+    mode.add_argument("--growth", action="store_true", help="show how fast errors grow")
     parser.add_argument("case", nargs="*", help="only these cases (default: all)")
     arguments = parser.parse_args()
 
@@ -294,27 +266,46 @@ def main():
         raise Problem(f"no such case: {', '.join(sorted(unknown)) or CASES}")
 
     failed = False
+
+    def attempt(label, done, action):
+        """Runs one action and prints what it found."""
+        nonlocal failed
+        try:
+            found = action()
+        except Problem as problem:
+            found = [str(problem)]
+        except KeyError as error:
+            found = [f"missing entry {error}"]
+        for line in found:
+            print(f"{label}: {line}", file=sys.stderr)
+        failed = failed or bool(found)
+        if not found:
+            print(f"{label}: {done}")
+
     for name in arguments.case or known:
         case = CASES / name
-        for reference in read_toml(case / "case.toml").get("reference", []):
-            label = f"{name}: {reference.get('program')}"
-            try:
+        content = read_toml(case / "case.toml")
+        references = content.get("reference", [])
+        is_engine = content.get("subject", {}).get("kind") == "engine"
+        if arguments.growth:
+            if is_engine:
+                show_growth(name, case, content["subject"]["signals"])
+            continue
+        done = "written" if arguments.write else "agrees"
+        # First, because the exact solution reads it.
+        if is_engine:
+            attempt(f"{name}: model", done, lambda: update_model(case, arguments.write))
+        for reference in references:
+
+            def make():
                 if arguments.write:
                     generate(case, reference, case)
-                    print(f"{label}: written")
-                    continue
+                    return []
                 with tempfile.TemporaryDirectory() as folder:
                     generate(case, reference, Path(folder))
-                    found = differences(case, Path(folder), reference)
-            except Problem as problem:
-                found = [str(problem)]
-            except KeyError as error:
-                found = [f"missing entry {error}"]
-            for line in found:
-                print(f"{name}: {line}", file=sys.stderr)
-            failed = failed or bool(found)
-            if not found:
-                print(f"{label}: agrees")
+                    return differences(case, Path(folder), reference)
+
+            attempt(f"{name}: {reference.get('program')}", done, make)
     return 1 if failed else 0
 
 

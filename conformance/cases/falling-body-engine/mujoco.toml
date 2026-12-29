@@ -1,0 +1,4 @@
+# How generate.py runs the model: the one of the closed-form case.
+model = "../falling-body/mujoco.xml"
+duration = 2.0
+sample_interval = 0.0625

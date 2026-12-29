@@ -1,0 +1,89 @@
+{
+  "source": {
+    "program": "mujoco",
+    "version": "4.2.0",
+    "script": "conformance/references/generate.py",
+    "inputs": [
+      {
+        "file": "mujoco.toml",
+        "sha256": "667d8a73e71d3180970f1258dd6a421bccdaaf426dc03acf04660790262790cd"
+      },
+      {
+        "file": "mujoco.xml",
+        "sha256": "6260a62709da4910d51a5b328d722e9cda460b60990f51a6116efa297e0cd9f3"
+      }
+    ]
+  },
+  "options": {
+    "timestep": 0.002,
+    "gravity": [0.0, 0.0, -9.81],
+    "integrator": "implicitfast",
+    "wind": [-4.0, 1.5, 0.5],
+    "density": 1.225,
+    "viscosity": 1.8e-05
+  },
+  "bodies": [
+    {
+      "name": "hull",
+      "parent": 0,
+      "position": [0.0, 0.0, 0.0],
+      "attitude": [1.0, 0.0, 0.0, 0.0],
+      "mass": 0.5,
+      "center": [0.01, 0.005, -0.01],
+      "principal_moments": [0.012, 0.008, 0.018],
+      "principal_attitude": [1.0, 0.0, 0.0, 0.0],
+      "joints": [
+        {
+          "name": "",
+          "kind": "free",
+          "axis": [0.0, 0.0, 1.0],
+          "anchor": [0.0, 0.0, 0.0],
+          "damping": 0.0,
+          "stiffness": 0.0,
+          "spring_reference": 0.0,
+          "reference": 0.0,
+          "armature": 0.0
+        }
+      ],
+      "ellipsoids": [
+        {
+          "position": [0.0, 0.0, 0.0],
+          "attitude": [1.0, 0.0, 0.0, 0.0],
+          "semi_axes": [0.25, 0.05, 0.04],
+          "coefficients": [0.5, 0.25, 1.5, 1.0, 1.0]
+        },
+        {
+          "position": [0.03, 0.01, 0.04],
+          "attitude": [0.9989516508612453, 0.019979033017224906, 0.03995806603444981, 0.009989516508612453],
+          "semi_axes": [0.08, 0.45, 0.01],
+          "coefficients": [0.6, 0.2, 1.2, 0.8, 0.9]
+        }
+      ]
+    },
+    {
+      "name": "tail",
+      "parent": 1,
+      "position": [-0.3, 0.0, 0.08],
+      "attitude": [0.9950371902099893, 0.09950371902099893, 0.0, 0.0],
+      "mass": 0.03,
+      "center": [0.0, 0.0, 0.0],
+      "principal_moments": [4e-05, 3e-05, 2e-05],
+      "principal_attitude": [1.0, 0.0, 0.0, 0.0],
+      "joints": [],
+      "ellipsoids": [
+        {
+          "position": [0.0, 0.0, 0.0],
+          "attitude": [1.0, 0.0, 0.0, 0.0],
+          "semi_axes": [0.04, 0.12, 0.004],
+          "coefficients": [0.5, 0.25, 1.5, 1.0, 1.0]
+        }
+      ]
+    }
+  ],
+  "start": {
+    "positions": [0.0, 0.0, 0.0, 0.9950376928046648, 0.05025442892952853, -0.030152657357717116, 0.08040708628724565],
+    "velocities": [6.0, 0.5, -0.3, 1.3, -0.9, 2.1],
+    "joint_forces": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    "body_forces": []
+  }
+}

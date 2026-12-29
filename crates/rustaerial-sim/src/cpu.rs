@@ -1,0 +1,238 @@
+use std::any::Any;
+use std::fmt::{self, Debug, Formatter};
+use std::mem;
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
+use std::sync::Arc;
+use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
+
+use rayon_core::{ThreadPool, ThreadPoolBuilder};
+use rustaerial_dynamics::{Workspace, step};
+use rustaerial_flight::SimpleFluid;
+use rustaerial_math::Real;
+use rustaerial_model::{BlocksMut, CopyMut, Model, StageKind, Stages, State, StateError};
+
+use crate::{Backend, Failure, SimulationError, Snapshot};
+
+/// Steps copies on the processor.
+///
+/// Each thread takes whole blocks of copies. It makes all steps of one copy
+/// before it goes on to the next, which keeps the copy in the fastest memory.
+pub struct CpuBackend<T: Real> {
+    physics: Physics<T>,
+    parts: Vec<Part<T>>,
+    /// Only for more than one thread.
+    team: Option<Team<T>>,
+}
+
+impl<T: Real> CpuBackend<T> {
+    /// One thread. The simple fluid forces are added to the stages if the model
+    /// has air.
+    #[must_use]
+    pub fn new(model: Arc<Model<T>>, stages: Stages<T>) -> Self {
+        let parts = vec![Part::new(&model)];
+        let stages = Arc::new(with_fluid(&model, stages));
+        Self { physics: Physics { model, stages }, parts, team: None }
+    }
+
+    pub(crate) fn set_stages(&mut self, stages: Stages<T>) {
+        self.physics.stages = Arc::new(with_fluid(&self.physics.model, stages));
+    }
+
+    pub(crate) fn set_threads(&mut self, threads: usize) -> Result<(), SimulationError> {
+        self.team = if threads <= 1 { None } else { Some(Team::new(threads)?) };
+        // With more parts than threads, a thread that is done early finds more
+        // work. The pool has an upper limit for threads.
+        let parts = self.team.as_ref().map_or(1, |team| 4 * team.pool.current_num_threads());
+        self.parts = vec![Part::new(&self.physics.model); parts];
+        Ok(())
+    }
+}
+
+impl<T: Real> Debug for CpuBackend<T> {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        let threads = self.team.as_ref().map_or(1, |team| team.pool.current_num_threads());
+        f.debug_struct("CpuBackend")
+            .field("stages", &self.physics.stages)
+            .field("threads", &threads)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<T: Real> Backend<T> for CpuBackend<T> {
+    fn step(&mut self, copies: &mut Snapshot<T>, steps: usize) -> Result<(), SimulationError> {
+        let Some(team) = &self.team else {
+            self.physics.step(&mut self.parts, copies, steps);
+            return Ok(());
+        };
+        // Moving these moves only a few pointers.
+        let (copies_moved, parts) = (mem::take(copies), mem::take(&mut self.parts));
+        let work = Work { physics: self.physics.clone(), parts, copies: copies_moved, steps };
+        let (work, result) = team.run(work);
+        *copies = work.copies;
+        self.parts = work.parts;
+        result.unwrap_or_else(|panic| resume_unwind(panic));
+        Ok(())
+    }
+}
+
+fn with_fluid<T: Real>(model: &Model<T>, mut stages: Stages<T>) -> Stages<T> {
+    if let Some(fluid) = SimpleFluid::new(model) {
+        stages.add(StageKind::Air, fluid);
+    }
+    stages
+}
+
+/// The threads. One of them, the lead, waits for work and shares it with the
+/// others.
+///
+/// The usual way would be `ThreadPool::install` from the thread of the caller.
+/// But that puts each call into a queue that allocates memory now and then. The
+/// lead belongs to the pool, so what it shares goes through memory that is there
+/// already. It can only take what lives as long as itself, hence the work moves
+/// to it and back.
+struct Team<T: Real> {
+    to_lead: SyncSender<Work<T>>,
+    from_lead: Receiver<Done<T>>,
+    pool: ThreadPool,
+}
+
+struct Work<T: Real> {
+    physics: Physics<T>,
+    parts: Vec<Part<T>>,
+    copies: Snapshot<T>,
+    steps: usize,
+}
+
+/// The work, and the panic of a force stage if there was one.
+type Done<T> = (Work<T>, Result<(), Box<dyn Any + Send>>);
+
+impl<T: Real> Team<T> {
+    fn new(threads: usize) -> Result<Self, SimulationError> {
+        let pool = ThreadPoolBuilder::new()
+            .num_threads(threads)
+            .thread_name(|number| format!("rustaerial-{number}"))
+            .build()
+            .map_err(|error| {
+                SimulationError::Backend(format!("cannot start {threads} threads: {error}"))
+            })?;
+        let (to_lead, work) = sync_channel::<Work<T>>(1);
+        let (done, from_lead) = sync_channel(1);
+        // Ends when the team is dropped, because that closes the channels.
+        pool.spawn(move || {
+            for mut work in work {
+                let result = catch_unwind(AssertUnwindSafe(|| {
+                    let Work { physics, parts, copies, steps } = &mut work;
+                    physics.step(parts, copies, *steps);
+                }));
+                if done.send((work, result)).is_err() {
+                    break;
+                }
+            }
+        });
+        Ok(Self { to_lead, from_lead, pool })
+    }
+
+    fn run(&self, work: Work<T>) -> Done<T> {
+        let sent = self.to_lead.send(work);
+        let done = sent.ok().and_then(|()| self.from_lead.recv().ok());
+        // The lead catches every panic, so it answers as long as `self` exists.
+        done.expect("the lead of the threads always answers")
+    }
+}
+
+/// What all copies share.
+#[derive(Clone)]
+struct Physics<T: Real> {
+    model: Arc<Model<T>>,
+    stages: Arc<Stages<T>>,
+}
+
+/// The memory for stepping some of the copies.
+#[derive(Clone)]
+struct Part<T: Real> {
+    state: State<T>,
+    workspace: Workspace<T>,
+}
+
+impl<T: Real> Part<T> {
+    fn new(model: &Model<T>) -> Self {
+        Self { state: State::new(model), workspace: Workspace::new(model) }
+    }
+}
+
+type Failures<T> = [Option<Failure<T>>];
+
+impl<T: Real> Physics<T> {
+    fn step(&self, parts: &mut [Part<T>], copies: &mut Snapshot<T>, steps: usize) {
+        self.share(parts, copies.states.blocks_mut(), &mut copies.failures, steps);
+    }
+
+    /// Halves the work until there is one part for each piece. More than one part
+    /// may only be given on a thread of the team.
+    fn share(
+        &self,
+        parts: &mut [Part<T>],
+        blocks: BlocksMut<'_, T>,
+        failures: &mut Failures<T>,
+        steps: usize,
+    ) {
+        let pieces = parts.len().min(blocks.len());
+        if pieces > 1 {
+            let half = pieces / 2;
+            let middle = blocks.len() * half / pieces;
+            let (blocks, more_blocks) = blocks.split_at(middle);
+            let (failures, more_failures) =
+                failures.split_at_mut(blocks.copies().min(failures.len()));
+            let (parts, more_parts) = parts.split_at_mut(half);
+            rayon_core::join(
+                || self.share(parts, blocks, failures, steps),
+                || self.share(more_parts, more_blocks, more_failures, steps),
+            );
+        } else if let [part, ..] = parts {
+            self.step_blocks(part, blocks, failures, steps);
+        }
+    }
+
+    fn step_blocks(
+        &self,
+        part: &mut Part<T>,
+        blocks: BlocksMut<'_, T>,
+        failures: &mut Failures<T>,
+        steps: usize,
+    ) {
+        let mut failures = failures.iter_mut();
+        for mut block in blocks {
+            let first = block.first_copy();
+            for (lane, failure) in failures.by_ref().take(block.copies()).enumerate() {
+                if failure.is_none()
+                    && let Some(mut copy) = block.copy_mut(lane)
+                {
+                    *failure = self.step_copy(part, first + lane, &mut copy, steps);
+                }
+            }
+        }
+    }
+
+    /// Returns the failure if there was one.
+    fn step_copy(
+        &self,
+        part: &mut Part<T>,
+        number: usize,
+        copy: &mut CopyMut<'_, T>,
+        steps: usize,
+    ) -> Option<Failure<T>> {
+        let Part { state, workspace } = part;
+        copy.as_ref().load(state);
+        let result = (0..steps).try_for_each(|_| step(&self.model, &self.stages, state, workspace));
+        let failure = match result {
+            Err(StateError::NotFinite { quantity } | StateError::WrongSize { quantity, .. }) => {
+                Some(Failure { copy: number, time: state.time, quantity })
+            }
+            // The other errors are not about steps.
+            _ => None,
+        };
+        // Cannot fail, because the state came from here.
+        copy.store_motion(state).ok()?;
+        failure
+    }
+}
