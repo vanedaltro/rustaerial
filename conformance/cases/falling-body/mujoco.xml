@@ -1,0 +1,16 @@
+<!-- A free body in vacuum, released from rest at a height of 100 m.
+
+     RK4 follows constant acceleration exactly, so only rounding remains.
+     MuJoCo's default (semi-implicit Euler) would be off by g*t*step/2, which
+     is 0.15 m after 2 s with this step.
+
+     The step is a power of two, so that adding up the time is exact. -->
+<mujoco model="falling-body">
+  <option gravity="0 0 -9.81" timestep="0.015625" integrator="RK4" density="0" viscosity="0"/>
+  <worldbody>
+    <body name="body" pos="0 0 100">
+      <freejoint/>
+      <geom type="sphere" size="0.1" mass="1"/>
+    </body>
+  </worldbody>
+</mujoco>

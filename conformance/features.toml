@@ -1,0 +1,501 @@
+# The features whose status the conformance report lists. A feature without a
+# passing case is reported as unverified. README.md explains the fields.
+
+# This project
+
+[[feature]]
+id = "free-fall"
+name = "Free fall of a body without air"
+origin = "rustaerial"
+
+[[feature]]
+id = "vtol-aerodynamics"
+name = "Wings by strips beyond stall, rotor wash on wings, rotors near ground and in their own wake"
+origin = "rustaerial"
+
+# JSBSim, from docs/jsbsim-parity.md
+
+# Equations of motion
+
+[[feature]]
+id = "jsbsim-rigid-body"
+name = "Six-degree-of-freedom rigid body with quaternion attitude"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-integrator-euler"
+name = "Euler integrator"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-integrator-trapezoidal"
+name = "Trapezoidal integrator"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-integrator-adams-bashforth"
+name = "Adams-Bashforth integrators of order 2 to 5"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-integrator-buss"
+name = "Buss integrators 1 and 2"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-integrator-local-linearisation"
+name = "Local linearisation integrator"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-integrator-implicit-midpoint"
+name = "Implicit midpoint integrator"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-rotating-earth"
+name = "Rotating Earth, inertial and Earth-fixed frames"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-gravity-standard"
+name = "Standard gravity"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-gravity-wgs84"
+name = "WGS84 gravity with J2"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-planets"
+name = "Other planets by `planet`, such as Moon and Mars"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-gravity-gradient"
+name = "Gravity-gradient torque"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-hold-down"
+name = "Hold-down"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-child-bodies"
+name = "Child bodies by `child`"
+origin = "jsbsim"
+
+# Mass
+
+[[feature]]
+id = "jsbsim-mass-properties"
+name = "Empty mass, inertia, centre of gravity and point masses"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-mass-shaped-points"
+name = "Shaped point masses"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-mass-fuel"
+name = "Mass and inertia that follow fuel"
+origin = "jsbsim"
+
+# Aerodynamics
+
+[[feature]]
+id = "jsbsim-aero-axes"
+name = "Force and moment build-up in wind, body, axial-normal and stability frames"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-functions"
+name = "Functions"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-functions-random"
+name = "Random numbers in functions"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-tables"
+name = "Tables of 1, 2 and 3 dimensions"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-functions-template"
+name = "Template functions, `pre` and `post` functions"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-aero-hysteresis"
+name = "Stall hysteresis and angle limits"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-aero-reference-shift"
+name = "Reference-point shift"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-aero-ground-effect"
+name = "Ground effect by functions"
+origin = "jsbsim"
+
+# Propulsion
+
+[[feature]]
+id = "jsbsim-engine-electric"
+name = "Electric engine and brushless motor"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-propeller"
+name = "Propeller thrust and power tables, Mach and speed factors"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-propeller-pitch"
+name = "Variable-pitch and constant-speed propeller"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-propeller-p-factor"
+name = "Propeller P-factor and gyroscopic torque"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-helicopter-rotor"
+name = "Helicopter rotor"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-transmission"
+name = "Transmission with clutch, brake and free wheel"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-engine-piston"
+name = "Piston engine with boost and mixture"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-engine-turbine"
+name = "Turbine engine"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-engine-turboprop"
+name = "Turboprop engine"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-engine-rocket"
+name = "Rocket engine, solid and liquid, and nozzle"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-thruster-direct"
+name = "Direct thruster and thrust vectoring"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-tanks"
+name = "Tanks and fuel transfer"
+origin = "jsbsim"
+
+# Control systems
+
+[[feature]]
+id = "jsbsim-control-channels"
+name = "`flight_control`, `autopilot` and `system` with channels"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-control-gains"
+name = "`summer`, `pure_gain`, `scheduled_gain` and `aerosurface_scale`"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-control-logic"
+name = "`deadband`, `switch`, `kinematic`, `fcs_function` and `distributor`"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-control-filters"
+name = "`lag_filter`, `lead_lag_filter`, `washout_filter`, `second_order_filter` and `integrator`"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-control-pid"
+name = "`pid`"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-control-actuators"
+name = "`actuator` and `linear_actuator`"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-control-sensors"
+name = "`sensor`, `accelerometer`, `gyro` and `magnetometer`"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-control-navigation"
+name = "`waypoint_heading`, `waypoint_distance` and `angle`"
+origin = "jsbsim"
+
+# Ground
+
+[[feature]]
+id = "jsbsim-contact-points"
+name = "Contact points `BOGEY` and `STRUCTURE`"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-landing-gear"
+name = "Steering, castering, brakes and retraction"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-ground-surfaces"
+name = "Solid and soft surfaces, bumpiness and terrain"
+origin = "jsbsim"
+
+# Air
+
+[[feature]]
+id = "jsbsim-atmosphere-1976"
+name = "Standard atmosphere 1976"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-atmosphere-offsets"
+name = "Atmosphere offsets, gradients and humidity"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-atmosphere-msis"
+name = "MSIS atmosphere"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-atmosphere-mars"
+name = "Mars atmosphere"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-wind"
+name = "Steady wind"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-wind-gust"
+name = "1-cosine gust"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-wind-turbulence"
+name = "Turbulence: standard, Culp, Milspec and Tustin"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-wind-downburst"
+name = "Downburst"
+origin = "jsbsim"
+
+# Other forces
+
+[[feature]]
+id = "jsbsim-external-reactions"
+name = "`external_reactions`"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-gas-cells"
+name = "Gas cells and ballonets"
+origin = "jsbsim"
+
+# Running and analysing
+
+[[feature]]
+id = "jsbsim-properties"
+name = "Property tree"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-initial-conditions"
+name = "Initial conditions, including version 2 files"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-trim"
+name = "Trim"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-linearisation"
+name = "Linearisation to state space"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-scripts"
+name = "Scripts with events"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-output"
+name = "Output: CSV, tabular, terminal, socket and FlightGear"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-input"
+name = "Input: TCP commands and UDP values"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-command-line"
+name = "Command line options"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-language-interfaces"
+name = "C++, Python, MATLAB, Julia and Unreal interfaces"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-aeromatic"
+name = "Aeromatic, which drafts an aircraft from basic data"
+origin = "jsbsim"
+
+[[feature]]
+id = "jsbsim-reset"
+name = "Reset and repeatable random seeds"
+origin = "jsbsim"
+
+# MuJoCo, from docs/mjcf-support.md
+
+[[feature]]
+id = "mjcf-document"
+name = "`compiler`, `size`, `statistic` and `include`"
+origin = "mujoco"
+
+[[feature]]
+id = "mjcf-option"
+name = "`option`"
+origin = "mujoco"
+
+[[feature]]
+id = "mjcf-defaults"
+name = "`default` and classes, `frame`, `replicate` and `attach`"
+origin = "mujoco"
+
+[[feature]]
+id = "mjcf-assets"
+name = "`asset`: `mesh`, `texture`, `material` and `model`"
+origin = "mujoco"
+
+[[feature]]
+id = "mjcf-hfield"
+name = "`asset`: `hfield`"
+origin = "mujoco"
+
+[[feature]]
+id = "mjcf-bodies"
+name = "`body`, `inertial`, `joint` and `freejoint`"
+origin = "mujoco"
+
+[[feature]]
+id = "mjcf-geoms"
+name = "`geom`, with mass from shapes"
+origin = "mujoco"
+
+[[feature]]
+id = "mjcf-sites"
+name = "`site`, `camera` and `light`"
+origin = "mujoco"
+
+[[feature]]
+id = "mjcf-actuators"
+name = "`actuator`: `general`, `motor`, `position`, `velocity`, `intvelocity` and `damper`"
+origin = "mujoco"
+
+[[feature]]
+id = "mjcf-actuators-advanced"
+name = "`actuator`: `pid`, `dcmotor` and `orientation`"
+origin = "mujoco"
+
+[[feature]]
+id = "mjcf-actuator-adhesion"
+name = "`actuator`: `adhesion`"
+origin = "mujoco"
+
+[[feature]]
+id = "mjcf-actuators-muscle"
+name = "`actuator`: `cylinder` and `muscle` (not planned)"
+origin = "mujoco"
+
+[[feature]]
+id = "mjcf-sensors-motion"
+name = "`sensor`: inertial, magnetometer, joint, actuator, frame and clock"
+origin = "mujoco"
+
+[[feature]]
+id = "mjcf-sensors-contact"
+name = "`sensor`: `rangefinder`, `camprojection`, touch, force, contact and distance"
+origin = "mujoco"
+
+[[feature]]
+id = "mjcf-sensors-tendon"
+name = "`sensor`: tendon"
+origin = "mujoco"
+
+[[feature]]
+id = "mjcf-keyframe"
+name = "`keyframe`"
+origin = "mujoco"
+
+[[feature]]
+id = "mjcf-custom"
+name = "`custom`"
+origin = "mujoco"
+
+[[feature]]
+id = "mjcf-contact"
+name = "`contact`: `pair` and `exclude`"
+origin = "mujoco"
+
+[[feature]]
+id = "mjcf-equality"
+name = "`equality`: `connect`, `weld`, `joint` and `tendon`"
+origin = "mujoco"
+
+[[feature]]
+id = "mjcf-tendon"
+name = "`tendon`"
+origin = "mujoco"
+
+[[feature]]
+id = "mjcf-visual"
+name = "`visual` and `asset`: `skin`"
+origin = "mujoco"
+
+[[feature]]
+id = "mjcf-fluid-forces"
+name = "Fluid forces: inertia and ellipsoid models"
+origin = "mujoco"
+
+[[feature]]
+id = "mjcf-deformable"
+name = "`deformable`, `flexcomp` and `composite` (not planned)"
+origin = "mujoco"
+
+[[feature]]
+id = "mjcf-extension"
+name = "`extension` and plugins (not planned)"
+origin = "mujoco"

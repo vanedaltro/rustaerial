@@ -1,0 +1,9 @@
+# How generate.py runs jsbsim.xml.
+duration = 2.0
+sample_interval = 0.0625
+# A power of two (1/1024), so that adding up the time is exact.
+step = 0.0009765625
+
+# JSBSim properties, set before the start. Everything else starts at zero.
+[initial]
+"ic/h-sl-ft" = 328.0839895013123 # 100 m

@@ -1,0 +1,2 @@
+# The same line endings everywhere, because checks compare files.
+* text=auto eol=lf

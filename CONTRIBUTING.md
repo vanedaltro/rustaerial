@@ -1,0 +1,44 @@
+# Contributing
+
+## Getting started
+
+You need the current stable Rust, `cargo-deny`, and OpenSpec (which needs Node.js):
+
+```sh
+cargo install --locked cargo-deny@0.22.0
+npm install -g @fission-ai/openspec@2.0.0
+cargo xtask check
+```
+
+`cargo xtask check` runs every check and names the ones that failed. CI runs the same command on Linux and Windows. macOS is not in CI, so run it on a Mac before a push if you can. It also runs the tests on the minimum Rust version, and makes the [reference results](conformance/README.md) again with JSBSim and MuJoCo.
+
+`cargo xtask` lists the checks, and `cargo xtask <name>` runs one of them.
+
+Work follows the changes in `openspec/changes/`, in the order given by [ROADMAP.md](ROADMAP.md). If a requirement needs to change, change the specification first.
+
+## Learning from JSBSim
+
+JSBSim is under the LGPL. Its source may be read, but not copied, or translated line by line. Do not add its aircraft, engine or script files either.
+
+1. Look first in the paper or textbook that the source cites.
+2. If that does not settle it, read the source and write down the behaviour in your own words and equations in `docs/notes/`, with the file and commit that you read.
+3. Write the Rust code from the note, with our own structure and names, not with the source open beside it.
+4. Check it against results from running JSBSim.
+
+[docs/architecture.md](docs/architecture.md#independence-and-licences) has the reasons, and the rules for MuJoCo and rustscape.
+
+## Dependencies
+
+Linked dependencies must use a licence on the allow-list in `deny.toml`; adding a licence needs a reason in the pull request. JSBSim and MuJoCo run as separate programs and are never linked.
+
+Crates come from crates.io. The only exception is rustscape, as a git dependency at a fixed commit. If you copy code from another project instead, add its notice to [THIRD-PARTY.md](THIRD-PARTY.md).
+
+The minimum supported Rust version is the latest stable release minus two. It is set once, in `Cargo.toml`.
+
+## Reference data
+
+Physics needs a comparison with a reference that does not come from our own code. [conformance/README.md](conformance/README.md) explains how to add one.
+
+## Licence
+
+Contributions are licensed under the [MIT licence](LICENSE).
