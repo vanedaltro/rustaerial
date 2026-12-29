@@ -1,0 +1,110 @@
+# JSBSim parity
+
+The features of JSBSim, where each lands here, and what we would do better. The list was taken from JSBSim's source at commit `bc0b8b57` (29 December 2026), because its reference manual still has empty pages, among them the one about configuration files.
+
+Nothing here works yet. A row becomes *done* only with a test that compares it with JSBSim itself.
+
+## Equations of motion
+
+| JSBSim | Change | Improvement |
+|---|---|---|
+| Six-degree-of-freedom rigid body, quaternion attitude | `add-flight-core` | Any number of bodies and joints |
+| Integrators: Euler, trapezoidal, Adams-Bashforth 2 to 5, Buss 1 and 2, local linearisation, implicit midpoint | `add-flight-core` for semi-implicit Euler, RK4 and implicit; `add-planet-model` for the rest | Runge-Kutta, and error reported against a finer step |
+| Rotating Earth, inertial and Earth-fixed frames | `add-planet-model` | Optional, so learning does not pay for it |
+| Gravity: standard and WGS84 with J2 | `add-planet-model` | |
+| Other planets by `<planet>`; Moon and Mars examples | `add-planet-model` | |
+| Gravity-gradient torque | `add-planet-model` | |
+| Hold-down | `add-scripts-and-outputs` | |
+| Child bodies by `<child>` | `add-aerial-manipulation` | Real joints and separation, with momentum kept |
+
+## Mass
+
+| JSBSim | Change | Improvement |
+|---|---|---|
+| Empty mass, inertia, centre of gravity, point masses, shaped point masses | `add-jsbsim-models` | Computed from CAD |
+| Mass and inertia that follow fuel | `add-engine-library` | |
+
+## Aerodynamics
+
+| JSBSim | Change | Improvement |
+|---|---|---|
+| Force and moment build-up by axis, in wind, body, axial-normal and stability frames | `add-jsbsim-models` | Any body, not only one |
+| Functions: arithmetic, trigonometry, logic, `switch`, `interpolate1d`, random numbers, frame rotations | `add-jsbsim-models` | Compiled instead of walked as a tree; random numbers repeat per environment |
+| Tables of 1, 2 and 3 dimensions; internal and shared | `add-jsbsim-models` | CSV files; optional smooth interpolation |
+| Template functions, `pre` and `post` functions | `add-jsbsim-models` | |
+| Stall hysteresis, angle limits, reference-point shift, ground effect by functions | `add-jsbsim-models` | |
+| Not in JSBSim | `add-vtol-aerodynamics` | Wings by strips beyond stall, rotor wash on wings, rotors near ground and in their own wake |
+
+## Propulsion
+
+| JSBSim | Change | Improvement |
+|---|---|---|
+| Electric engine, brushless motor | `add-rotor-propulsion` | Battery with voltage sag and charge, speed controller, heat |
+| Propeller: thrust and power tables, Mach and speed factors, variable pitch, constant speed, P-factor, gyroscopic torque | `add-rotor-propulsion`, variable pitch in `add-engine-library` | Reads APC data files; blade-element model without tables |
+| Helicopter rotor with collective and cyclic, flapping, inflow lag, ground effect | `add-vtol-aerodynamics` | Blade-element model and vortex ring state |
+| Transmission: clutch, brake, free wheel | `add-engine-library` | |
+| Piston engine with boost and mixture | `add-engine-library` | |
+| Turbine with start, stall, seizure, fire, reverse, afterburner and water injection | `add-engine-library` | |
+| Turboprop | `add-engine-library` | |
+| Rocket, solid and liquid; nozzle | `add-engine-library` | |
+| Direct thruster, thrust vectoring | `add-rotor-propulsion` | By real joints |
+| Tanks: priority, standpipe, density, temperature, grain shape, dumping, refuelling, transfer, unusable fuel | `add-engine-library` | |
+
+## Control systems
+
+| JSBSim | Change | Improvement |
+|---|---|---|
+| `flight_control`, `autopilot`, `system`, channels with their own rate and switch | `add-flight-control` | |
+| `summer`, `pure_gain`, `scheduled_gain`, `aerosurface_scale`, `deadband`, `switch`, `kinematic`, `fcs_function`, `distributor` | `add-flight-control` | |
+| `lag_filter`, `lead_lag_filter`, `washout_filter`, `second_order_filter`, `integrator`, `pid` | `add-flight-control` | Multirotor mixers and rate controllers as ready parts |
+| `actuator` with lag, rate limit, hysteresis, bias, failures; `linear_actuator` | `add-flight-control` | |
+| `sensor`, `accelerometer`, `gyro`, `magnetometer` with noise, drift, delay, steps, failures | `add-flight-control`, on top of `add-sensors` | Noise given as in data sheets |
+| `waypoint_heading`, `waypoint_distance`, `angle` | `add-flight-control` | |
+
+## Ground
+
+| JSBSim | Change | Improvement |
+|---|---|---|
+| Contact points `BOGEY` and `STRUCTURE`: springs, damping, rebound, friction, cornering | `add-jsbsim-models` | |
+| Steering, castering, brakes, retraction | `add-jsbsim-models` | |
+| Solid and soft surfaces, bumpiness, ground callback for terrain | `add-contact` | Meshes, height fields, objects that move |
+
+## Air
+
+| JSBSim | Change | Improvement |
+|---|---|---|
+| Standard atmosphere 1976, with offsets, gradients and humidity | `add-flight-core`, offsets in `add-atmosphere-and-wind` | |
+| MSIS and Mars atmospheres | `add-planet-model` | |
+| Steady wind, 1-cosine gust, turbulence (standard, Culp, Milspec, Tustin), downburst | `add-atmosphere-and-wind` | Wind that varies over the vehicle and in space; wind from a file |
+
+## Other forces
+
+| JSBSim | Change | Improvement |
+|---|---|---|
+| `external_reactions`: forces and moments in body, local or wind frame | `add-jsbsim-models` | |
+| Gas cells and ballonets: hydrogen, helium, air | `add-lighter-than-air` | |
+
+## Running and analysing
+
+| JSBSim | Change | Improvement |
+|---|---|---|
+| Property tree, set from anywhere | `add-jsbsim-models` | Typed, with units, and resolved once so that access costs nothing |
+| Initial conditions, including version 2 files | `add-jsbsim-models` | |
+| Trim: longitudinal, full, ground, pull-up, turn, custom; simplex trim | `add-trim-and-linearization` | Says which limit prevents a trim; finds transition corridors |
+| Linearisation to state space | `add-trim-and-linearization` | Exports to Python and MATLAB |
+| Scripts with events, conditions, ramps, steps, notifications | `add-scripts-and-outputs` | |
+| Output: CSV, tabular, terminal, socket, FlightGear | `add-scripts-and-outputs` | Parquet; no cost when off |
+| Input: TCP commands, UDP values | `add-scripts-and-outputs` | Local unless told otherwise |
+| Command line: all options, `--catalog`, real time, suspend | `add-command-line`, `add-scripts-and-outputs` | Terminal app and MCP |
+| C++, Python, MATLAB, Julia, Unreal | Rust and Python; a C interface is in the backlog | Batches |
+| Aeromatic, which drafts an aircraft from basic data | `add-vtol-aerodynamics` | Drafts from the CAD shape |
+| Reset and repeatable random seeds | `add-flight-core` | Per environment |
+
+## What neither JSBSim nor MuJoCo offers in one place
+
+1. Aerodynamic tables, rotor models and contact on the same articulated vehicle.
+2. Thousands of such vehicles in parallel, on the CPU first and the GPU later.
+3. Transitions between hover and forward flight as a tested case.
+4. One file that MuJoCo opens too.
+5. CAD to a flying model in a few minutes.
+6. An interface for assistants with the same operations as the apps.

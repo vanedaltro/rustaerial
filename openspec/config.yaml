@@ -1,0 +1,29 @@
+schema: spec-driven
+
+context: |
+  rustaerial is a simulator in Rust for flying robots, built for reinforcement
+  learning: JSBSim's flight dynamics with MuJoCo's bodies and contact.
+  Read docs/architecture.md for crate layering and ROADMAP.md for order of work.
+
+  Constraints:
+  - Licensed under MIT. Linked dependencies must be compatible with it.
+  - JSBSim source (LGPL) may be read for ideas, but never copied or translated.
+    Follow the steps in docs/architecture.md. Never add its aircraft files.
+  - rustscape (MIT, same owner) may be used or copied with its notice. Check
+    what it offers before writing something new.
+  - Must work on Linux, macOS and Windows. GPU support is always optional.
+  - Do not claim compatibility with JSBSim or MuJoCo without a test that
+    compares with the original program.
+  - No telemetry. Network ports are opt-in and local by default.
+
+rules:
+  proposal:
+    - Name the roadmap release the change belongs to when it is not already listed there
+  specs:
+    - Give numerical scenarios an explicit tolerance
+    - Describe behaviour, not crate or type names
+  design:
+    - Respect the crate dependency table in docs/architecture.md
+  tasks:
+    - Physics needs a reference that this project did not generate from the same code
+    - Update docs/jsbsim-parity.md or docs/mjcf-support.md when a row changes

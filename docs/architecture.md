@@ -1,0 +1,112 @@
+# Architecture
+
+## Flow
+
+```mermaid
+graph LR
+  M[MuJoCo XML with aerial block] --> D[Model description]
+  J[JSBSim XML] --> D
+  U[URDF and CAD] --> D
+  D --> C[Compiled model]
+  C --> S[Simulation, one or many]
+  S --> CPU[CPU backend]
+  S --> GPU[GPU backend]
+  S --> SES[Session]
+  SES --> CLI[Command line]
+  SES --> TUI[Terminal app]
+  SES --> MCP[MCP server]
+  SES --> APP[Desktop app]
+  S --> PY[Python and RL environments]
+  S --> AP[PX4 and ArduPilot]
+```
+
+Every format meets at the model description. A JSBSim aerodynamic table can therefore act on a body from a MuJoCo file.
+
+Everything a person or an assistant can do goes through the session layer, so the four interfaces offer the same operations and cannot drift apart.
+
+## Crates
+
+| Crate | Role | May depend on |
+|---|---|---|
+| `rustaerial-math` | Spatial algebra, frames, units, the number type | none |
+| `rustaerial-model` | Model description, compiled model, properties | math |
+| `rustaerial-format` | Reads and writes MJCF, the aerial block, JSBSim and URDF | model |
+| `rustaerial-dynamics` | Bodies, joints, contact, integration | model |
+| `rustaerial-flight` | Atmosphere, aerodynamics, propulsion, control systems, sensors | model |
+| `rustaerial-sim` | Stepping, batches, the backend interface, the CPU backend | dynamics, flight |
+| `rustaerial-gpu` | GPU backend | sim |
+| `rustaerial-analysis` | Trim, linearisation, sweeps | sim |
+| `rustaerial-env` | Learning tasks, rewards, randomisation | sim |
+| `rustaerial-cad` | Meshes, STEP, mass properties, convex pieces | model |
+| `rustaerial-render` | Draws a scene into an image, without a window | model |
+| `rustaerial-bridge` | PX4, ArduPilot, FlightGear | sim |
+| `rustaerial` | Public facade | all engine crates |
+| `rustaerial-session` | Commands shared by all interfaces | facade |
+| `rustaerial-cli` | Command line, terminal app, MCP server | session |
+| `rustaerial-studio` | Desktop app | session, render |
+| `rustaerial-python` | Python package | facade |
+| `rustaerial-conformance`, `xtask` | Comparisons with other simulators, checks (not published) | facade |
+
+Physics crates never depend on a file format or an interface.
+
+## Main decisions
+
+| Decision | Choice | Reason |
+|---|---|---|
+| Model language | MuJoCo XML plus one `<aerial>` block | People already have MuJoCo files and tools. See [model format](model-format.md). |
+| Where aerial data lives | Inside `<custom><text>`, or as a plain element | MuJoCo refuses unknown elements but keeps custom text. Verified with MuJoCo 4.2.0. |
+| Body dynamics | Joint coordinates, articulated-body algorithm | A drone with an arm needs it, and a free body is its simplest case. |
+| One physics, two fidelities | Flat local frame by default, rotating ellipsoidal Earth as an option | Learning needs speed and 32-bit floats; long flights need the Earth. |
+| Numbers | Code generic over 32 and 64 bit; 64 bit by default, 32 bit for batches | Accuracy where it is compared, speed where it is trained. |
+| Batches | Same model, many states, stored field by field | Fits processor vector units and GPUs. |
+| Contact | Soft convex contact with MuJoCo's parameters | MJCF files carry `solref` and `solimp`, which must keep their meaning. |
+| GPU | WebGPU compute through `wgpu`, with physics in WGSL, after a measured trial | Runs on Apple, NVIDIA and AMD, and the renderer already needs `wgpu`. The price is a second version of the physics, tested against the CPU. |
+| Desktop | GPUI and gpui-component; 3D drawn by our own wgpu renderer | GPUI has no 3D. The same renderer makes camera images without a window. |
+| Getting 3D into GPUI | Copy the image to GPUI everywhere; share the surface on macOS later | GPUI 0.3 takes foreign surfaces only on macOS and iOS. |
+| Terminal | [Termite](https://github.com/vanedaltro/termite) 1.0 (`termite-tui`) | Has the charts, tables and images this needs. |
+| MCP | `rmcp`, the official Rust SDK | Maintained with the protocol. |
+| STEP files | `rustscape-step` | Reads assemblies and gives exact masses, in Rust alone. OpenCASCADE would add a large C++ library. |
+| Python | PyO3, arrays shared without copying | Learning libraries live in Python. |
+| Units and axes | SI; x forward, y left, z up, as in MuJoCo | JSBSim's feet, pounds and z-down axes are converted at the boundary and its property names still answer in its own units. |
+
+Detailed reasoning and alternatives are in each change's `design.md`.
+
+One workspace can hold Termite and gpui-component: version resolution was checked with `termite-tui` 1.0.0 (with `syntax`), `gpui` 0.3.0 and `gpui-component` 1.2.0. Building them together is a task of `add-terminal-ui`.
+
+## Rules that hold everywhere
+
+- Public functions do not panic on user input. Errors name the file, line and element.
+- The same model, seed and backend give the same result, whatever the thread count.
+- Nothing is dropped silently: an element that is read but not simulated gives a warning, or an error in strict mode.
+- Compiled models are immutable and shareable; simulations are independent.
+- Stepping allocates no memory.
+- No telemetry. Network ports open only when asked for, and on the local machine unless told otherwise.
+
+## Independence and licences
+
+rustaerial is under the [MIT licence](../LICENSE), as are rustscape and robo-editor.
+
+- **JSBSim is LGPL-2.1.** Its source may be read to learn how something works. It may not be copied, or translated line by line into Rust, because the result would fall under the LGPL. See the steps below. Its aircraft files are not copied here; tests read them from a separate checkout.
+- **rustscape is MIT** and belongs to the same owner. Its code may be used directly or copied, with its copyright notice.
+- **MuJoCo is Apache-2.0.** Adapting its code is allowed if the notice is kept and the file says so.
+
+### Learning from JSBSim's source
+
+1. Look first in the paper or textbook that the source cites.
+2. If that does not settle it, read the source and write down the behaviour in your own words and equations in `docs/notes/`, with the file and commit that you read.
+3. Write the Rust code from the note, with our own structure and names, not with the source open beside it.
+4. Check it against results from running JSBSim.
+
+## What rustscape offers
+
+[rustscape](https://github.com/vanedaltro/rustscape) was read at commit `4493996b` (29 December 2026). It is not on crates.io yet, so it is used as a git dependency at a fixed commit. Before rustaerial is published on crates.io, the parts it uses must be published too.
+
+| Part of rustscape | Use here | Change |
+|---|---|---|
+| `rustscape-step`: STEP assemblies, mass from exact surfaces, closed triangles, frames on holes and faces, proposed joints | Directly, as the STEP reader | `add-cad-import` |
+| `rustscape-units` | Directly, if it covers JSBSim's units | `add-model-format` |
+| `xtask`, `rustscape-conformance` | Copied and adapted | `bootstrap-workspace` |
+| `rustscape-multibody`: joint trees, contact between convex shapes, URDF, mass properties | As a second reference for tests, and for ideas. It builds equations for an implicit solver, which does not suit thousands of fast copies | `add-flight-core`, `add-contact`, `add-model-format` |
+| `rustscape-python` | For the layout of the package and wheels | `add-rl-environments` |
+| Trim, linearisation and fitting in `rustscape-solve` and `rustscape-analysis` | For ideas | `add-trim-and-linearization` |
+| Electrical library | Detailed motor and battery models, later | Backlog |

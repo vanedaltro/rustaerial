@@ -1,0 +1,18 @@
+# rustaerial
+
+A simulator in Rust for robots that fly: quadcopters, drones, VTOL aircraft and flying manipulators. Built for reinforcement learning, with the aerodynamics of a flight dynamics model and the joints and contact of a robotics engine.
+
+**Status: planning. There is no code yet.**
+
+- [Roadmap](ROADMAP.md): releases, order of work and exit criteria
+- [Architecture](docs/architecture.md): how the pieces fit and the main decisions
+- [Model format](docs/model-format.md): MuJoCo XML with an aerial block
+- [JSBSim parity](docs/jsbsim-parity.md): every JSBSim feature, where it lands, and what improves
+- [MuJoCo support](docs/mjcf-support.md): which MJCF elements are read, and when
+- `openspec/changes/`: requirements, design and tasks for each step
+
+[`examples/quadrotor.xml`](examples/quadrotor.xml) shows the format. It already runs in MuJoCo, which flies it with plain thrust motors.
+
+## Licence
+
+[MIT](LICENSE)
