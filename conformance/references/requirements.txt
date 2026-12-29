@@ -1,0 +1,13 @@
+# The programs that make the reference files. Development tools only: they run
+# as separate processes and are never linked. Needs Python 3.12 or newer.
+jsbsim==1.3.3
+mujoco==4.2.0
+
+# What they pull in, pinned so that everyone computes with the same versions.
+glfw==2.11.1
+mujoco-core==4.2.0
+mujoco-studio==4.2.0
+mujoco-studio-wasm==4.2.0
+numpy==2.6.0
+PyOpenGL==4.0.0
+websockets==17.4

@@ -1,0 +1,51 @@
+description = "A body falls from rest in vacuum under constant gravity"
+features = ["free-fall"]
+
+[subject]
+kind = "closed-form"
+parameters = { g = 9.81, h = 100.0 }
+signals = { "body.z" = "h - g*t^2/2", "body.vz" = "-g*t" }
+
+# Tolerances are upper bounds of the known differences over the 2 s, added up.
+
+[[reference]]
+program = "mujoco"
+file = "reference-mujoco.csv"
+
+[reference.tolerance."body.z"]
+absolute = 1.5e-12
+relative = 0.0
+reason = """\
+Rounding only, because RK4 is exact for constant acceleration. Adding up 128 steps \
+rounds by at most 7.1e-15 m each (half the spacing of doubles near 100), 9e-13 m in \
+all; the velocity error below adds at most 3e-13 m."""
+
+[reference.tolerance."body.vz"]
+absolute = 3e-13
+relative = 0.0
+reason = """\
+Rounding only, because RK4 is exact for constant acceleration. Adding up 128 steps \
+rounds by at most 1.8e-15 m/s each (half the spacing of doubles near 19.62), \
+2.3e-13 m/s in all; rounding of the acceleration adds a few 1e-14 m/s."""
+
+[[reference]]
+program = "jsbsim"
+file = "reference-jsbsim.csv"
+
+[reference.tolerance."body.z"]
+absolute = 8.2e-6
+relative = 0.0
+reason = """\
+JSBSim's gravity grows as the body falls towards a planet of radius R = 3.048e7 m, \
+which lowers it by g^2*t^4/(12*R) = 4.21e-6 m at 2 s. Its Adams-Bashforth 3 integrator \
+starts as if the body had been at rest before, which raises it by g*step^2/12 = \
+0.78e-6 m. Together that is 3.43e-6 m. Rounding adds at most 4.65e-6 m: 2048 steps of \
+2.3e-9 m, half the spacing of doubles near 1e8 ft, the distance to the planet's centre."""
+
+[reference.tolerance."body.vz"]
+absolute = 8.5e-6
+relative = 0.0
+reason = """\
+JSBSim's gravity grows as the body falls towards a planet of radius R = 3.048e7 m, \
+which adds g^2*t^3/(3*R) = 8.42e-6 m/s at 2 s. The integrator is exact for constant \
+acceleration, and rounding stays below 1e-10 m/s."""

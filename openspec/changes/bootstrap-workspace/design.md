@@ -22,7 +22,7 @@ The repository holds only plans. rustscape already has an `xtask` layout and a c
 - **Reference results are stored as small files with the version and script that made them.** Tests then run without Python; a separate job makes them again and reports differences.
 - **JSBSim's aircraft files are read from a checkout named by an environment variable.** They are LGPL and stay out of this repository.
 - **Tolerances live beside each case, with a reason.** One global tolerance is either too loose or too tight.
-- **Crates are created when a change needs them,** so there are no empty ones.
+- **Crates are created when a change needs them.** `rustaerial-math` and `rustaerial-model` are the exception: they start empty, to be filled by the next changes.
 
 ## Risks / Trade-offs
 

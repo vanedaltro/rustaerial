@@ -1,0 +1,41 @@
+# Dependencies behind features count too, so nothing slips in unnoticed.
+[graph]
+all-features = true
+
+# Every entry is compatible with distributing rustaerial under MIT.
+# Adding one needs a reason in the pull request.
+[licenses]
+# Development dependencies are linked into the test programs.
+include-dev = true
+allow = [
+    "MIT",
+    "MIT-0",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-3.0",
+    "Unlicense",
+    "Zlib",
+]
+unused-allowed-license = "allow"
+
+# Crates that are never published are checked as well: their code is linked all
+# the same.
+[licenses.private]
+ignore = false
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+# rustscape is not on crates.io yet. It has the same owner and licence.
+allow-git = ["https://github.com/vanedaltro/rustscape"]
+# A branch can move, a commit cannot.
+required-git-spec = "rev"
+unused-allowed-source = "allow"

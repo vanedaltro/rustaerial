@@ -1,0 +1,15 @@
+# Written by generate.py. Do not edit.
+program = "jsbsim"
+version = "1.3.3"
+script = "conformance/references/generate.py"
+integrator = "Adams-Bashforth 3 for position, Adams-Bashforth 2 for velocity"
+step = 0.0009765625
+samples = 33
+
+[[input]]
+file = "jsbsim.toml"
+sha256 = "326e19e224a054c58440b5b5f71ed6afcddfbd6f07d536d670b449ba9ecf80e0"
+
+[[input]]
+file = "jsbsim.xml"
+sha256 = "82fc518187fdf66d58035a2b3e1f61ec20c5103de52bcd68efa5667610461527"

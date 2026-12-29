@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A point-like body in free fall, written for rustaerial.
+
+     JSBSim always flies around a planet, so this file describes one that is
+     as close to constant gravity as is useful:
+
+     - It does not rotate, so there is no Coriolis or centrifugal effect.
+     - It is a sphere without J2, so gravity points to its centre.
+     - Gravity still falls off with the square of the distance. The radius of
+       1e8 ft (about five Earths) makes that small. A larger radius would not
+       help: JSBSim adds up the position from the centre of the planet, so
+       rounding grows with the radius.
+     - GM gives 9.81 m/s2 at the release height of 100 m:
+       GM = 9.81/0.3048 * (1e8 + 100/0.3048)^2 ft3/s2.
+
+     Lengths are in feet because JSBSim converts metres with a rounded factor.
+
+     JSBSim keeps its standard atmosphere, but air acts on a body only through
+     aerodynamics, propulsion and buoyancy, and there are none here. It refuses
+     a file without the two empty elements at the end. -->
+<fdm_config name="falling-body" version="2.0" release="ALPHA">
+  <planet name="still sphere">
+    <semimajor_axis unit="FT"> 100000000 </semimajor_axis>
+    <semiminor_axis unit="FT"> 100000000 </semiminor_axis>
+    <rotation_rate unit="RAD/SEC"> 0 </rotation_rate>
+    <GM unit="FT3/SEC2"> 321852505583475528.8 </GM>
+    <J2> 0 </J2>
+  </planet>
+  <metrics>
+    <wingarea unit="FT2"> 1 </wingarea>
+    <wingspan unit="FT"> 1 </wingspan>
+    <chord unit="FT"> 1 </chord>
+    <location name="AERORP" unit="FT">
+      <x> 0 </x>
+      <y> 0 </y>
+      <z> 0 </z>
+    </location>
+  </metrics>
+  <mass_balance>
+    <ixx unit="SLUG*FT2"> 1 </ixx>
+    <iyy unit="SLUG*FT2"> 1 </iyy>
+    <izz unit="SLUG*FT2"> 1 </izz>
+    <emptywt unit="LBS"> 10 </emptywt>
+    <location name="CG" unit="FT">
+      <x> 0 </x>
+      <y> 0 </y>
+      <z> 0 </z>
+    </location>
+  </mass_balance>
+  <ground_reactions/>
+  <aerodynamics/>
+</fdm_config>

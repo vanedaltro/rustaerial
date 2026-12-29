@@ -1,4 +1,6 @@
 /target
 .DS_Store
+.venv/
+__pycache__/
 .claude/settings.local.json
 .claude/worktrees/
