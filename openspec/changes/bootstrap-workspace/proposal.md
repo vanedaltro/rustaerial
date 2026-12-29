@@ -7,7 +7,7 @@ The project has no code. Physics written before there is a way to compare it wit
 ## What Changes
 
 - Create the Cargo workspace with the crates that 0.1 needs, lints, licence and dependency policy.
-- Add one command that runs every check, locally and in CI on Linux, macOS and Windows.
+- Add one command that runs every check on Linux, macOS and Windows, and run it in CI on Linux and Windows.
 - Add a harness that runs JSBSim and MuJoCo as separate programs and compares their results with ours.
 
 ## Capabilities

@@ -26,10 +26,11 @@ jobs:
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
+      # macOS is checked with `cargo xtask check` on a Mac before each push:
+      # GitHub had no hosted runner for it in two attempts.
       matrix:
         include:
           - { platform: linux, runner: ubuntu-24.04 }
-          - { platform: macos, runner: macos-latest }
           - { platform: windows, runner: windows-latest }
     # A test that never ends must not keep the runner for hours.
     timeout-minutes: 45

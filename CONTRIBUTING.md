@@ -10,7 +10,7 @@ npm install -g @fission-ai/openspec@2.0.0
 cargo xtask check
 ```
 
-`cargo xtask check` runs every check and names the ones that failed. CI runs the same command on Linux, macOS and Windows. It also runs the tests on the minimum Rust version, and makes the [reference results](conformance/README.md) again with JSBSim and MuJoCo.
+`cargo xtask check` runs every check and names the ones that failed. CI runs the same command on Linux and Windows. macOS is not in CI, so run it on a Mac before a push if you can. It also runs the tests on the minimum Rust version, and makes the [reference results](conformance/README.md) again with JSBSim and MuJoCo.
 
 `cargo xtask` lists the checks, and `cargo xtask <name>` runs one of them.
 
