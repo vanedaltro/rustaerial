@@ -96,7 +96,8 @@ fn field_of_view(layers: &Layers<'_>, report: &mut Report) -> f64 {
     #[allow(clippy::cast_precision_loss, reason = "as in MuJoCo")]
     let pixels_per_length = rows as f32 / height;
     let focal = if focal_pixels == 0.0 { focal } else { focal_pixels / pixels_per_length };
-    2.0 * f64::from((height / 2.0).atan2(focal))
+    // Only this step has 64 bits, because with 32 each platform rounds it differently.
+    2.0 * f64::from(height / 2.0).atan2(f64::from(focal))
 }
 
 /// Compiles a light. The number of its body is set at the end.

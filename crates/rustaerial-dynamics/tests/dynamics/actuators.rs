@@ -79,7 +79,7 @@ fn activations_follow_their_exact_solutions() {
 
 #[test]
 fn ranges_hold_for_control_activation_and_force() {
-    let range = |upper| Some(Range { lower: -upper, upper });
+    let range = |upper: f64| Some(Range { lower: -upper, upper });
     for integrator in INTEGRATORS {
         let clamped = run(&slider(
             integrator,

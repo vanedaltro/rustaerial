@@ -141,9 +141,16 @@ def main():
     unknown = set(names) - {name for name, _, _ in outputs}
     if unknown:
         sys.exit(f"there is no {', '.join(sorted(unknown))}")
+    # All of them, so that one difference does not hide the next.
+    problems = []
     for name, path, make in outputs:
         if not names or name in names:
-            store(path, make)
+            try:
+                store(path, make)
+            except SystemExit as problem:
+                problems.append(str(problem))
+    if problems:
+        sys.exit("\n".join(problems))
 
 
 if __name__ == "__main__":
