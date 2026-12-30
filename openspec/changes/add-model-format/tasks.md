@@ -17,10 +17,10 @@
 
 - [x] 3.1 Implement units, warnings, strict mode and name suggestions, and verify each message with a test file
 - [x] 3.2 Implement URDF reading, and verify with three public robots
-- [ ] 3.3 Add fuzzing of the reader, and verify an hour without a panic
+- [x] 3.3 Add fuzzing of the reader, and verify an hour without a panic
 - [x] 3.4 Compare `docs/mjcf-support.md` with MuJoCo's printed schema in a test
 
-The hour of 3.3 is this command. It must end without `FAILED`:
+The hour of 3.3 is this command. It must end without `FAILED`. It did on macOS, with 41,193,832 inputs:
 
 ```sh
 cargo run -p rustaerial-format --example fuzz -- --minutes 60 --jobs 4 --seed 1
@@ -46,7 +46,6 @@ Case `quadrotor-hover` in `conformance/cases/` and `the_example_hovers_with_plai
 
 ## Open
 
-- 3.3: the hour has not been run.
 - Only macOS on Apple silicon with Rust 1.101 was run. CI has to show Linux, Windows, the minimum Rust version and its own new steps.
 - No editor has tried the schema, only `xmllint`.
 - Unlike MuJoCo, a URDF link without `<inertial>` has no mass. The owner has to confirm this, and that `gravcomp`, `springyield`, `actuatorgravcomp`, polynomial damping, velocity limits, and `scale` and `massscale` of frames are not planned.
