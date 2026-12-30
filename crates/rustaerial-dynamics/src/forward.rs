@@ -158,6 +158,23 @@ pub fn forward<T: Real>(
     Ok(())
 }
 
+/// Computes only the motion of all bodies, which [`Workspace::bodies`] then gives.
+/// Much faster than [`forward()`]. The other results in the workspace mean nothing
+/// afterwards.
+///
+/// # Errors
+///
+/// [`StateError::WrongSize`] if the state is of another model.
+pub fn motion<T: Real>(
+    model: &Model<T>,
+    state: &State<T>,
+    workspace: &mut Workspace<T>,
+) -> Result<(), StateError> {
+    workspace.fit(model, state)?;
+    move_bodies(model, state, workspace, is_free_body(model));
+    Ok(())
+}
+
 /// Like [`forward()`], but gives the accelerations that a step of the model's
 /// integrator multiplies with the timestep:
 ///

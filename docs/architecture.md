@@ -42,10 +42,10 @@ Everything a person or an assistant can do goes through the session layer, so th
 | `rustaerial-bridge` | PX4, ArduPilot, FlightGear | sim |
 | `rustaerial` | Public facade | all engine crates |
 | `rustaerial-session` | Commands shared by all interfaces | facade |
-| `rustaerial-cli` | Command line, terminal app, MCP server | session |
+| `rustaerial-cli` | The program `rustaerial`: command line, later the terminal app and MCP server | session |
 | `rustaerial-studio` | Desktop app | session, render |
 | `rustaerial-python` | Python package | facade |
-| `rustaerial-conformance`, `xtask` | Comparisons with other simulators, checks (not published) | facade; the engine crates until it exists |
+| `rustaerial-conformance`, `xtask` | Comparisons with other simulators, checks (not published) | engine crates, whose inner parts they compare |
 
 Physics crates never depend on a file format or an interface.
 
@@ -60,6 +60,8 @@ Physics crates never depend on a file format or an interface.
 | Numbers | Code generic over 32 and 64 bit; 64 bit by default, 32 bit for batches | Accuracy where it is compared, speed where it is trained. |
 | Batches | Same model, many states, stored field by field in blocks of 8 copies | Fits processor vector units and GPUs, and threads can work on different blocks. |
 | Threads | `rayon-core` | Starting threads for each call costs more than a step of a small batch. |
+| Command line | `clap` without its colours; text for people, or JSON for programs with `--json` | The output is the same in every terminal, file and script. |
+| Recordings | CSV and Parquet, with the official `parquet` crate without its features | Maintained, and it can read files too. It adds about 24 crates and 0.9 MB. |
 | Rotors | Speeds are solved once per step, by backward Euler, before all other forces | Small rotors react much faster than a step of 2 ms. Between, the speed changes evenly, so a rotor gives its body exactly the momentum that it loses. |
 | Random numbers | Philox4x32-10, from seed, copy, step and purpose | The result does not depend on the order of threads, and a GPU can compute it too. |
 | Contact | Soft convex contact with MuJoCo's parameters | MJCF files carry `solref` and `solimp`, which must keep their meaning. |

@@ -1,0 +1,195 @@
+//! Every number of the engine has a name. The other tests are in `tests/` and use only
+//! what everybody can use.
+
+use std::collections::HashMap;
+
+use rustaerial::State;
+use rustaerial::model::{Quantity, RandomKey};
+
+use crate::values::fields::{ElementPaths, Owner, fields};
+use crate::values::{Source, for_copies};
+use crate::{Change, Data, LoadRequest, Session, ValueKind, When};
+
+const EVERYTHING: &str = include_str!("../tests/data/everything.xml");
+
+fn everything(copies: usize) -> Session {
+    let session = Session::load(&LoadRequest { copies, ..LoadRequest::text(EVERYTHING) });
+    session.unwrap_or_else(|error| panic!("{error}"))
+}
+
+#[test]
+fn every_number_of_the_state_has_a_name() {
+    let mut session = everything(2);
+    let model = std::sync::Arc::clone(session.model());
+    // A new field of the state stops this from compiling. All but these are in the
+    // quantities.
+    let State {
+        time: _,
+        time_carry: _,
+        steps: _,
+        key: RandomKey { seed: _, copy: _ },
+        positions: _,
+        velocities: _,
+        activations: _,
+        controls: _,
+        joint_forces: _,
+        body_forces: _,
+        masses: _,
+        rotors: _,
+        batteries: _,
+    } = State::new(&model);
+    for path in ["simulation/steps", "simulation/seed", "simulation/copy"] {
+        session.read(path, 0).unwrap();
+    }
+    // Every number of the second copy becomes another one, which must appear somewhere.
+    let mut expected = HashMap::new();
+    let mut next = 1000.0;
+    for_copies(session.simulation.states_mut(), Some(1), |copy| {
+        for quantity in Quantity::ALL {
+            let size = quantity.size(&model);
+            assert!(size > 0, "the model has no {quantity:?}");
+            // The world has a place for a force and a mass, but nothing reads them.
+            let of_world = match quantity {
+                Quantity::BodyForces | Quantity::Masses => size / model.bodies().len(),
+                _ => 0,
+            };
+            for (index, number) in copy.quantity_mut(quantity).iter_mut().enumerate() {
+                *number = next;
+                if index >= of_world {
+                    expected.insert(next.to_bits(), (quantity, index));
+                }
+                next += 1.0;
+            }
+        }
+    });
+    for reading in session.read_all("*", 1).unwrap() {
+        for number in reading.data.numbers().unwrap_or_default() {
+            expected.remove(&number.to_bits());
+        }
+    }
+    assert!(expected.is_empty(), "without a name: {:?}", expected.values());
+}
+
+#[test]
+fn every_part_of_a_description_has_parameters() {
+    let mut session = everything(1);
+    // The names of the fields of a builder are only known from its text.
+    let text = format!("{:#?}", session.builder);
+    let parts: Vec<&str> = text
+        .lines()
+        .filter(|line| line.starts_with("    ") && !line.starts_with("     "))
+        .filter_map(|line| line.trim().split_once(':').map(|(name, _)| name))
+        .collect();
+    let known = ["options", "bodies", "actuators", "rotors", "batteries", "drags"];
+    assert_eq!(parts, known, "a new part needs a place in `Owner` and `Values::new`");
+    // The function `fields` is complete, because it takes each part apart without
+    // `..`. What is left is that each part of this model is in the list.
+    let has = |session: &Session, wanted: fn(&Owner) -> bool| {
+        let entries = session.values.entries().iter();
+        entries
+            .filter(|entry| match &entry.source {
+                Source::Parameter(owner, _) | Source::State { parameter: Some((owner, _)), .. } => {
+                    wanted(owner)
+                }
+                _ => false,
+            })
+            .count()
+    };
+    let is_body = |owner: &Owner| matches!(owner, Owner::Body(_));
+    assert_eq!(has(&session, is_body), 4 * 6);
+    for wanted in [
+        (|owner| matches!(owner, Owner::Options)) as fn(&Owner) -> bool,
+        |owner| matches!(owner, Owner::Joint(..)),
+        |owner| matches!(owner, Owner::Ellipsoid(..)),
+        |owner| matches!(owner, Owner::Actuator(_)),
+        |owner| matches!(owner, Owner::Rotor(_)),
+        |owner| matches!(owner, Owner::Battery(_)),
+        |owner| matches!(owner, Owner::Drag(_)),
+    ] {
+        assert!(has(&session, wanted) > 0);
+    }
+    let paths = ElementPaths::default();
+    assert!(fields(&mut session.builder, Owner::Rotor(99), &paths).is_empty());
+}
+
+/// Another content of the same kind that makes sense.
+fn others(data: &Data) -> Vec<Data> {
+    let changed = |number: &f64| number * 1.01 + 1e-4;
+    match data {
+        Data::Flag(flag) => vec![Data::Flag(!flag)],
+        Data::Integer(number) => vec![Data::Integer(number + 1)],
+        Data::Number(number) => vec![Data::Number(changed(number))],
+        Data::Vector(numbers) => vec![Data::Vector(numbers.iter().map(changed).collect())],
+        Data::Table(_) => vec![Data::Number(0.1)],
+        // One of them fits, and is not the present one.
+        Data::Text(text) => ["euler", "rk4", "cw", "ccw", "thrust", "speed"]
+            .into_iter()
+            .filter(|word| word != text)
+            .map(|word| Data::Text(word.into()))
+            .collect(),
+        // A range or a limit.
+        Data::Nothing => vec![Data::Vector(vec![-0.5, 0.5]), Data::Number(30.0)],
+    }
+}
+
+fn change(path: &str, to: Data, copy: Option<usize>) -> [Change; 1] {
+    [Change { path: path.into(), to, copy }]
+}
+
+#[test]
+fn every_parameter_changes_the_compiled_model() {
+    let mut session = everything(1);
+    let parameters: Vec<_> = session
+        .values()
+        .filter(|info| info.kind == ValueKind::Parameter && info.change != When::Never)
+        .filter(|info| info.path != "simulation/seed")
+        .map(|info| info.path.clone())
+        .collect();
+    assert!(parameters.len() > 100, "{}", parameters.len());
+    for path in parameters {
+        let before = (session.read(&path, 0).unwrap(), std::sync::Arc::clone(session.model()));
+        let accepted = others(&before.0)
+            .into_iter()
+            .find(|data| session.change(&change(&path, data.clone(), None)).is_ok());
+        // The gear says which way this rotor turns.
+        if path == "rotor/left%2Ffront/spin" {
+            assert_eq!(accepted, None);
+            continue;
+        }
+        assert!(accepted.is_some(), "{path} takes nothing");
+        assert_ne!(session.read(&path, 0).unwrap(), before.0, "{path}");
+        assert!(**session.model() != *before.1, "{path} changes nothing");
+        // And back. Attitudes can differ in the last digit.
+        session.change(&change(&path, before.0, None)).unwrap();
+    }
+}
+
+#[test]
+fn every_state_and_input_changes_for_one_copy_and_for_all() {
+    for steps in [0, 1] {
+        let mut session = everything(3);
+        session.step(steps).unwrap();
+        let states: Vec<_> = session
+            .values()
+            .filter(|info| info.is_per_copy && info.change == When::Always)
+            .map(|info| info.path.clone())
+            .collect();
+        for path in states {
+            let read = |session: &Session, copy| session.read(&path, copy).unwrap();
+            let old = read(&session, 0);
+            let new = if path.ends_with("effectiveness") {
+                Data::Number(0.5)
+            } else {
+                others(&old).remove(0)
+            };
+            session.change(&change(&path, new, Some(1))).unwrap();
+            let new = read(&session, 1);
+            assert_ne!(new, old, "{path}");
+            assert_eq!([read(&session, 0), read(&session, 2)], [old.clone(), old], "{path}");
+            session.change(&change(&path, new.clone(), None)).unwrap();
+            for copy in 0..3 {
+                assert_eq!(read(&session, copy), new, "{path}");
+            }
+        }
+    }
+}

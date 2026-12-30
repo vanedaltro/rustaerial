@@ -1,0 +1,629 @@
+//! Every state, input and parameter of a model, with a path, a unit and a
+//! description.
+
+pub(crate) mod fields;
+mod states;
+mod units;
+
+use std::collections::HashMap;
+
+use rustaerial::Model;
+use rustaerial::model::{BodyHandle, JointKind, ModelBuilder, Quantity};
+use serde::Serialize;
+
+use crate::SessionError;
+use crate::data::Data;
+use crate::names::{is_chosen, nearest, segment};
+use fields::{ElementPaths, Labels, Owner, WXYZ, XYZ, fields};
+pub(crate) use states::{Check, Motions, for_copies};
+use units::{ForceUnits, UNKNOWN};
+
+/// What a value is for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ValueKind {
+    /// Changes by itself during a run.
+    State,
+    /// Acts on the model and stays until it is changed, such as a control value.
+    Input,
+    /// Belongs to the model.
+    Parameter,
+    /// Follows from other values.
+    Derived,
+}
+
+/// When a value can be changed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum When {
+    /// Not at all.
+    Never,
+    /// Only before the first step, and again after a reset.
+    AtStart,
+    /// Before and during a run.
+    Always,
+}
+
+/// What a named value is.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct ValueInfo {
+    /// Its name, such as `rotor/front_left/speed`.
+    pub path: String,
+    /// Its unit. `1` for a plain ratio or count. Empty for what is not a number, and
+    /// if the unit depends on other values, as for a general actuator.
+    pub unit: &'static str,
+    /// What it means.
+    pub description: &'static str,
+    /// What it is for.
+    pub kind: ValueKind,
+    /// The names of its numbers, if there are several. Each has a path of its own,
+    /// such as `body/chassis/position/x`.
+    pub components: &'static [&'static str],
+    /// When it can be changed.
+    pub change: When,
+    /// Whether each copy has its own.
+    pub is_per_copy: bool,
+}
+
+/// Where a value comes from.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Source {
+    /// Numbers in the state of each copy, and the parameter that gives them at the
+    /// start.
+    State { slots: Slots, parameter: Option<(Owner, usize)> },
+    /// A field of a description: the part, and the number of the field.
+    Parameter(Owner, usize),
+    /// How many steps were made.
+    Steps,
+    /// The seed of all random numbers.
+    Seed,
+    /// The number of the copy.
+    Copy,
+    /// The motion of a body that does not move freely.
+    Motion { body: usize, part: MotionPart },
+    /// The share of the charge that is left in a battery.
+    ChargeLeft(usize),
+}
+
+/// Some numbers of a quantity, one after the other.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Slots {
+    pub quantity: Quantity,
+    pub first: usize,
+    pub count: usize,
+    /// What they must be.
+    pub check: Check,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum MotionPart {
+    Position,
+    Attitude,
+    Velocity,
+    AngularVelocity,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct Entry {
+    pub info: ValueInfo,
+    pub source: Source,
+}
+
+/// One value, or one of its components.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) struct Selected {
+    /// Its number in [`Values::entries`].
+    pub value: usize,
+    pub component: Option<usize>,
+}
+
+/// All values of a model. The numbers of the entries depend only on what cannot be
+/// changed, so they stay when a parameter changes.
+#[derive(Debug)]
+pub(crate) struct Values {
+    entries: Vec<Entry>,
+    numbers: HashMap<String, usize>,
+    paths: ElementPaths,
+}
+
+impl Values {
+    /// `model` must be what the builder gives.
+    pub fn new(builder: &mut ModelBuilder, model: &Model<f64>) -> Self {
+        let (paths, bodies) = element_paths(builder, model);
+        let mut list = List { builder, entries: Vec::new(), paths: &paths };
+        list.simulation();
+        for (number, (handle, path)) in bodies.iter().enumerate() {
+            list.body(model, number + 1, *handle, path);
+        }
+        for number in 0..model.actuators().len() {
+            list.actuator(model, number);
+        }
+        for number in 0..model.rotors().len() {
+            let path = format!("rotor/{}", segment(model.rotor_name(number), number));
+            list.rotor(number, &path);
+        }
+        for number in 0..model.batteries().len() {
+            list.battery(number);
+        }
+        for number in 0..model.drags().len() {
+            list.parameters(Owner::Drag(number), &format!("drag/@{number}/"));
+        }
+        let entries = list.entries;
+        let numbers = entries.iter().enumerate();
+        let numbers = numbers.map(|(number, entry)| (entry.info.path.clone(), number)).collect();
+        Self { entries, numbers, paths }
+    }
+
+    pub fn entries(&self) -> &[Entry] {
+        &self.entries
+    }
+
+    pub fn entry(&self, selected: Selected) -> &Entry {
+        &self.entries[selected.value]
+    }
+
+    /// The path of a value or component.
+    pub fn path(&self, selected: Selected) -> String {
+        let info = &self.entry(selected).info;
+        match selected.component.and_then(|component| info.components.get(component)) {
+            Some(component) => format!("{}/{component}", info.path),
+            None => info.path.clone(),
+        }
+    }
+
+    /// The value or component with this path.
+    pub fn find(&self, path: &str) -> Result<Selected, SessionError> {
+        if let Some(&value) = self.numbers.get(path) {
+            return Ok(Selected { value, component: None });
+        }
+        if let Some((path, component)) = path.rsplit_once('/')
+            && let Some(&value) = self.numbers.get(path)
+        {
+            let components = self.entries[value].info.components;
+            if let Some(component) = components.iter().position(|name| *name == component) {
+                return Ok(Selected { value, component: Some(component) });
+            }
+        }
+        Err(self.unknown(path))
+    }
+
+    fn unknown(&self, path: &str) -> SessionError {
+        let paths = self.entries.iter().map(|entry| entry.info.path.as_str());
+        let suggestion = nearest(path, paths).map(str::to_owned);
+        SessionError::UnknownValue { path: path.to_owned(), suggestion }
+    }
+
+    /// The single numbers of all values that a pattern chooses.
+    pub fn choose(&self, pattern: &str) -> Result<Vec<Selected>, SessionError> {
+        let mut chosen = Vec::new();
+        let mut path = String::new();
+        for (value, Entry { info, .. }) in self.entries.iter().enumerate() {
+            if info.components.is_empty() {
+                if is_chosen(pattern, &info.path) {
+                    chosen.push(Selected { value, component: None });
+                }
+                continue;
+            }
+            for (component, name) in info.components.iter().enumerate() {
+                path.clear();
+                path.extend([&info.path, "/", name]);
+                if is_chosen(pattern, &path) {
+                    chosen.push(Selected { value, component: Some(component) });
+                }
+            }
+        }
+        if chosen.is_empty() { Err(self.unknown(pattern)) } else { Ok(chosen) }
+    }
+
+    /// What a parameter is in this description.
+    pub fn read_parameter(
+        &self,
+        builder: &ModelBuilder,
+        owner: Owner,
+        field: usize,
+    ) -> Option<Data> {
+        // The fields are only given to change them. Copying the description is fast
+        // enough for that few people read parameters.
+        let mut builder = builder.clone();
+        let fields = fields(&mut builder, owner, &self.paths);
+        fields.get(field).map(|field| field.place.read())
+    }
+
+    /// Changes a parameter in this description.
+    pub fn write_parameter(
+        &self,
+        builder: &mut ModelBuilder,
+        (owner, field): (Owner, usize),
+        component: Option<usize>,
+        data: &Data,
+    ) -> Result<(), String> {
+        let mut fields = fields(builder, owner, &self.paths);
+        let field = fields.get_mut(field).ok_or("there is no such parameter")?;
+        field.place.write(component, data)
+    }
+}
+
+/// The paths of all elements, and the bodies without the world in the order of the
+/// compiled model.
+fn element_paths(
+    builder: &ModelBuilder,
+    model: &Model<f64>,
+) -> (ElementPaths, Vec<(BodyHandle, String)>) {
+    let mut paths = ElementPaths::default();
+    paths.bodies.insert(BodyHandle::WORLD, "body/world".into());
+    let mut bodies = Vec::new();
+    for (handle, spec) in builder.bodies() {
+        let number = model.body_number(handle).unwrap_or_default();
+        let path = format!("body/{}", segment(&spec.name, number));
+        paths.bodies.insert(handle, path.clone());
+        bodies.push((number, handle, path));
+        let first = model.bodies().get(number).map_or(0, |body| body.joints.start);
+        for (joint, spec) in spec.joints.iter().enumerate() {
+            let path = format!("joint/{}", segment(&spec.name, first + joint));
+            paths.joints.insert((handle, joint), path);
+        }
+    }
+    let actuators = builder.actuators().iter().enumerate();
+    paths.actuators = actuators
+        .map(|(number, spec)| format!("actuator/{}", segment(&spec.name, number)))
+        .collect();
+    let batteries = builder.batteries().iter().enumerate();
+    paths.batteries = batteries
+        .map(|(number, spec)| format!("battery/{}", segment(&spec.name, number)))
+        .collect();
+    bodies.sort_by_key(|(number, ..)| *number);
+    (paths, bodies.into_iter().map(|(_, handle, path)| (handle, path)).collect())
+}
+
+/// Collects the entries.
+struct List<'a> {
+    builder: &'a mut ModelBuilder,
+    entries: Vec<Entry>,
+    paths: &'a ElementPaths,
+}
+
+/// The components, the check and the number of numbers that belong together.
+struct Shape(Labels, Check, usize);
+
+const ONE: Shape = Shape(&[], Check::Finite, 1);
+const THREE: Shape = Shape(XYZ, Check::Finite, 3);
+const ATTITUDE: Shape = Shape(WXYZ, Check::Attitude, 4);
+
+impl List<'_> {
+    fn add(&mut self, info: ValueInfo, source: Source) {
+        self.entries.push(Entry { info, source });
+    }
+
+    /// A value in the state of each copy that can always be changed.
+    fn state(
+        &mut self,
+        path: String,
+        kind: ValueKind,
+        unit: &'static str,
+        (quantity, first): (Quantity, usize),
+        Shape(components, check, count): Shape,
+        description: &'static str,
+    ) {
+        let info = ValueInfo {
+            path,
+            unit,
+            description,
+            kind,
+            components,
+            change: When::Always,
+            is_per_copy: true,
+        };
+        let slots = Slots { quantity, first, count, check };
+        self.add(info, Source::State { slots, parameter: None });
+    }
+
+    /// A single value that is only to be read.
+    fn read_only(
+        &mut self,
+        path: String,
+        kind: ValueKind,
+        unit: &'static str,
+        source: Source,
+        description: &'static str,
+    ) {
+        let info = ValueInfo {
+            path,
+            unit,
+            description,
+            kind,
+            components: &[],
+            change: When::Never,
+            is_per_copy: true,
+        };
+        self.add(info, source);
+    }
+
+    /// All parameters of a part. `prefix` comes before their names.
+    fn parameters(&mut self, owner: Owner, prefix: &str) {
+        for (number, field) in fields(self.builder, owner, self.paths).into_iter().enumerate() {
+            let info = ValueInfo {
+                path: format!("{prefix}{}", field.name),
+                unit: field.unit,
+                description: field.description,
+                kind: ValueKind::Parameter,
+                components: field.place.labels(),
+                change: field.when,
+                is_per_copy: false,
+            };
+            self.entries.push(Entry { info, source: Source::Parameter(owner, number) });
+        }
+    }
+
+    fn simulation(&mut self) {
+        let one = |quantity| Source::State {
+            slots: Slots { quantity, first: 0, count: 1, check: Check::Finite },
+            parameter: None,
+        };
+        let state = ValueKind::State;
+        self.add(
+            ValueInfo {
+                path: "simulation/time".into(),
+                unit: "s",
+                description: "Simulated time",
+                kind: state,
+                components: &[],
+                change: When::AtStart,
+                // All copies go through the same times.
+                is_per_copy: false,
+            },
+            one(Quantity::Time),
+        );
+        self.read_only(
+            "simulation/time_rounding".into(),
+            state,
+            "s",
+            one(Quantity::TimeCarry),
+            "What rounding took from the time so far; the engine corrects it",
+        );
+        self.read_only("simulation/steps".into(), state, "1", Source::Steps, "Steps made so far");
+        self.read_only(
+            "simulation/copy".into(),
+            ValueKind::Parameter,
+            "1",
+            Source::Copy,
+            "Number of the copy, on which its random numbers depend",
+        );
+        self.add(
+            ValueInfo {
+                path: "simulation/seed".into(),
+                unit: "1",
+                description: "What all random numbers depend on",
+                kind: ValueKind::Parameter,
+                components: &[],
+                change: When::AtStart,
+                is_per_copy: false,
+            },
+            Source::Seed,
+        );
+        self.parameters(Owner::Options, "");
+    }
+
+    fn body(&mut self, model: &Model<f64>, number: usize, handle: BodyHandle, path: &str) {
+        let joints = model.bodies()[number].joints.clone();
+        let free = model.joints()[joints.clone()].iter().find(|j| j.kind == JointKind::Free);
+        let motion = [
+            ("position", "m", MotionPart::Position, THREE, "Position of its origin in the world"),
+            (
+                "attitude",
+                "1",
+                MotionPart::Attitude,
+                ATTITUDE,
+                "Attitude in the world, as a quaternion with the scalar first",
+            ),
+            (
+                "velocity",
+                "m/s",
+                MotionPart::Velocity,
+                THREE,
+                "Velocity of its origin, in world axes",
+            ),
+            (
+                "angular_velocity",
+                "rad/s",
+                MotionPart::AngularVelocity,
+                THREE,
+                "Angular velocity, in body axes",
+            ),
+        ];
+        for (name, unit, part, shape, description) in motion {
+            let path = format!("{path}/{name}");
+            // A free joint holds just these numbers. Those of other bodies follow
+            // from their joints.
+            if let Some(joint) = free {
+                let place = match part {
+                    MotionPart::Position => (Quantity::Positions, joint.position),
+                    MotionPart::Attitude => (Quantity::Positions, joint.position + 3),
+                    MotionPart::Velocity => (Quantity::Velocities, joint.velocity),
+                    MotionPart::AngularVelocity => (Quantity::Velocities, joint.velocity + 3),
+                };
+                self.state(path, ValueKind::State, unit, place, shape, description);
+            } else {
+                let source = Source::Motion { body: number, part };
+                self.read_only(path, ValueKind::Derived, unit, source, description);
+                if let Some(entry) = self.entries.last_mut() {
+                    entry.info.components = shape.0;
+                }
+            }
+        }
+        let forces = |offset| (Quantity::BodyForces, 6 * number + offset);
+        self.state(
+            format!("{path}/applied_force"),
+            ValueKind::Input,
+            "N",
+            forces(3),
+            THREE,
+            "Force that you apply at its centre of mass, in world axes",
+        );
+        self.state(
+            format!("{path}/applied_torque"),
+            ValueKind::Input,
+            "N*m",
+            forces(0),
+            THREE,
+            "Torque that you apply, in world axes",
+        );
+        let first = self.entries.len();
+        self.parameters(Owner::Body(handle), &format!("{path}/"));
+        // Each copy has its own mass, which the parameters give at the start.
+        let places = [(0, 1), (1, 3), (4, 3), (7, 4)];
+        let checks = [Check::Mass, Check::Mass, Check::Mass, Check::Attitude];
+        let fields = self.entries[first..].iter_mut().take(fields::MASS_FIELDS);
+        for ((entry, (offset, count)), check) in fields.zip(places).zip(checks) {
+            entry.info.is_per_copy = true;
+            if let Source::Parameter(owner, field) = entry.source {
+                let first = 11 * number + offset;
+                let slots = Slots { quantity: Quantity::Masses, first, count, check };
+                entry.source = Source::State { slots, parameter: Some((owner, field)) };
+            }
+        }
+        for (index, number) in joints.enumerate() {
+            self.joint(model, number);
+            let path = self.paths.joints.get(&(handle, index)).cloned().unwrap_or_default();
+            self.parameters(Owner::Joint(handle, index), &format!("{path}/"));
+        }
+        for index in 0..model.bodies()[number].ellipsoids.len() {
+            let owner = Owner::Ellipsoid(handle, index);
+            self.parameters(owner, &format!("{path}/ellipsoid_{index}/"));
+        }
+    }
+
+    fn joint(&mut self, model: &Model<f64>, number: usize) {
+        let joint = model.joints()[number];
+        let path = format!("joint/{}", segment(model.joint_name(number), number));
+        let position = (Quantity::Positions, joint.position);
+        let velocity = (Quantity::Velocities, joint.velocity);
+        let force = (Quantity::JointForces, joint.velocity);
+        let state = ValueKind::State;
+        let name = |name: &str| format!("{path}/{name}");
+        let (length, speed, push) = match joint.kind {
+            JointKind::Slide => ("m", "m/s", "N"),
+            _ => ("rad", "rad/s", "N*m"),
+        };
+        match joint.kind {
+            // Its motion is that of its body.
+            JointKind::Free => {}
+            JointKind::Ball => {
+                let description = "Attitude in the axes before it, as a quaternion";
+                self.state(name("attitude"), state, "1", position, ATTITUDE, description);
+                let description = "Angular velocity, in body axes";
+                self.state(name("velocity"), state, speed, velocity, THREE, description);
+            }
+            JointKind::Hinge | JointKind::Slide => {
+                self.state(name("position"), state, length, position, ONE, "Its position");
+                self.state(name("velocity"), state, speed, velocity, ONE, "Its velocity");
+            }
+        }
+        let input = ValueKind::Input;
+        match joint.kind {
+            JointKind::Free => {
+                let turning = (Quantity::JointForces, joint.velocity + 3);
+                let description = "Force that you apply at the origin of its body, in world axes";
+                self.state(name("applied_force"), input, "N", force, THREE, description);
+                let description = "Torque that you apply, in body axes";
+                self.state(name("applied_torque"), input, "N*m", turning, THREE, description);
+            }
+            JointKind::Ball => {
+                let description = "Torque that you apply, in body axes";
+                self.state(name("applied_force"), input, push, force, THREE, description);
+            }
+            JointKind::Hinge | JointKind::Slide => {
+                let description = "Force or torque that you apply";
+                self.state(name("applied_force"), input, push, force, ONE, description);
+            }
+        }
+    }
+
+    fn actuator(&mut self, model: &Model<f64>, number: usize) {
+        let path = self.paths.actuators[number].clone();
+        let units = ForceUnits::of_actuator(self.builder, number);
+        let rotor = model.rotors().iter().any(|rotor| rotor.actuator == number);
+        let description = match (rotor, units.control) {
+            (true, _) => "Control value, which commands its rotor",
+            (_, UNKNOWN) => "Control value, whose meaning follows from gain and bias",
+            _ => "Control value",
+        };
+        let controls = (Quantity::Controls, number);
+        let name = |name: &str| format!("{path}/{name}");
+        self.state(name("control"), ValueKind::Input, units.control, controls, ONE, description);
+        if let Some(activation) = model.actuators()[number].activation {
+            let activations = (Quantity::Activations, activation);
+            let description = "Its internal state, which follows the control value";
+            let state = ValueKind::State;
+            self.state(name("activation"), state, units.input, activations, ONE, description);
+        }
+        self.parameters(Owner::Actuator(number), &name(""));
+    }
+
+    fn rotor(&mut self, number: usize, path: &str) {
+        let place = |offset| (Quantity::Rotors, 3 * number + offset);
+        let state = ValueKind::State;
+        self.state(
+            format!("{path}/speed"),
+            state,
+            "rad/s",
+            place(0),
+            Shape(&[], Check::NotNegative, 1),
+            "How fast it turns, never below zero",
+        );
+        self.state(
+            format!("{path}/effectiveness"),
+            ValueKind::Input,
+            "1",
+            place(1),
+            Shape(&[], Check::Share, 1),
+            "Share of the rotor that works, from 0 for a failed one to 1",
+        );
+        self.state(
+            format!("{path}/steps_outside"),
+            state,
+            "1",
+            place(2),
+            Shape(&[], Check::NotNegative, 1),
+            "Steps in which its advance ratio was outside of its table",
+        );
+        self.parameters(Owner::Rotor(number), &format!("{path}/"));
+    }
+
+    fn battery(&mut self, number: usize) {
+        let path = self.paths.batteries[number].clone();
+        let state = ValueKind::State;
+        let name = |name: &str| format!("{path}/{name}");
+        self.state(
+            name("charge_used"),
+            state,
+            "C",
+            (Quantity::Batteries, 4 * number),
+            Shape(&[], Check::NotNegative, 1),
+            "Charge taken from it since it was full",
+        );
+        for (offset, last, unit, description) in [
+            (
+                1,
+                "charge_rounding",
+                "C",
+                "What rounding took from the charge; the engine corrects it",
+            ),
+            (2, "voltage", "V", "Voltage at its contacts during the last step"),
+            (3, "current", "A", "Current during the last step"),
+        ] {
+            let first = 4 * number + offset;
+            let slots =
+                Slots { quantity: Quantity::Batteries, first, count: 1, check: Check::Finite };
+            let source = Source::State { slots, parameter: None };
+            self.read_only(name(last), state, unit, source, description);
+        }
+        self.read_only(
+            name("charge_left"),
+            ValueKind::Derived,
+            "1",
+            Source::ChargeLeft(number),
+            "Share of its charge that is left, from 0 to 1",
+        );
+        self.parameters(Owner::Battery(number), &format!("{path}/"));
+    }
+}

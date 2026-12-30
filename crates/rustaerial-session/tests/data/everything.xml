@@ -1,0 +1,55 @@
+<!-- Has everything that the engine simulates. Some elements have no name, and some
+     names are difficult: a slash, and the same for elements of different kinds. -->
+<mujoco model="everything">
+  <option timestep="0.001" density="1.2" viscosity="1.8e-5" wind="1 0 0"/>
+  <custom>
+    <text name="rustaerial"><![CDATA[
+<aerial version="1">
+  <battery name="arm" cells="4" capacity="1.5 Ah" resistance="0.012"/>
+  <rotor name="left/front" actuator="arm" spin="cw" diameter="0.24" inertia="4e-5"
+         ct="0.11" cp="0.045" battery="arm">
+    <motor kv="920 rpm/V" resistance="0.12" no_load_current="0.6" current_limit="40"/>
+  </rotor>
+  <rotor name="own" site="own" spin="ccw" diameter="0.2" ct="0.1" cp="0.04">
+    <motor time_constant="50 ms"/>
+  </rotor>
+  <drag body="arm" area="0.012 0.012 0.035" cd="1.1"/>
+</aerial>
+    ]]></text>
+  </custom>
+  <worldbody>
+    <body name="arm" pos="0 0 1">
+      <freejoint/>
+      <inertial pos="0.01 0 0" mass="1.2" diaginertia="0.01 0.012 0.02"/>
+      <site name="thrust" pos="0.15 0.15 0.02"/>
+      <site name="own" pos="-0.15 0.15 0.02"/>
+      <body pos="0.1 0 -0.1">
+        <joint name="arm" type="ball" damping="0.01" stiffness="0.1"/>
+        <geom type="ellipsoid" size="0.05 0.03 0.02" mass="0.2" fluidshape="ellipsoid"/>
+        <body name="hand" pos="0 0 -0.2" quat="1 0.1 0 0">
+          <joint axis="0 1 0" damping="0.02" stiffness="0.2" springref="10" ref="5"
+                 actuatorfrcrange="-5 5" armature="0.001"/>
+          <geom type="box" size="0.05 0.03 0.02" mass="0.1"/>
+          <site name="hand"/>
+          <body name="tool" pos="0 0 -0.1">
+            <joint name="slide" type="slide" axis="0 0 1" damping="1" stiffness="50"/>
+            <geom type="box" size="0.02 0.02 0.02" mass="0.05"/>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+  <actuator>
+    <motor name="arm" site="thrust" gear="0 0 1 0 0 0.016" ctrlrange="0 8"/>
+    <position joint="slide" kp="20"/>
+    <general name="filter" joint="slide" dyntype="filter" dynprm="0.05" gainprm="0.3"
+             actrange="-1 1" forcerange="-2 2"/>
+    <general name="exact" joint="arm" gear="0.1 0 0.1" dyntype="filterexact" dynprm="0.05"/>
+    <intvelocity name="integrator" joint="slide" kp="5" actrange="-0.1 0.1"/>
+    <general name="between" site="hand" refsite="own" gear="1 0 0 0 0 0" gainprm="0.1"/>
+  </actuator>
+  <keyframe>
+    <key name="up" qpos="0 0 5 1 0 0 0 1 0 0 0 0.2 0.01" ctrl="3 0 0 0 0 0 2"/>
+    <key time="2"/>
+  </keyframe>
+</mujoco>

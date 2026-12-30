@@ -299,3 +299,19 @@ fn simulations_can_move_between_threads() {
     fn movable<T: Send + 'static>() {}
     movable::<Simulation<f32>>();
 }
+
+#[test]
+fn the_number_of_threads_can_change_between_steps() {
+    let model = drone::<f64>(Integrator::Euler);
+    let run = |threads: [usize; 3]| {
+        let mut simulation = Simulation::new(Arc::clone(&model), 40).unwrap();
+        scatter(&model, simulation.states_mut());
+        for threads in threads {
+            simulation.set_threads(threads).unwrap();
+            assert_eq!(simulation.threads(), threads);
+            simulation.step(20).unwrap();
+        }
+        simulation.states().clone()
+    };
+    assert_eq!(run([1, 1, 1]), run([3, 1, 4]));
+}

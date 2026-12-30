@@ -2,8 +2,9 @@
 
 A simulator in Rust for robots that fly: quadcopters, drones, VTOL aircraft and flying manipulators. Built for reinforcement learning, with the aerodynamics of a flight dynamics model and the joints and contact of a robotics engine.
 
-**Status: work has begun.** The engine moves free bodies and joint trees, alone or in batches, on one or more processor cores. Rotors with electric motors and batteries fly them, with drag, gravity and MuJoCo's simple fluid forces. It is a Rust library without a release. It reads MuJoCo XML with an aerial block, and URDF. Contact, sensors, wings and the GPU are still missing.
+**Status: work has begun.** The program `rustaerial` checks, flies, records and measures models. The engine moves free bodies and joint trees, alone or in batches, on one or more processor cores. Rotors with electric motors and batteries fly them, with drag, gravity and MuJoCo's simple fluid forces. It can also be used as a Rust library. There is no release yet. It reads MuJoCo XML with an aerial block, and URDF. Contact, sensors, wings and the GPU are still missing.
 
+- [First flight](docs/tutorial.md): a tutorial from installation to hover
 - [Roadmap](ROADMAP.md): releases, order of work and exit criteria
 - [Architecture](docs/architecture.md): how the pieces fit and the main decisions
 - [Model format](docs/model-format.md): MuJoCo XML with an aerial block
@@ -17,8 +18,11 @@ A simulator in Rust for robots that fly: quadcopters, drones, VTOL aircraft and 
 [`examples/quadrotor.xml`](examples/quadrotor.xml) shows the format. It hovers here on its rotors, and in MuJoCo on plain thrust motors, with the same control values:
 
 ```sh
-cargo run -p rustaerial-format --example hover
+cargo install --locked --path crates/rustaerial-cli
+rustaerial run examples/quadrotor.xml --set "actuator/*/control=2.943" --settle-rotors
 ```
+
+`rustaerial --help` lists the commands. In Rust, the crate `rustaerial` has everything in one place; its documentation begins with an example.
 
 ## Licence
 

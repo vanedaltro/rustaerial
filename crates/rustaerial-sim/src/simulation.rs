@@ -59,8 +59,24 @@ impl<T: Real> Simulation<T> {
     ///
     /// When the system does not give so many.
     pub fn with_threads(mut self, threads: usize) -> Result<Self, SimulationError> {
-        self.backend.set_threads(threads)?;
+        self.set_threads(threads)?;
         Ok(self)
+    }
+
+    /// Shares the work among another number of threads from now on. The results stay
+    /// the same. Starting threads takes longer than many steps.
+    ///
+    /// # Errors
+    ///
+    /// When the system does not give so many. Those of before then go on.
+    pub fn set_threads(&mut self, threads: usize) -> Result<(), SimulationError> {
+        self.backend.set_threads(threads)
+    }
+
+    /// How many threads share the work.
+    #[must_use]
+    pub fn threads(&self) -> usize {
+        self.backend.threads()
     }
 }
 

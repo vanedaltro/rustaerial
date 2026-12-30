@@ -1,0 +1,165 @@
+# First flight
+
+From installation to a hovering quadcopter in a few minutes. You need no Rust knowledge, but you need Rust itself, because there is no ready-made program yet.
+
+A test runs every command on this page and compares what it prints. `...` stands for what can be different for you.
+
+## Install
+
+[Install Rust](https://rustup.rs), then get rustaerial and build it:
+
+```sh
+git clone https://github.com/vanedaltro/rustaerial
+cd rustaerial
+cargo install --locked --path crates/rustaerial-cli
+```
+
+Cargo puts the program `rustaerial` where your terminal finds it. All commands are the same on Linux, macOS and Windows.
+
+```sh
+rustaerial --version
+```
+
+```text
+rustaerial ...
+```
+
+## Look at a model
+
+[`examples/quadrotor.xml`](../examples/quadrotor.xml) is a quadcopter of 1.2 kg. Is the file right?
+
+```sh
+rustaerial check examples/quadrotor.xml
+```
+
+```text
+examples/quadrotor.xml:28:7: warning: <geom>: contact is not supported yet, ...
+examples/quadrotor.xml:44:5: warning: <accelerometer>: this element is not supported yet ...
+examples/quadrotor.xml:45:5: warning: <gyro>: this element is not supported yet ...
+examples/quadrotor.xml is valid, with 3 warnings: 1 body, 1 joint, 4 actuators, 4 rotors, 1 battery
+```
+
+The warnings say what is in the file and has no effect yet. There is no contact, so a drone falls through the floor.
+
+What does it need to hover?
+
+```sh
+rustaerial inspect examples/quadrotor.xml
+```
+
+```text
+...
+quadrotor: 1 body, 1 joint, 4 actuators, 4 rotors, 1 battery
+  mass       1.2 kg
+  step       0.002 s
+  to hover   --set "actuator/*/control=2.943" --settle-rotors
+...
+```
+
+Control values are thrusts in newtons here. The weight is 1.2 kg · 9.81 m/s² = 11.772 N, and each of the four rotors carries a quarter of it. `inspect` finds such a value if the same one for all actuators keeps the vehicle still.
+
+## Hover
+
+Copy the line from `inspect` into a flight of five seconds:
+
+```sh
+rustaerial run examples/quadrotor.xml --seconds 5 --set "actuator/*/control=2.943" --settle-rotors
+```
+
+```text
+...
+State after 5 s:
+  body/chassis/position          ... 1  ... m
+...
+  battery/pack/charge_left       0.993424
+
+Flew 5 s in 2500 steps with 1 copy and 1 thread. It took ... s, ... times real time.
+```
+
+The drone began at a height of 1 m, the third number of its position, and still is there. The battery has 99.3 % of its charge left.
+
+`--set` changes any value, by its path. The `*` stands for all names, here those of the four motors. The quotes keep your terminal from reading it as names of files. `--settle-rotors` starts with rotors that already turn; without it, the drone sinks until they do.
+
+## Change something
+
+A camera makes the drone heavier. The file stays as it is:
+
+```sh
+rustaerial run examples/quadrotor.xml --seconds 1 --set "actuator/*/control=2.943" --settle-rotors --set body/chassis/mass=1.5
+```
+
+It falls, because its thrust is still that for 1.2 kg. What does it need now?
+
+```sh
+rustaerial inspect examples/quadrotor.xml --set body/chassis/mass=1.5
+```
+
+```text
+...
+  mass       1.5 kg
+  step       0.002 s
+  to hover   --set "actuator/*/control=3.67875" --settle-rotors
+...
+```
+
+Which other values are there? Look for a word:
+
+```sh
+rustaerial inspect examples/quadrotor.xml battery
+```
+
+```text
+...
+battery/pack/charge_left ... Share of its charge that is left, from 0 to 1 (read only)
+...
+battery/pack/capacity         5400          C    How much charge it holds
+battery/pack/resistance       0.012         Ohm  Its internal resistance
+```
+
+## Record a flight
+
+This writes the height and the speeds of the rotors to a file, 50 times per simulated second. The rotors stand still at first, so you can see the drone sink:
+
+```sh
+rustaerial run examples/quadrotor.xml --seconds 2 --set "actuator/*/control=2.943" --record flight.csv --rate 50 --value body/chassis/position/z --value "rotor/*/speed"
+```
+
+```text
+...
+Recorded 101 rows with 7 columns to flight.csv
+```
+
+Any spreadsheet opens `flight.csv`. With a name that ends with `.parquet`, the file is smaller and faster to read, for example in Python. An existing file is only replaced with `--overwrite`.
+
+## When something is wrong
+
+Save this as `broken.xml`:
+
+```xml broken.xml
+<mujoco>
+  <worldbody>
+    <body name="ball" pos="0 0 1">
+      <freejoint/>
+      <geom size="0.1" mas="0.5"/>
+    </body>
+  </worldbody>
+</mujoco>
+```
+
+```sh
+rustaerial check broken.xml
+```
+
+```text
+broken.xml:5:24: error: <geom>: unknown attribute 'mas'; did you mean 'mass'?
+```
+
+You get the file, the line, the position in the line, the element, and what was probably meant. For scripts, `--json` works with every command, and the exit code says what happened: `rustaerial --help` lists them.
+
+## Next
+
+- `rustaerial run --help` shows everything that a flight can have, with examples.
+- [Model format](model-format.md) explains the `<aerial>` block of the example, for a drone of your own.
+- The same file opens in [MuJoCo](https://mujoco.org), and hovers there with the same control values.
+- `rustaerial bench examples/quadrotor.xml` measures how fast your machine is. [Benchmarks](benchmarks.md) has our numbers.
+- In Rust, begin with the documentation of the crate `rustaerial`: `cargo doc --open -p rustaerial`.

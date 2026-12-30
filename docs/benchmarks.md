@@ -2,7 +2,7 @@
 
 How long a step takes on one machine. The numbers say nothing about other machines, and they change with the code.
 
-The first parts are from before there were rotors. [The last one](#quadcopter-with-rotors) is about a quadcopter, beside MuJoCo, JSBSim and our targets.
+The first parts are from before there were rotors. [A later one](#quadcopter-with-rotors) is about a quadcopter, beside MuJoCo, JSBSim and our targets, and [the next](#when-threads-gain) about threads. [The last](#your-own-machine) tells how to measure your own model and machine.
 
 ## Setup
 
@@ -214,3 +214,58 @@ What else this shows:
 - With one thread and one copy, MuJoCo with unused parts off takes 2.7 times as long as we do with Euler, and 4.3 times with Runge-Kutta 4 (least times). With 8 threads and 16,384 copies it is 2.5 and 3.9 times (medians).
 - 32 bit is 5 to 8 % faster here, unlike for the free body: least times, one thread.
 - 8 threads make 16,384 copies 4.4 times as fast as one, beside the other programs.
+
+## When threads gain
+
+Waking up threads takes time, so a session uses them only when there is enough work between two rows of a recording, or in the whole run. This measures where that is:
+
+```sh
+cargo bench -p rustaerial-session --bench session
+```
+
+The same machine as above, on 30 December 2026 at change `add-command-line`, with [the example quadcopter](../examples/quadrotor.xml) (Runge-Kutta 4) and a free body (Euler). **It was not idle**: the load average was 12 to 14 on eight cores. A time is the median of 15 rounds of 10 ms, for one call that makes these steps with all copies. The gain is the time with one thread divided by the time with several, in two runs of the benchmark.
+
+| Model | Copies | Steps per call | One thread us | Threads | Gain | Gain again |
+|---|---|---|---|---|---|---|
+| quadrotor | 16 | 1 | 21 | 2 | 0.52 | 0.47 |
+| quadrotor | 64 | 1 | 83 | 8 | 0.66 | 0.84 |
+| quadrotor | 256 | 1 | 339 | 8 | 1.27 | 1.59 |
+| quadrotor | 1024 | 1 | 1327 | 8 | 2.15 | 2.64 |
+| quadrotor | 16 | 20 | 366 | 2 | 1.26 | 1.29 |
+| quadrotor | 64 | 5 | 371 | 8 | 1.36 | 1.49 |
+| quadrotor | 64 | 20 | 1449 | 8 | 2.03 | 2.06 |
+| quadrotor | 16 | 200 | 3613 | 2 | 1.82 | 1.83 |
+| free body | 16 | 1 | 4 | 2 | 0.26 | 0.20 |
+| free body | 64 | 1 | 15 | 8 | 0.30 | 0.28 |
+| free body | 256 | 1 | 60 | 8 | 0.50 | 0.57 |
+| free body | 1024 | 1 | 240 | 8 | 1.12 | 1.35 |
+| free body | 16 | 20 | 41 | 2 | 0.62 | 0.57 |
+| free body | 64 | 5 | 47 | 8 | 0.49 | 0.58 |
+| free body | 64 | 20 | 168 | 8 | 0.44 | 1.12 |
+| free body | 16 | 200 | 396 | 2 | 0.68 | 1.32 |
+
+Below about 0.1 ms, one thread was always faster. From about 0.3 ms on, several were faster in all but one measurement. Between them it depends on what else runs. So the limit is 0.25 ms of estimated work. Up to eight copies are one block, which threads cannot share.
+
+A session costs nothing that can be measured here: 2,000 steps of one quadcopter took 1135 and 1099 ns per step with the engine alone, and 1028 and 1039 ns in a session. The difference is noise.
+
+## Your own machine
+
+`rustaerial bench` measures any model in the way described at the top, and prints what these tables need: the machine, its load, the versions, the optimisation of the program, the integrator and the step. Whether a laptop is on mains power it cannot see. With `--json` it is data. All copies begin equal. A program that was built without full optimisation gives a warning.
+
+```sh
+rustaerial bench examples/quadrotor.xml --set "actuator/*/control=2.943" --settle-rotors
+```
+
+This is the second of two runs, at change `add-command-line` on the machine of above. **It was not idle**: the load average was 10.8 on eight cores. The file asks for Runge-Kutta 4.
+
+| Copies | Bits | Threads | Steps per call | Median ns | Middle half | Least | Million steps/s |
+|---|---|---|---|---|---|---|---|
+| 1 | 64 | 1 | 1000 | 1011 | 997 to 1080 | 988 | 1.0 |
+| 64 | 64 | 1 | 10 | 1056 | 1013 to 1403 | 1003 | 0.9 |
+| 64 | 64 | 8 | 10 | 648 | 528 to 732 | 481 | 1.5 |
+| 1024 | 64 | 1 | 10 | 1288 | 1022 to 1595 | 999 | 0.8 |
+| 1024 | 64 | 8 | 10 | 269 | 245 to 283 | 226 | 3.7 |
+| 16384 | 64 | 1 | 10 | 1185 | 1103 to 1335 | 1050 | 0.8 |
+| 16384 | 64 | 8 | 10 | 217 | 211 to 224 | 203 | 4.6 |
+
+The least times are between 8 % below and 1 % above those of [the table for this drone](#quadcopter-with-rotors). There, `cargo bench` measured copies that begin differently.

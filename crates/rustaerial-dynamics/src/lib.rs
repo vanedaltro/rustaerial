@@ -8,6 +8,7 @@
 //! - [`step()`] moves a state on by one timestep, with the integrator of the
 //!   model.
 //! - [`forward()`] computes the accelerations of a state.
+//! - [`motion`] computes only where the bodies are and how they move.
 //! - [`step_accelerations`] computes those that a step with implicit damping
 //!   uses.
 //! - [`settle_rotors`] gives the rotors the speeds that fit their commands.
@@ -48,7 +49,7 @@ mod rotors;
 mod step;
 mod tree;
 
-pub use forward::{ActuatorMotion, Mobility, Workspace, forward, step_accelerations};
+pub use forward::{ActuatorMotion, Mobility, Workspace, forward, motion, step_accelerations};
 pub use step::{settle_rotors, step};
 
 #[cfg(test)]

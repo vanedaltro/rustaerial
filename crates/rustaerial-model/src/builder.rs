@@ -214,6 +214,22 @@ impl ModelBuilder {
         &self.batteries
     }
 
+    /// The batteries so far, to change them.
+    pub fn batteries_mut(&mut self) -> &mut [BatterySpec] {
+        &mut self.batteries
+    }
+
+    /// The drag areas so far.
+    #[must_use]
+    pub fn drags(&self) -> &[DragSpec] {
+        &self.drags
+    }
+
+    /// The drag areas so far, to change them.
+    pub fn drags_mut(&mut self) -> &mut [DragSpec] {
+        &mut self.drags
+    }
+
     /// Compiles the model for one number type.
     ///
     /// Bodies are put in depth-first order, the children of a body in the order
