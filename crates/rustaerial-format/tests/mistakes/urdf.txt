@@ -140,17 +140,15 @@
 > main.xml:3:3: warning: <include>: URDF has no includes, so this has no effect
 > main.xml:4:21: warning: <link>: unknown attribute 'type'
 > main.xml:8:3: warning: <link>: no joint connects this link with the first one, so it is fixed to the world by itself
-> main.xml:12:15: warning: <dynamics>: the friction of a joint is not supported yet and has no effect; add-contact brings it
 > main.xml:13:5: warning: <limit>: the limits have no effect, because 'lower' must be given and below 'upper'
 > main.xml:13:32: warning: <limit>: the limit of the velocity is not supported and has no effect
 > main.xml:14:5: warning: <mimic>: a joint that follows another is not supported yet, so this one moves freely; add-aerial-manipulation brings it
 > main.xml:16:3: warning: <transmission>: elements of this name are not read here and have no effect
 > main.xml:18:3: warning: <gazebo>: elements of this name are not read here and have no effect
-# URDF: limits that are not simulated
+# URDF: limits
 <robot><link name="a"/><link name="b"><inertial><mass value="1"/><inertia ixx="1" iyy="1" izz="1" ixy="0" ixz="0" iyz="0"/></inertial></link>
   <joint name="j" type="prismatic"><parent link="a"/><child link="b"/><limit lower="0" upper="1"/></joint>
 </robot>
-> main.xml:2:78: warning: <joint>: the limits of a joint are not supported yet and have no effect; add-contact brings them
 # URDF: nothing inside
 <robot/>
 # URDF: a link with a shape and without mass

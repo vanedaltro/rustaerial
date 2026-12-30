@@ -1,7 +1,7 @@
 //! `asset`: meshes, textures and materials, and where their files are. The checks
 //! are those of MuJoCo 4.2.0, see THIRD-PARTY.md.
 
-mod hull;
+mod field;
 mod mesh;
 mod read;
 
@@ -30,6 +30,9 @@ pub(super) struct Assets {
     pub extents: Vec<Option<Extent>>,
     /// The material of each mesh, for shapes that name none.
     pub materials: Vec<Option<usize>>,
+    /// The largest height that the size of each height field allows. Its own heights can
+    /// all be zero.
+    pub highest: Vec<f64>,
     /// How many textures there are.
     textures: usize,
 }
@@ -48,7 +51,7 @@ pub(super) fn check_default(layers: &Layers<'_>, report: &mut Report) {
 pub(super) fn compile(context: &mut Context<'_, '_>, scope: &Scope, assets: &mut Assets) {
     let sources = context.sources;
     // Materials refer to textures and meshes to materials, wherever they stand.
-    for kind in ["texture", "material", "mesh"] {
+    for kind in ["texture", "material", "mesh", "hfield"] {
         for element in sources[scope.source].section("asset") {
             if element.name() != kind {
                 continue;
@@ -60,13 +63,14 @@ pub(super) fn compile(context: &mut Context<'_, '_>, scope: &Scope, assets: &mut
             match kind {
                 "texture" => texture(context, &item, assets),
                 "material" => material(context, &item),
+                "hfield" => field::compile(context, &item, assets),
                 _ => mesh(context, &item, assets),
             }
         }
     }
 }
 
-/// The name of a mesh or texture. Without one it is that of the file.
+/// The name of a mesh, height field or texture. Without one it is that of the file.
 fn name(element: Element<'_>) -> &str {
     let given = element.value("name").unwrap_or_default();
     let file = paths::file_name(element.value("file").unwrap_or_default());
@@ -171,9 +175,9 @@ fn read_defaults(layers: &Layers<'_>, report: &mut Report) -> (Method, Vec3<f64>
     {
         if most < 4 {
             report.error_at(element, "maxhullvert", "a hull has at least 4 vertices");
-        } else if method == Method::Convex {
-            let text = "'maxhullvert' has no effect: the mass is that of the whole hull, while \
-                        MuJoCo takes a smaller one";
+        } else {
+            let text = "'maxhullvert' has no effect: contact, and the mass with 'inertia' as \
+                        'convex', take the whole hull, while MuJoCo makes a smaller one";
             report.warn_at(element, "maxhullvert", text);
         }
     }

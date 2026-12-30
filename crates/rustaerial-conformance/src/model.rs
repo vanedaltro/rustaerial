@@ -287,6 +287,7 @@ fn joint_spec(entry: JointEntry) -> JointSpec {
         reference: entry.reference,
         armature: entry.armature,
         actuator_force_range: entry.actuator_force_range.map(range),
+        ..JointSpec::default()
     }
 }
 

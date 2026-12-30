@@ -33,13 +33,12 @@ rustaerial check examples/quadrotor.xml
 ```
 
 ```text
-examples/quadrotor.xml:28:7: warning: <geom>: contact is not supported yet, ...
 examples/quadrotor.xml:44:5: warning: <accelerometer>: this element is not supported yet ...
 examples/quadrotor.xml:45:5: warning: <gyro>: this element is not supported yet ...
-examples/quadrotor.xml is valid, with 3 warnings: 1 body, 1 joint, 4 actuators, 4 rotors, 1 battery
+examples/quadrotor.xml is valid, with 2 warnings: 1 body, 1 joint, 4 actuators, 4 rotors, 1 battery
 ```
 
-The warnings say what is in the file and has no effect yet. There is no contact, so a drone falls through the floor.
+The warnings say what is in the file and has no effect yet.
 
 What does it need to hover?
 
@@ -85,10 +84,27 @@ The drone began at a height of 1 m, the third number of its position, and still 
 A camera makes the drone heavier. The file stays as it is:
 
 ```sh
-rustaerial run examples/quadrotor.xml --seconds 1 --set "actuator/*/control=2.943" --settle-rotors --set body/chassis/mass=1.5
+rustaerial run examples/quadrotor.xml --seconds 2 --set "actuator/*/control=2.943" --settle-rotors --set body/chassis/mass=1.5
 ```
 
-It falls, because its thrust is still that for 1.2 kg. What does it need now?
+```text
+...
+State after 2 s:
+  body/chassis/position          0 0 0.0199782 ... m
+...
+Contacts, with the force on the second body:
+  body/world  body/chassis  at ... 0 0 0.736 N
+  body/world  body/chassis  at ... 0 0 0.736 N
+  body/world  body/chassis  at ... 0 0 0.736 N
+  body/world  body/chassis  at ... 0 0 0.736 N
+
+First touch: body/world with body/chassis (shape/floor with shape/@1)
+...
+```
+
+Its thrust is still that for 1.2 kg, so it sank and now lies on the floor, on the four corners of its frame. They carry what the rotors do not: 0.3 kg · 9.81 m/s² = 2.943 N, a quarter each. The floor is a little soft, so the height is 0.02 mm less than half of the frame. If a touch is a crash in your task, add `--set contact/mode=detect`: the run then names the first touch, but nothing holds the drone.
+
+What does it need now?
 
 ```sh
 rustaerial inspect examples/quadrotor.xml --set body/chassis/mass=1.5

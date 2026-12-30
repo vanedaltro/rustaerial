@@ -1,0 +1,16 @@
+{
+ "Pairs and exclusions of what is not there": "XML Error: required attribute missing: 'body2' Element 'exclude', line 11",
+ "Names of pairs and exclusions": "XML Error: Error: repeated name 'a' in pair Element 'pair', line 8",
+ "Pair of copies at different places": "Error: geom 'a' not found in collision 0 Element name '', id 0, line 6",
+ "Pairs without an effect": null,
+ "Negative friction (accepted by MuJoCo)": null,
+ "Wrong values for contact": "XML Error: invalid keyword: 'round' Element 'option', line 2",
+ "What only MuJoCo has": null,
+ "Wrong terrain": "XML Error: elevation data length must match nrow*ncol Element 'hfield', line 5",
+ "Flat mesh": "Error: mesh 'flat' has coplanar vertices, cannot compute convex hull. Consider using a primitive geom type (plane or thin box) instead Element name 'flat', id 0, line 3",
+ "Pair of shapes with mistakes": "Error: invalid condim in contact pair Element name '', id 0, line 6",
+ "Memory for more contacts than there can be": null,
+ "Less than no memory for contacts": "XML Error: nconmax must be >= -1 Element 'size', line 2",
+ "Terrain with a wrong size that a shape uses": "Error: size parameter is not positive in hfield Element name 'a', id 0, line 3",
+ "Terrain with heights that are too different (accepted by MuJoCo)": null
+}

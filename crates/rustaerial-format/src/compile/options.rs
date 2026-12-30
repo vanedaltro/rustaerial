@@ -1,10 +1,14 @@
 //! `option`: the settings of the simulation.
 
 use rustaerial_math::Vec3;
-use rustaerial_model::{Integrator, Options};
+use rustaerial_model::{
+    Cone, ConstraintOptions, ContactMode, ContactOverride, FrictionMix, Integrator, Options,
+    PairSpec, SoftnessMix,
+};
 
-use super::{Context, Origin};
+use super::{Context, Origin, contact};
 use crate::document::Element;
+use crate::report::Report;
 use crate::value::Layers;
 
 const INTEGRATORS: [(&str, Integrator); 5] = [
@@ -17,6 +21,15 @@ const INTEGRATORS: [(&str, Integrator); 5] = [
 
 pub(super) fn compile(context: &mut Context<'_, '_>) {
     let main = context.sources[0].document.root();
+    let sizes = Layers::new(main.children_named("size").collect());
+    // Others mean "as much as needed", and some files give a very large number for that.
+    let capacity = sizes.integer("nconmax", context.report).unwrap_or(-1);
+    if capacity < -1 {
+        error_at_last(&sizes, "nconmax", "'nconmax' cannot be below -1", context.report);
+    }
+    let capacity =
+        usize::try_from(capacity).ok().filter(|&most| most > 0).map(|most| most.min(1 << 20));
+    context.builder.options.constraints.contact_capacity = capacity;
     let elements: Vec<_> = main.children_named("option").collect();
     let Some(&last) = elements.last() else { return };
     for &element in &elements {
@@ -44,6 +57,8 @@ pub(super) fn compile(context: &mut Context<'_, '_>) {
     let gravity = vector("gravity", standard.gravity);
     let wind = vector("wind", standard.wind);
     let integrator = layers.word("integrator", &INTEGRATORS, report).unwrap_or(standard.integrator);
+    let constraints =
+        ConstraintOptions { contact_capacity: capacity, ..constraints(&layers, report) };
     // Without a density, MuJoCo has no air. Propellers still need some.
     let air_density = if density > 0.0 { density } else { standard.air_density };
     context.builder.options = Options {
@@ -54,9 +69,64 @@ pub(super) fn compile(context: &mut Context<'_, '_>) {
         density,
         viscosity,
         air_density,
+        constraints,
         ..Options::default()
     };
     context.origins.options = Some(Origin::new(last, errors, report));
+}
+
+/// Reports a mistake in the value that counts: that of the last element with one.
+fn error_at_last(layers: &Layers<'_>, name: &str, text: &str, report: &mut Report) {
+    if let Some(element) = layers.elements().iter().rev().find(|e| e.value(name).is_some()) {
+        report.error_at(*element, name, text);
+    }
+}
+
+/// The settings for contacts, joint limits and friction loss, but not those of `flag`.
+fn constraints(layers: &Layers<'_>, report: &mut Report) -> ConstraintOptions<f64> {
+    const CONES: [(&str, Cone); 2] = [("pyramidal", Cone::Pyramidal), ("elliptic", Cone::Elliptic)];
+    const FRICTION: [(&str, FrictionMix); 3] = [
+        ("max", FrictionMix::Max),
+        ("geometric", FrictionMix::Geometric),
+        ("min", FrictionMix::Min),
+    ];
+    const SOFTNESS: [(&str, SoftnessMix); 2] =
+        [("average", SoftnessMix::Average), ("series", SoftnessMix::Series)];
+    let standard = ConstraintOptions::default();
+    let mut count = |name, standard| {
+        let Some(count) = layers.integer(name, report) else { return standard };
+        usize::try_from(count).unwrap_or_else(|_| {
+            error_at_last(layers, name, &format!("'{name}' cannot be below zero"), report);
+            standard
+        })
+    };
+    let iterations = count("iterations", standard.iterations);
+    let line_iterations = count("ls_iterations", standard.line_iterations);
+    let convex_iterations = count("ccd_iterations", standard.convex_iterations);
+    let mut number = |name, standard| layers.number(name, report).unwrap_or(standard);
+    ConstraintOptions {
+        friction_ratio: number("impratio", standard.friction_ratio),
+        tolerance: number("tolerance", standard.tolerance),
+        line_tolerance: number("ls_tolerance", standard.line_tolerance),
+        convex_tolerance: number("ccd_tolerance", standard.convex_tolerance),
+        // `flag` decides whether it is used.
+        replace: Some(ContactOverride {
+            margin: number("o_margin", 0.0),
+            softness: contact::softness(layers, ["o_solref", "o_solimp"], report),
+            friction: layers.some_numbers(
+                "o_friction",
+                PairSpec::default().parameters.friction,
+                report,
+            ),
+        }),
+        cone: layers.word("cone", &CONES, report).unwrap_or(standard.cone),
+        friction_mix: layers.word("fricmix", &FRICTION, report).unwrap_or(standard.friction_mix),
+        softness_mix: layers.word("solmix", &SOFTNESS, report).unwrap_or(standard.softness_mix),
+        iterations,
+        line_iterations,
+        convex_iterations,
+        ..standard
+    }
 }
 
 /// `actuatorgroupdisable`. The groups of several sections add up.
@@ -75,8 +145,8 @@ fn disabled_groups(context: &mut Context<'_, '_>, element: Element<'_>) {
     }
 }
 
-/// Turns off what `flag` disables. The engine has switches for actuators and
-/// for the way in which Euler's method treats damping. Of the rest, it gets a model
+/// Turns off what `flag` disables. The engine has switches for actuators, constraints
+/// and for the way in which Euler's method treats damping. Of the rest, it gets a model
 /// without these parts.
 pub(super) fn apply_flags(context: &mut Context<'_, '_>) {
     const WORDS: [(&str, bool); 2] = [("enable", true), ("disable", false)];
@@ -87,10 +157,30 @@ pub(super) fn apply_flags(context: &mut Context<'_, '_>) {
     let (gravity, spring, damper) = (has("gravity"), has("spring"), has("damper"));
     let (clamps, actuation, implicit) = (has("clampctrl"), has("actuation"), has("eulerdamp"));
 
+    let has_constraints = has("constraint");
+    let (contact, limits) = (has("contact"), has("limit"));
+    let friction_loss = has("frictionloss");
+    let (warm_start, skip_parents) = (has("warmstart"), has("filterparent"));
+    let (safe_reference, several_contacts) = (has("refsafe"), has("multiccd"));
+    // This one is off if it is not given.
+    let replaces = layers.has("override") && has("override");
+
     let builder = &mut context.builder;
     let options = &mut builder.options;
     options.implicit_damping = implicit;
     options.actuation = actuation;
+    let standard = options.constraints;
+    options.constraints = ConstraintOptions {
+        contact: if has_constraints && contact { ContactMode::Solve } else { ContactMode::Off },
+        limits: has_constraints && limits,
+        friction_loss: has_constraints && friction_loss,
+        skip_parents,
+        several_contacts,
+        safe_reference,
+        warm_start,
+        replace: standard.replace.filter(|_| replaces),
+        ..standard
+    };
     if !gravity {
         options.gravity = Vec3::ZERO;
     }

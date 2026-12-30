@@ -65,6 +65,7 @@ Physics crates never depend on a file format or an interface.
 | Rotors | Speeds are solved once per step, by backward Euler, before all other forces | Small rotors react much faster than a step of 2 ms. Between, the speed changes evenly, so a rotor gives its body exactly the momentum that it loses. |
 | Random numbers | Philox4x32-10, from seed, copy, step and purpose | The result does not depend on the order of threads, and a GPU can compute it too. |
 | Contact | Soft convex contact with MuJoCo's parameters | MJCF files carry `solref` and `solimp`, which must keep their meaning. |
+| Contacts in memory | A list of all pairs that can touch, made once by the builder. A copy stores only the start of the solver and three numbers: what touched first, how many contacts had no room, and in how many steps the solver did not finish; the contacts themselves are in the memory of a thread, which has room for a fixed number | Contacts follow from the state, so thousands of copies need no memory for them. See the design of `add-contact`. |
 | GPU | WebGPU compute through `wgpu`, with physics in WGSL, after a measured trial | Runs on Apple, NVIDIA and AMD, and the renderer already needs `wgpu`. The price is a second version of the physics, tested against the CPU. |
 | Desktop | GPUI and gpui-component; 3D drawn by our own wgpu renderer | GPUI has no 3D. The same renderer makes camera images without a window. |
 | Getting 3D into GPUI | Copy the image to GPUI everywhere; share the surface on macOS later | GPUI 0.3 takes foreign surfaces only on macOS and iOS. |

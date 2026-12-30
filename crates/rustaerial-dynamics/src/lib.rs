@@ -1,6 +1,6 @@
 //! Bodies, joints and integration of rustaerial.
 //!
-//! Moves one copy of a model. Contact comes later. The crate knows only the
+//! Moves one copy of a model. The crate knows only the
 //! [`Stages`](rustaerial_model::Stages), not what forces they are. The actuators
 //! of the model act after the stages of the kind
 //! [`Control`](rustaerial_model::StageKind::Control).
@@ -8,6 +8,7 @@
 //! - [`step()`] moves a state on by one timestep, with the integrator of the
 //!   model.
 //! - [`forward()`] computes the accelerations of a state.
+//! - [`Workspace::contacts`] then tells where shapes touch, and with what force.
 //! - [`motion`] computes only where the bodies are and how they move.
 //! - [`step_accelerations`] computes those that a step with implicit damping
 //!   uses.
@@ -42,6 +43,8 @@
 //! later set to zero in the state, the accelerations are not finite.
 
 mod actuation;
+mod collision;
+mod constraint;
 mod forward;
 mod free;
 mod kinematics;
@@ -49,6 +52,8 @@ mod rotors;
 mod step;
 mod tree;
 
+pub use collision::Contact;
+pub use constraint::SolverReport;
 pub use forward::{ActuatorMotion, Mobility, Workspace, forward, motion, step_accelerations};
 pub use step::{settle_rotors, step};
 

@@ -6,10 +6,10 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 
 use rayon_core::{ThreadPool, ThreadPoolBuilder};
-use rustaerial_dynamics::{Workspace, settle_rotors, step};
+use rustaerial_dynamics::{Contact, Workspace, forward, settle_rotors, step};
 use rustaerial_flight::{AreaDrag, Propulsion, SimpleFluid};
 use rustaerial_math::Real;
-use rustaerial_model::{BlocksMut, CopyMut, Model, StageKind, Stages, State, StateError};
+use rustaerial_model::{BlocksMut, CopyMut, CopyRef, Model, StageKind, Stages, State, StateError};
 
 use crate::{Backend, Failure, SimulationError, Snapshot};
 
@@ -57,6 +57,15 @@ impl<T: Real> CpuBackend<T> {
         }
     }
 
+    /// The contacts in this state.
+    pub(crate) fn contacts(&mut self, copy: &CopyRef<'_, T>) -> Result<&[Contact<T>], StateError> {
+        let Physics { model, stages } = &self.physics;
+        let [Part { state, workspace }, ..] = &mut self.parts[..] else { return Ok(&[]) };
+        copy.load(state);
+        forward(model, stages, state, workspace)?;
+        Ok(workspace.contacts())
+    }
+
     pub(crate) fn threads(&self) -> usize {
         self.team.as_ref().map_or(1, |team| team.pool.current_num_threads())
     }
@@ -66,7 +75,7 @@ impl<T: Real> CpuBackend<T> {
         // With more parts than threads, a thread that is done early finds more
         // work. The pool has an upper limit for threads.
         let parts = if self.team.is_some() { 4 * self.threads() } else { 1 };
-        self.parts = vec![Part::new(&self.physics.model); parts];
+        self.parts = (0..parts).map(|_| Part::new(&self.physics.model)).collect();
         Ok(())
     }
 }
@@ -176,8 +185,8 @@ struct Physics<T: Real> {
     stages: Arc<Stages<T>>,
 }
 
-/// The memory for stepping some of the copies.
-#[derive(Clone)]
+/// The memory for stepping some of the copies. It has no `Clone` on purpose: a clone does
+/// not keep the memory that is set aside, so steps would allocate.
 struct Part<T: Real> {
     state: State<T>,
     workspace: Workspace<T>,

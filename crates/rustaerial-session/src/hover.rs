@@ -1,9 +1,10 @@
 use std::sync::Arc;
 
 use rustaerial::math::Vec3;
-use rustaerial::model::{JointKind, StateError};
+use rustaerial::model::{ContactMode, JointKind, StateError};
 use rustaerial::{Simulation, State};
 
+use crate::session::build;
 use crate::{Session, SessionError};
 
 /// How often a better value is tried.
@@ -15,12 +16,13 @@ const STILL: f64 = 1e-9;
 
 impl Session {
     /// The one control value that, given to every actuator, lets the first copy hover
-    /// where it is now, with rotors that already turn.
+    /// where it is now, with rotors that already turn. A floor or a wall there does not
+    /// help it.
     ///
     /// Many vehicles have none, such as one whose rotors carry different loads: then the
     /// result is `None`. So it is with actuators that have an activation, because their
-    /// force changes after the first step. The value is tried in a simulation of its own, and this session
-    /// stays as it is.
+    /// force changes after the first step. The value is tried in a simulation of its own,
+    /// and this session stays as it is.
     ///
     /// # Errors
     ///
@@ -39,7 +41,14 @@ impl Session {
         let mut start = State::new(model);
         self.simulation.states().load(0, &mut start).map_err(failed)?;
         start.velocities.fill(0.0);
-        let mut simulation = Simulation::new(Arc::clone(model), 1)?;
+        // On the floor, every control value that is too small keeps it still.
+        let mut builder = self.builder.clone();
+        builder.options.constraints.contact = ContactMode::Off;
+        let model = Arc::new(build(&builder)?);
+        // What constraints need is not the same now.
+        let State { warm_start, record, .. } = State::new(&model);
+        (start.warm_start, start.record) = (warm_start, record);
+        let mut simulation = Simulation::new(model, 1)?;
         // The speeds after one step as a share of what gravity gives: that of the vehicle
         // against gravity, and the largest of all.
         let mut try_control = |control: f64| -> Result<Option<(f64, f64)>, SessionError> {

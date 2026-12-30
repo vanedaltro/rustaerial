@@ -112,11 +112,6 @@ fn add_dynamics(joint: Element<'_>, result: &mut Document, id: NodeId, report: &
         let Some(value) = layers.number(name, report) else { continue };
         let place = dynamics.attribute(name).map_or(dynamics.place(), |found| &found.place);
         result.push_attribute(id, new_name, numbers_text(&[value]), place.clone());
-        if name == "friction" && value != 0.0 {
-            let text = "the friction of a joint is not supported yet and has no effect; \
-                        add-contact brings it";
-            report.warn_at(dynamics, name, text);
-        }
     }
 }
 

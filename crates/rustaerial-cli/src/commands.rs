@@ -2,8 +2,9 @@
 //! and once for programs.
 
 use rustaerial_session::{
-    BenchRequest, ConvertRequest, ConvertTarget, Length, LoadRequest, Problem, Reading, RecordRate,
-    RecordRequest, RecordingSummary, RunSummary, Session, SessionError, SessionInfo, Speed,
+    BenchRequest, ContactInfo, ConvertRequest, ConvertTarget, Length, LoadRequest, Problem,
+    Reading, RecordRate, RecordRequest, RecordingSummary, RunSummary, Session, SessionError,
+    SessionInfo, Speed, TouchInfo,
 };
 use serde::Serialize;
 
@@ -65,14 +66,19 @@ fn check(arguments: &Check) -> Result<Answer, SessionError> {
     Answer::new(text, &answer, answer.warnings)
 }
 
+/// The answer of `run`.
 #[derive(Serialize)]
-struct Flown<'s> {
+pub struct Flown<'s> {
     #[serde(flatten)]
     loaded: Loaded<'s>,
-    summary: &'s RunSummary,
+    pub summary: &'s RunSummary,
     /// Copy 0 at the end. A recording has the others.
-    final_state: &'s [Reading],
-    recording: Option<&'s RecordingSummary>,
+    pub final_state: &'s [Reading],
+    /// Where copy 0 touches something at the end.
+    pub contacts: &'s [ContactInfo],
+    /// What touched first in copy 0.
+    pub first_touch: Option<&'s TouchInfo>,
+    pub recording: Option<&'s RecordingSummary>,
 }
 
 fn run(arguments: &Run) -> Result<Answer, SessionError> {
@@ -106,14 +112,19 @@ fn run(arguments: &Run) -> Result<Answer, SessionError> {
         // Not every model has joints, rotors and so on.
         final_state.extend(session.read_all(pattern, 0).unwrap_or_default());
     }
+    let contacts = session.contacts(0)?;
+    let first_touch = session.first_touch(0)?;
     let answer = Flown {
         loaded: Loaded::from(&session),
         summary: &summary,
         final_state: &final_state,
+        contacts: &contacts,
+        first_touch: first_touch.as_ref(),
         recording: recording.as_ref(),
     };
-    let text = text::run(&summary, &final_state, recording.as_ref());
+    let text = text::run(&answer);
     let mut result = Answer::new(text, &answer, session.warnings())?;
+    result.warnings.extend(summary.warnings.iter().map(|text| format!("warning: {text}")));
     if !summary.failures.is_empty() {
         result.end = End::Simulation;
     }

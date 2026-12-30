@@ -74,6 +74,9 @@ pub struct RunSummary {
     pub threads: usize,
     /// All copies that have failed since the start.
     pub failures: Vec<CopyFailure>,
+    /// Limits of the engine that copies exceeded, and what to do about it. A copy gives
+    /// each warning once, in the first run in which it happens.
+    pub warnings: Vec<String>,
 }
 
 /// How long the simulation runs before the session looks up. Then it calls the
@@ -177,6 +180,7 @@ impl Session {
             copies: self.simulation.states().copies(),
             threads: self.simulation.threads(),
             failures: self.failures(),
+            warnings: self.new_warnings(),
         })
     }
 

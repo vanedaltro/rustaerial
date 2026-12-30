@@ -122,6 +122,23 @@ An APC file has tables for many speeds. `speed` chooses one, and the nearest is 
 
 It is an error if `speed` is missing in such a file, or is outside of its speeds. No data of propeller makers is part of this repository.
 
+## Contacts
+
+Shapes, friction, softness, pairs, exclusions, limits of joints and the settings of the solver stand where MuJoCo has them, and mean the same. So the block says nothing about them. [MuJoCo XML and URDF support](mjcf-support.md) lists what is read.
+
+Two settings belong to a task and not to the vehicle. They are options of the engine, which every program can set for a run, and are not saved in the file:
+
+| Value | Option in Rust | Meaning |
+|---|---|---|
+| `contact/mode` | `ConstraintOptions::contact` | `solve` is the normal way. With `detect`, "a touch means a crash": contacts are found and reported, but have no force and cost no solver. `off` does not look for them; `<flag contact="disable"/>` in the file does the same |
+| `contact/most` | `ConstraintOptions::contact_capacity` | The most contacts of a copy at one moment, instead of a number that fits the model. The file can give it too, as `<size nconmax="50"/>`. If there are more, the deepest stay, and there is one warning |
+
+```sh
+rustaerial run examples/quadrotor.xml --set contact/mode=detect
+```
+
+After a run, the program prints what touches and what touched first. `Session::contacts` gives for each contact both bodies and shapes, the position, the normal and the force; `Session::first_touch` gives the first pair since the start.
+
 ## Units
 
 Numbers are SI. Another unit stands behind the number, as in `diameter="10 inch"` or `area="150 150 400 cm2"`. A unit of the wrong kind is an error.

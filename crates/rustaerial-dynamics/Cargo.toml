@@ -11,5 +11,8 @@ repository.workspace = true
 rustaerial-math.workspace = true
 rustaerial-model.workspace = true
 
+[dev-dependencies]
+serde_json.workspace = true
+
 [lints]
 workspace = true

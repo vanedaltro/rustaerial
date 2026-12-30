@@ -120,7 +120,7 @@ f 2 3 4
 <mujoco>
   <asset><mesh name="a" vertex="0 0 0 1 0 0 0 1 0 0 0 1 1 1 1" inertia="convex" maxhullvert="4"/></asset>
 </mujoco>
-> main.xml:2:81: warning: <mesh>: 'maxhullvert' has no effect: the mass is that of the whole hull, while MuJoCo takes a smaller one
+> main.xml:2:81: warning: <mesh>: 'maxhullvert' has no effect: contact, and the mass with 'inertia' as 'convex', take the whole hull, while MuJoCo makes a smaller one
 # Material with a texture and layers
 <mujoco>
   <asset>

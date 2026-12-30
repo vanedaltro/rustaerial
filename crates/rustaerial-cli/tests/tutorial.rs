@@ -86,8 +86,8 @@ fn every_command_does_what_the_page_says() {
     }
     assert!(commands >= 9, "only {commands} commands were found");
 
-    // What the page says without a block: the heavier drone falls, and with rotors that
-    // stand still at first, the other one sinks.
+    // What the page says without a block: with rotors that stand still at first, the
+    // drone sinks, and with contacts that are only detected, the heavier one falls on.
     let flight = fs::read_to_string(folder.path().join("flight.csv")).unwrap();
     let last: Vec<f64> =
         flight.lines().last().unwrap().split(',').map(|cell| cell.parse().unwrap()).collect();
@@ -95,13 +95,14 @@ fn every_command_does_what_the_page_says() {
     let heavy = blocks().into_iter().map(|block| block.text);
     let heavy = heavy.into_iter().find(|text| text.contains("run") && text.contains("mass="));
     let mut arguments = words(heavy.unwrap().trim());
-    arguments.push("--json".into());
+    arguments.extend(["--set", "contact/mode=detect", "--json"].map(str::to_owned));
     let arguments: Vec<_> = arguments[1..].iter().map(String::as_str).collect();
     let end = run(folder.path(), &arguments).json();
     let position = end["final_state"][0]["data"][2].as_f64().unwrap();
-    // It accelerates with a fifth of gravity, so by hand 1 m - 0.2 g / 2, and a little
-    // less for the drag.
-    assert!((position - 0.019).abs() < 0.01, "{position}");
+    // It accelerates with a fifth of gravity, so by hand 1 m - 0.2 g (2 s)^2 / 2, and a
+    // little less for the drag.
+    assert!((-2.93..-2.8).contains(&position), "{position}");
+    assert_eq!(end["first_touch"]["bodies"][1], "body/chassis");
 }
 
 /// Builds the program once more, so this is not part of the usual tests. CI runs it.

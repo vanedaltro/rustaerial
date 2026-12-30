@@ -1,0 +1,171 @@
+# Pairs and exclusions of what is not there
+<mujoco>
+  <worldbody>
+    <geom name="floor" type="plane" size="1 1 1"/>
+    <body name="ball"><joint/><geom name="ball" size="1"/></body>
+  </worldbody>
+  <contact>
+    <pair geom1="flor" geom2="ball"/>
+    <pair geom1="floor"/>
+    <pair geom1="floor" geom2="ball" condim="2" friction="-1"/>
+    <exclude body1="world" body2="bal"/>
+    <exclude body1="world"/>
+  </contact>
+</mujoco>
+> main.xml:7:11: error: <pair>: there is no geom 'flor'; did you mean 'floor'?
+> main.xml:8:5: error: <pair>: attribute 'geom2' is missing
+> main.xml:9:38: error: <pair>: 'condim' must be 1, 3, 4 or 6
+> main.xml:10:28: error: <exclude>: there is no body 'bal'; did you mean 'ball'?
+> main.xml:11:5: error: <exclude>: attribute 'body2' is missing
+# Names of pairs and exclusions
+<mujoco>
+  <worldbody>
+    <geom name="floor" type="plane" size="1 1 1"/>
+    <body name="ball"><joint/><geom name="ball" size="1"/></body>
+  </worldbody>
+  <contact>
+    <pair name="a" geom1="floor" geom2="ball"/>
+    <pair name="a" geom1="ball" geom2="floor"/>
+    <exclude name="a" body1="world" body2="ball"/>
+    <exclude name="a" body1="ball" body2="world"/>
+  </contact>
+</mujoco>
+> main.xml:8:11: error: <pair>: the name 'a' is already that of the pair at main.xml:7:5
+> main.xml:10:14: error: <exclude>: the name 'a' is already that of the exclude at main.xml:9:5
+# Pair of copies at different places
+<mujoco>
+  <worldbody>
+    <replicate count="2"><body><joint/><geom name="a" size="1"/></body></replicate>
+    <replicate count="2"><body><joint/><geom name="b" size="1"/></body></replicate>
+  </worldbody>
+  <contact><pair geom1="a" geom2="b"/></contact>
+</mujoco>
+> main.xml:6:12: error: <pair>: 'geom1' and 'geom2' are the names of copies that <replicate> makes at different places; use the full names of two copies
+# Pairs without an effect
+<mujoco>
+  <worldbody>
+    <geom name="floor" type="plane" size="1 1 1"/>
+    <geom name="wall" type="plane" size="1 1 1"/>
+    <body name="ball"><joint/><geom name="ball" size="1"/></body>
+  </worldbody>
+  <contact><pair geom1="floor" geom2="wall"/><pair geom1="ball" geom2="ball"/></contact>
+</mujoco>
+> main.xml:7:12: warning: <pair>: planes and height fields cannot touch each other, so this pair has no effect
+> main.xml:7:46: warning: <pair>: a shape cannot touch itself, so this pair has no effect
+# Negative friction (accepted by MuJoCo)
+<mujoco>
+  <worldbody>
+    <geom name="floor" type="plane" size="1 1 1" friction="1 -1"/>
+    <body><joint name="a" frictionloss="-1"/><joint name="b" axis="1 0 0" range="0 1" margin="inf"/><geom name="ball" size="1"/></body>
+  </worldbody>
+  <contact><pair geom1="floor" geom2="ball" margin="inf"/></contact>
+</mujoco>
+> main.xml:3:5: error: <geom>: friction must be finite and not negative
+> main.xml:4:11: error: <joint>: friction loss must be finite and not negative
+> main.xml:4:46: error: <joint>: the margin of the limits must be finite
+> main.xml:6:12: error: <pair>: margin and gap must be finite
+# Wrong values for contact
+<mujoco>
+  <option cone="round" iterations="-1" solmix="max"><flag contact="off"/></option>
+  <default><geom condim="5"/><pair solref="a"/></default>
+  <worldbody><body><joint solreflimit="1 2 3"/><geom size="1" priority="1.5"/></body></worldbody>
+</mujoco>
+> main.xml:2:11: error: <option>: attribute 'cone' must be 'pyramidal' or 'elliptic'
+> main.xml:2:24: error: <option>: 'iterations' cannot be below zero
+> main.xml:2:40: error: <option>: attribute 'solmix' must be 'average' or 'series'
+> main.xml:2:59: error: <flag>: attribute 'contact' must be 'enable' or 'disable'
+> main.xml:3:18: error: <geom>: 'condim' must be 1, 3, 4 or 6
+> main.xml:3:36: error: <pair>: attribute 'solref' has 'a', which is not a number
+> main.xml:4:27: error: <joint>: attribute 'solreflimit' has more than 2 numbers
+> main.xml:4:63: error: <geom>: attribute 'priority' must be one whole number
+# What only MuJoCo has
+<mujoco>
+  <option solver="CG" noslip_iterations="3"><flag nativeccd="disable" diagexact="enable"/></option>
+  <worldbody>
+    <geom name="floor" type="plane" size="1 1 1" solref="0.02 -1"/>
+    <body><joint/><geom name="ball" size="1" adhesion="1" surfacevel="1 0 0"/></body>
+  </worldbody>
+</mujoco>
+> main.xml:2:11: warning: <option>: attribute 'solver' is not supported and has no effect
+> main.xml:2:23: warning: <option>: attribute 'noslip_iterations' is not supported and has no effect
+> main.xml:2:51: warning: <flag>: attribute 'nativeccd' is not supported and has no effect
+> main.xml:2:71: warning: <flag>: attribute 'diagexact' is not supported and has no effect
+> main.xml:4:50: warning: <geom>: only one of the two numbers of 'solref' is above zero, so both are replaced by the default, as in MuJoCo
+> main.xml:5:46: warning: <geom>: attribute 'adhesion' is not supported and has no effect
+> main.xml:5:59: warning: <geom>: attribute 'surfacevel' is not supported and has no effect
+# Wrong terrain
+<mujoco>
+  <asset>
+    <hfield name="a" size="1 1 1 0" nrow="2" ncol="2"/>
+    <hfield name="b" size="1 1 1 1" nrow="1" ncol="2"/>
+    <hfield name="c" size="1 1 1 1" nrow="2" ncol="2" elevation="1 2 3"/>
+    <hfield name="d" size="1 1 1 1" file="d.bin" nrow="2" ncol="2"/>
+    <hfield name="e" size="1 1 1 1" file="e.bin"/>
+    <hfield name="f" size="1 1 1 1" file="short.bin"/>
+    <hfield name="g" nrow="2" ncol="2"/>
+    <hfield name="h" size="1 1 1 1" nrow="2000000" ncol="1000"/>
+  </asset>
+  <worldbody><geom type="hfield"/><geom size="1" hfield="a"/><geom type="hfield" hfield="z"/></worldbody>
+</mujoco>
+@ short.bin
+12345678
+> main.xml:3:22: error: <hfield>: 'size' needs four finite numbers above zero
+> main.xml:4:5: error: <hfield>: the height field 'b' needs at least two rows and two columns
+> main.xml:5:5: error: <hfield>: the height field 'c' needs 4 numbers in 'elevation', not 3
+> main.xml:6:5: error: <hfield>: the height field 'd' has a file, so 'nrow', 'ncol' and 'elevation' cannot be given too
+> main.xml:7:5: error: <hfield>: the height field 'e' cannot be read from 'e.bin': no such file
+> main.xml:8:5: error: <hfield>: the height field 'f' cannot be used: the file 'short.bin' must have two numbers of 32 bits, the rows and columns, and then as many heights
+> main.xml:9:5: error: <hfield>: attribute 'size' is missing
+> main.xml:10:5: error: <hfield>: the height field 'h' makes all height fields together have more than 33554432 heights
+> main.xml:12:14: error: <geom>: a shape of type 'hfield' needs the name of one in 'hfield', and no other shape can have it
+> main.xml:12:35: error: <geom>: a shape of type 'hfield' needs the name of one in 'hfield', and no other shape can have it
+> main.xml:12:82: error: <geom>: there is no hfield 'z'
+# Flat mesh
+<mujoco>
+  <asset>
+    <mesh name="flat" vertex="0 0 0 1 0 0 0 1 0 1 1 0" face="0 1 2 1 3 2" inertia="shell"/>
+  </asset>
+  <worldbody>
+    <geom type="mesh" mesh="flat" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="flat"/>
+  </worldbody>
+</mujoco>
+> main.xml:7:23: error: <geom>: nothing can touch this mesh: its vertices are all in one plane, so they have no hull. Use another shape such as a thin box, or set 'contype' and 'conaffinity' to 0
+# Pair of shapes with mistakes
+<mujoco>
+  <worldbody>
+    <geom name="a" size="0"/>
+    <geom name="b" type="box" size="1"/>
+  </worldbody>
+  <contact><pair geom1="a" geom2="b" condim="2"/></contact>
+</mujoco>
+> main.xml:3:20: error: <geom>: 'size' must have 1 number above zero for this shape, but has 0
+> main.xml:4:31: error: <geom>: 'size' must have 3 numbers above zero for this shape, but has 0
+> main.xml:6:38: error: <pair>: 'condim' must be 1, 3, 4 or 6
+# Memory for more contacts than there can be
+<mujoco>
+  <size nconmax="5000000"/>
+  <worldbody/>
+</mujoco>
+# Less than no memory for contacts
+<mujoco>
+  <size nconmax="-7"/>
+  <worldbody/>
+</mujoco>
+> main.xml:2:9: error: <size>: 'nconmax' cannot be below -1
+# Terrain with a wrong size that a shape uses
+<mujoco>
+  <asset>
+    <hfield name="a" size="1 1 1 0" nrow="2" ncol="2"/>
+  </asset>
+  <worldbody><geom type="hfield" hfield="a"/><body><freejoint/><geom size="1"/></body></worldbody>
+</mujoco>
+> main.xml:3:22: error: <hfield>: 'size' needs four finite numbers above zero
+# Terrain with heights that are too different (accepted by MuJoCo)
+<mujoco>
+  <asset>
+    <hfield name="a" size="1 1 1 1" nrow="2" ncol="2" elevation="1e38 -3e38 1 1"/>
+  </asset>
+  <worldbody><geom type="hfield" hfield="a"/><body><freejoint/><geom size="1"/></body></worldbody>
+</mujoco>
+> main.xml:3:55: error: <hfield>: the heights of 'a' differ by more than 32 bits can hold

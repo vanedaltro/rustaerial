@@ -9,6 +9,7 @@ use rustaerial::model::{BatchState, ModelBuilder, Quantity, StateError};
 use rustaerial::{Loader, Model, Simulation, State};
 use serde::{Deserialize, Serialize};
 
+use crate::contact::Warned;
 use crate::names::segment;
 use crate::record::Recording;
 use crate::threads;
@@ -187,6 +188,7 @@ pub struct Session {
     /// The number that was asked for.
     pub(crate) threads: Option<usize>,
     pub(crate) recording: Option<Recording>,
+    pub(crate) warned: Warned,
 }
 
 /// How the copies start, besides what the model says.
@@ -296,6 +298,7 @@ impl Session {
             steps: 0,
             threads: None,
             recording: None,
+            warned: Warned::default(),
         };
         session.set_threads(request.threads)?;
         session.change(&request.changes)?;
@@ -431,7 +434,7 @@ impl Session {
         Ok(values)
     }
 
-    fn check_copy(&self, copy: usize) -> Result<(), SessionError> {
+    pub(crate) fn check_copy(&self, copy: usize) -> Result<(), SessionError> {
         let copies = self.start.copies;
         if copy < copies {
             return Ok(());
@@ -644,6 +647,7 @@ impl Session {
     fn restart_clock(&mut self) {
         let start = self.simulation.states().copy(0).map_or(0.0, |copy| copy.time());
         self.steps = 0;
+        self.warned = Warned::default();
         self.clock = Clock::new(start, self.builder.options.timestep);
     }
 
@@ -779,7 +783,7 @@ fn check_masses(
     Ok(())
 }
 
-fn build(builder: &ModelBuilder) -> Result<Model<f64>, SessionError> {
+pub(crate) fn build(builder: &ModelBuilder) -> Result<Model<f64>, SessionError> {
     let problems = builder.problems::<f64>();
     if problems.is_empty() {
         return builder.build().map_err(|error| SessionError::Request(error.to_string()));

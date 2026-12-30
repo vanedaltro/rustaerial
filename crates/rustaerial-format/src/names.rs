@@ -21,13 +21,16 @@ pub(crate) enum Kind {
     Mesh,
     Texture,
     Material,
+    HeightField,
+    Pair,
+    Exclusion,
     Actuator,
     Key,
 }
 
 impl Kind {
     fn is_asset(self) -> bool {
-        matches!(self, Self::Mesh | Self::Texture | Self::Material)
+        matches!(self, Self::Mesh | Self::Texture | Self::Material | Self::HeightField)
     }
 }
 
@@ -44,6 +47,9 @@ impl Display for Kind {
             Self::Mesh => "mesh",
             Self::Texture => "texture",
             Self::Material => "material",
+            Self::HeightField => "hfield",
+            Self::Pair => "pair",
+            Self::Exclusion => "exclude",
             Self::Actuator => "actuator",
             Self::Key => "key",
         })
@@ -72,6 +78,14 @@ impl Affixes {
     /// Whether both change names in the same way.
     pub(crate) fn has_names_of(&self, other: &Self) -> bool {
         (&self.prefix, &self.suffix) == (&other.prefix, &other.suffix)
+    }
+
+    /// Whether something with these is in the innermost copy of something with the
+    /// others, or in the same.
+    pub(crate) fn is_inside(&self, other: &Self) -> bool {
+        self.copies.starts_with(&other.copies)
+            && self.prefix.starts_with(&other.prefix)
+            && self.suffix.ends_with(&other.suffix)
     }
 
     /// How many letters they add to the name of an element.

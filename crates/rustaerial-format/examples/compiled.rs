@@ -28,6 +28,7 @@ fn arrays(loaded: &Loaded) -> Value {
     };
     let shape_kind = |kind| match kind {
         ShapeKind::Plane { .. } => 0,
+        ShapeKind::HeightField { .. } => 1,
         ShapeKind::Sphere { .. } => 2,
         ShapeKind::Capsule { .. } => 3,
         ShapeKind::Ellipsoid { .. } => 4,

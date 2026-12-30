@@ -7,10 +7,11 @@ use std::collections::HashMap;
 
 use rustaerial::math::{MINIMUM, Quat, Vec3};
 use rustaerial::model::{
-    ActuatorSpec, BatterySpec, BodyHandle, BodySpec, CoefficientSpec, DragSpec, Dynamics,
-    EllipsoidSpec, FluidCoefficients, Integrator, JointKind, JointSpec, MassProperties,
-    ModelBuilder, Motor, MountSpec, Options, Range, RotorCommand, RotorDrive, RotorSpec, Spin,
-    TargetSpec,
+    ActuatorSpec, BatterySpec, BodyHandle, BodySpec, CoefficientSpec, Cone, ConstraintOptions,
+    ContactMode, ContactOverride, ContactParameters, DragSpec, Dynamics, EllipsoidSpec,
+    FluidCoefficients, FrictionLoss, FrictionMix, Integrator, JointKind, JointSpec, Limit,
+    MassProperties, ModelBuilder, Motor, MountSpec, Options, PairSpec, Range, RotorCommand,
+    RotorDrive, RotorSpec, ShapeSpec, Softness, SoftnessMix, Solid, Spin, TargetSpec,
 };
 
 use super::When::{self, Always, AtStart, Never};
@@ -24,6 +25,12 @@ pub(crate) const XYZ: Labels = &["x", "y", "z"];
 pub(crate) const WXYZ: Labels = &["w", "x", "y", "z"];
 const RANGE: Labels = &["lower", "upper"];
 const GEAR: Labels = &["x", "y", "z", "turn_x", "turn_y", "turn_z"];
+const REFERENCE: Labels = &["time", "ratio"];
+/// A time and a ratio, or stiffness and damping for each unit of mass.
+const REFERENCE_UNIT: &str = "s and 1 or 1/s2 and 1/s";
+const IMPEDANCE: Labels = &["start", "end", "width", "middle", "power"];
+const FRICTION: Labels = &["slide", "spin", "roll"];
+const PAIR_FRICTION: Labels = &["slide_1", "slide_2", "spin", "roll_1", "roll_2"];
 const AFFINE: Labels = &["constant", "per_length", "per_velocity"];
 
 /// The part of a description that has parameters.
@@ -37,6 +44,8 @@ pub(crate) enum Owner {
     Rotor(usize),
     Battery(usize),
     Drag(usize),
+    Shape(usize),
+    Pair(usize),
 }
 
 /// The paths of the elements that others refer to, without a `/` at the end.
@@ -47,6 +56,7 @@ pub(crate) struct ElementPaths {
     pub joints: HashMap<(BodyHandle, usize), String>,
     pub actuators: Vec<String>,
     pub batteries: Vec<String>,
+    pub shapes: Vec<String>,
 }
 
 /// One parameter.
@@ -65,6 +75,14 @@ pub(crate) enum Place<'a> {
     Attitude(&'a mut Quat<f64>),
     List(&'a mut [f64], Labels),
     Range(&'a mut Option<Range<f64>>),
+    /// A range that cannot be taken away.
+    Bounds(&'a mut Range<f64>),
+    Count(&'a mut usize),
+    Most(&'a mut Option<usize>),
+    Contact(&'a mut ContactMode),
+    Cone(&'a mut Cone),
+    FrictionMix(&'a mut FrictionMix),
+    SoftnessMix(&'a mut SoftnessMix),
     Limit(&'a mut Option<f64>),
     Flag(&'a mut bool),
     Integrator(&'a mut Integrator),
@@ -84,6 +102,13 @@ const INTEGRATORS: &[(&str, Integrator)] = &[
     ("rk4", Integrator::RungeKutta4),
     ("implicitfast", Integrator::ImplicitFast),
 ];
+const CONTACT: &[(&str, ContactMode)] =
+    &[("off", ContactMode::Off), ("detect", ContactMode::Detect), ("solve", ContactMode::Solve)];
+const CONES: &[(&str, Cone)] = &[("pyramidal", Cone::Pyramidal), ("elliptic", Cone::Elliptic)];
+const FRICTION_MIXES: &[(&str, FrictionMix)] =
+    &[("max", FrictionMix::Max), ("geometric", FrictionMix::Geometric), ("min", FrictionMix::Min)];
+const SOFTNESS_MIXES: &[(&str, SoftnessMix)] =
+    &[("average", SoftnessMix::Average), ("series", SoftnessMix::Series)];
 const SPINS: &[(&str, Spin)] = &[("cw", Spin::Clockwise), ("ccw", Spin::Counterclockwise)];
 const COMMANDS: &[(&str, RotorCommand)] = &[
     ("thrust", RotorCommand::Thrust),
@@ -97,7 +122,7 @@ impl Place<'_> {
             Self::Vector(_) => XYZ,
             Self::Attitude(_) => WXYZ,
             Self::List(_, labels) => labels,
-            Self::Range(_) => RANGE,
+            Self::Range(_) | Self::Bounds(_) => RANGE,
             _ => &[],
         }
     }
@@ -108,7 +133,14 @@ impl Place<'_> {
             Self::Vector(value) => Data::from_numbers(&value.to_array()),
             Self::Attitude(value) => Data::from_numbers(&value.to_array()),
             Self::List(values, _) => Data::from_numbers(values),
-            Self::Range(None) | Self::Limit(None) => Data::Nothing,
+            Self::Range(None) | Self::Limit(None) | Self::Most(None) => Data::Nothing,
+            Self::Bounds(range) => Data::from_numbers(&[range.lower, range.upper]),
+            Self::Count(count) => Data::Integer(**count as u64),
+            Self::Most(Some(count)) => Data::Integer(*count as u64),
+            Self::Contact(value) => word(CONTACT, value),
+            Self::Cone(value) => word(CONES, value),
+            Self::FrictionMix(value) => word(FRICTION_MIXES, value),
+            Self::SoftnessMix(value) => word(SOFTNESS_MIXES, value),
             Self::Range(Some(range)) => Data::from_numbers(&[range.lower, range.upper]),
             Self::Limit(Some(limit)) => Data::Number(*limit),
             Self::Flag(value) => Data::Flag(**value),
@@ -144,6 +176,21 @@ impl Place<'_> {
                     _ => data.exactly(2).map(|n| Some(Range { lower: n[0], upper: n[1] }))?,
                 }
             }
+            Self::Bounds(value) => {
+                let numbers = data.exactly(2)?;
+                **value = Range { lower: numbers[0], upper: numbers[1] };
+            }
+            Self::Count(value) => **value = count(data)?,
+            Self::Most(value) => {
+                **value = match data {
+                    Data::Nothing => None,
+                    _ => Some(count(data)?),
+                }
+            }
+            Self::Contact(value) => **value = choose(CONTACT, data)?,
+            Self::Cone(value) => **value = choose(CONES, data)?,
+            Self::FrictionMix(value) => **value = choose(FRICTION_MIXES, data)?,
+            Self::SoftnessMix(value) => **value = choose(SOFTNESS_MIXES, data)?,
             Self::Limit(value) => {
                 **value = match data {
                     Data::Nothing => None,
@@ -167,6 +214,14 @@ impl Place<'_> {
         }
         Ok(())
     }
+}
+
+fn count(data: &Data) -> Result<usize, String> {
+    let count = match data {
+        Data::Integer(count) => usize::try_from(*count).ok(),
+        _ => None,
+    };
+    count.ok_or_else(|| "a whole number from 0 is needed".into())
 }
 
 fn word<T: PartialEq>(words: &[(&str, T)], value: &T) -> Data {
@@ -245,6 +300,12 @@ pub(crate) fn fields<'a>(
             let drag = builder.drags_mut().get_mut(number);
             drag.map_or_default(|spec| self::drag(spec, paths))
         }
+        Owner::Shape(number) => {
+            builder.shapes_mut().get_mut(number).map_or_default(|spec| shape(spec, paths))
+        }
+        Owner::Pair(number) => {
+            builder.pairs_mut().get_mut(number).map_or_default(|spec| pair(spec, paths))
+        }
     }
 }
 
@@ -260,8 +321,9 @@ fn options(options: &mut Options<f64>) -> Vec<Field<'_>> {
         air_density,
         implicit_damping,
         actuation,
+        constraints,
     } = options;
-    vec![
+    let mut fields = vec![
         field(
             "simulation/timestep",
             "s",
@@ -319,7 +381,303 @@ fn options(options: &mut Options<f64>) -> Vec<Field<'_>> {
             Place::Number(viscosity),
             "Viscosity for MuJoCo's simple fluid forces; 0 turns it off",
         ),
+    ];
+    fields.extend(constraint_options(constraints));
+    fields
+}
+
+/// Whether there are constraints decides what a state holds, so none of this can change
+/// after the start.
+#[allow(clippy::too_many_lines, reason = "it is only a list")]
+fn constraint_options(options: &mut ConstraintOptions<f64>) -> Vec<Field<'_>> {
+    let ConstraintOptions {
+        contact,
+        limits,
+        friction_loss,
+        skip_parents,
+        several_contacts,
+        contact_capacity,
+        cone,
+        friction_ratio,
+        friction_mix,
+        softness_mix,
+        replace,
+        safe_reference,
+        warm_start,
+        iterations,
+        tolerance,
+        line_iterations,
+        line_tolerance,
+        convex_iterations,
+        convex_tolerance,
+    } = options;
+    let field = |name, unit, place, description| field(name, unit, AtStart, place, description);
+    let mut fields = vec![
+        field(
+            "contact/mode",
+            "",
+            Place::Contact(contact),
+            "What contacts do: off, detect without a force, or solve",
+        ),
+        field(
+            "contact/skip_parents",
+            "",
+            Place::Flag(skip_parents),
+            "Whether a body goes through its parent, unless that is fixed to the world",
+        ),
+        field(
+            "contact/several_points",
+            "",
+            Place::Flag(several_contacts),
+            "Whether pairs with flat faces get several contacts",
+        ),
+        field(
+            "contact/most",
+            "1",
+            Place::Most(contact_capacity),
+            "The most contacts of a copy at one moment; none takes what fits the model",
+        ),
+        field(
+            "contact/cone",
+            "",
+            Place::Cone(cone),
+            "Shape of the limit of friction: pyramidal or elliptic",
+        ),
+        field(
+            "contact/friction_ratio",
+            "1",
+            Place::Number(friction_ratio),
+            "How much harder friction is than the normal direction",
+        ),
+        field(
+            "contact/friction_mix",
+            "",
+            Place::FrictionMix(friction_mix),
+            "How the friction of two shapes makes one: max, geometric or min",
+        ),
+        field(
+            "contact/softness_mix",
+            "",
+            Place::SoftnessMix(softness_mix),
+            "How the softness of two shapes makes one: average or series",
+        ),
+        field("solver/limits", "", Place::Flag(limits), "Whether joints have limits"),
+        field(
+            "solver/friction_loss",
+            "",
+            Place::Flag(friction_loss),
+            "Whether joints have friction loss",
+        ),
+        field(
+            "solver/safe_reference",
+            "",
+            Place::Flag(safe_reference),
+            "Whether the time constant of a constraint is at least two steps",
+        ),
+        field(
+            "solver/warm_start",
+            "",
+            Place::Flag(warm_start),
+            "Whether the solver starts from the result of the step before",
+        ),
+        field("solver/iterations", "1", Place::Count(iterations), "The most iterations"),
+        field(
+            "solver/tolerance",
+            "1",
+            Place::Number(tolerance),
+            "Error of the accelerations at which the solver stops, squared and relative to the \
+             inertia",
+        ),
+        field(
+            "solver/line_iterations",
+            "1",
+            Place::Count(line_iterations),
+            "The most iterations of the search along a line",
+        ),
+        field(
+            "solver/line_tolerance",
+            "1",
+            Place::Number(line_tolerance),
+            "Slope at which that search stops, relative to that at its start",
+        ),
+        field(
+            "contact/convex_iterations",
+            "1",
+            Place::Count(convex_iterations),
+            "The most iterations of the search for contact between convex shapes, up to 200",
+        ),
+        field(
+            "contact/convex_tolerance",
+            "m",
+            Place::Number(convex_tolerance),
+            "Distance at which that search stops",
+        ),
+    ];
+    if let Some(ContactOverride { margin, softness, friction }) = replace {
+        let Softness { reference, impedance } = softness;
+        fields.extend([
+            field(
+                "contact/all/margin",
+                "m",
+                Place::Number(margin),
+                "Distance from which on every contact pushes",
+            ),
+            field(
+                "contact/all/reference",
+                REFERENCE_UNIT,
+                Place::List(reference, REFERENCE),
+                "How the error of every contact goes away, as in solref",
+            ),
+            field(
+                "contact/all/impedance",
+                "1 or m",
+                Place::List(impedance, IMPEDANCE),
+                "How hard every contact is, as in solimp",
+            ),
+            field(
+                "contact/all/friction",
+                "1 or m",
+                Place::List(friction, PAIR_FRICTION),
+                "Friction of every contact",
+            ),
+        ]);
+    }
+    fields
+}
+
+/// What a contact or a limit has in the end. `names` are those of the two parts.
+fn softness<'a>(softness: &'a mut Softness<f64>, names: [&'static str; 2]) -> [Field<'a>; 2] {
+    let Softness { reference, impedance } = softness;
+    [
+        field(
+            names[0],
+            REFERENCE_UNIT,
+            AtStart,
+            Place::List(reference, REFERENCE),
+            "How the error goes away: time constant and damping ratio, or minus stiffness and \
+             damping",
+        ),
+        field(
+            names[1],
+            "1 or m",
+            AtStart,
+            Place::List(impedance, IMPEDANCE),
+            "How hard it is, as in solimp",
+        ),
     ]
+}
+
+fn shape<'a>(spec: &'a mut ShapeSpec, paths: &ElementPaths) -> Vec<Field<'a>> {
+    let ShapeSpec {
+        name: _,
+        body,
+        position,
+        attitude,
+        solid,
+        collision_type,
+        collision_affinity,
+        dimensions,
+        priority,
+        friction,
+        softness,
+        margin,
+        gap,
+    } = spec;
+    let word = match solid {
+        Solid::Plane => "plane",
+        Solid::HeightField(_) => "height_field",
+        Solid::Sphere { .. } => "sphere",
+        Solid::Capsule { .. } => "capsule",
+        Solid::Ellipsoid { .. } => "ellipsoid",
+        Solid::Cylinder { .. } => "cylinder",
+        Solid::Box { .. } => "box",
+        Solid::Mesh(_) => "mesh",
+    };
+    let fixed =
+        |name, text: String, description| field(name, "", Never, Place::Fixed(text), description);
+    let length =
+        |name, value, description| field(name, "m", AtStart, Place::Number(value), description);
+    let mut fields = vec![
+        fixed("kind", word.into(), "What it is"),
+        fixed("body", paths.bodies.get(body).cloned().unwrap_or_default(), "Its body"),
+        fixed("type", collision_type.to_string(), "The bits of contype"),
+        fixed("affinity", collision_affinity.to_string(), "The bits of conaffinity"),
+        fixed("dimensions", dimensions.count().to_string(), "In how many directions it pushes"),
+        fixed("priority", priority.to_string(), "The higher one decides about a contact"),
+        field("position", "m", AtStart, Place::Vector(position), "Its position in its body"),
+        field("attitude", "1", AtStart, Place::Attitude(attitude), "Its attitude in its body"),
+        field(
+            "friction",
+            "1 or m",
+            AtStart,
+            Place::List(friction, FRICTION),
+            "Friction against sliding, spinning and rolling; the last two are lengths",
+        ),
+        length("margin", margin, "Its part of the distance from which on contacts push"),
+        length("gap", gap, "How much farther away contacts are found"),
+    ];
+    fields.extend(self::softness(softness, ["reference", "impedance"]));
+    match solid {
+        Solid::Plane | Solid::HeightField(_) | Solid::Mesh(_) => {}
+        Solid::Sphere { radius } => fields.push(length("radius", radius, "Its radius")),
+        Solid::Capsule { radius, half_length } | Solid::Cylinder { radius, half_length } => {
+            fields.push(length("radius", radius, "Its radius"));
+            fields.push(length("half_length", half_length, "Half the length of its cylinder"));
+        }
+        Solid::Ellipsoid { semi_axes: size } | Solid::Box { half_lengths: size } => {
+            fields.push(field(
+                "half_lengths",
+                "m",
+                AtStart,
+                Place::Vector(size),
+                "Half its lengths",
+            ));
+        }
+    }
+    fields
+}
+
+fn pair<'a>(spec: &'a mut PairSpec, paths: &ElementPaths) -> Vec<Field<'a>> {
+    let PairSpec { name: _, shapes, parameters } = spec;
+    let ContactParameters { dimensions, friction, softness, friction_reference, margin, gap } =
+        parameters;
+    let fixed =
+        |name, text: String, description| field(name, "", Never, Place::Fixed(text), description);
+    let mut fields = vec![
+        fixed("first", found(paths.shapes.get(shapes[0])), "The first of its shapes"),
+        fixed("second", found(paths.shapes.get(shapes[1])), "The second of its shapes"),
+        fixed("dimensions", dimensions.count().to_string(), "In how many directions it pushes"),
+        field(
+            "friction",
+            "1 or m",
+            AtStart,
+            Place::List(friction, PAIR_FRICTION),
+            "Friction against sliding, spinning and rolling; the last three are lengths",
+        ),
+        field(
+            "friction_reference",
+            REFERENCE_UNIT,
+            AtStart,
+            Place::List(friction_reference, REFERENCE),
+            "The same as reference for the directions of friction; zeros take that",
+        ),
+        field(
+            "margin",
+            "m",
+            AtStart,
+            Place::Number(margin),
+            "Distance from which on its contacts push",
+        ),
+        field(
+            "gap",
+            "m",
+            AtStart,
+            Place::Number(gap),
+            "How much farther away its contacts are found",
+        ),
+    ];
+    fields.extend(self::softness(softness, ["reference", "impedance"]));
+    fields
 }
 
 /// The first of them, up to [`MASS_FIELDS`], are also in the state of each copy.
@@ -383,6 +741,8 @@ fn joint(spec: &mut JointSpec) -> Vec<Field<'_>> {
         reference,
         armature,
         actuator_force_range,
+        limit,
+        friction_loss,
     } = spec;
     let kind = *kind;
     let (position, force, damping_unit, stiffness_unit, armature_unit) = match kind {
@@ -462,6 +822,46 @@ fn joint(spec: &mut JointSpec) -> Vec<Field<'_>> {
                 "Limits of the sum of all actuator forces on it",
             ),
         ]);
+    }
+    fields.extend(joint_constraints(friction_loss, limit, kind, position, force));
+    fields
+}
+
+/// Friction loss and limits of a joint. `position` and `force` are the units of both.
+fn joint_constraints<'a>(
+    friction_loss: &'a mut FrictionLoss<f64>,
+    limit: &'a mut Option<Limit<f64>>,
+    kind: JointKind,
+    position: &'static str,
+    force: &'static str,
+) -> Vec<Field<'a>> {
+    let FrictionLoss { force: loss, softness: loss_softness } = friction_loss;
+    let unit = if kind == JointKind::Free { "N or N*m" } else { force };
+    let mut fields = vec![field(
+        "friction_loss",
+        unit,
+        AtStart,
+        Place::Number(loss),
+        "Largest force with which dry friction holds each velocity",
+    )];
+    let names = ["friction_loss_reference", "friction_loss_impedance"];
+    fields.extend(softness(loss_softness, names));
+    if let Some(Limit { range, margin, softness }) = limit {
+        fields.push(field(
+            "limits",
+            position,
+            AtStart,
+            Place::Bounds(range),
+            "How far it can move; for a ball joint the larger angle counts",
+        ));
+        fields.push(field(
+            "limit_margin",
+            position,
+            AtStart,
+            Place::Number(margin),
+            "How far before its limits the force begins",
+        ));
+        fields.extend(self::softness(softness, ["limit_reference", "limit_impedance"]));
     }
     fields
 }

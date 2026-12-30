@@ -37,6 +37,8 @@ fn every_number_of_the_state_has_a_name() {
         masses: _,
         rotors: _,
         batteries: _,
+        warm_start: _,
+        record: _,
     } = State::new(&model);
     for path in ["simulation/steps", "simulation/seed", "simulation/copy"] {
         session.read(path, 0).unwrap();
@@ -80,7 +82,20 @@ fn every_part_of_a_description_has_parameters() {
         .filter(|line| line.starts_with("    ") && !line.starts_with("     "))
         .filter_map(|line| line.trim().split_once(':').map(|(name, _)| name))
         .collect();
-    let known = ["options", "bodies", "actuators", "rotors", "batteries", "drags"];
+    // The last three have no numbers of their own that could change.
+    let known = [
+        "options",
+        "bodies",
+        "actuators",
+        "rotors",
+        "batteries",
+        "drags",
+        "shapes",
+        "pairs",
+        "exclusions",
+        "meshes",
+        "height_fields",
+    ];
     assert_eq!(parts, known, "a new part needs a place in `Owner` and `Values::new`");
     // The function `fields` is complete, because it takes each part apart without
     // `..`. What is left is that each part of this model is in the list.
@@ -105,12 +120,32 @@ fn every_part_of_a_description_has_parameters() {
         |owner| matches!(owner, Owner::Rotor(_)),
         |owner| matches!(owner, Owner::Battery(_)),
         |owner| matches!(owner, Owner::Drag(_)),
+        |owner| matches!(owner, Owner::Shape(_)),
+        |owner| matches!(owner, Owner::Pair(_)),
     ] {
         assert!(has(&session, wanted) > 0);
     }
     let paths = ElementPaths::default();
     assert!(fields(&mut session.builder, Owner::Rotor(99), &paths).is_empty());
 }
+
+/// One or two of each list of words.
+const OTHER_WORDS: [&str; 14] = [
+    "euler",
+    "rk4",
+    "cw",
+    "ccw",
+    "thrust",
+    "speed",
+    "off",
+    "detect",
+    "elliptic",
+    "pyramidal",
+    "min",
+    "geometric",
+    "series",
+    "average",
+];
 
 /// Another content of the same kind that makes sense.
 fn others(data: &Data) -> Vec<Data> {
@@ -122,13 +157,15 @@ fn others(data: &Data) -> Vec<Data> {
         Data::Vector(numbers) => vec![Data::Vector(numbers.iter().map(changed).collect())],
         Data::Table(_) => vec![Data::Number(0.1)],
         // One of them fits, and is not the present one.
-        Data::Text(text) => ["euler", "rk4", "cw", "ccw", "thrust", "speed"]
+        Data::Text(text) => OTHER_WORDS
             .into_iter()
             .filter(|word| word != text)
             .map(|word| Data::Text(word.into()))
             .collect(),
-        // A range or a limit.
-        Data::Nothing => vec![Data::Vector(vec![-0.5, 0.5]), Data::Number(30.0)],
+        // A range, a limit or a count.
+        Data::Nothing => {
+            vec![Data::Vector(vec![-0.5, 0.5]), Data::Number(30.0), Data::Integer(1)]
+        }
     }
 }
 
@@ -138,14 +175,23 @@ fn change(path: &str, to: Data, copy: Option<usize>) -> [Change; 1] {
 
 #[test]
 fn every_parameter_changes_the_compiled_model() {
-    let mut session = everything(1);
+    assert!(change_each_parameter(everything(1), "") > 100);
+    // These replace the values of all shapes, which then change nothing.
+    let text = EVERYTHING
+        .replace("<worldbody>", "<option><flag override=\"enable\"/></option><worldbody>");
+    let session = Session::load(&LoadRequest::text(&text)).unwrap();
+    assert_eq!(change_each_parameter(session, "contact/all/"), 4);
+}
+
+/// Changes every parameter with this beginning. Returns how many there are.
+fn change_each_parameter(mut session: Session, beginning: &str) -> usize {
     let parameters: Vec<_> = session
         .values()
         .filter(|info| info.kind == ValueKind::Parameter && info.change != When::Never)
-        .filter(|info| info.path != "simulation/seed")
+        .filter(|info| info.path != "simulation/seed" && info.path.starts_with(beginning))
         .map(|info| info.path.clone())
         .collect();
-    assert!(parameters.len() > 100, "{}", parameters.len());
+    let count = parameters.len();
     for path in parameters {
         let before = (session.read(&path, 0).unwrap(), std::sync::Arc::clone(session.model()));
         let accepted = others(&before.0)
@@ -162,6 +208,7 @@ fn every_parameter_changes_the_compiled_model() {
         // And back. Attitudes can differ in the last digit.
         session.change(&change(&path, before.0, None)).unwrap();
     }
+    count
 }
 
 #[test]

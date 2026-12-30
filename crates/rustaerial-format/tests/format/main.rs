@@ -4,6 +4,7 @@ mod actuators;
 mod aerial;
 mod bodies;
 mod compare;
+mod contact;
 mod copies_and_files;
 mod defaults;
 #[path = "../fuzz/mod.rs"]

@@ -2,10 +2,12 @@ use std::collections::HashSet;
 
 use rustaerial_math::{MINIMUM, Quat, Real, Vec3};
 
+use crate::model::Id;
 use crate::{
-    ActuatorSpec, BatterySpec, Body, BuildError, DragSpec, Dynamics, Element, Ellipsoid,
-    FluidCoefficients, Joint, JointKind, MassProperties, Model, MountSpec, Options, Range,
-    RotorSpec, TargetSpec, actuator, propulsion,
+    ActuatorSpec, BatterySpec, Body, BuildError, ConstraintOptions, ConvexMesh, DragSpec, Dynamics,
+    Element, Ellipsoid, FluidCoefficients, FrictionLoss, HeightFieldSpec, Joint, JointFrictionLoss,
+    JointKind, JointLimit, Limit, MassProperties, Model, MountSpec, Options, PairSpec, Range,
+    RotorSpec, ShapeSpec, TargetSpec, actuator, contact, propulsion,
 };
 
 /// A body that was added to a [`ModelBuilder`].
@@ -62,6 +64,10 @@ pub struct JointSpec {
     /// The limits of the sum of all actuator forces on it. Unused by free and ball
     /// joints.
     pub actuator_force_range: Option<Range<f64>>,
+    /// How far it can move. `None` means without end. Free joints have no limits.
+    pub limit: Option<Limit<f64>>,
+    /// Dry friction, which holds each of its velocities.
+    pub friction_loss: FrictionLoss<f64>,
 }
 
 /// A hinge about z, as in MuJoCo.
@@ -78,6 +84,8 @@ impl Default for JointSpec {
             reference: 0.0,
             armature: 0.0,
             actuator_force_range: None,
+            limit: None,
+            friction_loss: FrictionLoss::default(),
         }
     }
 }
@@ -132,6 +140,11 @@ pub struct ModelBuilder {
     rotors: Vec<RotorSpec>,
     batteries: Vec<BatterySpec>,
     drags: Vec<DragSpec>,
+    shapes: Vec<ShapeSpec>,
+    pairs: Vec<PairSpec>,
+    exclusions: Vec<[BodyHandle; 2]>,
+    meshes: Vec<ConvexMesh>,
+    height_fields: Vec<HeightFieldSpec>,
 }
 
 impl ModelBuilder {
@@ -173,6 +186,58 @@ impl ModelBuilder {
     pub fn add_drag(&mut self, drag: DragSpec) -> usize {
         self.drags.push(drag);
         self.drags.len() - 1
+    }
+
+    /// Adds a shape that can touch others, and returns its number in the compiled model.
+    /// Mistakes are reported by [`build`](Self::build).
+    pub fn add_shape(&mut self, shape: ShapeSpec) -> usize {
+        self.shapes.push(shape);
+        self.shapes.len() - 1
+    }
+
+    /// Adds two shapes that can touch whatever else is said about them, with their own
+    /// values for the contact. Returns the number of the pair, for error messages.
+    pub fn add_pair(&mut self, pair: PairSpec) -> usize {
+        self.pairs.push(pair);
+        self.pairs.len() - 1
+    }
+
+    /// Lets no shape of the first body touch one of the second, except for those of
+    /// [`add_pair`](Self::add_pair). Returns the number of the exclusion, for error
+    /// messages.
+    pub fn add_exclusion(&mut self, first: BodyHandle, second: BodyHandle) -> usize {
+        self.exclusions.push([first, second]);
+        self.exclusions.len() - 1
+    }
+
+    /// Adds a mesh for [`Solid::Mesh`](crate::Solid::Mesh), and returns its number.
+    /// Several shapes can use it.
+    pub fn add_convex_mesh(&mut self, mesh: ConvexMesh) -> usize {
+        self.meshes.push(mesh);
+        self.meshes.len() - 1
+    }
+
+    /// Adds terrain for [`Solid::HeightField`](crate::Solid::HeightField), and returns
+    /// its number. Several shapes can use it.
+    pub fn add_height_field(&mut self, field: HeightFieldSpec) -> usize {
+        self.height_fields.push(field);
+        self.height_fields.len() - 1
+    }
+
+    /// The shapes so far.
+    #[must_use]
+    pub fn shapes(&self) -> &[ShapeSpec] {
+        &self.shapes
+    }
+
+    /// The shapes so far, to change them.
+    pub fn shapes_mut(&mut self) -> &mut [ShapeSpec] {
+        &mut self.shapes
+    }
+
+    /// The explicit pairs so far, to change them.
+    pub fn pairs_mut(&mut self) -> &mut [PairSpec] {
+        &mut self.pairs
     }
 
     /// The bodies so far, in the order in which they were added, without the
@@ -247,8 +312,8 @@ impl ModelBuilder {
     }
 
     /// Everything that keeps [`build`](Self::build) from working: for each
-    /// option set, body, joint, ellipsoid, actuator, rotor, battery and drag area the
-    /// first thing that is wrong.
+    /// option set, body, joint, ellipsoid, actuator, rotor, battery, drag area, shape,
+    /// pair, exclusion and height field the first thing that is wrong.
     #[must_use]
     pub fn problems<T: Real>(&self) -> Vec<BuildError> {
         let mut problems = Vec::new();
@@ -257,6 +322,7 @@ impl ModelBuilder {
         self.check_moving_mass::<T>(&mut problems);
         self.check_actuators::<T>(&mut problems);
         self.check_propulsion::<T>(&mut problems);
+        self.check_contact::<T>(&mut problems);
         problems
     }
 
@@ -288,6 +354,7 @@ impl ModelBuilder {
                 air_density: T::from_f64(o.air_density),
                 implicit_damping: o.implicit_damping,
                 actuation: o.actuation,
+                constraints: o.constraints.cast(),
             },
             bodies: vec![Body {
                 parent: 0,
@@ -306,6 +373,19 @@ impl ModelBuilder {
             curve_points: Vec::new(),
             batteries: Vec::with_capacity(self.batteries.len()),
             drags: Vec::with_capacity(self.drags.len()),
+            shapes: Vec::with_capacity(self.shapes.len()),
+            shape_pairs: Vec::new(),
+            contact_parameters: Vec::new(),
+            contact_capacity: 0,
+            meshes: Vec::with_capacity(self.meshes.len()),
+            mesh_vertices: Vec::new(),
+            mesh_triangles: Vec::new(),
+            mesh_faces: Vec::new(),
+            mesh_corners: Vec::new(),
+            height_fields: Vec::with_capacity(self.height_fields.len()),
+            heights: Vec::new(),
+            limits: Vec::new(),
+            friction_losses: Vec::new(),
             reference_positions: Vec::new(),
             spring_positions: Vec::new(),
             velocities: 0,
@@ -316,7 +396,9 @@ impl ModelBuilder {
             actuator_names: Vec::with_capacity(self.actuators.len()),
             rotor_names: Vec::with_capacity(self.rotors.len()),
             battery_names: Vec::with_capacity(self.batteries.len()),
+            shape_names: Vec::with_capacity(self.shapes.len()),
             numbers: vec![0; self.bodies.len() + 1],
+            id: Id::new(),
         };
         for handle in self.depth_first().into_iter().skip(1) {
             model.numbers[handle] = model.bodies.len();
@@ -336,7 +418,40 @@ impl ModelBuilder {
         for spec in &self.drags {
             propulsion::add_drag(&mut model, spec);
         }
+        self.compile_contact(&mut model);
         model
+    }
+
+    fn compile_contact<T: Real>(&self, model: &mut Model<T>) {
+        for mesh in &self.meshes {
+            contact::compile_mesh(model, mesh);
+        }
+        for field in &self.height_fields {
+            contact::compile_field(model, field);
+        }
+        for spec in &self.shapes {
+            let body = model.numbers[spec.body.0];
+            let shape = contact::compile_shape(spec, body, &self.meshes, &self.height_fields);
+            model.shapes.push(shape);
+            model.shape_names.push(spec.name.clone());
+        }
+        let exclusions: Vec<_> = self.exclusions.iter().map(|pair| pair.map(|b| b.0)).collect();
+        let options = &self.options.constraints;
+        let chosen = contact::choose(
+            &model.bodies,
+            &model.numbers,
+            &self.shapes,
+            &self.pairs,
+            &exclusions,
+            options,
+        );
+        let usual = chosen.most_contacts.min((8 * self.shapes.len()).max(100));
+        // Without a pair there is never a contact.
+        let asked = options.contact_capacity.filter(|_| !chosen.pairs.is_empty());
+        model.contact_capacity = asked.map_or(usual, |most| most.min(chosen.most_contacts));
+        model.shape_pairs = chosen.pairs;
+        model.contact_parameters =
+            chosen.parameters.iter().map(crate::ContactParameters::cast).collect();
     }
 
     fn check_bodies<T: Real>(&self, problems: &mut Vec<BuildError>) {
@@ -494,9 +609,65 @@ impl ModelBuilder {
             }
         }
     }
+
+    fn check_contact<T: Real>(&self, problems: &mut Vec<BuildError>) {
+        /// More would need gigabytes, and minutes to choose the pairs.
+        const MOST_PAIRS: usize = 1 << 23;
+        let mut is_moving = vec![false; self.bodies.len() + 1];
+        for (index, (parent, body)) in self.bodies.iter().enumerate() {
+            // A wrong parent is reported already.
+            let is_carried = is_moving.get(parent.0).copied().unwrap_or(false);
+            is_moving[index + 1] = is_carried || !body.joints.is_empty();
+        }
+        let is_moving = |body: usize| is_moving.get(body).copied().unwrap_or(false);
+        for (number, field) in self.height_fields.iter().enumerate() {
+            if let Err(problem) = contact::check_field::<T>(field) {
+                problems.push(BuildError::new(Element::HeightField(number), "", problem));
+            }
+        }
+        let mut names = HashSet::new();
+        for (number, spec) in self.shapes.iter().enumerate() {
+            let checked = if !spec.name.is_empty() && !names.insert(&spec.name) {
+                Err("another shape has the same name")
+            } else if spec.body.0 > self.bodies.len() {
+                Err("there is no such body")
+            } else {
+                let is_moving = is_moving(spec.body.0);
+                let (meshes, fields) = (self.meshes.len(), self.height_fields.len());
+                contact::check_shape::<T>(spec, is_moving, meshes, fields)
+            };
+            if let Err(problem) = checked {
+                problems.push(BuildError::new(Element::Shape(number), &spec.name, problem));
+            }
+        }
+        names.clear();
+        for (number, spec) in self.pairs.iter().enumerate() {
+            let checked = if !spec.name.is_empty() && !names.insert(&spec.name) {
+                Err("another pair has the same name")
+            } else {
+                contact::check_pair::<T>(spec, &self.shapes)
+            };
+            if let Err(problem) = checked {
+                problems.push(BuildError::new(Element::Pair(number), &spec.name, problem));
+            }
+        }
+        for (number, pair) in self.exclusions.iter().enumerate() {
+            let pair = pair.map(|body| body.0);
+            if let Err(problem) = contact::check_exclusion(pair, self.bodies.len()) {
+                problems.push(BuildError::new(Element::Exclusion(number), "", problem));
+            }
+        }
+        if contact::tested_pairs(&self.shapes, is_moving) > MOST_PAIRS {
+            let problem = "too many shapes can touch each other; give 0 as collision type and \
+                           affinity to those that need not";
+            problems.push(BuildError::new(Element::Options, "", problem));
+        }
+    }
 }
 
 fn add_compiled<T: Real>(model: &mut Model<T>, parent: usize, spec: &BodySpec) {
+    let ConstraintOptions { limits: has_limits, friction_loss: has_friction_loss, .. } =
+        model.options.constraints;
     let body = model.bodies.len();
     let starts = (
         model.joints.len(),
@@ -507,6 +678,14 @@ fn add_compiled<T: Real>(model: &mut Model<T>, parent: usize, spec: &BodySpec) {
     let attitude = spec.attitude.normalized();
     for joint in &spec.joints {
         let axis = joint.axis * (1.0 / joint.axis.norm());
+        let number = model.joints.len();
+        if let Some(limit) = joint.limit.filter(|_| has_limits) {
+            model.limits.push(JointLimit { joint: number, limit: limit.cast() });
+        }
+        if has_friction_loss && joint.friction_loss.force > 0.0 {
+            let loss = joint.friction_loss.cast();
+            model.friction_losses.push(JointFrictionLoss { joint: number, loss });
+        }
         let is_free = joint.kind == JointKind::Free;
         model.joints.push(Joint {
             kind: joint.kind,
@@ -581,7 +760,7 @@ pub(crate) fn fits_and_not_negative<T: Real>(values: &[f64]) -> bool {
     fits::<T>(values) && values.iter().all(|&value| value >= 0.0)
 }
 
-fn is_attitude(attitude: Quat<f64>) -> bool {
+pub(crate) fn is_attitude(attitude: Quat<f64>) -> bool {
     let norm = attitude.norm();
     norm.is_finite() && norm > MINIMUM
 }
@@ -594,6 +773,8 @@ fn check_options<T: Real>(options: &Options<f64>) -> Result<(), BuildError> {
         "gravity and wind must be finite"
     } else if !fits_and_not_negative::<T>(&[*density, *viscosity, *air_density]) {
         "density and viscosity must be finite and not negative"
+    } else if let Err(problem) = contact::check_options::<T>(&options.constraints) {
+        problem
     } else {
         return Ok(());
     };
@@ -661,7 +842,10 @@ fn check_joint<T: Real>(
     if joint.actuator_force_range.is_some_and(|range| !is_range::<T>(range)) {
         return Err("the range of actuator forces must go from a smaller to a larger number");
     }
-    Ok(())
+    if let Some(limit) = &joint.limit {
+        contact::check_limit::<T>(limit, joint.kind)?;
+    }
+    contact::check_friction_loss::<T>(&joint.friction_loss)
 }
 
 fn is_range<T: Real>(range: Range<f64>) -> bool {

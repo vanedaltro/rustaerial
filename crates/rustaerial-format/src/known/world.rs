@@ -2,8 +2,6 @@
 
 use super::{Known, Status, actuators, assets, attributes, joints, other, quiet, reason, used};
 
-const CONTACT: Status = Status::Later("add-contact");
-
 const POSE: &str = "pos quat axisangle xyaxes zaxis euler";
 
 /// The elements that can stand in a body and in what stands for one.
@@ -68,14 +66,12 @@ const GEOM: Known = Known::new(
         used("name class").not_in_defaults(),
         used(
             "type size fromto pos quat axisangle xyaxes zaxis euler mesh fitscale mass density \
-             shellinertia fluidshape fluidcoef contype conaffinity group rgba material",
+             shellinertia fluidshape fluidcoef contype conaffinity group rgba material hfield \
+             condim priority friction solref solimp margin gap",
         ),
         quiet(reason::DISPLAY, "castshadow"),
-        quiet(
-            reason::CONTACT,
-            "condim priority friction solmix solref solimp margin gap surfacevel adhesion",
-        ),
-        attributes(CONTACT, "hfield"),
+        quiet("MuJoCo 4.2.0 does not use it either", "solmix"),
+        attributes(Status::NotPlanned, "surfacevel adhesion").unless("0"),
         quiet(reason::USER, "user"),
     ],
 );

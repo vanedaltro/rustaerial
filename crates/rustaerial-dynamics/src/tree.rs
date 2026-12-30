@@ -216,7 +216,7 @@ impl<T: Real> Response<T> {
     }
 
     /// The accelerations that forces along the velocities cause, with the inertia
-    /// that [`solve`] left. A free body that nothing is jointed to must have no
+    /// that [`solve`] left. `has_damping` says whether that had damping of force stages. A free body that nothing is jointed to must have no
     /// force, because its damping can be more than its symmetric part.
     #[allow(clippy::too_many_arguments, reason = "these are the parts of a workspace")]
     pub fn solve(
@@ -226,6 +226,7 @@ impl<T: Real> Response<T> {
         links: &[Link<T>],
         axes: &[Axis<T>],
         added: &[T],
+        has_damping: bool,
         efforts: &[T],
         accelerations: &mut [T],
     ) {
@@ -238,7 +239,7 @@ impl<T: Real> Response<T> {
                 let own = std::array::from_fn(|i| efforts[velocity + i]);
                 push += free_push(own, rotation);
                 motions[number] =
-                    free_response(&links[number], added, velocity, rotation, push, true);
+                    free_response(&links[number], added, velocity, rotation, push, has_damping);
                 continue;
             }
             for velocity in body.velocities.clone().rev() {

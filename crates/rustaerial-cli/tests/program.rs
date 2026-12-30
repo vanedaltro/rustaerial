@@ -38,7 +38,7 @@ fn a_first_flight_reports_its_end_and_writes_a_recording() {
     ] {
         assert!(out.contains(part), "{part}: {out}");
     }
-    assert!(err.contains("examples/quadrotor.xml:28:7: warning: <geom>"), "{err}");
+    assert!(err.contains("examples/quadrotor.xml:44:5: warning: <accelerometer>"), "{err}");
 
     let text = fs::read_to_string(folder.path().join("flight.csv")).unwrap();
     let rows: Vec<Vec<&str>> = text.lines().map(|line| line.split(',').collect()).collect();
@@ -51,6 +51,39 @@ fn a_first_flight_reports_its_end_and_writes_a_recording() {
     assert_eq!(position[2].as_f64().unwrap(), rows[501][height].parse::<f64>().unwrap());
     assert!((position[2].as_f64().unwrap() - 1.0).abs() < 1e-3, "{position}");
     assert_eq!((&answer["summary"]["steps"], &answer["recording"]), (&json!(2500), &Value::Null));
+}
+
+/// The example falls to the floor, as its motors stand still.
+#[test]
+fn a_run_ends_with_what_touches() {
+    let folder = folder();
+    let answer = run(folder.path(), &["run", EXAMPLE, "--json", "--seconds", "2"]).json();
+    let contacts = answer["contacts"].as_array().unwrap();
+    assert_eq!(contacts.len(), 4);
+    for contact in contacts {
+        assert_eq!(contact["bodies"], json!(["body/world", "body/chassis"]));
+        assert_eq!(contact["normal"], json!([0.0, 0.0, 1.0]));
+        assert!((contact["force"][2].as_f64().unwrap() - 0.3 * 9.81).abs() < 1e-3, "{contact}");
+    }
+    assert_eq!(answer["first_touch"]["shapes"], json!(["shape/floor", "shape/@1"]));
+
+    // In the air there is nothing to say.
+    let above = run(folder.path(), &["run", EXAMPLE, "--seconds", "0.1"]);
+    assert!(!above.out.contains("ontact") && !above.out.contains("touch"), "{above:?}");
+    let answer = run(folder.path(), &["run", EXAMPLE, "--seconds", "0.1", "--json"]).json();
+    assert_eq!((&answer["contacts"], &answer["first_touch"]), (&json!([]), &Value::Null));
+}
+
+#[test]
+fn exceeded_limits_are_said_once() {
+    let folder = folder();
+    let most = ["run", EXAMPLE, "--seconds", "2", "--set", "contact/most=2"];
+    let outcome = run(folder.path(), &most);
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    let warning = "warning: The simulation had more than 2 contacts at one moment";
+    assert_eq!(outcome.err.matches(warning).count(), 1, "{outcome:?}");
+    let answer = run(folder.path(), &[&most[..], &["--json"]].concat()).json();
+    assert_eq!(answer["summary"]["warnings"].as_array().unwrap().len(), 1, "{answer}");
 }
 
 const WRONG: &str = "<mujoco>\n<worldbody>\n<body nam=\"a\"/></worldbody></mujoco>";

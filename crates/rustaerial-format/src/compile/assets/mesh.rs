@@ -4,9 +4,9 @@
 //! 4.2.0, see THIRD-PARTY.md.
 
 use rustaerial_math::{Quat, SymMat3, Vec3};
+use rustaerial_model::convex_hull;
 use rustaerial_model::scene::Mesh;
 
-use super::hull;
 use super::read::Triangles;
 use crate::compile::mass::principal_axes;
 
@@ -74,7 +74,7 @@ pub(super) fn compile(
         check_direction(&points, &faces)?;
     }
     let hull_of = |points| {
-        hull::of(points).map_err(|problem| format!("cannot be used: its vertices {problem}"))
+        convex_hull(points).map_err(|problem| format!("cannot be used: its vertices {problem}"))
     };
     let mut hull = Vec::new();
     if faces.is_empty() {

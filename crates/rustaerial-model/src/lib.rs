@@ -11,7 +11,9 @@
 //!    of the model, not a stage.
 //! 6. A [`Rotor`], a [`Battery`] and a [`Drag`] are part of the model too. A force
 //!    stage has their physics, and an actuator commands each rotor.
-//! 7. A [`Scene`](scene::Scene) holds what a file says about a model and the
+//! 7. A [`Shape`] can touch others. The builder chooses which ones can, a
+//!    [`ShapePair`] for each two, and what holds then. The dynamics find the contacts.
+//! 8. A [`Scene`](scene::Scene) holds what a file says about a model and the
 //!    engine does not need.
 //!
 //! # Conventions
@@ -30,6 +32,7 @@
 mod actuator;
 mod batch;
 mod builder;
+mod contact;
 mod error;
 mod force;
 mod mass;
@@ -46,6 +49,12 @@ pub use actuator::{
 };
 pub use batch::{BatchState, BlockMut, BlocksMut, CopyMut, CopyRef, Lane, LaneMut};
 pub use builder::{BodyHandle, BodySpec, EllipsoidSpec, JointSpec, ModelBuilder};
+pub use contact::{
+    Cone, ConstraintOptions, ConstraintRecord, ContactMode, ContactOverride, ContactParameters,
+    ConvexMesh, ConvexPart, Dimensions, Form, FrictionLoss, FrictionMix, HeightField,
+    HeightFieldSpec, JointFrictionLoss, JointLimit, Limit, MeshFace, PairSpec, Shape, ShapePair,
+    ShapeSpec, Softness, SoftnessMix, Solid, convex_hull, most_contacts_between,
+};
 pub use error::{BuildError, Element, MassError, StateError};
 pub use force::{
     BodyLoad, BodyMotion, ForceStage, Forces, JointLoad, RotorsMut, StageInput, StageKind, Stages,
