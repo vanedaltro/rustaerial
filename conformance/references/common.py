@@ -64,15 +64,20 @@ def store(path, make):
     old, new = path.read_text(encoding="utf-8").splitlines(), text.splitlines()
     if len(old) != len(new):
         sys.exit(f"{path.name} has {len(old)} lines instead of {len(new)}")
-    for number, (a, b) in enumerate(zip(old, new), 1):
-        if not lines_agree(a, b):
-            sys.exit(f"line {number} of {path.name} differs")
+    differences = [
+        f"line {number} of {path} differs\n  stored {a[:2000]}\n  now    {b[:2000]}"
+        for number, (a, b) in enumerate(zip(old, new), 1)
+        if not lines_agree(a, b)
+    ]
+    if differences:
+        sys.exit("\n".join(differences))
     print(f"{path.name} is up to date")
 
 
 def lines_agree(old, new):
     """Whether two lines are the same, apart from rounding on another machine."""
-    old, new = re.split("[ ,]", old), re.split("[ ,]", new)
+    # The separators stay in the lists, so that these are compared too.
+    old, new = re.split(r"([ ,\[\]])", old), re.split(r"([ ,\[\]])", new)
     if len(old) != len(new):
         return False
     for a, b in zip(old, new):

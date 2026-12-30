@@ -70,7 +70,7 @@ kind = "engine"
 signals = ["drone.z", "drone.attitude", "energy"]
 ```
 
-Nobody types the model twice. You write `mujoco.xml`; `generate.py --write` compiles it with MuJoCo and exports the result to `model.json`, which our engine reads. The step and the integrator are part of it. What the export does not cover, such as actuators or joint limits, is an error, and so is a contact during the run. The start is the first keyframe of the XML, or the described pose at rest.
+Nobody types the model twice. You write `mujoco.xml`; `generate.py --write` compiles it with MuJoCo and exports the result to `model.json`, which our engine reads. The step and the integrator are part of it. What the export does not cover, such as joint limits or tendons, is an error, and so is a contact during the run. The start is the first keyframe of the XML, or the described pose at rest.
 
 | Signal | Meaning |
 |---|---|
@@ -79,6 +79,8 @@ Nobody types the model twice. You write `mujoco.xml`; `generate.py --write` comp
 | `<body>.attitude` | Attitude in the world. The CSV file has four columns, `<body>.attitude.w` to `.z` |
 | `<body>.wx`, `.wy`, `.wz` | Angular velocity in body axes |
 | `<joint>.position`, `.velocity` | Of a hinge or slide joint |
+| `<actuator>.force` | Force of an actuator, before its gear |
+| `<actuator>.activation` | Its activation, if it has one |
 | `energy` | Kinetic and potential energy, with springs, as MuJoCo defines it |
 
 An attitude is compared as the angle between ours and the reference, in rad. The sign of the quaternion does not matter. In the report, our value is that angle and the reference is 0.
@@ -92,6 +94,9 @@ integrator = "RK4"                    # instead of the one in the model: Euler, 
 [body_forces.drone]                   # constant, at the centre of mass, in world axes
 force = [1.0, 0.0, 0.0]
 torque = [0.0, 0.0, 0.1]
+
+[controls]                            # constant, instead of those in the keyframe
+m1 = 2.9
 
 [joint_forces]                        # constant, one number for each velocity
 hinge = [0.4]
@@ -107,7 +112,7 @@ With the same integrator and step as MuJoCo, only rounding differs. How much tha
 python conformance/references/generate.py --growth <case>
 ```
 
-It moves each position and velocity of the start by 1e-7 and prints how many times larger the change of each signal gets. If the growth explodes during the run, the motion is chaotic: choose another start. The last column is the tolerance to use. It assumes that each step rounds by at most 4 units in the last place (8.9e-16) of the largest number, that all these errors add up, and that both programs make them: 2 * steps * 8.9e-16 * largest number * growth. That is a cautious estimate, not a proof.
+It moves each position, velocity and activation of the start by 1e-7 and prints how many times larger the change of each signal gets. If the growth explodes during the run, the motion is chaotic: choose another start. The last column is the tolerance to use. It assumes that each step rounds by at most 4 units in the last place (8.9e-16) of the largest number, that all these errors add up, and that both programs make them: 2 * steps * 8.9e-16 * largest number * growth. That is a cautious estimate, not a proof.
 
 ## References beside the cases
 
@@ -118,8 +123,19 @@ Some tests need many small examples instead of a motion. Their data and the scri
 | `crates/rustaerial-dynamics/tests/data/trees.py` | Accelerations and steps of 60 random joint trees, from MuJoCo |
 | `crates/rustaerial-flight/tests/data/fluid.py` | Fluid forces on 160 random bodies, from MuJoCo |
 | `crates/rustaerial-flight/tests/data/atmosphere.py` | The standard atmosphere, from JSBSim |
+| `crates/rustaerial-format/tests/data/schema.py` | The elements and attributes that MuJoCo knows |
+| `crates/rustaerial-format/tests/data/saved.py` | Our portable files after MuJoCo loaded and saved them, to see that the aerial block survives |
+| `crates/rustaerial-format/tests/data/compile.py` | What MuJoCo compiles from our test models, and how it refuses wrong files |
+| `crates/rustaerial-format/tests/data/meshes.py` | The mesh files of our test models that are not text |
 
 Each takes `--write` or `--check`, and CI checks them all.
+
+`crates/rustaerial-format/tests/data/public.py` compares public models, whose files are not stored here. It fetches them at fixed commits into a folder outside of this repository. CI does this too:
+
+```sh
+python crates/rustaerial-format/tests/data/public.py --fetch ../public-models
+python crates/rustaerial-format/tests/data/public.py ../public-models
+```
 
 ## Rules
 

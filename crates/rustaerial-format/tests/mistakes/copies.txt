@@ -1,0 +1,132 @@
+# Replicate
+<mujoco>
+  <worldbody>
+    <replicate><body name="a"/></replicate>
+    <replicate count="two"/>
+    <replicate count="1.5"/>
+    <body>
+      <geom size="1"/>
+      <replicate count="2">
+        <joint/>
+        <frame><freejoint/></frame>
+      </replicate>
+    </body>
+  </worldbody>
+</mujoco>
+> main.xml:3:5: error: <replicate>: attribute 'count' is missing
+> main.xml:4:16: error: <replicate>: attribute 'count' must be one whole number
+> main.xml:5:16: error: <replicate>: attribute 'count' must be one whole number
+> main.xml:9:9: error: <joint>: a joint cannot be directly in <replicate>, only in a body inside it
+> main.xml:10:16: error: <freejoint>: a joint cannot be directly in <replicate>, only in a body inside it
+# Inertia in a replicate
+<mujoco>
+  <worldbody>
+    <body><replicate count="2"><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></replicate></body>
+  </worldbody>
+</mujoco>
+> main.xml:3:32: warning: <inertial>: directly in a <replicate> or an attached frame, this has no effect, as in MuJoCo
+# Copies with the same name
+<mujoco>
+  <worldbody>
+    <replicate count="2"><site name="a"/></replicate>
+    <site name="a1"/>
+  </worldbody>
+</mujoco>
+> main.xml:4:11: error: <site>: the name 'a1' is already that of the site at main.xml:3:26
+# Attach without saying what
+<mujoco><worldbody><attach/><attach prefix="a"/></worldbody></mujoco>
+> main.xml:1:20: error: <attach>: attribute 'prefix' is missing
+> main.xml:1:20: error: <attach>: without a 'model', 'body' or 'frame' must name something in this one
+> main.xml:1:29: error: <attach>: without a 'model', 'body' or 'frame' must name something in this one
+# Attach what does not exist
+<mujoco>
+  <asset><model name="part" file="part.xml"/></asset>
+  <worldbody>
+    <body name="later"/>
+    <attach body="lates" prefix="a"/>
+    <attach model="pard" prefix="a"/>
+    <attach model="part" body="ram" prefix="a"/>
+    <attach model="part" frame="arm" prefix="a"/>
+  </worldbody>
+</mujoco>
+@ part.xml
+<mujoco><worldbody><body name="arm"/></worldbody></mujoco>
+> main.xml:5:13: error: <attach>: there is no body 'lates' above this element; did you mean 'later'?
+> main.xml:6:13: error: <attach>: there is no model 'pard'; did you mean 'part'?
+> main.xml:7:26: error: <attach>: there is no body 'ram' in the model; did you mean 'arm'?
+> main.xml:8:26: error: <attach>: there is no frame 'arm' in the model
+# Attach with a name that exists
+<mujoco>
+  <worldbody>
+    <body name="ab"/>
+    <body name="b"/>
+    <attach body="b" prefix="a"/>
+  </worldbody>
+</mujoco>
+> main.xml:4:11: error: <body>: the name 'ab' is already that of the body at main.xml:3:5
+# Mistakes in an attached model
+<mujoco>
+  <asset><model name="part" file="part.xml"/></asset>
+  <worldbody><attach model="part" prefix="a"/></worldbody>
+</mujoco>
+@ part.xml
+<mujoco><worldbody><body nam="arm"/><geom size="-1"/></worldbody></mujoco>
+> part.xml:1:26: error: <body>: unknown attribute 'nam'; did you mean 'name'?
+> part.xml:1:43: error: <geom>: 'size' must have 1 number above zero for this shape, but has -1
+# Attached model that is none
+<mujoco>
+  <asset><model name="part" file="part.xml"/></asset>
+  <worldbody><attach model="part" prefix="a"/></worldbody>
+</mujoco>
+@ part.xml
+<sdf/>
+> part.xml:1:1: error: <sdf>: a model begins with <mujoco>, or with <robot> in URDF
+# Body that attaches itself (accepted by MuJoCo)
+<mujoco><worldbody><body name="a"><attach body="a" prefix="b"/></body></worldbody></mujoco>
+> main.xml:1:35: error: <attach>: the body 'a' cannot contain itself
+# Class of an attached model (accepted by MuJoCo)
+<mujoco>
+  <asset><model name="part" file="part.xml"/></asset>
+  <worldbody><attach model="part" prefix="a"/><geom class="ac"/></worldbody>
+</mujoco>
+@ part.xml
+<mujoco><default><default class="c"><geom size="1"/></default></default></mujoco>
+> main.xml:3:53: error: <geom>: there is no default class 'ac'
+# Attach a body and a frame
+<mujoco>
+  <worldbody><body name="a"/><frame name="f"/><body><attach body="a" frame="f" prefix="b"/></body></worldbody>
+</mujoco>
+> main.xml:2:53: error: <attach>: only one of 'body' and 'frame' can be attached
+# Keyframes of an attached model
+<mujoco>
+  <asset><model name="part" file="part.xml"/></asset>
+  <worldbody><attach model="part" prefix="a"/></worldbody>
+</mujoco>
+@ part.xml
+<mujoco>
+  <worldbody><body name="b"><joint/><geom size="1"/></body></worldbody>
+  <keyframe><key qpos="1"/></keyframe>
+</mujoco>
+> part.xml:3:13: warning: <key>: keyframes of attached models are not supported and have no effect
+# Reference that is not attached
+<mujoco>
+  <asset><model name="part" file="part.xml"/></asset>
+  <worldbody><attach model="part" body="b" prefix="a"/></worldbody>
+</mujoco>
+@ part.xml
+<mujoco>
+  <worldbody><site name="far"/><body name="b"><joint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/><site name="near"/></body></worldbody>
+  <actuator><motor site="near" refsite="far"/></actuator>
+</mujoco>
+> part.xml:3:32: warning: <motor>: the site and its reference are not copied together, so this actuator is left out, as in MuJoCo
+# Robot that is attached
+<mujoco>
+  <asset><model name="arm" file="arm.urdf"/></asset>
+  <worldbody><attach model="arm" prefix="a"/></worldbody>
+</mujoco>
+@ arm.urdf
+<robot name="arm"><link name="base"/><link name="hand">
+<inertial><mass value="0"/><inertia ixx="0" iyy="0" izz="0" ixy="0" ixz="0" iyz="0"/></inertial></link>
+<joint name="j" type="revolute"><parent link="base"/><child link="hand"/><limit lower="0" upper="1" effort="1"/></joint></robot>
+> arm.urdf:1:38: error: <link>: a body with joints needs mass and three moments of inertia above zero, or a body with them fixed to it
+> arm.urdf:3:81: warning: <joint>: the limits of a joint are not supported yet and have no effect; add-contact brings them

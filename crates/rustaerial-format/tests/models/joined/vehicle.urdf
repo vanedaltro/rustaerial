@@ -1,0 +1,52 @@
+<!-- MuJoCo joins what is held by fixed joints unless the settings say otherwise.
+     Ours keeps all links, but the motion must be the same. The vehicle floats
+     although its parent is not the link `world`. -->
+<robot name="joined">
+  <link name="odometry"/>
+  <link name="map">
+    <inertial>
+      <mass value="7"/>
+      <inertia ixx="1" iyy="1" izz="1" ixy="0" ixz="0" iyz="0"/>
+    </inertial>
+  </link>
+  <joint name="survey" type="fixed">
+    <parent link="odometry"/>
+    <child link="map"/>
+    <origin xyz="1 2 3" rpy="0 0 0.5"/>
+  </joint>
+  <link name="vehicle">
+    <inertial>
+      <origin xyz="0 0.1 0" rpy="0 0 1"/>
+      <mass value="2"/>
+      <inertia ixx="0.1" iyy="0.2" izz="0.25" ixy="0" ixz="0" iyz="0"/>
+    </inertial>
+  </link>
+  <joint name="free" type="floating">
+    <parent link="map"/>
+    <child link="vehicle"/>
+    <origin xyz="0 0.4 0.2" rpy="0.1 0.2 0.3"/>
+  </joint>
+  <link name="payload">
+    <inertial>
+      <mass value="0.5"/>
+      <inertia ixx="0.01" iyy="0.01" izz="0.01" ixy="0" ixz="0" iyz="0"/>
+    </inertial>
+  </link>
+  <joint name="clamp" type="fixed">
+    <parent link="vehicle"/>
+    <child link="payload"/>
+    <origin xyz="0 0 -0.2"/>
+  </joint>
+  <link name="gimbal">
+    <inertial>
+      <mass value="0.25"/>
+      <inertia ixx="0.001" iyy="0.001" izz="0.001" ixy="0" ixz="0" iyz="0"/>
+    </inertial>
+  </link>
+  <joint name="turn" type="continuous">
+    <parent link="payload"/>
+    <child link="gimbal"/>
+    <origin xyz="0 0 -0.1"/>
+    <axis xyz="0 0 1"/>
+  </joint>
+</robot>

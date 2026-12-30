@@ -1,11 +1,13 @@
 use rustaerial_math::{Real, Vec3};
 use rustaerial_model::{
-    BodyMotion, Forces, Integrator, Joint, JointKind, Model, StageInput, Stages, State, StateError,
+    BodyMotion, Forces, Integrator, Joint, JointKind, Model, StageInput, StageKind, Stages, State,
+    StateError,
 };
 
+use crate::actuation::{Actuation, Drive};
 use crate::step::Memory;
 use crate::tree::{Axis, Link};
-use crate::{free, kinematics, tree};
+use crate::{actuation, free, kinematics, tree};
 
 /// Memory for the calculation of one copy, and its results.
 ///
@@ -20,6 +22,7 @@ pub struct Workspace<T: Real> {
     /// Inertia that acts on each velocity alone.
     pub(crate) added: Vec<T>,
     pub(crate) accelerations: Vec<T>,
+    pub(crate) actuation: Actuation<T>,
     pub(crate) memory: Memory<T>,
 }
 
@@ -35,6 +38,7 @@ impl<T: Real> Workspace<T> {
             forces: Forces::new(model),
             added: vec![T::ZERO; velocities],
             accelerations: vec![T::ZERO; velocities],
+            actuation: Actuation::new(model),
             memory: Memory::new(model),
         }
     }
@@ -52,16 +56,43 @@ impl<T: Real> Workspace<T> {
         &self.accelerations
     }
 
+    /// What an actuator did in the last calculation. `None` if there are fewer.
+    #[must_use]
+    pub fn actuator(&self, number: usize) -> Option<ActuatorMotion<T>> {
+        let &Drive { length, velocity, force, .. } = self.actuation.drives.get(number)?;
+        Some(ActuatorMotion { length, velocity, force })
+    }
+
+    /// How fast each activation changes, from the last calculation. MuJoCo's
+    /// `act_dot`.
+    #[must_use]
+    pub fn activation_rates(&self) -> &[T] {
+        &self.actuation.rates
+    }
+
     /// Checks that the state is of this model, and makes the workspace again if it
     /// is for a model of another size. [`evaluate`] needs both.
     pub(crate) fn fit(&mut self, model: &Model<T>, state: &State<T>) -> Result<(), StateError> {
         state.check(model)?;
         let sizes = (self.bodies.len(), self.axes.len(), self.memory.position_count());
-        if sizes != (model.bodies().len(), model.velocity_count(), model.position_count()) {
+        if sizes != (model.bodies().len(), model.velocity_count(), model.position_count())
+            || self.actuation.sizes() != actuation::sizes_for(model)
+        {
             *self = Self::new(model);
         }
         Ok(())
     }
+}
+
+/// What an actuator does at one moment.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct ActuatorMotion<T> {
+    /// The position of its target times the gear, MuJoCo's `actuator_length`.
+    pub length: T,
+    /// How fast the length changes, MuJoCo's `actuator_velocity`.
+    pub velocity: T,
+    /// The force before the gear, MuJoCo's `actuator_force`.
+    pub force: T,
 }
 
 /// The time over which damping acts implicitly. Zero makes it explicit.
@@ -73,7 +104,7 @@ impl<T: Real> Workspace<T> {
 pub(crate) struct Implicit<T> {
     /// For [`Joint::damping`].
     pub joints: T,
-    /// For the damping that force stages give, and for the gyroscopic forces of
+    /// For the damping that force stages and actuators give, and for the gyroscopic forces of
     /// free bodies.
     pub stages: T,
 }
@@ -84,6 +115,7 @@ impl<T: Real> Implicit<T> {
     pub fn of_step(model: &Model<T>) -> Self {
         let time = model.options().timestep;
         match model.options().integrator {
+            Integrator::Euler if !model.options().implicit_damping => Self::NONE,
             Integrator::Euler => Self { joints: time, stages: T::ZERO },
             Integrator::RungeKutta4 => Self::NONE,
             Integrator::ImplicitFast => Self { joints: time, stages: time },
@@ -118,8 +150,8 @@ pub fn forward<T: Real>(
 /// integrator multiplies with the timestep:
 ///
 /// - [`Integrator::Euler`]: the damping of joints is implicit.
-/// - [`Integrator::ImplicitFast`]: also the damping that force stages give, and
-///   the gyroscopic forces of standalone free bodies. A free body is standalone
+/// - [`Integrator::ImplicitFast`]: also the damping of force stages and
+///   actuators, and the gyroscopic forces of standalone free bodies. A free body is standalone
 ///   if everything attached to it is fixed to it.
 /// - [`Integrator::RungeKutta4`]: the same as `forward`, for one of its stages.
 ///
@@ -160,12 +192,29 @@ pub(crate) fn evaluate<T: Real>(
     forces.reset(implicit.stages > T::ZERO);
     let input = StageInput { model, state, bodies };
     forces.add_applied(&input);
-    stages.apply(&input, forces);
+    // This saves time in models without actuators.
+    let has_actuators = !model.actuators().is_empty();
+    if has_actuators {
+        stages.apply_some(..StageKind::Contact, &input, forces);
+        actuation::apply(model, state, workspace);
+        let Workspace { bodies, forces, .. } = &mut *workspace;
+        stages.apply_some(StageKind::Contact.., &StageInput { model, state, bodies }, forces);
+    } else {
+        stages.apply(&input, forces);
+    }
     add_joint_forces(model, state, workspace, implicit);
     if shorter {
         free::solve(model, state, workspace, implicit);
-    } else {
-        tree::solve(model, state, workspace, implicit);
+        return;
+    }
+    let couples = has_actuators && implicit.stages > T::ZERO;
+    if couples {
+        actuation::turn_balls(model, workspace, implicit.stages);
+    }
+    tree::solve(model, state, workspace, implicit);
+    if couples {
+        actuation::solve_chains(model, workspace, implicit.stages);
+        actuation::turn_balls_back(model, workspace);
     }
 }
 
@@ -215,4 +264,54 @@ fn displacement<T: Real>(joint: &Joint<T>, positions: &[T], rest: &[T]) -> [T; 6
     };
     let (Vec3 { x, y, z }, Vec3 { x: u, y: v, z: w }) = (first, second);
     [x, y, z, u, v, w]
+}
+
+/// How easily the joints and actuators of a model move in one pose: how much a
+/// unit force accelerates what it acts on. One divided by this is the mass or
+/// inertia that it feels. Reading a model needs it, for damping that is given
+/// relative to that inertia.
+#[derive(Clone, Debug)]
+pub struct Mobility<'m, T: Real> {
+    model: &'m Model<T>,
+    state: &'m State<T>,
+    workspace: Workspace<T>,
+}
+
+impl<'m, T: Real> Mobility<'m, T> {
+    /// Looks at the pose of a state.
+    ///
+    /// # Errors
+    ///
+    /// [`StateError::WrongSize`] if the state is of another model.
+    pub fn new(model: &'m Model<T>, state: &'m State<T>) -> Result<Self, StateError> {
+        state.check(model)?;
+        let mut workspace = Workspace::new(model);
+        evaluate(model, &Stages::new(), state, &mut workspace, Implicit::NONE, false);
+        Ok(Self { model, state, workspace })
+    }
+
+    /// That of a joint, the mean over its velocities. `None` if there are fewer
+    /// joints.
+    #[must_use]
+    pub fn joint(&self, joint: usize) -> Option<T> {
+        let joint = self.model.joints().get(joint)?;
+        let velocities = joint.kind.velocities();
+        let mut sum = T::ZERO;
+        for at in 0..velocities {
+            sum += self.of(&Drive::along(self.workspace.bodies(), joint, at));
+        }
+        Some(sum * T::from_f64([1.0, 1.0, 0.0, 1.0 / 3.0, 0.0, 0.0, 1.0 / 6.0][velocities]))
+    }
+
+    /// That of the length of an actuator. `None` if there are fewer actuators.
+    #[must_use]
+    pub fn actuator(&self, actuator: usize) -> Option<T> {
+        let actuator = self.model.actuators().get(actuator)?;
+        let bodies = self.workspace.bodies();
+        Some(self.of(&Drive::of(self.model, actuator, self.state, bodies)))
+    }
+
+    fn of(&self, drive: &Drive<T>) -> T {
+        tree::mobility(self.model, &self.workspace, drive)
+    }
 }

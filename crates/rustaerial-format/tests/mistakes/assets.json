@@ -1,0 +1,20 @@
+{
+ "Files that are missing": "XML Error: could not parse model file with error: ParseXML: Error opening file 'm.xml' Element 'model', line 7",
+ "Meshes without a surface": "XML Error: bad format in attribute 'face' Element 'mesh', line 10",
+ "Mesh that is open or inside out": "Error: mesh volume is too small: flat . Try setting inertia to shell Element name 'flat', id 0, line 4",
+ "Other values of meshes": "XML Error: attribute 'scale' does not have enough data Element 'mesh', line 4",
+ "Broken files": "Error: stl_decoder: invalid header in STL file 'a.stl' Element name 'a', id 0, line 4",
+ "Names of assets": "XML Error: Error: repeated name 'a' in material Element 'material', line 5",
+ "Mesh with vertices from two places": "Error: repeated vertex specification Element name 'a', id 0, line 2",
+ "Generated mesh": null,
+ "Smaller hull": null,
+ "Material with a texture and layers": "XML Error: A material with a texture attribute cannot have layer sub-elements Element 'layer', line 4",
+ "Mesh with triangles from two places": "Error: repeated face specification Element name 'm', id 0, line 2",
+ "Texture coordinates of triangles": "Error: face data must have the same size as face texcoord data Element name 'a', id 0, line 3",
+ "Vertices without a hull": "Error: mesh 'line' has collinear vertices, cannot compute convex hull. Consider using a thin capsule instead Element name 'line', id 0, line 3",
+ "Neighbours that face to different sides": "Error: faces of mesh 'm' have inconsistent orientation. Please check the faces containing the vertices 1 and 2. Element name 'm', id 0, line 2",
+ "Lines and impossible corners in files": "Error: mesh surface area is too small: a Element name 'a', id 0, line 2",
+ "A hollow that is outside of the solid": "Error: eigenvalue of mesh inertia must be positive: m Element name 'm', id 0, line 1",
+ "A hollow that is a little outside of the solid": "Error: eigenvalues of mesh inertia violate A + B >= C: m Element name 'm', id 0, line 1",
+ "Mesh larger than numbers allow (accepted by MuJoCo)": null
+}

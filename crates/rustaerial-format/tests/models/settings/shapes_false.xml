@@ -1,0 +1,10 @@
+<!-- Where the mass comes from, if inertial and shapes are given. -->
+<mujoco model="shapes_false">
+  <compiler inertiafromgeom="false" inertiagrouprange="1 3"/>
+  <worldbody>
+    <body name="both"><joint/><inertial pos="1 0 0" mass="3" diaginertia="1 1 1"/><geom size="0.2" group="1"/></body>
+    <body name="other_group"><joint/><inertial pos="1 0 0" mass="3" diaginertia="1 1 1"/><geom size="0.2"/></body>
+    <body name="shapes"><geom size="0.2" group="3"/><geom size="0.2" group="4" pos="1 0 0"/></body>
+    <body name="last"><joint/><inertial pos="1 0 0" mass="3" diaginertia="1 1 1"/></body>
+  </worldbody>
+</mujoco>

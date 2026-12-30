@@ -1,0 +1,31 @@
+<!-- Copies of bodies and shapes, also in each other. -->
+<mujoco model="replicate">
+  <default><default class="big"><geom size="0.5"/></default></default>
+  <worldbody>
+    <replicate count="3" offset="1 0 0" euler="0 0 90">
+      <geom name="g" size="0.1" pos="0 0.1 0"/>
+      <body name="b" pos="0 1 0">
+        <joint name="j"/>
+        <geom size="0.1"/>
+        <site name="s"/>
+        <replicate count="2" sep="-" offset="0 0 1" childclass="big">
+          <geom name="inner"/>
+          <body name="deep"><joint name="x" type="slide"/><geom size="0.2"/></body>
+        </replicate>
+      </body>
+    </replicate>
+    <body name="ring">
+      <joint/>
+      <frame pos="0 0 2" euler="0 20 0">
+        <!-- Without it two moments of inertia are equal, and rounding decides the axes. -->
+        <geom name="mark" type="box" pos="1 0 0.5" size="0.2 0.1 0.1"/>
+        <replicate count="12" euler="0 0 30" sep="_">
+          <frame name="f" pos="1 0 0"><geom name="tooth" type="box" size="0.1 0.2 0.3"/></frame>
+          <camera name="c" pos="0 0 1"/>
+          <light name="l"/>
+        </replicate>
+      </frame>
+    </body>
+    <replicate count="1"><body name="single"/></replicate>
+  </worldbody>
+</mujoco>

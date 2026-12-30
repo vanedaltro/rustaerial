@@ -407,7 +407,11 @@ fn falling(
     let moment = |time: f64| {
         let mut body = BodyMotion::default();
         body.pose.position = model.options().gravity * (time * time / 2.0);
-        Moment { state: start.clone(), bodies: vec![BodyMotion::default(), body] }
+        Moment {
+            state: start.clone(),
+            bodies: vec![BodyMotion::default(), body],
+            forces: Vec::new(),
+        }
     };
     Ok([0.0, 1.0, 2.0].map(moment).to_vec())
 }

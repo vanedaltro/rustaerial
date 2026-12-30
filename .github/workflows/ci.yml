@@ -63,6 +63,12 @@ jobs:
             target
           key: check-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.lock') }}
           restore-keys: check-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-
+      # A test compares the schema of the aerial block with the reader.
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxml2-utils
+          echo "REQUIRE_XMLLINT=1" >> "$GITHUB_ENV"
       - run: cargo xtask check
 
   msrv:
@@ -109,3 +115,13 @@ jobs:
       - run: python crates/rustaerial-dynamics/tests/data/trees.py --check
       - run: python crates/rustaerial-flight/tests/data/fluid.py --check
       - run: python crates/rustaerial-flight/tests/data/atmosphere.py --check
+      - run: python crates/rustaerial-format/tests/data/compile.py --check
+      - run: python crates/rustaerial-format/tests/data/meshes.py --check
+      - run: python crates/rustaerial-format/tests/data/saved.py --check
+      - run: python crates/rustaerial-format/tests/data/schema.py --check
+      # Public models at fixed commits. They stay outside of the repository.
+      - run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          python crates/rustaerial-format/tests/data/public.py --fetch "$RUNNER_TEMP/public"
+          python crates/rustaerial-format/tests/data/public.py "$RUNNER_TEMP/public"

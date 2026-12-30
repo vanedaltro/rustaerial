@@ -31,4 +31,10 @@ MuJoCo 4.2.0 refuses unknown elements and attributes, elements in a foreign name
 
 ## Open Questions
 
-- Whether the plain form should also be allowed as a separate file with its own root element, for models without MuJoCo.
+None. Decided while implementing:
+
+- **A file with `<aerial>` as its root is only a part of a model, never a model.** A MuJoCo file names it with `data="file:..."` or includes it. Rotors, batteries and drag refer to bodies, sites and actuators by name, and only the MuJoCo part has these, so such a file alone would have nothing to act on. Describing bodies there too would be the second format that the first decision avoids. A vehicle without MuJoCo is a plain file: `<mujoco>` with `<aerial>` inside.
+- **Units stand behind the number, as in `diameter="10 inch"`.** A `unit` attribute, as JSBSim has it, fits elements with one number. Ours have several of different kinds. JSBSim parts keep theirs.
+- **The units are a short table in `rustaerial-format`, not `rustscape-units`.** That crate also computes with expressions such as `kg*m^2/s`, which data sheets do not need, and as a git dependency it would keep this crate off crates.io. 25 names are enough here.
+- **The schema is written from the table that the reader follows.** So the two cannot disagree in names, types and units. A test with `xmllint` checks that the schema never refuses what the reader accepts.
+- **`atmosphere` and `wind` are refused until `add-atmosphere-and-wind`.** Nothing describes their attributes yet, and steady wind and density are in MuJoCo's `<option>` already.

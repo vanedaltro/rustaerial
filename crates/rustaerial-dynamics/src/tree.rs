@@ -5,10 +5,13 @@
 //! the forces. Inertia that implicit damping adds then acts on the right part by
 //! itself: `(M + h D) a = f` needs it on the joint accelerations only.
 
-use rustaerial_math::{Frame, Real, SpatialForce, SpatialInertia, SpatialMatrix, SpatialMotion};
-use rustaerial_model::{Joint, JointKind, Model, State};
+use rustaerial_math::{
+    Frame, Mat3, Real, SpatialForce, SpatialInertia, SpatialMatrix, SpatialMotion, Vec3,
+};
+use rustaerial_model::{Body, BodyMotion, Joint, JointKind, Model, State};
 
 use crate::Workspace;
+use crate::actuation::Drive;
 use crate::forward::Implicit;
 use crate::free;
 
@@ -133,4 +136,184 @@ pub(crate) fn solve<T: Real>(
         }
         links[number].acceleration = motion;
     }
+}
+
+/// The first velocity of a body with a free joint.
+fn free_velocity<T: Real>(model: &Model<T>, body: &Body<T>) -> Option<usize> {
+    match model.joints()[body.joints.clone()] {
+        [Joint { kind: JointKind::Free, velocity, .. }] => Some(velocity),
+        _ => None,
+    }
+}
+
+/// Adds to `efforts` what forces on bodies do along each velocity. `pushes` are
+/// these forces in body axes; afterwards they are what each body passes on.
+pub(crate) fn project<T: Real>(
+    model: &Model<T>,
+    bodies: &[BodyMotion<T>],
+    links: &[Link<T>],
+    axes: &[Axis<T>],
+    pushes: &mut [SpatialForce<T>],
+    efforts: &mut [T],
+) {
+    for (number, body) in model.bodies().iter().enumerate().skip(1).rev() {
+        let push = pushes[number];
+        if let Some(velocity) = free_velocity(model, body) {
+            let along = free_efforts(push, bodies[number].pose.rotation);
+            for (effort, along) in efforts[velocity..].iter_mut().zip(along) {
+                *effort += along;
+            }
+            continue;
+        }
+        for velocity in body.velocities.clone() {
+            efforts[velocity] += axes[velocity].motion.dot(push);
+        }
+        pushes[body.parent] += links[number].frame.force_to_parent(push);
+    }
+}
+
+/// A force on a free body along the velocities of its joint.
+fn free_efforts<T: Real>(push: SpatialForce<T>, rotation: Mat3<T>) -> [T; 6] {
+    let (linear, angular) = (rotation * push.linear, push.angular);
+    [linear.x, linear.y, linear.z, angular.x, angular.y, angular.z]
+}
+
+/// The opposite of [`free_efforts`].
+pub(crate) fn free_push<T: Real>([a, b, c, d, e, f]: [T; 6], rotation: Mat3<T>) -> SpatialForce<T> {
+    SpatialForce::new(Vec3::new(d, e, f), rotation.transpose_mul(Vec3::new(a, b, c)))
+}
+
+/// The acceleration of a free body with what hangs on it, under a force.
+fn free_response<T: Real>(
+    link: &Link<T>,
+    added: &[T],
+    velocity: usize,
+    rotation: Mat3<T>,
+    push: SpatialForce<T>,
+    has_damping: bool,
+) -> SpatialMotion<T> {
+    let mut extra = free::added(added, velocity, rotation);
+    if has_damping {
+        extra += link.added.symmetric_part().into();
+    }
+    free::implicit_motion(&link.inertia, &extra, Vec3::ZERO, push)
+}
+
+/// Memory for [`Response::solve`].
+#[derive(Clone, Debug)]
+pub(crate) struct Response<T> {
+    /// The force on each body, and its acceleration.
+    pushes: Vec<SpatialForce<T>>,
+    motions: Vec<SpatialMotion<T>>,
+}
+
+impl<T: Real> Response<T> {
+    pub fn new(bodies: usize) -> Self {
+        Self {
+            pushes: vec![SpatialForce::ZERO; bodies],
+            motions: vec![SpatialMotion::ZERO; bodies],
+        }
+    }
+
+    /// The accelerations that forces along the velocities cause, with the inertia
+    /// that [`solve`] left. A free body that nothing is jointed to must have no
+    /// force, because its damping can be more than its symmetric part.
+    #[allow(clippy::too_many_arguments, reason = "these are the parts of a workspace")]
+    pub fn solve(
+        &mut self,
+        model: &Model<T>,
+        bodies: &[BodyMotion<T>],
+        links: &[Link<T>],
+        axes: &[Axis<T>],
+        added: &[T],
+        efforts: &[T],
+        accelerations: &mut [T],
+    ) {
+        let Self { pushes, motions } = self;
+        pushes.fill(SpatialForce::ZERO);
+        for (number, body) in model.bodies().iter().enumerate().skip(1).rev() {
+            let mut push = pushes[number];
+            if let Some(velocity) = free_velocity(model, body) {
+                let rotation = bodies[number].pose.rotation;
+                let own = std::array::from_fn(|i| efforts[velocity + i]);
+                push += free_push(own, rotation);
+                motions[number] =
+                    free_response(&links[number], added, velocity, rotation, push, true);
+                continue;
+            }
+            for velocity in body.velocities.clone().rev() {
+                let axis = &axes[velocity];
+                let effort = efforts[velocity] + axis.motion.dot(push);
+                push -= axis.force * (effort * axis.inverse);
+                accelerations[velocity] = effort;
+            }
+            pushes[body.parent] += links[number].frame.force_to_parent(push);
+        }
+        for (number, body) in model.bodies().iter().enumerate().skip(1) {
+            if let Some(velocity) = free_velocity(model, body) {
+                let rotation = bodies[number].pose.rotation;
+                free::write(motions[number], rotation, &mut accelerations[velocity..]);
+                continue;
+            }
+            let mut motion = links[number].frame.motion_to_child(motions[body.parent]);
+            for velocity in body.velocities.clone() {
+                let axis = &axes[velocity];
+                let effort = accelerations[velocity];
+                let acceleration = (effort - motion.dot(axis.force)) * axis.inverse;
+                motion += axis.motion * acceleration;
+                accelerations[velocity] = acceleration;
+            }
+            motions[number] = motion;
+        }
+    }
+}
+
+/// How much a unit force accelerates its own point of attack: `p^T M^-1 p` for
+/// the moments `p` of a drive.
+///
+/// The workspace must hold the result of [`solve`] without implicit damping.
+/// Each joint on the way to the world adds what the force that arrives there
+/// does alone. So this looks only at these.
+pub(crate) fn mobility<T: Real>(model: &Model<T>, workspace: &Workspace<T>, drive: &Drive<T>) -> T {
+    let Workspace { bodies, links, axes, added, .. } = workspace;
+    let velocities = drive.first..drive.first + drive.velocities;
+    let own = |velocity: usize| {
+        if velocities.contains(&velocity) {
+            drive.on_joint[velocity - drive.first]
+        } else {
+            T::ZERO
+        }
+    };
+    let mut pushes = drive.on_bodies;
+    if !velocities.is_empty() {
+        // Such a force acts on no body besides.
+        pushes[0] = (drive.body, SpatialForce::ZERO);
+    }
+    let mut sum = T::ZERO;
+    // The body with the largest number comes first: nothing can still arrive there.
+    while let Some(number) = pushes.iter().map(|(body, _)| *body).max().filter(|body| *body != 0) {
+        let mut push = SpatialForce::ZERO;
+        for (body, part) in pushes.iter_mut().filter(|(body, _)| *body == number) {
+            push += *part;
+            (*body, *part) = (0, SpatialForce::ZERO);
+        }
+        let body = &model.bodies()[number];
+        if let Some(velocity) = free_velocity(model, body) {
+            let rotation = bodies[number].pose.rotation;
+            let motion = free_response(&links[number], added, velocity, rotation, push, false);
+            sum += motion.dot(push);
+            continue;
+        }
+        for velocity in body.velocities.clone().rev() {
+            let axis = &axes[velocity];
+            let effort = own(velocity) + axis.motion.dot(push);
+            push -= axis.force * (effort * axis.inverse);
+            sum += effort * effort * axis.inverse;
+        }
+        // One place is free now, because this body had at least one.
+        if let Some(place) = pushes.iter_mut().find(|(body, _)| *body == 0) {
+            *place = (body.parent, links[number].frame.force_to_parent(push));
+        }
+    }
+    sum
 }

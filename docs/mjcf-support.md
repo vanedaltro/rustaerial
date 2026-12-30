@@ -1,30 +1,125 @@
-# MuJoCo XML support
+# MuJoCo XML and URDF support
 
-Element names come from the schema that MuJoCo 4.2.0 prints. No file can be read yet; the table is the plan. The engine itself already moves bodies with free, ball, hinge and slide joints, and is [compared with MuJoCo](../conformance/README.md) in doing so.
+The table says which change reads what. The same table in code, with every attribute, is [`crates/rustaerial-format/src/known`](../crates/rustaerial-format/src/known/mod.rs); the warnings come from there. A test compares both with the [schema that MuJoCo 4.2.0 prints](../crates/rustaerial-format/tests/data/schema.py).
 
 | MJCF | Read in | Notes |
 |---|---|---|
 | `compiler`, `size`, `statistic`, `include` | `add-model-format` | `size` is accepted and ignored: memory is computed |
 | `option` | `add-model-format` | `timestep`, `gravity`, `wind`, `density`, `viscosity`, `integrator`. Solver options with `add-contact` |
-| `default` and classes, `frame`, `replicate`, `attach` | `add-model-format` | |
+| `default`, `frame`, `replicate`, `attach` | `add-model-format` | |
 | `asset`: `mesh`, `texture`, `material`, `model` | `add-model-format` | Meshes are loaded here, drawn by `add-viewer`, collide with `add-contact` |
 | `asset`: `hfield` | `add-contact` | Terrain |
-| `body`, `inertial`, `joint`, `freejoint`, `geom`, `site`, `camera`, `light` | `add-model-format` | Mass from shapes included |
+| `asset`: `skin` | `add-viewer` | Ignored |
+| `worldbody`, `body`, `inertial`, `joint`, `freejoint`, `geom`, `site`, `camera`, `light` | `add-model-format` | Mass from shapes included |
 | `actuator`: `general`, `motor`, `position`, `velocity`, `intvelocity`, `damper` | `add-model-format` | On joints and sites |
 | `actuator`: `pid`, `dcmotor`, `orientation` | `add-aerial-manipulation` | |
 | `actuator`: `adhesion` | `add-aerial-manipulation` | Suction grippers |
-| `actuator`: `cylinder`, `muscle` | Not planned | |
-| `sensor`: inertial, magnetometer, joint, actuator, frame, clock | `add-sensors` | |
-| `sensor`: `rangefinder`, `camprojection`, touch, force, contact, distance | `add-sensors`, `add-contact` | |
-| `sensor`: tendon | `add-aerial-manipulation` | |
+| `actuator`: `cylinder`, `muscle`, `plugin` | Not planned | |
+| `sensor`: `accelerometer`, `velocimeter`, `gyro`, `magnetometer`, `camprojection`, `rangefinder`, `insidesite`, `clock` | `add-sensors` | At a site |
+| `sensor`: `jointpos`, `jointvel`, `jointactuatorfrc`, `ballquat`, `ballangvel`, `actuatorpos`, `actuatorvel`, `actuatorfrc` | `add-sensors` | Of joints and actuators |
+| `sensor`: `framepos`, `framequat`, `framexaxis`, `frameyaxis`, `framezaxis`, `framelinvel`, `frameangvel`, `framelinacc`, `frameangacc`, `subtreecom`, `subtreelinvel`, `subtreeangmom`, `e_potential`, `e_kinetic` | `add-sensors` | Of bodies and the whole model |
+| `sensor`: `touch`, `force`, `torque`, `contact`, `tactile`, `distance`, `normal`, `fromto`, `jointlimitpos`, `jointlimitvel`, `jointlimitfrc` | `add-contact` | |
+| `sensor`: `tendonpos`, `tendonvel`, `tendonactuatorfrc`, `tendonlimitpos`, `tendonlimitvel`, `tendonlimitfrc` | `add-aerial-manipulation` | |
+| `sensor`: `user`, `plugin` | Not planned | |
 | `keyframe` | `add-model-format` | Starting states |
 | `custom` | `add-model-format` | Carries the aerial block |
-| `contact`: `pair`, `exclude` | `add-contact` | |
+| `contact` | `add-contact` | `pair`, `exclude` |
 | `equality`: `connect`, `weld`, `joint`, `tendon` | `add-aerial-manipulation` | |
+| `equality`: `flex`, `flexstrain` | Not planned | Soft bodies |
 | `tendon` | `add-aerial-manipulation` | Slung loads |
-| `visual`, `asset`: `skin` | `add-viewer` | `skin` is ignored |
+| `visual` | `add-viewer` | |
 | Fluid forces: inertia and ellipsoid models | `add-flight-core` | The forces work and agree with MuJoCo. Later off for a body that has aerial elements, so that drag is not counted twice |
-| `deformable`, `flexcomp`, `composite` | Not planned | Soft bodies |
-| `extension` and plugins | Not planned | Compiled code for MuJoCo |
+| `deformable`: `flex` | Not planned | Soft bodies |
+| `deformable`: `skin` | `add-viewer` | Ignored |
+| `flexcomp` | Not planned | Soft bodies |
+| `extension`, `plugin` | Not planned | Compiled code for MuJoCo |
 
-What is not planned gives a warning that names the element and line, or an error in strict mode.
+What is not read yet, not simulated yet or not planned gives a warning that names the file, line and element, or an error in strict mode. What only changes how a model looks, how MuJoCo solves contact, or its own files gives no warning.
+
+## Attributes that stay without effect
+
+| Attribute | Where | When it comes |
+|---|---|---|
+| `range`, `limited`, `frictionloss` | `joint` | `add-contact`. The range is read and kept |
+| Second and third number of `damping` and `stiffness`, `springyield`, `actuatorgravcomp` | `joint` | Not planned |
+| Shapes with an `hfield` | `geom` | `add-contact` |
+| Shapes with an `sdf` | `geom` | Not planned |
+| `builtin`, and meshes made by a plugin | `mesh` | Not planned |
+| `maxhullvert` | `mesh` | Not planned. The mass is that of the whole hull |
+| `tendon`, `body` | actuators | `add-aerial-manipulation` |
+| `cranksite`, `delay` | actuators | Not planned |
+| Types of `general`: `dcmotor`, `pid`, `so3` | actuators | `add-aerial-manipulation` |
+| Types of `general`: `muscle`, `user` | actuators | Not planned |
+| `gravcomp` | `body` | Not planned |
+| `scale`, `massscale` | `frame` | Not planned |
+| `conflict` other than `warning` | `compiler` | Not planned |
+| `integrator` with `implicit` or `discrete` | `option` | Not planned. `implicitfast` is used instead |
+
+More things to know:
+
+- Shapes that could collide give one warning for the whole model, at the first of them.
+- Mocap bodies load, but nothing moves them.
+- The keyframes of attached models are left out, with a warning.
+- MuJoCo 4.2.0 can turn bodies wrongly if `fusestatic` joins them in a main file whose `compiler` has another `angle` or `eulerseq` than an attached model: it reads the angles again with the settings of the main file. Here they keep the settings of their own file.
+- If a model is attached twice with the same `prefix`, MuJoCo adds the actuators without a name again for the part that came first. Here each part has them once.
+
+An actuator without effect keeps its place, so that control values have the same order as in MuJoCo.
+
+## Where we refuse what MuJoCo accepts
+
+- `nan` as a number, infinite positions and attitudes, a time step of zero, and negative damping or armature.
+- Declarations of XML entities, and a second root element.
+- Hexadecimal numbers, such as `0x1p-3`.
+- Two `inertial` in one body, when one of them is in a `frame`.
+- `fullinertia` together with an attitude, when the `inertial` is in a `frame`. Elsewhere MuJoCo refuses it too.
+- A body that attaches a copy of itself.
+- A class of an attached model by its name with the prefix.
+- Meshes so large that their volume is no longer a number.
+- More than 500 levels of elements, counted with all includes, more than a million elements after copying, more than 1000 attached models or 50 levels of them, more than 16,777,216 numbers in all keyframes, and files above 1 GiB.
+- Names with more than 100,000,000 letters together after copying, more than 10,000,000 defaults that act on all elements together, and more than 2000 XML namespaces in a file. The last counts the word `xmlns`.
+
+If `replicate` or `attach` copies only one of `site` and `refsite` of an actuator, the actuator is left out with a warning. MuJoCo leaves it out or refuses the file, depending on the order. The same holds for a `refsite` of an attached model that is outside of the attached part.
+
+## Where we accept what MuJoCo refuses
+
+What has no effect here is not checked further: the inside of elements that give a warning, softness of contact, how many `user` values there are, `sleep`, and the drawing of cameras. A flat mesh is accepted on a shape that can collide, as are wrong normals in an OBJ file and a default class that nothing uses, if it is wrong only together with a class around it or has a negative `damper` range. A moment of inertia may be above the sum of the other two by a part of 1e-5, because files hold rounded numbers.
+
+Unknown attributes inside `frame` and `replicate` give a warning, because MuJoCo does not check them there. Everywhere else they are errors, as in MuJoCo.
+
+## URDF
+
+A file that begins with `<robot>` is read as URDF. It becomes the same kind of model, and what it means follows MuJoCo 4.2.0: links are bodies, and `revolute`, `continuous`, `prismatic`, `floating`, `planar` and `spherical` joints are supported.
+
+**The first link is fixed to the world**, as in MuJoCo. For a vehicle that flies, add a link with the name `world` and a joint of the type `floating`:
+
+```xml
+<link name="world"/>
+<joint name="air" type="floating">
+  <parent link="world"/>
+  <child link="base_link"/>
+</joint>
+```
+
+| URDF | What happens |
+|---|---|
+| `inertial`, `origin`, `axis`, `damping` | Read and simulated |
+| `lower`, `upper`, `friction` | Read, and simulated with `add-contact`. Without `lower` or `upper`, or with `lower` not below `upper`, a joint has no limits |
+| `effort` | Limits the force of actuators on the joint. URDF itself has none |
+| `velocity` | Not planned |
+| `mimic` | `add-aerial-manipulation`. The joint moves freely until then |
+| `visual`, `collision`, `material` | Read as shapes. Collisions come with `add-contact` |
+| `mujoco` with `compiler`, `option` and `size` | Read as MuJoCo does. Angles stay in radians |
+| `calibration`, `safety_controller` | Ignored: they are for the real robot |
+| `transmission`, `gazebo` and elements of other programs | Ignored, with one warning for each name |
+
+Files of the program `xacro` must be converted with it first.
+
+Meshes can be named by a path beside the model or by `file://`, `package://` and `model://`. A package is looked for beside the model and in the five folders above it. A visual mesh that is missing, or in a format other than STL, OBJ and MSH, gives a warning and is left out; for a collision mesh this is an error.
+
+### Differences from MuJoCo
+
+- Every link stays a body with its name, so that others can refer to it. MuJoCo joins links that a fixed joint holds, unless `fusestatic` is `false`. The motion is the same, except that MuJoCo then drops moments of inertia of links without mass.
+- A link without `inertial` has no mass, as the description of URDF says, and gives a warning if it moves and can collide. MuJoCo takes its mass from its collision shapes with the density of water, which makes some robots heavier than their files say. `<mujoco><compiler inertiafromgeom="auto"/></mujoco>` does the same here.
+- Visual shapes are kept. MuJoCo leaves them out unless `discardvisual` is `false`.
+- MuJoCo does not know `package://`, and silently ignores names it does not know. Here they give a warning.
+- Two joints with the same name, a link `world` that is not the root, infinite positions, and files that `xacro` has not converted are errors here.

@@ -15,6 +15,8 @@ pub struct Moment {
     pub state: State<f64>,
     /// The motion of every body that follows from the state, by body number.
     pub bodies: Vec<BodyMotion<f64>>,
+    /// The force of every actuator, before its gear.
+    pub forces: Vec<f64>,
 }
 
 /// The signature of [`run`], so that tests can use something simpler.
@@ -45,7 +47,10 @@ pub fn run(
         simulation.states().load(0, &mut state).map_err(|e| e.to_string())?;
         // The simulation gives no motion of bodies, only the state.
         forward(model, &Stages::new(), &state, &mut workspace).map_err(|e| e.to_string())?;
-        moments.push(Moment { state, bodies: workspace.bodies().to_vec() });
+        let forces = (0..model.actuators().len())
+            .map(|number| workspace.actuator(number).map_or(0.0, |motion| motion.force))
+            .collect();
+        moments.push(Moment { state, bodies: workspace.bodies().to_vec(), forces });
     }
     Ok(moments)
 }
@@ -88,6 +93,10 @@ pub enum Reading {
     JointPosition(usize),
     /// Velocity number of a hinge or slide joint.
     JointVelocity(usize),
+    /// Force of an actuator, before its gear.
+    Force(usize),
+    /// Activation number of an actuator.
+    Activation(usize),
 }
 
 impl Reading {
@@ -109,6 +118,18 @@ impl Reading {
                 "position" => Self::JointPosition(joint.position),
                 _ => Self::JointVelocity(joint.velocity),
             });
+        }
+        if matches!(quantity, "force" | "activation") {
+            let number = model
+                .actuator_named(name)
+                .ok_or_else(|| format!("signal `{signal}`: the model has no actuator `{name}`"))?;
+            if quantity == "force" {
+                return Ok(Self::Force(number));
+            }
+            let activation = model.actuators()[number].activation;
+            return activation
+                .map(Self::Activation)
+                .ok_or_else(|| format!("signal `{signal}`: this actuator has no activation"));
         }
         let body = model
             .body_named(name)
@@ -145,6 +166,8 @@ impl Reading {
             Self::AngularVelocity(body, axis) => motion(body).velocity.angular.to_array()[axis],
             Self::JointPosition(number) => state.positions[number],
             Self::JointVelocity(number) => state.velocities[number],
+            Self::Force(number) => moment.forces[number],
+            Self::Activation(number) => state.activations[number],
         };
         vec![value]
     }
@@ -169,7 +192,7 @@ pub fn read(
 
 /// The energy as `MuJoCo` defines it: motion with armature, gravity, springs.
 fn energy(model: &Model<f64>, moment: &Moment) -> f64 {
-    let Moment { state, bodies } = moment;
+    let Moment { state, bodies, .. } = moment;
     let gravity = model.options().gravity;
     let mut sum = 0.0;
     for (motion, mass) in bodies.iter().zip(&state.masses).skip(1) {
@@ -208,7 +231,9 @@ fn turned(rest: &[f64], now: &[f64]) -> f64 {
 #[cfg(test)]
 mod tests {
     use rustaerial_math::{Frame, SpatialMotion};
-    use rustaerial_model::{BodyHandle, BodySpec, JointSpec, MassProperties, ModelBuilder};
+    use rustaerial_model::{
+        ActuatorSpec, BodyHandle, BodySpec, Dynamics, JointSpec, MassProperties, ModelBuilder,
+    };
 
     use super::*;
 
@@ -258,8 +283,13 @@ mod tests {
             let body = BodySpec { name: name.into(), mass, joints, ..Default::default() };
             builder.add_body(BodyHandle::WORLD, body);
         }
+        for (name, dynamics) in [("pull", Dynamics::None), ("push", Dynamics::Integrator)] {
+            let name = name.into();
+            builder.add_actuator(ActuatorSpec { name, dynamics, ..Default::default() });
+        }
         let model = builder.build().unwrap();
         let mut state = State::new(&model);
+        state.activations[0] = 0.5;
         // `a` is turned by 90 degrees about z and stands at (0, 2, 1).
         let half = std::f64::consts::FRAC_1_SQRT_2;
         let quarter = [half, 0.0, 0.0, half];
@@ -276,7 +306,7 @@ mod tests {
             BodyMotion { pose: Frame::new(turn, Vec3::new(0.0, 2.0, 1.0)), velocity: moving },
             BodyMotion { pose: Frame::new(turn, Vec3::ZERO), velocity: SpatialMotion::ZERO },
         ];
-        (model, Moment { state, bodies })
+        (model, Moment { state, bodies, forces: vec![0.0, -6.0] })
     }
 
     #[test]
@@ -294,6 +324,8 @@ mod tests {
             ("a.wz", vec![3.0]),
             ("rail.position", vec![1.5]),
             ("rail.velocity", vec![4.0]),
+            ("push.force", vec![-6.0]),
+            ("push.activation", vec![0.5]),
         ] {
             let found = Reading::parse(signal, &model).unwrap().read(&model, &moment);
             assert_eq!(found.len(), expected.len(), "{signal}");
@@ -307,6 +339,8 @@ mod tests {
             ("a.position", "no joint `a`"),
             ("float.position", "needs a hinge or slide joint"),
             ("a.speed", "nothing is called `speed`"),
+            ("rail.force", "no actuator `rail`"),
+            ("pull.activation", "this actuator has no activation"),
         ] {
             let error = Reading::parse(signal, &model).unwrap_err();
             assert!(error.contains(message), "{error}");

@@ -1,0 +1,30 @@
+<!-- "far" is not attached, so what refers to it is left out. -->
+<mujoco model="vehicle">
+  <worldbody>
+    <site name="far" />
+    <body name="hull">
+      <joint name="hj" />
+      <inertial pos="0 0 0" mass="1" diaginertia="1 1 1" />
+      <site name="nose" />
+      <replicate count="3" offset="1 0 0">
+        <body name="prop">
+          <joint name="pj" />
+          <inertial pos="0 0 0" mass="1" diaginertia="1 1 1" />
+        </body>
+      </replicate>
+      <frame name="mount">
+        <body name="fin">
+          <joint name="fj" />
+          <inertial pos="0 0 0" mass="1" diaginertia="1 1 1" />
+        </body>
+      </frame>
+      <attach body="fin" prefix="second_" />
+    </body>
+  </worldbody>
+  <actuator>
+    <motor name="fin" joint="fj" />
+    <motor name="far" site="nose" refsite="far" />
+    <motor name="prop" joint="pj" />
+    <motor name="hull" joint="hj" />
+  </actuator>
+</mujoco>

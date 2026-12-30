@@ -1,0 +1,44 @@
+# Main class renamed
+<mujoco><default class="a"/></mujoco>
+> main.xml:1:18: error: <default>: the outermost default class is always 'main' and has no other name
+# Class without a name
+<mujoco><default><default/><default class=""/></default></mujoco>
+> main.xml:1:18: error: <default>: a default class inside another needs a name in 'class'
+> main.xml:1:28: error: <default>: a default class inside another needs a name in 'class'
+# Class twice
+<mujoco>
+  <default>
+    <default class="a"/>
+    <default class="b"><default class="a"/><default class="main"/></default>
+  </default>
+</mujoco>
+> main.xml:4:33: error: <default>: the class 'a' exists already
+> main.xml:4:53: error: <default>: the class 'main' exists already
+# Unknown class
+<mujoco>
+  <default><default class="motor"/></default>
+  <worldbody><site class="moter"/></worldbody>
+</mujoco>
+> main.xml:3:20: error: <site>: there is no default class 'moter'; did you mean 'motor'?
+# Unknown and empty childclass
+<mujoco>
+  <worldbody>
+    <body childclass="a"/>
+    <frame childclass=""/>
+  </worldbody>
+</mujoco>
+> main.xml:3:11: error: <body>: there is no default class 'a'
+> main.xml:4:12: error: <frame>: there is no default class ''
+# The same element twice in a class
+<mujoco><default><joint/><joint/></default></mujoco>
+> main.xml:1:26: error: <joint>: <default> can have only one, and has one at main.xml:1:18
+# Name in a class
+<mujoco><default><joint name="a"/></default></mujoco>
+> main.xml:1:25: error: <joint>: unknown attribute 'name'
+# Free joint in a class
+<mujoco><default><freejoint/></default></mujoco>
+> main.xml:1:18: error: <freejoint>: this element is unknown inside <default>
+# Wrong value in a class that nothing uses
+<mujoco><default><default class="a"><joint damping="much"/><site euler="1 2"/></default></default></mujoco>
+> main.xml:1:44: error: <joint>: attribute 'damping' has 'much', which is not a number
+> main.xml:1:66: error: <site>: attribute 'euler' needs 3 numbers, not 2

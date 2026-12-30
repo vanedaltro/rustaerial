@@ -31,8 +31,8 @@
 //!
 //! The integrator of the model asks for the forces once or several times. Each
 //! time, the applied forces of the state come first, then the
-//! [`Stages`](rustaerial_model::Stages) in their fixed order, then springs and
-//! dampers of joints.
+//! [`Stages`](rustaerial_model::Stages) in their fixed order, with the actuators
+//! of the model right before contact, then springs and dampers of joints.
 //!
 //! # Same results, whatever the number of threads
 //!

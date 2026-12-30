@@ -146,6 +146,7 @@ fn add_line(tree: &mut Tree, name: &str, rest: &str) {
             spring_reference: numbers[9],
             reference: numbers[10],
             armature: numbers[11],
+            ..JointSpec::default()
         }),
         "body_force" => {
             tree.body_forces.push((index(0), SpatialForce::new(vector(4), vector(1))));

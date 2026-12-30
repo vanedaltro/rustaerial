@@ -1,0 +1,193 @@
+# Files that are missing
+<mujoco>
+  <compiler usethread="false"/>
+  <asset>
+    <mesh file="a.obj"/>
+    <mesh name="b" file="b.dae"/>
+    <texture name="t" file="t.png"/>
+    <model name="m" file="m.xml"/>
+  </asset>
+  <worldbody><attach model="m" prefix="a"/></worldbody>
+</mujoco>
+> main.xml:4:5: error: <mesh>: the mesh 'a' cannot be read from 'a.obj': no such file
+> main.xml:5:5: error: <mesh>: the mesh 'b' must be an STL, OBJ or MSH file
+> main.xml:6:23: error: <texture>: there is no file 't.png'
+> main.xml:7:21: error: <model>: there is no file 'm.xml'
+# Meshes without a surface
+<mujoco>
+  <compiler usethread="false"/>
+  <asset>
+    <mesh name="nothing"/>
+    <mesh vertex="0 0 0 1 0 0 0 1 0 0 0 1"/>
+    <mesh name="few" vertex="0 0 0 1 0 0 0 1 0"/>
+    <mesh name="flat" vertex="0 0 0 1 0 0 0 1 0 1 1 0"/>
+    <mesh name="odd" vertex="0 0 0 1 0 0 0 1 0 0 0"/>
+    <mesh name="far" vertex="0 0 0 1 0 0 0 1 0 0 0 1" face="0 1 2 0 1 4"/>
+    <mesh name="parts" vertex="0 0 0 1 0 0 0 1 0 0 0 1" face="0 1 2.5"/>
+  </asset>
+</mujoco>
+> main.xml:4:5: error: <mesh>: the mesh 'nothing' needs 'file' or 'vertex'
+> main.xml:5:5: error: <mesh>: a mesh needs a name or a file
+> main.xml:6:5: error: <mesh>: the mesh 'few' needs at least four different vertices
+> main.xml:7:5: error: <mesh>: the mesh 'flat' cannot be used: its vertices are all in one plane, so they have no hull
+> main.xml:8:22: error: <mesh>: 'vertex' needs groups of 3 numbers
+> main.xml:9:5: error: <mesh>: the mesh 'far' has a triangle with a vertex that does not exist: triangle 1 has 4, but there are 4 vertices
+> main.xml:10:57: error: <mesh>: 'face' needs whole numbers from zero
+# Mesh that is open or inside out
+<mujoco>
+  <compiler usethread="false"/>
+  <asset>
+    <mesh name="flat" vertex="0 0 0 1 0 0 0 1 0 1 1 0" face="0 1 2 1 3 2"/>
+    <mesh name="inside" vertex="0 0 0 1 0 0 0 1 0 0 0 1" face="0 1 2 0 3 1 0 2 3 1 3 2" inertia="exact"/>
+  </asset>
+</mujoco>
+> main.xml:4:5: error: <mesh>: the mesh 'flat' has a volume that is too small; 'inertia' can be 'shell' for it
+> main.xml:5:5: error: <mesh>: the mesh 'inside' has a volume below zero, so its triangles face to the inside
+# Other values of meshes
+<mujoco>
+  <compiler usethread="false"/>
+  <asset>
+    <mesh name="a" vertex="0 0 0 1 0 0 0 1 0 0 0 1" inertia="real" scale="1 1" refquat="0 0 0 0"/>
+    <mesh name="b" vertex="0 0 0 1 0 0 0 1 0 0 0 1" maxhullvert="3"/>
+    <mesh name="c" vertex="0 0 0 1 0 0 0 1 0 0 0 1" texcoord="0 0"/>
+    <mesh name="d" vertex="0 0 0 1 0 0 0 1 0 0 0 1" scale="0 0 0"/>
+  </asset>
+</mujoco>
+> main.xml:4:53: error: <mesh>: attribute 'inertia' must be 'legacy' or 'exact' or 'convex' or 'shell'
+> main.xml:4:68: error: <mesh>: attribute 'scale' needs 3 numbers, not 2
+> main.xml:4:80: error: <mesh>: a quaternion must be finite and not zero
+> main.xml:5:53: error: <mesh>: a hull has at least 4 vertices
+> main.xml:6:53: error: <mesh>: without 'facetexcoord', 'texcoord' needs two numbers for each vertex
+> main.xml:7:5: error: <mesh>: the mesh 'd' has a surface that is too small
+# Broken files
+<mujoco>
+  <compiler usethread="false"/>
+  <asset>
+    <mesh file="a.stl"/>
+    <mesh file="b.obj"/>
+    <mesh file="c.msh"/>
+  </asset>
+</mujoco>
+@ a.stl
+solid ascii
+endsolid
+@ b.obj
+v 1 2 3
+f 1 2 3
+@ c.msh
+nothing
+> main.xml:4:5: error: <mesh>: the mesh 'a' cannot be used: the file 'a.stl' is too short for a binary STL file
+> main.xml:5:5: error: <mesh>: the mesh 'b' has a triangle with a vertex that does not exist: triangle 0 has 1, but there are 1 vertices
+> main.xml:6:5: error: <mesh>: the mesh 'c' cannot be used: the file 'c.msh' has no valid header of an MSH file
+# Names of assets
+<mujoco>
+  <asset>
+    <material/>
+    <material name="a"/>
+    <material name="a"/>
+    <material name="b" texture="t"/>
+    <material name="c"><layer role="rgb"/></material>
+    <mesh name="m" vertex="0 0 0 1 0 0 0 1 0 0 0 1" material="d"/>
+  </asset>
+</mujoco>
+> main.xml:3:5: error: <material>: a material needs a name
+> main.xml:5:15: error: <material>: the name 'a' is already that of the material at main.xml:4:5
+> main.xml:6:24: error: <material>: there is no texture 't'
+> main.xml:7:24: error: <layer>: attribute 'texture' is missing
+> main.xml:8:53: error: <mesh>: there is no material 'd'
+# Mesh with vertices from two places
+<mujoco>
+  <asset><mesh file="a.obj" vertex="0 0 0 1 0 0 0 1 0 0 0 1"/></asset>
+</mujoco>
+@ a.obj
+v 0 0 0
+v 1 0 0
+v 0 1 0
+v 0 0 1
+f 1 3 2
+f 1 2 4
+f 1 4 3
+f 2 3 4
+> main.xml:2:10: error: <mesh>: the mesh 'a' has vertices both in its file and in 'vertex'
+# Generated mesh
+<mujoco>
+  <asset><mesh name="a" builtin="sphere" params="1"/></asset>
+  <worldbody><geom type="mesh" mesh="a"/></worldbody>
+</mujoco>
+> main.xml:2:25: warning: <mesh>: attribute 'builtin' is not supported and has no effect
+> main.xml:3:32: warning: <geom>: the mesh of this shape is not supported, so it has no effect
+# Smaller hull
+<mujoco>
+  <asset><mesh name="a" vertex="0 0 0 1 0 0 0 1 0 0 0 1 1 1 1" inertia="convex" maxhullvert="4"/></asset>
+</mujoco>
+> main.xml:2:81: warning: <mesh>: 'maxhullvert' has no effect: the mass is that of the whole hull, while MuJoCo takes a smaller one
+# Material with a texture and layers
+<mujoco>
+  <asset>
+    <texture name="t" builtin="flat" type="2d" width="8" height="8"/>
+    <material name="m" texture="t"><layer role="rgb" texture="t"/></material>
+  </asset>
+</mujoco>
+> main.xml:4:36: error: <layer>: a material has either 'texture' or layers
+# Mesh with triangles from two places
+<mujoco>
+  <asset><mesh name="m" file="a.obj" face="0 1 2"/></asset>
+</mujoco>
+@ a.obj
+v 0 0 0
+v 1 0 0
+v 0 1 0
+v 0 0 1
+f 1 3 2
+f 1 2 4
+f 1 4 3
+f 2 3 4
+> main.xml:2:10: error: <mesh>: the mesh 'm' has triangles both in its file and in 'face'
+# Texture coordinates of triangles
+<mujoco>
+  <asset>
+    <mesh name="a" vertex="0 0 0 1 0 0 0 1 0 0 0 1" face="0 2 1 0 1 3 0 3 2 1 2 3" texcoord="0 0 1 1" facetexcoord="0 1 9"/>
+  </asset>
+</mujoco>
+> main.xml:3:103: error: <mesh>: 'facetexcoord' needs the number of a 'texcoord' for each number of 'face'
+# Vertices without a hull
+<mujoco>
+  <asset>
+    <mesh name="line" vertex="0 0 0 1 0 0 2 0 0 3 0 0"/>
+    <mesh name="plane" vertex="0 0 0 1 0 0 0 1 0 1 1 0"/>
+  </asset>
+</mujoco>
+> main.xml:3:5: error: <mesh>: the mesh 'line' cannot be used: its vertices are all on one line, so they have no hull
+> main.xml:4:5: error: <mesh>: the mesh 'plane' cannot be used: its vertices are all in one plane, so they have no hull
+# Neighbours that face to different sides
+<mujoco>
+  <asset><mesh name="m" inertia="exact" vertex="0 0 0 1 0 0 0 1 0 0 0 1" face="0 1 2 0 1 3 0 3 2 1 2 3"/></asset>
+</mujoco>
+> main.xml:2:10: error: <mesh>: the mesh 'm' has triangles that face to different sides, at the vertices 0 and 1; 'inertia' must be 'legacy', 'convex' or 'shell' for it
+# Lines and impossible corners in files
+<mujoco>
+  <asset><mesh name="a" file="a.obj"/><mesh name="b" file="b.obj"/></asset>
+</mujoco>
+@ a.obj
+v 0 0 0
+v 1 0 0
+v 0 1 0
+v 0 0 1
+l 1 2
+@ b.obj
+v 0 0 0
+v 1 0 0
+v 0 1 0
+v 0 0 1
+f 1 2 0
+> main.xml:2:10: error: <mesh>: the mesh 'a' cannot be used: the file 'a.obj' has lines instead of faces in its first group
+> main.xml:2:39: error: <mesh>: the mesh 'b' cannot be used: the file 'b.obj' has a face with an impossible vertex in line 5
+# A hollow that is outside of the solid
+<mujoco><asset><mesh name="m" inertia="exact" face="0 2 1 0 1 3 0 3 2 1 2 3 4 5 6 4 7 5 4 6 7 5 7 6" vertex="0 0 0 1 0 0 0 1 0 0 0 1 1 0 0 1.5 0 0 1 .5 0 1 0 .5"/></asset></mujoco>
+> main.xml:1:16: error: <mesh>: the mesh 'm' has a moment of inertia that is not above zero
+# A hollow that is a little outside of the solid
+<mujoco><asset><mesh name="m" inertia="exact" face="0 2 1 0 1 3 0 3 2 1 2 3 4 5 6 4 7 5 4 6 7 5 7 6" vertex="0 0 0 1 0 0 0 1 0 0 0 1 .7 0 0 1.2 0 0 .7 .5 0 .7 0 .5"/></asset></mujoco>
+> main.xml:1:16: error: <mesh>: the mesh 'm' has moments of inertia that no body can have
+# Mesh larger than numbers allow (accepted by MuJoCo)
+<mujoco><asset><mesh name="m" scale="1e62 1e62 1e62" vertex="0 0 0 1 0 0 0 1 0 0 0 1"/></asset></mujoco>
+> main.xml:1:16: error: <mesh>: the mesh 'm' is too large or too flat to have a mass

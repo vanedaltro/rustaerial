@@ -1,13 +1,16 @@
 //! Bodies, joints and integration of rustaerial.
 //!
 //! Moves one copy of a model. Contact comes later. The crate knows only the
-//! [`Stages`](rustaerial_model::Stages), not what forces they are.
+//! [`Stages`](rustaerial_model::Stages), not what forces they are. The actuators
+//! of the model act after the stages of the kind
+//! [`Control`](rustaerial_model::StageKind::Control).
 //!
 //! - [`step()`] moves a state on by one timestep, with the integrator of the
 //!   model.
 //! - [`forward()`] computes the accelerations of a state.
 //! - [`step_accelerations`] computes those that a step with implicit damping
 //!   uses.
+//! - A [`Mobility`] tells how much inertia a joint or actuator feels.
 //! - A [`Workspace`] holds the memory for all of them. Each thread has its own.
 //!
 //! The method is the articulated-body algorithm of Roy Featherstone, *Rigid Body
@@ -36,13 +39,14 @@
 //! [`ModelBuilder`](rustaerial_model::ModelBuilder) checks that. If the mass is
 //! later set to zero in the state, the accelerations are not finite.
 
+mod actuation;
 mod forward;
 mod free;
 mod kinematics;
 mod step;
 mod tree;
 
-pub use forward::{Workspace, forward, step_accelerations};
+pub use forward::{ActuatorMotion, Mobility, Workspace, forward, step_accelerations};
 pub use step::step;
 
 #[cfg(test)]

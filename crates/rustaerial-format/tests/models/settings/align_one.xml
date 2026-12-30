@@ -1,0 +1,7 @@
+<!-- The same for one body. -->
+<mujoco model="align_one">
+  <worldbody>
+    <body pos="1 0 0"><freejoint align="true"/><inertial pos="0 1 0" euler="0 0 30" mass="1" diaginertia="1 2 2.5"/><geom size="0.1"/></body>
+    <body pos="1 0 0"><freejoint align="auto"/><geom size="0.1" pos="1 0 0"/></body>
+  </worldbody>
+</mujoco>

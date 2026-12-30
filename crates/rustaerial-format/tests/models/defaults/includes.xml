@@ -1,0 +1,19 @@
+<!-- Included elements stand where the include is. -->
+<mujoco model="includes">
+  <include file="parts/settings.xml"/>
+  <default>
+    <include file="parts/joint.xml"/>
+    <default class="soft">
+      <joint stiffness="1"/>
+    </default>
+  </default>
+  <worldbody>
+    <body name="first">
+      <include file="parts\links.xml"/>
+      <body name="last">
+        <joint name="last" class="soft"/>
+        <inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/>
+      </body>
+    </body>
+  </worldbody>
+</mujoco>

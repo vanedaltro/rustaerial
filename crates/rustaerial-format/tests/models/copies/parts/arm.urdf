@@ -1,0 +1,20 @@
+<robot name="arm">
+  <mujoco><compiler fusestatic="false" discardvisual="false"/></mujoco>
+  <link name="base">
+    <inertial><origin xyz="0 0 0.1" rpy="0.1 0.2 0.3"/><mass value="2"/>
+      <inertia ixx="0.02" iyy="0.03" izz="0.04" ixy="0.001" ixz="0.002" iyz="0.003"/></inertial>
+    <collision name="foot"><origin xyz="0 0 0.05"/><geometry><box size="0.1 0.2 0.3"/></geometry></collision>
+  </link>
+  <link name="tool">
+    <inertial><mass value="0.5"/>
+      <inertia ixx="0.002" iyy="0.003" izz="0.004" ixy="0" ixz="0" iyz="0"/></inertial>
+  </link>
+  <joint name="turn" type="revolute">
+    <origin xyz="0 0.1 0.3" rpy="0 0.5 0"/>
+    <parent link="base"/>
+    <child link="tool"/>
+    <axis xyz="0 1 0"/>
+    <dynamics damping="0.25"/>
+    <limit lower="-1" upper="2"/>
+  </joint>
+</robot>

@@ -1,0 +1,32 @@
+<!-- What is only seen is removed, but not its mass. -->
+<mujoco model="discard">
+  <compiler discardvisual="true" inertiagrouprange="0 2"/>
+  <default><default class="seen"><geom contype="0" conaffinity="0"/></default></default>
+  <asset>
+    <material name="red" rgba="1 0 0 1"/>
+    <mesh name="unused" vertex="0 0 0 0.1 0 0 0 0.1 0 0 0 0.1"/>
+    <mesh name="seen" vertex="0 0 0 0.1 0 0 0 0.1 0 0 0 0.1"/>
+    <mesh name="touched" vertex="0 0 0 0.2 0 0 0 0.1 0 0 0 0.1"/>
+    <mesh name="place" vertex="0 0 0 0.3 0 0 0 0.1 0 0 0 0.1"/>
+    <mesh name="fitted" vertex="0 0 0 0.4 0 0 0 0.1 0 0 0 0.1"/>
+  </asset>
+  <worldbody>
+    <body name="a">
+      <joint/>
+      <geom name="a_seen" class="seen" type="mesh" mesh="seen" material="red"/>
+      <geom name="a_touched" type="mesh" mesh="touched" material="red" pos="1 0 0"/>
+      <geom name="a_fitted" type="box" mesh="fitted" pos="2 0 0"/>
+      <site name="a_site" type="mesh" mesh="place"/>
+    </body>
+    <body name="b">
+      <joint/>
+      <geom name="b_seen" class="seen" size="0.1" group="3"/>
+      <geom name="b_one_way" size="0.1" contype="0"/>
+      <geom name="b_fluid" class="seen" size="0.1" fluidshape="ellipsoid"/>
+      <geom name="b_named" class="seen" size="0.1"/>
+      <geom name="b_paired" class="seen" size="0.1"/>
+    </body>
+  </worldbody>
+  <contact><pair geom1="b_paired" geom2="a_touched"/></contact>
+  <sensor><framepos objtype="geom" objname="b_named"/></sensor>
+</mujoco>

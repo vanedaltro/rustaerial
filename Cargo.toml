@@ -13,6 +13,7 @@ repository = "https://github.com/vanedaltro/rustaerial"
 
 [workspace.dependencies]
 rayon-core = "1.13"
+roxmltree = "0.21"
 rustaerial-dynamics = { path = "crates/rustaerial-dynamics", version = "0.0.0" }
 rustaerial-flight = { path = "crates/rustaerial-flight", version = "0.0.0" }
 rustaerial-math = { path = "crates/rustaerial-math", version = "0.0.0" }

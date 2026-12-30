@@ -1,0 +1,12 @@
+# The example itself, one metre above its floor, so nothing touches.
+model = "../../../examples/quadrotor.xml"
+duration = 4.0
+sample_interval = 0.2
+
+# Together they carry the weight, 1.2 kg * 9.81 m/s2. The motors that turn the
+# same way get equal thrust, so that it hovers level and only turns about z.
+[controls]
+m1 = 2.993
+m2 = 2.893
+m3 = 2.993
+m4 = 2.893

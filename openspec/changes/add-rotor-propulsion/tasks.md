@@ -9,7 +9,7 @@
 
 ## 2. Format
 
-- [ ] 2.1 Add `rotor`, `motor`, `battery` and `drag` to the reader and schema, and verify `examples/quadrotor.xml` hovers here and in MuJoCo
+- [ ] 2.1 Simulate `rotor`, `motor`, `battery` and `drag`, which `add-model-format` already reads. Add the time constant and current limit of the motor to the reader and schema, read the files of `table`, remove the warnings, and verify `examples/quadrotor.xml` hovers here and in MuJoCo
 - [ ] 2.2 Read APC propeller data files, and verify the values against the source file
 
 ## 3. Speed

@@ -1,0 +1,15 @@
+# Written by generate.py. Do not edit.
+program = "mujoco"
+version = "4.2.0"
+script = "conformance/references/generate.py"
+integrator = "RK4"
+step = 0.002
+samples = 21
+
+[[input]]
+file = "mujoco.toml"
+sha256 = "cae92bc4446d28ff7a84381576a0736143f022edb1cf664485af5c37546359a0"
+
+[[input]]
+file = "../../../examples/quadrotor.xml"
+sha256 = "43bb2174701665f0d0bdacd9d46f0d72487971fa161f21b60b47b9abd2f991ea"

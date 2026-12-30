@@ -1,0 +1,43 @@
+<!-- The order of actuators whose targets were copied. Each copy keeps the order
+     of what it copies, also where the bodies come in another one. -->
+<mujoco>
+  <asset>
+    <model name="vehicle" file="parts/vehicle.xml" />
+  </asset>
+  <worldbody>
+    <replicate count="2" sep="_" offset="0 2 0">
+      <body name="arm">
+        <joint name="aj" />
+        <inertial pos="0 0 0" mass="1" diaginertia="1 1 1" />
+        <replicate count="2" sep="-" offset="1 0 0">
+          <body name="rotor">
+            <joint name="rj" />
+            <inertial pos="0 0 0" mass="1" diaginertia="1 1 1" />
+          </body>
+        </replicate>
+        <body name="tail">
+          <joint name="tj" />
+          <inertial pos="0 0 0" mass="1" diaginertia="1 1 1" />
+        </body>
+      </body>
+    </replicate>
+    <body name="solo">
+      <joint name="sj" />
+      <inertial pos="0 0 0" mass="1" diaginertia="1 1 1" />
+    </body>
+    <attach model="vehicle" body="hull" prefix="a_" />
+    <body name="last">
+      <attach model="vehicle" frame="mount" prefix="b_" />
+      <attach body="solo" prefix="t_" />
+      <joint name="lj" />
+      <inertial pos="0 0 0" mass="1" diaginertia="1 1 1" />
+    </body>
+  </worldbody>
+  <actuator>
+    <motor name="tail" joint="tj" />
+    <motor name="rotor" joint="rj" />
+    <motor name="last" joint="lj" />
+    <motor name="solo" joint="sj" />
+    <motor name="arm" joint="aj" />
+  </actuator>
+</mujoco>

@@ -1,0 +1,46 @@
+description = "The example quadrotor hovers and turns with plain thrust motors"
+features = ["mjcf-actuators", "integrator-rk4"]
+
+[subject]
+kind = "engine"
+signals = [
+    "chassis.x", "chassis.y", "chassis.z", "chassis.vz", "chassis.attitude", "chassis.wz",
+]
+
+# Both programs calculate the same steps, so only rounding differs. README.md
+# explains the estimate: 2 * 2000 steps * 8.9e-16 * 1 (the largest number) *
+# growth, which `generate.py --growth quadrotor-hover` shows.
+
+[[reference]]
+program = "mujoco"
+file = "reference-mujoco.csv"
+
+[reference.tolerance."chassis.x"]
+absolute = 3.4e-10
+relative = 0.0
+reason = "Rounding with growth 95.9"
+
+[reference.tolerance."chassis.y"]
+absolute = 3.4e-10
+relative = 0.0
+reason = "Rounding with growth 95.9"
+
+[reference.tolerance."chassis.z"]
+absolute = 1.4e-11
+relative = 0.0
+reason = "Rounding with growth 4"
+
+[reference.tolerance."chassis.vz"]
+absolute = 3.6e-12
+relative = 0.0
+reason = "Rounding with growth 1"
+
+[reference.tolerance."chassis.attitude"]
+absolute = 1.4e-11
+relative = 0.0
+reason = "Rounding with growth 4"
+
+[reference.tolerance."chassis.wz"]
+absolute = 3.6e-12
+relative = 0.0
+reason = "Rounding with growth 1"

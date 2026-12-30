@@ -1,0 +1,556 @@
+{
+  "source": {
+    "program": "mujoco",
+    "version": "4.2.0",
+    "script": "conformance/references/generate.py",
+    "inputs": [
+      {
+        "file": "mujoco.toml",
+        "sha256": "89c05f47c796c0f193bbc34ef5427d5235c0a5127947dad5a1973967e8ac4855"
+      },
+      {
+        "file": "../actuators-euler/mujoco.xml",
+        "sha256": "f495e524c95a51b2626728855803acfd1af2e897f7af938c70750d96be16ed30"
+      }
+    ]
+  },
+  "options": {
+    "timestep": 0.002,
+    "gravity": [0.0, 0.0, -9.81],
+    "integrator": "implicitfast",
+    "wind": [0.0, 0.0, 0.0],
+    "density": 0.0,
+    "viscosity": 0.0
+  },
+  "bodies": [
+    {
+      "name": "upper",
+      "parent": 0,
+      "position": [0.0, 0.0, 1.0],
+      "attitude": [1.0, 0.0, 0.0, 0.0],
+      "mass": 0.5,
+      "center": [0.1, 0.01, 0.0],
+      "principal_moments": [0.002, 0.004, 0.005],
+      "principal_attitude": [0.9704949588309457, 0.21566554640687682, 0.0, 0.10783277320343841],
+      "joints": [
+        {
+          "name": "shoulder",
+          "kind": "hinge",
+          "axis": [0.19518001458970663, 0.9759000729485331, 0.09759000729485331],
+          "anchor": [-0.03, 0.01, 0.02],
+          "damping": 0.05,
+          "stiffness": 0.0,
+          "spring_reference": 0.0,
+          "reference": 0.0,
+          "armature": 0.01
+        }
+      ],
+      "ellipsoids": []
+    },
+    {
+      "name": "lower",
+      "parent": 1,
+      "position": [0.25, 0.0, 0.0],
+      "attitude": [0.9434563530497265, 0.0, 0.3144854510165755, 0.10482848367219183],
+      "mass": 0.3,
+      "center": [0.1, 0.0, 0.02],
+      "principal_moments": [0.001, 0.0015, 0.002],
+      "principal_attitude": [1.0, 0.0, 0.0, 0.0],
+      "joints": [
+        {
+          "name": "elbow",
+          "kind": "hinge",
+          "axis": [0.0, 0.9578262852211513, 0.2873478855663454],
+          "anchor": [0.0, 0.0, 0.0],
+          "damping": 0.05,
+          "stiffness": 0.0,
+          "spring_reference": 0.0,
+          "reference": 0.0,
+          "armature": 0.01
+        }
+      ],
+      "ellipsoids": []
+    },
+    {
+      "name": "tool",
+      "parent": 2,
+      "position": [0.2, 0.0, 0.0],
+      "attitude": [1.0, 0.0, 0.0, 0.0],
+      "mass": 0.2,
+      "center": [0.02, 0.0, 0.01],
+      "principal_moments": [0.0004, 0.0006, 0.0005],
+      "principal_attitude": [1.0, 0.0, 0.0, 0.0],
+      "joints": [
+        {
+          "name": "extend",
+          "kind": "slide",
+          "axis": [0.9950371902099893, 0.09950371902099893, 0.0],
+          "anchor": [0.0, 0.0, 0.0],
+          "damping": 0.05,
+          "stiffness": 30.0,
+          "spring_reference": 0.0,
+          "reference": 0.0,
+          "armature": 0.01
+        }
+      ],
+      "ellipsoids": []
+    },
+    {
+      "name": "hand",
+      "parent": 3,
+      "position": [0.06, 0.0, 0.0],
+      "attitude": [1.0, 0.0, 0.0, 0.0],
+      "mass": 0.1,
+      "center": [0.0, 0.01, -0.05],
+      "principal_moments": [0.0004, 0.0003, 0.0002],
+      "principal_attitude": [1.0, 0.0, 0.0, 0.0],
+      "joints": [
+        {
+          "name": "wrist",
+          "kind": "ball",
+          "axis": [0.0, 0.0, 1.0],
+          "anchor": [0.0, 0.0, 0.0],
+          "damping": 0.05,
+          "stiffness": 0.3,
+          "spring_reference": 0.0,
+          "reference": 0.0,
+          "armature": 0.01
+        }
+      ],
+      "ellipsoids": []
+    },
+    {
+      "name": "wheel",
+      "parent": 0,
+      "position": [1.0, 0.0, 1.0],
+      "attitude": [1.0, 0.0, 0.0, 0.0],
+      "mass": 0.4,
+      "center": [0.05, 0.0, 0.0],
+      "principal_moments": [0.002, 0.003, 0.002],
+      "principal_attitude": [1.0, 0.0, 0.0, 0.0],
+      "joints": [
+        {
+          "name": "spin",
+          "kind": "hinge",
+          "axis": [0.0, 1.0, 0.0],
+          "anchor": [0.0, 0.0, 0.0],
+          "damping": 0.05,
+          "stiffness": 0.0,
+          "spring_reference": 0.0,
+          "reference": 0.0,
+          "armature": 0.01
+        }
+      ],
+      "ellipsoids": []
+    },
+    {
+      "name": "flap",
+      "parent": 0,
+      "position": [2.0, 0.0, 1.0],
+      "attitude": [1.0, 0.0, 0.0, 0.0],
+      "mass": 0.1,
+      "center": [0.1, 0.0, 0.0],
+      "principal_moments": [0.001, 0.002, 0.001],
+      "principal_attitude": [1.0, 0.0, 0.0, 0.0],
+      "joints": [
+        {
+          "name": "hinge",
+          "kind": "hinge",
+          "axis": [0.0, 1.0, 0.0],
+          "anchor": [0.0, 0.0, 0.0],
+          "damping": 0.05,
+          "stiffness": 0.5,
+          "spring_reference": 0.0,
+          "reference": 0.0,
+          "armature": 0.01,
+          "actuator_force_range": [-0.4, 0.6]
+        }
+      ],
+      "ellipsoids": []
+    },
+    {
+      "name": "ball",
+      "parent": 0,
+      "position": [3.0, 0.0, 1.0],
+      "attitude": [1.0, 0.0, 0.0, 0.0],
+      "mass": 0.3,
+      "center": [0.0, 0.02, -0.1],
+      "principal_moments": [0.003, 0.002, 0.001],
+      "principal_attitude": [1.0, 0.0, 0.0, 0.0],
+      "joints": [
+        {
+          "name": "socket",
+          "kind": "ball",
+          "axis": [0.0, 0.0, 1.0],
+          "anchor": [0.0, 0.0, 0.0],
+          "damping": 0.05,
+          "stiffness": 1.0,
+          "spring_reference": 0.0,
+          "reference": 0.0,
+          "armature": 0.01
+        }
+      ],
+      "ellipsoids": []
+    },
+    {
+      "name": "raft",
+      "parent": 0,
+      "position": [0.0, 2.0, 1.0],
+      "attitude": [1.0, 0.0, 0.0, 0.0],
+      "mass": 1.0,
+      "center": [0.02, -0.01, 0.03],
+      "principal_moments": [0.02, 0.03, 0.04],
+      "principal_attitude": [0.8295613557843402, 0.3110855084191276, 0.4147806778921701, -0.20739033894608505],
+      "joints": [
+        {
+          "name": "float",
+          "kind": "free",
+          "axis": [0.0, 0.0, 1.0],
+          "anchor": [0.0, 0.0, 0.0],
+          "damping": 0.8,
+          "stiffness": 40.0,
+          "spring_reference": 0.0,
+          "reference": 0.0,
+          "armature": 0.01
+        }
+      ],
+      "ellipsoids": []
+    },
+    {
+      "name": "mast",
+      "parent": 8,
+      "position": [0.0, 0.0, 0.1],
+      "attitude": [1.0, 0.0, 0.0, 0.0],
+      "mass": 0.2,
+      "center": [0.0, 0.0, 0.15],
+      "principal_moments": [0.002, 0.002, 0.0005],
+      "principal_attitude": [1.0, 0.0, 0.0, 0.0],
+      "joints": [
+        {
+          "name": "lean",
+          "kind": "hinge",
+          "axis": [0.9805806756909201, 0.19611613513818402, 0.0],
+          "anchor": [0.0, 0.0, 0.0],
+          "damping": 0.05,
+          "stiffness": 4.0,
+          "spring_reference": 0.0,
+          "reference": 0.0,
+          "armature": 0.01
+        }
+      ],
+      "ellipsoids": []
+    }
+  ],
+  "start": {
+    "positions": [0.3, 0.4, 0.02, 0.9597600899625163, 0.1999500187421909, -0.09997500937109545, 0.16995751593086228, 0.1, -0.2, 0.9683296637314884, 0.20385887657505022, 0.10192943828752511, -0.10192943828752511, 0.05, 2.02, 1.03, 0.9884880152601505, 0.10086612400613781, -0.10086612400613781, 0.05043306200306891, 0.2],
+    "velocities": [0.5, -0.8, 0.1, 0.6, -0.4, 0.8, -1.0, 0.7, 0.4, -0.5, 0.9, 0.1, -0.2, 0.1, 0.3, 0.2, -0.4, 0.5],
+    "joint_forces": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    "body_forces": [],
+    "controls": [0.9, 0.5, 0.2, 0.6, 1.2, 0.5, 0.8, -1.5, 0.7, 0.4, 0.6, 0.3, 2.5, 0.1, 0.2],
+    "activations": [0.1, 0.3, 0.2, 0.5]
+  },
+  "actuators": [
+    {
+      "name": "shoulder_servo",
+      "target": {
+        "joint": 0
+      },
+      "gear": [1.5, 0.0, 0.0, 0.0, 0.0, 0.0],
+      "dynamics": "none",
+      "time_constant": 1.0,
+      "gain": [20.0, 0.0, 0.0],
+      "bias": [0.0, -20.0, -0.8],
+      "control_range": [-0.6, 0.4],
+      "force_range": null,
+      "activation_range": null,
+      "acts_early": false,
+      "damping": 0.1,
+      "armature": 0.004
+    },
+    {
+      "name": "elbow_servo",
+      "target": {
+        "joint": 1
+      },
+      "gear": [1.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+      "dynamics": "exact_filter",
+      "time_constant": 0.05,
+      "gain": [8.0, 0.0, 0.0],
+      "bias": [0.0, -8.0, -0.2],
+      "control_range": null,
+      "force_range": [-2.0, 2.0],
+      "activation_range": null,
+      "acts_early": false,
+      "damping": 0.0,
+      "armature": 0.0
+    },
+    {
+      "name": "extend_speed",
+      "target": {
+        "joint": 2
+      },
+      "gear": [-2.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+      "dynamics": "none",
+      "time_constant": 1.0,
+      "gain": [6.0, 0.0, 0.0],
+      "bias": [0.0, 0.0, -6.0],
+      "control_range": null,
+      "force_range": null,
+      "activation_range": null,
+      "acts_early": false,
+      "damping": 0.0,
+      "armature": 0.0
+    },
+    {
+      "name": "wrist_turn",
+      "target": {
+        "joint": 3
+      },
+      "gear": [0.3, -0.2, 0.5, 0.0, 0.0, 0.0],
+      "dynamics": "filter",
+      "time_constant": 0.1,
+      "gain": [0.4, 0.0, 0.0],
+      "bias": [0.02, -0.1, -0.05],
+      "control_range": null,
+      "force_range": null,
+      "activation_range": null,
+      "acts_early": true,
+      "damping": 0.0,
+      "armature": 0.0
+    },
+    {
+      "name": "spin_angle",
+      "target": {
+        "joint": 4
+      },
+      "gear": [1.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+      "dynamics": "integrator",
+      "time_constant": 1.0,
+      "gain": [5.0, 0.0, 0.0],
+      "bias": [0.0, -5.0, -0.3],
+      "control_range": null,
+      "force_range": null,
+      "activation_range": [-0.5, 0.7],
+      "acts_early": false,
+      "damping": 0.0,
+      "armature": 0.0
+    },
+    {
+      "name": "spin_brake",
+      "target": {
+        "joint": 4
+      },
+      "gear": [1.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+      "dynamics": "none",
+      "time_constant": 1.0,
+      "gain": [0.0, 0.0, -0.2],
+      "bias": [0.0, 0.0, 0.0],
+      "control_range": [0.0, 2.0],
+      "force_range": null,
+      "activation_range": null,
+      "acts_early": false,
+      "damping": 0.0,
+      "armature": 0.0
+    },
+    {
+      "name": "flap_first",
+      "target": {
+        "joint": 5
+      },
+      "gear": [0.5, 0.0, 0.0, 0.0, 0.0, 0.0],
+      "dynamics": "none",
+      "time_constant": 1.0,
+      "gain": [1.0, 0.0, 0.0],
+      "bias": [0.0, 0.0, 0.0],
+      "control_range": null,
+      "force_range": null,
+      "activation_range": null,
+      "acts_early": false,
+      "damping": 0.0,
+      "armature": 0.0
+    },
+    {
+      "name": "flap_second",
+      "target": {
+        "joint": 5
+      },
+      "gear": [1.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+      "dynamics": "integrator",
+      "time_constant": 1.0,
+      "gain": [0.3, 0.2, -0.1],
+      "bias": [0.0, 0.0, 0.0],
+      "control_range": null,
+      "force_range": null,
+      "activation_range": [-1.0, 1.0],
+      "acts_early": false,
+      "damping": 0.0,
+      "armature": 0.0
+    },
+    {
+      "name": "socket_push",
+      "target": {
+        "joint": 6
+      },
+      "gear": [0.1, 0.2, -0.1, 0.0, 0.0, 0.0],
+      "dynamics": "none",
+      "time_constant": 1.0,
+      "gain": [1.0, 0.0, 0.0],
+      "bias": [0.0, 0.0, 0.0],
+      "control_range": null,
+      "force_range": null,
+      "activation_range": null,
+      "acts_early": false,
+      "damping": 0.0,
+      "armature": 0.0
+    },
+    {
+      "name": "socket_world",
+      "target": {
+        "joint_in_parent": 6
+      },
+      "gear": [-0.1, 0.3, 0.2, 0.0, 0.0, 0.0],
+      "dynamics": "none",
+      "time_constant": 1.0,
+      "gain": [0.5, 0.0, 0.0],
+      "bias": [0.0, -0.2, -0.15],
+      "control_range": null,
+      "force_range": null,
+      "activation_range": null,
+      "acts_early": false,
+      "damping": 0.0,
+      "armature": 0.0
+    },
+    {
+      "name": "tip_push",
+      "target": {
+        "site": {
+          "site": {
+            "body": 3,
+            "position": [0.05, 0.01, 0.0],
+            "attitude": [0.9058216273156765, 0.11322770341445956, 0.33968311024337866, -0.22645540682891913]
+          },
+          "reference": null
+        }
+      },
+      "gear": [0.5, 0.2, -0.3, 0.02, 0.01, -0.03],
+      "dynamics": "none",
+      "time_constant": 1.0,
+      "gain": [1.0, 0.0, 0.0],
+      "bias": [0.1, 0.0, -0.4],
+      "control_range": null,
+      "force_range": null,
+      "activation_range": null,
+      "acts_early": false,
+      "damping": 0.0,
+      "armature": 0.0
+    },
+    {
+      "name": "reach",
+      "target": {
+        "site": {
+          "site": {
+            "body": 3,
+            "position": [0.05, 0.01, 0.0],
+            "attitude": [0.9058216273156765, 0.11322770341445956, 0.33968311024337866, -0.22645540682891913]
+          },
+          "reference": {
+            "body": 1,
+            "position": [0.05, 0.03, 0.04],
+            "attitude": [0.9704949588309457, 0.21566554640687682, 0.10783277320343841, 0.0]
+          }
+        }
+      },
+      "gear": [1.0, 0.5, 0.0, 0.1, 0.0, 0.2],
+      "dynamics": "none",
+      "time_constant": 1.0,
+      "gain": [4.0, 0.0, 0.0],
+      "bias": [0.0, -4.0, -0.5],
+      "control_range": null,
+      "force_range": null,
+      "activation_range": null,
+      "acts_early": false,
+      "damping": 0.0,
+      "armature": 0.0
+    },
+    {
+      "name": "thrust",
+      "target": {
+        "site": {
+          "site": {
+            "body": 8,
+            "position": [0.2, 0.1, 0.0],
+            "attitude": [0.9704949588309457, 0.10783277320343841, 0.21566554640687682, 0.0]
+          },
+          "reference": null
+        }
+      },
+      "gear": [0.0, 0.0, 1.0, 0.0, 0.0, 0.05],
+      "dynamics": "none",
+      "time_constant": 1.0,
+      "gain": [1.0, 0.0, 0.0],
+      "bias": [0.0, 0.0, 0.0],
+      "control_range": [0.0, 5.0],
+      "force_range": null,
+      "activation_range": null,
+      "acts_early": false,
+      "damping": 0.0,
+      "armature": 0.0
+    },
+    {
+      "name": "hold_top",
+      "target": {
+        "site": {
+          "site": {
+            "body": 9,
+            "position": [0.0, 0.02, 0.3],
+            "attitude": [0.7548294124240689, 0.0, 0.10783277320343843, 0.6469966392206304]
+          },
+          "reference": {
+            "body": 8,
+            "position": [0.2, 0.1, 0.0],
+            "attitude": [0.9704949588309457, 0.10783277320343841, 0.21566554640687682, 0.0]
+          }
+        }
+      },
+      "gear": [0.0, 1.0, 0.2, 0.05, 0.0, 0.1],
+      "dynamics": "none",
+      "time_constant": 1.0,
+      "gain": [3.0, 0.0, 0.0],
+      "bias": [0.0, -3.0, -0.2],
+      "control_range": null,
+      "force_range": null,
+      "activation_range": null,
+      "acts_early": false,
+      "damping": 0.0,
+      "armature": 0.0
+    },
+    {
+      "name": "tether",
+      "target": {
+        "site": {
+          "site": {
+            "body": 9,
+            "position": [0.0, 0.02, 0.3],
+            "attitude": [0.7548294124240689, 0.0, 0.10783277320343843, 0.6469966392206304]
+          },
+          "reference": {
+            "body": 3,
+            "position": [0.05, 0.01, 0.0],
+            "attitude": [0.9058216273156765, 0.11322770341445956, 0.33968311024337866, -0.22645540682891913]
+          }
+        }
+      },
+      "gear": [0.3, 0.1, 0.2, 0.0, 0.0, 0.05],
+      "dynamics": "none",
+      "time_constant": 1.0,
+      "gain": [1.0, 0.0, 0.0],
+      "bias": [0.0, -1.0, -0.1],
+      "control_range": null,
+      "force_range": null,
+      "activation_range": null,
+      "acts_early": false,
+      "damping": 0.0,
+      "armature": 0.0
+    }
+  ]
+}

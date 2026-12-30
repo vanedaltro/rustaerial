@@ -1,0 +1,56 @@
+<!-- Every way to write an actuator, and every target. -->
+<mujoco model="kinds">
+  <compiler angle="radian"/>
+  <option actuatorgroupdisable="3 5"/>
+  <worldbody>
+    <body name="arm" pos="0 0 1">
+      <joint name="turn" axis="0 1 0" range="-1 2" actuatorfrcrange="-3 4"/>
+      <joint name="slip" type="slide" axis="1 0 0" actuatorfrclimited="false" actuatorfrcrange="-1 1"/>
+      <inertial pos="0.1 0 0" mass="1" diaginertia="0.01 0.02 0.02"/>
+      <site name="base" pos="0 0.1 0" euler="0.3 0 0"/>
+      <body name="hand" pos="0.3 0 0">
+        <joint name="socket" type="ball"/>
+        <inertial pos="0.1 0.02 0" mass="0.4" diaginertia="0.004 0.005 0.006"/>
+        <site name="tip" pos="0.1 0 0"/>
+      </body>
+    </body>
+    <body name="drone" pos="0 1 1">
+      <freejoint name="float"/>
+      <inertial pos="0 0 0" mass="1" diaginertia="0.01 0.01 0.02"/>
+      <site name="jet"/>
+    </body>
+  </worldbody>
+  <actuator>
+    <general name="plain" joint="turn"/>
+    <general joint="turn" gear="2 1" gaintype="affine" gainprm="1 2 3" biastype="affine" biasprm="4 5 6"
+             dyntype="filter" dynprm="0.2" actearly="true" actlimited="true" actrange="-1 1"/>
+    <general name="unused_bias" joint="turn" biasprm="4 5 6" gainprm="2 3 4" dyntype="integrator" actdim="1"/>
+    <motor name="limited" joint="slip" ctrlrange="-1 2" forcerange="-3 4" gear="5"/>
+    <motor name="unlimited" joint="slip" ctrllimited="false" ctrlrange="-1 2" forcelimited="false" forcerange="-3 4"/>
+    <position name="p" joint="turn" kp="10" kv="2"/>
+    <position name="p_filter" joint="turn" kp="10" timeconst="0.1" ctrlrange="-1 1"/>
+    <position name="p_no_filter" joint="turn" timeconst="0"/>
+    <position name="p_inherits" joint="turn" kp="3" inheritrange="0.8"/>
+    <intvelocity name="iv" joint="turn" kp="4" kv="1" actrange="-0.5 0.5"/>
+    <intvelocity name="iv_inherits" joint="turn" inheritrange="1"/>
+    <velocity name="v" joint="slip" kv="3" gear="-2"/>
+    <velocity name="v_standard" joint="slip"/>
+    <damper name="d" joint="slip" kv="3" ctrlrange="0 2"/>
+    <motor name="in_parent" jointinparent="socket" gear="1 2 3"/>
+    <motor name="in_child" joint="socket" gear="1 2 3"/>
+    <motor name="free" joint="float" gear="1 2 3 4 5 6"/>
+    <motor name="thrust" site="jet" gear="0 0 1 0 0 0.02" ctrlrange="0 5"/>
+    <position name="reach" site="tip" refsite="base" gear="1 0 0 0 0 1" kp="2" kv="0.1"/>
+    <motor name="off" joint="slip" group="3"/>
+    <!-- The last in MuJoCo's order of targets counts. -->
+    <motor name="two_targets" site="jet" joint="slip"/>
+    <motor name="with_inertia" joint="turn" gear="3" damping="0.5" armature="0.02"/>
+    <motor name="on_ball" joint="socket" gear="2" damping="0.3" armature="0.01"/>
+  </actuator>
+  <keyframe>
+    <key name="full" time="1.5" qpos="0.1 0.2  1 1 0 0  1 2 3 0 0 2 0" qvel="1 2 3 4 5 6 7 8 9 10 11"
+         ctrl="1 2 3" act="0.1 0.2 0.3"/>
+    <key name="short" qpos="0.5"/>
+    <key/>
+  </keyframe>
+</mujoco>

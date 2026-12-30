@@ -1,0 +1,22 @@
+[package]
+name = "rustaerial-format"
+description = "Reads vehicle and world descriptions for rustaerial"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+roxmltree.workspace = true
+rustaerial-dynamics.workspace = true
+rustaerial-math.workspace = true
+rustaerial-model.workspace = true
+
+[dev-dependencies]
+rustaerial-sim.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

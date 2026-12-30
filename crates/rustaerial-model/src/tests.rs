@@ -52,6 +52,15 @@ fn tree() -> ModelBuilder {
     let two = vec![joint("he", JointKind::Hinge), joint("se", JointKind::Slide)];
     builder.add_body(a, body("e", vec3(0.0, 2.0, 0.0), two));
     builder.add_body(c, body("f", vec3(0.0, 2.0, 0.0), vec![joint("hf", JointKind::Hinge)]));
+    for (name, joint, dynamics) in [
+        ("push", 0, Dynamics::None),
+        ("turn", 1, Dynamics::Filter(0.1)),
+        ("hold", 1, Dynamics::Integrator),
+    ] {
+        let target = TargetSpec::Joint { body: b, joint, in_parent: false };
+        let name = name.into();
+        builder.add_actuator(ActuatorSpec { name, target, dynamics, ..Default::default() });
+    }
     builder
 }
 
@@ -188,6 +197,96 @@ fn bad_joints_are_named() {
 }
 
 #[test]
+fn all_problems_are_listed() {
+    let mut builder = ModelBuilder::new();
+    builder.options.timestep = 0.0;
+    let mut first = body("a", Vec3::ZERO, vec![joint("j", JointKind::Hinge); 2]);
+    first.position.x = f64::NAN;
+    let first = builder.add_body(BodyHandle::WORLD, first);
+    let hinge = vec![joint("k", JointKind::Hinge)];
+    let massless = BodySpec { name: "b".into(), joints: hinge, ..Default::default() };
+    builder.add_body(first, massless);
+    builder.add_body(first, BodySpec { name: "a".into(), ..Default::default() });
+    let elements: Vec<_> = builder.problems::<f64>().iter().map(BuildError::element).collect();
+    let second_joint = Element::Joint { body: 1, joint: 1 };
+    let bodies = [Element::Body(1), second_joint, Element::Body(3), Element::Body(2)];
+    assert_eq!(elements, [&[Element::Options], &bodies[..]].concat());
+}
+
+/// The first joint of `b` in [`tree`] is a slide, the second one a ball.
+#[test]
+fn actuators_are_compiled_with_the_joints_they_act_on() {
+    let mut builder = tree();
+    let number = builder.actuators().len();
+    let handle = builder.bodies().find(|(_, body)| body.name == "b").unwrap().0;
+    let target = TargetSpec::Joint { body: handle, joint: 0, in_parent: true };
+    builder.add_actuator(ActuatorSpec {
+        target,
+        gear: [3.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        damping: 0.5,
+        armature: 0.1,
+        ..Default::default()
+    });
+    let model = builder.build::<f64>().unwrap();
+    assert_eq!((model.actuators().len(), model.activation_count()), (4, 2));
+    let activations: Vec<_> = model.actuators().iter().map(|a| a.activation).collect();
+    assert_eq!(activations, [None, Some(0), Some(1), None]);
+    assert_eq!((model.actuator_name(1), model.actuator_named("hold")), ("turn", Some(2)));
+    assert_eq!((model.actuator_name(number), model.actuator_named("")), ("", None));
+    // Reflected through the gear, both count with its square.
+    let joint = &model.joints()[model.joint_named("sb").unwrap()];
+    assert!((joint.damping - 4.5).abs() < 1e-15 && (joint.armature - 0.9).abs() < 1e-15);
+    // The state has a place for each.
+    let state = State::new(&model);
+    assert_eq!((state.controls.len(), state.activations.len()), (4, 2));
+}
+
+#[test]
+fn bad_actuators_are_named() {
+    type Change = Box<dyn Fn(&mut ActuatorSpec)>;
+    let range = |lower, upper| Some(Range { lower, upper });
+    let mount = MountSpec { body: BodyHandle(1), position: Vec3::ZERO, attitude: Quat::IDENTITY };
+    let changes: [(&str, Change); 10] = [
+        ("same name", Box::new(|a| a.name = "push".into())),
+        (
+            "no such joint",
+            Box::new(|a| {
+                a.target = TargetSpec::Joint { body: BodyHandle(1), joint: 7, in_parent: false };
+            }),
+        ),
+        (
+            "no such body",
+            Box::new(move |a| {
+                let site = MountSpec { body: BodyHandle(99), ..mount };
+                a.target = TargetSpec::Site { site, reference: None };
+            }),
+        ),
+        (
+            "attitude not zero",
+            Box::new(move |a| {
+                let reference = MountSpec { attitude: Quat::new(0.0, 0.0, 0.0, 0.0), ..mount };
+                a.target = TargetSpec::Site { site: mount, reference: Some(reference) };
+            }),
+        ),
+        ("damping or armature", Box::new(|a| a.damping = 1.0)),
+        ("must be finite", Box::new(|a| a.gear[5] = f64::NAN)),
+        ("must be finite", Box::new(|a| a.gain[0] = f64::INFINITY)),
+        ("time constant", Box::new(|a| a.dynamics = Dynamics::Filter(-1.0))),
+        ("smaller to a larger", Box::new(move |a| a.control_range = range(1.0, 0.0))),
+        ("smaller to a larger", Box::new(move |a| a.force_range = range(f64::NAN, 0.0))),
+    ];
+    for (text, change) in changes {
+        let mut builder = tree();
+        let mut spec = ActuatorSpec::default();
+        change(&mut spec);
+        let number = builder.add_actuator(spec);
+        let error = builder.build::<f64>().unwrap_err();
+        assert_eq!(error.element(), Element::Actuator(number), "{error}");
+        assert!(error.to_string().contains(text), "{error}");
+    }
+}
+
+#[test]
 fn bad_options_and_parents_are_reported() {
     for change in [
         |o: &mut Options<f64>| o.timestep = 0.0,
@@ -288,8 +387,9 @@ impl Numbers {
         state.time = self.next();
         state.time_carry = self.next();
         state.steps = u64::from(self.0.bits()) << 20;
-        let State { positions, velocities, joint_forces, .. } = &mut state;
-        for value in positions.iter_mut().chain(velocities).chain(joint_forces) {
+        let State { positions, velocities, activations, controls, joint_forces, .. } = &mut state;
+        let joints = positions.iter_mut().chain(velocities).chain(joint_forces);
+        for value in joints.chain(activations).chain(controls) {
             *value = self.next();
         }
         for force in &mut state.body_forces {
@@ -335,6 +435,8 @@ fn copies_equal_single_states<T: Real>() {
             assert_eq!((view.time(), view.steps()), (state.time, state.steps));
             assert!(view.positions().iter().eq(state.positions.iter().copied()));
             assert!(view.velocities().iter().eq(state.velocities.iter().copied()));
+            assert!(view.activations().iter().eq(state.activations.iter().copied()));
+            assert!(view.controls().iter().eq(state.controls.iter().copied()));
             assert!(view.joint_forces().iter().eq(state.joint_forces.iter().copied()));
             for body in 0..model.bodies().len() {
                 assert_eq!(view.body_force(body), Some(state.body_forces[body]));

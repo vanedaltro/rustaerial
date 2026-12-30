@@ -1,0 +1,41 @@
+<!-- Springs and dampers relative to the inertia, which depends on the whole tree. -->
+<mujoco model="inertia">
+  <compiler angle="radian"/>
+  <default>
+    <joint damping="0.1" armature="0.003"/>
+  </default>
+  <worldbody>
+    <body name="upper">
+      <joint name="shoulder" axis="0 1 0.2" springdamper="0.2 0.8" ref="0.3"/>
+      <inertial pos="0.1 0 0" mass="1" diaginertia="0.01 0.02 0.02"/>
+      <site name="start" pos="0.02 0 0.1"/>
+      <body name="lower" pos="0.3 0 0" quat="1 0.2 0 0">
+        <joint name="elbow" axis="0 1 0" stiffness="4" springdamper="0 0"/>
+        <joint name="slip" type="slide" axis="1 0 0" springdamper="0.1 1.5"/>
+        <inertial pos="0.1 0.02 0" mass="0.5" diaginertia="0.004 0.005 0.006"/>
+        <body name="hand" pos="0.2 0 0">
+          <joint name="socket" type="ball" springdamper="0.3 1"/>
+          <inertial pos="0.03 0 0.05" mass="0.2" diaginertia="0.001 0.002 0.003"/>
+          <site name="tip" pos="0 0.1 0"/>
+        </body>
+      </body>
+    </body>
+    <body name="drone" pos="0 1 1">
+      <joint name="float" type="free" springdamper="0.5 0.9"/>
+      <inertial pos="0.1 0 0" mass="1.5" diaginertia="0.01 0.01 0.02"/>
+      <site name="jet" pos="0.1 0 0" quat="1 0 0.3 0"/>
+    </body>
+  </worldbody>
+  <actuator>
+    <position name="shoulder" joint="shoulder" kp="30" dampratio="1" gear="1.5"/>
+    <position name="slip" joint="slip" kp="100" dampratio="0.5"/>
+    <intvelocity name="elbow" joint="elbow" kp="12" dampratio="0.8" actrange="-1 1" armature="0.1"/>
+    <position name="wrist" joint="socket" kp="2" dampratio="1" gear="1 0.5 -0.3"/>
+    <position name="wrist_in_parent" jointinparent="socket" kp="2" dampratio="1" gear="1 0.5 -0.3"/>
+    <position name="reach" site="tip" refsite="start" kp="5" dampratio="0.6" gear="1 0 0.2 0.1 0 0"/>
+    <position name="hold" site="jet" refsite="tip" kp="5" dampratio="0.6" gear="1 0 0.2 0.1 0 0"/>
+    <position name="nothing" site="jet" kp="5" dampratio="0.6" gear="1"/>
+    <general name="by_hand" joint="elbow" gainprm="8" biastype="affine" biasprm="0 -8 0.4"/>
+    <general name="not_a_servo" joint="elbow" gainprm="8" biastype="affine" biasprm="0 -7 0.4"/>
+  </actuator>
+</mujoco>

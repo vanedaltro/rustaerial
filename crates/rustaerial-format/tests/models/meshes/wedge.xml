@@ -1,0 +1,42 @@
+<!-- One surface in all formats, with every way to find its inertia. -->
+<mujoco model="wedge">
+  <compiler meshdir="files"/>
+  <default>
+    <default class="exact"><mesh inertia="exact" scale="1 2 0.5"/></default>
+  </default>
+  <asset>
+    <material name="blue" rgba="0 0 1 1"/>
+    <mesh file="wedge.STL"/>
+    <mesh name="exact" class="exact" file="wedge.STL"/>
+    <mesh name="convex" file="wedge.msh" inertia="convex"/>
+    <mesh name="shell" file="wedge.msh" inertia="shell" material="blue"/>
+    <mesh name="mirrored" file="wedge.STL" scale="-1 1 1" inertia="exact"/>
+    <mesh name="turned" file="wedge.obj" refpos="0.1 0.2 0.3" refquat="1 0.1 0.2 0.3" inertia="exact"/>
+    <mesh name="written" vertex="0 0 0 0.3 0 0 0 0.2 0 0 0 0.4" face="0 2 1 0 1 3 1 2 3 0 3 2"/>
+    <mesh name="hull" vertex="0 0 0 0.3 0 0 0 0.2 0 0 0 0.4" inertia="exact"/>
+    <mesh name="house" file="house.obj" inertia="exact"/>
+  </asset>
+  <worldbody>
+    <geom type="mesh" mesh="wedge" pos="0 0 5"/>
+    <body name="legacy"><freejoint/><geom type="mesh" mesh="wedge"/></body>
+    <body name="exact"><freejoint/><geom type="mesh" mesh="exact" pos="1 2 3" euler="10 20 30"/></body>
+    <body name="convex"><freejoint/><geom type="mesh" mesh="convex" mass="2"/></body>
+    <body name="shell"><freejoint/><geom type="mesh" mesh="shell"/></body>
+    <body name="mirrored"><freejoint/><geom type="mesh" mesh="mirrored" fluidshape="ellipsoid"/></body>
+    <body name="turned"><freejoint/><geom type="mesh" mesh="turned"/></body>
+    <body name="written"><freejoint/><geom type="mesh" mesh="written"/></body>
+    <body name="hull"><freejoint/><geom type="mesh" mesh="hull"/></body>
+    <body name="house"><freejoint/><geom type="mesh" mesh="house"/></body>
+    <body name="fitted">
+      <freejoint/>
+      <frame pos="0.1 0 0" euler="0 0 30">
+        <geom type="sphere" mesh="wedge"/>
+        <geom type="capsule" mesh="wedge" pos="0.3 0 0"/>
+        <geom type="cylinder" mesh="exact" fitscale="1.5"/>
+        <geom type="ellipsoid" mesh="mirrored"/>
+        <geom type="box" mesh="turned" size="9 9 9" euler="0 10 0"/>
+      </frame>
+      <site type="mesh" mesh="wedge" pos="0 0 1"/>
+    </body>
+  </worldbody>
+</mujoco>

@@ -1,0 +1,23 @@
+<!-- Cameras and lights, and a body that programs move. -->
+<mujoco model="views">
+  <default><light pos="0 0 3"/><camera fovy="60"/></default>
+  <worldbody>
+    <light name="plain"/>
+    <light name="old" directional="true" dir="0 1 -1"/>
+    <light name="point" type="point" pos="1 2 3"/>
+    <light name="at" mode="targetbodycom" target="b"/>
+    <camera name="simple" pos="0 0 1" xyaxes="0 1 0 0 0 1"/>
+    <camera name="angle" fovy="30" mode="targetbody" target="a"/>
+    <camera name="sensor" sensorsize="0.036 0.024" focal="0.05 0.04" resolution="640 480"/>
+    <camera name="pixels" sensorsize="0.036 0.024" focalpixel="800 700" resolution="640 480" principalpixel="2 3"/>
+    <camera name="away" mode="track" target="a"/>
+    <body name="a" mocap="true" pos="1 2 3" quat="0 1 0 0"><geom size="0.1"/><body name="a1"><geom size="0.1"/></body></body>
+    <body name="b"><freejoint/><geom size="0.1"/>
+      <frame pos="1 0 0" euler="0 90 0">
+        <camera name="on_b" mode="trackcom" pos="0 0 1"/>
+        <light name="on_b" mode="track" dir="1 0 0"/>
+      </frame>
+      <camera name="world" mode="targetbody" target="world"/>
+    </body>
+  </worldbody>
+</mujoco>

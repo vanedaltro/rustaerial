@@ -1,0 +1,5 @@
+# How generate.py runs the model, which all three actuator cases share.
+model = "../actuators-euler/mujoco.xml"
+integrator = "Euler"
+duration = 2.0
+sample_interval = 0.1

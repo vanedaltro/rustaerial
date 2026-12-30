@@ -1,0 +1,22 @@
+{
+ "Not XML": "XML parse error 14: Error=XML_ERROR_MISMATCHED_ELEMENT ErrorID=14 (0xe) Line number=2: XMLElement name=worldbody",
+ "Empty file": "ParseXML: empty file 'model_.xml'",
+ "Another program's file": "XML Error: Unrecognized XML model type: 'sdf'",
+ "Two roots (accepted by MuJoCo)": null,
+ "Capital letters in the root": "XML Error: Schema violation: unrecognized element Element 'MuJoCo', line 1",
+ "A text without its quotes": "XML parse error 7: Error=XML_ERROR_PARSING_ATTRIBUTE ErrorID=7 (0x7) Line number=1: XMLElement name=mujoco",
+ "An attribute twice": "XML parse error 7: Error=XML_ERROR_PARSING_ATTRIBUTE ErrorID=7 (0x7) Line number=1: XMLElement name=mujoco",
+ "A processing instruction inside": "XML parse error 11: Error=XML_ERROR_PARSING_DECLARATION ErrorID=11 (0xb) Line number=1: XMLDeclaration value=a b",
+ "Unknown elements and attributes, all at once": "XML Error: Schema violation: unrecognized attribute: 'nam' Element 'body', line 3",
+ "An unknown attribute inside a frame gives a warning": null,
+ "An unknown attribute of the root": "XML Error: Schema violation: unrecognized attribute: 'moddel' Element 'mujoco', line 1",
+ "Included file missing": "XML Error: Error opening file 'part.xml' Element 'include', line 2",
+ "Included file without elements": "XML Error: Empty include file 'part.xml' Element 'include', line 1",
+ "Included file malformed": "XML Error: Include error: 'XML parse error 14: Error=XML_ERROR_MISMATCHED_ELEMENT ErrorID=14 (0xe) Line number=2: XMLElement name=option ' Element 'include', line 1",
+ "Included twice": "XML Error: File 'part.xml' already included Element 'include', line 3",
+ "Including each other": "XML Error: File 'a.xml' already included Element 'include', line 0",
+ "Include without a file": "XML Error: required attribute missing: 'file' Element 'include', line 1",
+ "Include that is not empty": "XML Error: Include element cannot have children Element 'include', line 1",
+ "Entities (accepted by MuJoCo)": null,
+ "JSBSim file": "XML Error: Unrecognized XML model type: 'fdm_config'"
+}

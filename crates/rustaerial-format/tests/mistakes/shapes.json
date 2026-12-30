@@ -1,0 +1,20 @@
+{
+ "Sizes that are missing or wrong": "XML Error: invalid keyword: 'bax' Element 'geom', line 7",
+ "Shapes between two points": "XML Error: attribute 'fromto' does not have enough data Element 'geom', line 6",
+ "Shapes that need another element": "Error: mesh 'm' not found in geom 1 Element name '', id 1, line 5",
+ "Site with a mesh that has another type": "Error: mesh can only be specified for mesh sites Element name '', id 0, line 3",
+ "Shapes with a mesh and what does not go with it": "Error: for mesh geoms, inertia should be specified in the mesh asset Element name '', id 0, line 4",
+ "Negative mass": "Error: mass, inertia or density are negative in geom Element name '', id 0, line 3",
+ "Negative mass that does not count": null,
+ "Plane that moves": "Error: plane only allowed in static bodies Element name '', id 1, line 3",
+ "Shapes that are not supported": null,
+ "Shapes that could touch": null,
+ "Shapes that cannot touch": null,
+ "Bodies that a program moves": "Error: mocap body '' is not a fixed child of world Element name '', id 2, line 4",
+ "Cameras": "XML Error: invalid keyword: 'target' Element 'camera', line 7",
+ "Lights": "XML Error: Schema violation: at most one of 'directional', 'type' can be specified Element 'light', line 4",
+ "Camera without its target": null,
+ "Default shapes": "XML Error: bad format in attribute 'size' Element 'geom', line 3",
+ "Settings that discard shapes with mass": "Error: discarding visual geoms would change the inertia of this body, which inertiafromgeom 'true' infers from its geoms; with inertiafromgeom 'auto' it is kept as an explicit inertial Element name '', id 1, line 3",
+ "Two inertias in frames (accepted by MuJoCo)": null
+}

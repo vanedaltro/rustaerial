@@ -1,0 +1,33 @@
+<!-- Parts of another model, which has its own settings and defaults and attaches
+     a third one, and copies of parts of this one. -->
+<mujoco model="attach">
+  <default><geom density="100"/><default class="stiff"><joint stiffness="2"/></default></default>
+  <asset>
+    <model name="arm" file="parts/arm.xml"/>
+    <model file="parts/hand.xml"/>
+    <material name="own"/>
+  </asset>
+  <worldbody>
+    <attach model="arm" prefix="whole_"/>
+    <body name="robot" pos="0 0 1">
+      <freejoint/>
+      <geom size="0.2" material="own"/>
+      <frame pos="0 0.3 0" euler="0 90 0">
+        <attach model="arm" body="upper" prefix="left_"/>
+      </frame>
+      <attach model="arm" frame="base" prefix="right_"/>
+      <body name="wheel" pos="0.2 0 0" childclass="stiff">
+        <joint name="axle"/>
+        <geom name="tire" type="cylinder" size="0.1 0.02"/>
+      </body>
+      <frame name="corner" pos="0 0 -0.2"><site name="foot" pos="0 0.1 0"/></frame>
+      <frame pos="-0.4 0 0">
+        <attach body="wheel" prefix="back_"/>
+        <attach frame="corner" prefix="back_"/>
+      </frame>
+    </body>
+    <replicate count="2" offset="0 0 3" sep="-">
+      <attach model="MuJoCo Model" body="palm" prefix="spare_"/>
+    </replicate>
+  </worldbody>
+</mujoco>

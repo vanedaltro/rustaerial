@@ -1,0 +1,424 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <!-- The aerial block of rustaerial, version 1. Do not edit: crates/rustaerial-format/examples/schema.rs writes it. -->
+  <xs:element name="aerial" type="aerial">
+    <xs:annotation>
+      <xs:documentation>The block in a MuJoCo file, or the root of a file that a MuJoCo file names.</xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  <xs:complexType name="aerial">
+    <xs:annotation>
+      <xs:documentation>What flies: rotors, batteries and drag of the bodies in a MuJoCo model.</xs:documentation>
+    </xs:annotation>
+    <xs:choice minOccurs="0" maxOccurs="unbounded">
+      <xs:element name="default" type="default"/>
+      <xs:element name="battery" type="battery"/>
+      <xs:element name="rotor" type="rotor"/>
+      <xs:element name="drag" type="drag"/>
+      <xs:element name="include" type="include"/>
+    </xs:choice>
+    <xs:attribute name="version" use="required" type="version">
+      <xs:annotation>
+        <xs:documentation>The version of this format, 1.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:anyAttribute namespace="##other" processContents="skip"/>
+  </xs:complexType>
+  <xs:complexType name="default">
+    <xs:annotation>
+      <xs:documentation>Attributes that elements take over. A default inside another is a class: it begins with the attributes of the outer one.</xs:documentation>
+    </xs:annotation>
+    <xs:choice minOccurs="0" maxOccurs="unbounded">
+      <xs:element name="default" type="default"/>
+      <xs:element name="battery" type="battery_default"/>
+      <xs:element name="rotor" type="rotor_default"/>
+      <xs:element name="drag" type="drag_default"/>
+      <xs:element name="include" type="include"/>
+    </xs:choice>
+    <xs:attribute name="class" type="xs:string">
+      <xs:annotation>
+        <xs:documentation>The name of the class; not for the outermost.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+  <xs:complexType name="battery_default">
+    <xs:annotation>
+      <xs:documentation>A battery that feeds motors.</xs:documentation>
+    </xs:annotation>
+    <xs:attribute name="cells">
+      <xs:annotation>
+        <xs:documentation>How many cells are in series. It is needed here or in a default class.</xs:documentation>
+      </xs:annotation>
+      <xs:simpleType>
+        <xs:restriction base="xs:integer">
+          <xs:minInclusive value="1"/>
+          <xs:maxInclusive value="1000"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="capacity" type="charge">
+      <xs:annotation>
+        <xs:documentation>How much charge it holds. It is needed here or in a default class. In C if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="resistance" type="resistance">
+      <xs:annotation>
+        <xs:documentation>The internal resistance of the whole battery; 0 if left out. In Ohm if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+  <xs:complexType name="rotor_default">
+    <xs:annotation>
+      <xs:documentation>A propeller, at the site of an actuator or at a site of its own.</xs:documentation>
+    </xs:annotation>
+    <xs:choice minOccurs="0" maxOccurs="unbounded">
+      <xs:element name="motor" type="motor_default"/>
+      <xs:element name="table" type="table_default"/>
+      <xs:element name="include" type="include"/>
+    </xs:choice>
+    <xs:attribute name="spin">
+      <xs:annotation>
+        <xs:documentation>Which way it turns, seen from where its thrust points to. It is needed here or in a default class.</xs:documentation>
+      </xs:annotation>
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:enumeration value="cw"/>
+          <xs:enumeration value="ccw"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="command">
+      <xs:annotation>
+        <xs:documentation>What the control value means; thrust in newtons if left out.</xs:documentation>
+      </xs:annotation>
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:enumeration value="thrust"/>
+          <xs:enumeration value="speed"/>
+          <xs:enumeration value="throttle"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="diameter" type="length">
+      <xs:annotation>
+        <xs:documentation>Its diameter. It is needed here or in a default class. In m if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="inertia" type="moment_of_inertia">
+      <xs:annotation>
+        <xs:documentation>The moment of inertia of all that turns, about its axis. In kg*m2 if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="ct" type="number">
+      <xs:annotation>
+        <xs:documentation>The thrust coefficient: thrust / (density * turns per second^2 * diameter^4).</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="cp" type="number">
+      <xs:annotation>
+        <xs:documentation>The power coefficient: power / (density * turns per second^3 * diameter^5).</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="battery" type="xs:string">
+      <xs:annotation>
+        <xs:documentation>The battery that feeds its motor.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+  <xs:complexType name="motor_default">
+    <xs:annotation>
+      <xs:documentation>The electric motor of a rotor, by the values of its data sheet.</xs:documentation>
+    </xs:annotation>
+    <xs:attribute name="kv" type="speed_constant">
+      <xs:annotation>
+        <xs:documentation>Its speed for each volt without load. It is needed here or in a default class. In rad/s/V if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="resistance" type="resistance">
+      <xs:annotation>
+        <xs:documentation>Of its windings. It is needed here or in a default class. In Ohm if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="no_load_current" type="current">
+      <xs:annotation>
+        <xs:documentation>The current that it needs to turn without load; 0 if left out. In A if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+  <xs:complexType name="table_default">
+    <xs:annotation>
+      <xs:documentation>A coefficient over the advance ratio, used instead of 'ct' or 'cp' in the same place.</xs:documentation>
+    </xs:annotation>
+    <xs:attribute name="name" use="required">
+      <xs:annotation>
+        <xs:documentation>Which coefficient.</xs:documentation>
+      </xs:annotation>
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:enumeration value="C_THRUST"/>
+          <xs:enumeration value="C_POWER"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="file" use="required" type="xs:string">
+      <xs:annotation>
+        <xs:documentation>The file with the table, seen from the file with this element.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+  <xs:complexType name="drag_default">
+    <xs:annotation>
+      <xs:documentation>Drag of a body without an aerodynamic model.</xs:documentation>
+    </xs:annotation>
+    <xs:attribute name="area" type="area_3">
+      <xs:annotation>
+        <xs:documentation>The area that the air meets along each axis of the body. It is needed here or in a default class. In m2 if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="cd" type="number">
+      <xs:annotation>
+        <xs:documentation>The drag coefficient. It is needed here or in a default class.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+  <xs:complexType name="battery">
+    <xs:annotation>
+      <xs:documentation>A battery that feeds motors.</xs:documentation>
+    </xs:annotation>
+    <xs:attribute name="name" type="xs:string">
+      <xs:annotation>
+        <xs:documentation>Its name, for others to refer to.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="class" type="xs:string">
+      <xs:annotation>
+        <xs:documentation>The default class whose attributes it takes over.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="body" type="xs:string">
+      <xs:annotation>
+        <xs:documentation>The body that carries it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="cells">
+      <xs:annotation>
+        <xs:documentation>How many cells are in series. It is needed here or in a default class.</xs:documentation>
+      </xs:annotation>
+      <xs:simpleType>
+        <xs:restriction base="xs:integer">
+          <xs:minInclusive value="1"/>
+          <xs:maxInclusive value="1000"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="capacity" type="charge">
+      <xs:annotation>
+        <xs:documentation>How much charge it holds. It is needed here or in a default class. In C if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="resistance" type="resistance">
+      <xs:annotation>
+        <xs:documentation>The internal resistance of the whole battery; 0 if left out. In Ohm if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+  <xs:complexType name="rotor">
+    <xs:annotation>
+      <xs:documentation>A propeller, at the site of an actuator or at a site of its own.</xs:documentation>
+    </xs:annotation>
+    <xs:choice minOccurs="0" maxOccurs="unbounded">
+      <xs:element name="motor" type="motor"/>
+      <xs:element name="table" type="table"/>
+      <xs:element name="include" type="include"/>
+    </xs:choice>
+    <xs:attribute name="name" type="xs:string">
+      <xs:annotation>
+        <xs:documentation>Its name, for others to refer to.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="class" type="xs:string">
+      <xs:annotation>
+        <xs:documentation>The default class whose attributes it takes over.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="actuator" type="xs:string">
+      <xs:annotation>
+        <xs:documentation>The MuJoCo actuator that it replaces. Either this or 'site' is needed.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="site" type="xs:string">
+      <xs:annotation>
+        <xs:documentation>The site of a rotor without an actuator in MuJoCo; its thrust is along the z axis.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="spin">
+      <xs:annotation>
+        <xs:documentation>Which way it turns, seen from where its thrust points to. It is needed here or in a default class.</xs:documentation>
+      </xs:annotation>
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:enumeration value="cw"/>
+          <xs:enumeration value="ccw"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="command">
+      <xs:annotation>
+        <xs:documentation>What the control value means; thrust in newtons if left out.</xs:documentation>
+      </xs:annotation>
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:enumeration value="thrust"/>
+          <xs:enumeration value="speed"/>
+          <xs:enumeration value="throttle"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="diameter" type="length">
+      <xs:annotation>
+        <xs:documentation>Its diameter. It is needed here or in a default class. In m if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="inertia" type="moment_of_inertia">
+      <xs:annotation>
+        <xs:documentation>The moment of inertia of all that turns, about its axis. In kg*m2 if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="ct" type="number">
+      <xs:annotation>
+        <xs:documentation>The thrust coefficient: thrust / (density * turns per second^2 * diameter^4).</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="cp" type="number">
+      <xs:annotation>
+        <xs:documentation>The power coefficient: power / (density * turns per second^3 * diameter^5).</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="battery" type="xs:string">
+      <xs:annotation>
+        <xs:documentation>The battery that feeds its motor.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+  <xs:complexType name="motor">
+    <xs:annotation>
+      <xs:documentation>The electric motor of a rotor, by the values of its data sheet.</xs:documentation>
+    </xs:annotation>
+    <xs:attribute name="kv" type="speed_constant">
+      <xs:annotation>
+        <xs:documentation>Its speed for each volt without load. It is needed here or in a default class. In rad/s/V if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="resistance" type="resistance">
+      <xs:annotation>
+        <xs:documentation>Of its windings. It is needed here or in a default class. In Ohm if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="no_load_current" type="current">
+      <xs:annotation>
+        <xs:documentation>The current that it needs to turn without load; 0 if left out. In A if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+  <xs:complexType name="table">
+    <xs:annotation>
+      <xs:documentation>A coefficient over the advance ratio, used instead of 'ct' or 'cp' in the same place.</xs:documentation>
+    </xs:annotation>
+    <xs:attribute name="name" use="required">
+      <xs:annotation>
+        <xs:documentation>Which coefficient.</xs:documentation>
+      </xs:annotation>
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:enumeration value="C_THRUST"/>
+          <xs:enumeration value="C_POWER"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="file" use="required" type="xs:string">
+      <xs:annotation>
+        <xs:documentation>The file with the table, seen from the file with this element.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+  <xs:complexType name="drag">
+    <xs:annotation>
+      <xs:documentation>Drag of a body without an aerodynamic model.</xs:documentation>
+    </xs:annotation>
+    <xs:attribute name="name" type="xs:string">
+      <xs:annotation>
+        <xs:documentation>Its name, for others to refer to.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="class" type="xs:string">
+      <xs:annotation>
+        <xs:documentation>The default class whose attributes it takes over.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="body" use="required" type="xs:string">
+      <xs:annotation>
+        <xs:documentation>The body that it acts on.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="area" type="area_3">
+      <xs:annotation>
+        <xs:documentation>The area that the air meets along each axis of the body. It is needed here or in a default class. In m2 if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="cd" type="number">
+      <xs:annotation>
+        <xs:documentation>The drag coefficient. It is needed here or in a default class.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+  <xs:complexType name="include">
+    <xs:annotation>
+      <xs:documentation>Its place is taken by what is inside the root element of a file.</xs:documentation>
+    </xs:annotation>
+    <xs:attribute name="file" type="xs:string" use="required"/>
+  </xs:complexType>
+  <xs:simpleType name="area_3">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="\s*[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?(\s+[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?){2}(\s+(m2|cm2|mm2|in2|ft2))?\s*"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="charge">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="\s*[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?(\s+(C|Ah|mAh))?\s*"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="current">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="\s*[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?(\s+(A|mA))?\s*"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="length">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="\s*[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?(\s+(m|cm|mm|inch|in|ft))?\s*"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="moment_of_inertia">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="\s*[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?(\s+(kg\*m2|kg\*cm2|g\*m2|g\*cm2|g\*mm2))?\s*"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="number">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="\s*[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?\s*"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="resistance">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="\s*[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?(\s+(Ohm|mOhm))?\s*"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="speed_constant">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="\s*[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?(\s+(rad/s/V|rpm/V))?\s*"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="version">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="0*1(\.[0-9]+)?"/>
+    </xs:restriction>
+  </xs:simpleType>
+</xs:schema>

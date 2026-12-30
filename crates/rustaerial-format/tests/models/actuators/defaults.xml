@@ -1,0 +1,73 @@
+<!-- What actuators take over from classes that are written in another way. -->
+<mujoco model="defaults">
+  <compiler angle="radian"/>
+  <default>
+    <position kp="7" kv="0.5" ctrlrange="-2 2" gear="2"/>
+    <default class="general">
+      <general gainprm="9" biasprm="0 -9 -1" biastype="affine" dyntype="filterexact" dynprm="0.3" forcerange="-1 1"/>
+    </default>
+    <default class="velocity">
+      <velocity kv="4"/>
+      <default class="nested">
+        <motor gear="3"/>
+      </default>
+    </default>
+    <default class="damper">
+      <damper kv="2" ctrlrange="0 3"/>
+    </default>
+    <default class="affine">
+      <general gaintype="affine" gainprm="0 0 -6" ctrlrange="0 1"/>
+    </default>
+    <default class="servo">
+      <intvelocity kp="3" kv="0.2"/>
+    </default>
+    <default class="inherits">
+      <position inheritrange="0.5"/>
+    </default>
+    <default class="ratio">
+      <position kp="5" dampratio="0.7"/>
+    </default>
+    <default class="filtered">
+      <position kp="5" timeconst="0.2"/>
+    </default>
+  </default>
+  <worldbody>
+    <body name="arm">
+      <joint name="turn" axis="0 1 0" range="-1 2"/>
+      <inertial pos="0.1 0 0" mass="1" diaginertia="0.01 0.02 0.02"/>
+    </body>
+  </worldbody>
+  <actuator>
+    <position joint="turn"/>
+    <motor joint="turn"/>
+    <general joint="turn"/>
+    <velocity joint="turn"/>
+    <intvelocity joint="turn" actrange="-1 1"/>
+    <damper joint="turn" ctrlrange="0 1"/>
+    <position class="general" joint="turn"/>
+    <velocity class="general" joint="turn"/>
+    <general class="general" joint="turn" gainprm="4"/>
+    <motor class="general" joint="turn"/>
+    <intvelocity class="general" joint="turn" actrange="-1 1"/>
+    <velocity class="velocity" joint="turn"/>
+    <position class="velocity" joint="turn"/>
+    <general class="velocity" joint="turn"/>
+    <velocity class="nested" joint="turn"/>
+    <position class="nested" joint="turn"/>
+    <damper class="damper" joint="turn"/>
+    <velocity class="damper" joint="turn"/>
+    <general class="damper" joint="turn"/>
+    <damper class="affine" joint="turn"/>
+    <position class="affine" joint="turn"/>
+    <intvelocity class="servo" joint="turn" actrange="-1 1"/>
+    <position class="servo" joint="turn"/>
+    <position class="servo" joint="turn" kv="0.9"/>
+    <position class="inherits" joint="turn" ctrllimited="true"/>
+    <position class="inherits" joint="turn" ctrlrange="-1 1"/>
+    <position class="ratio" joint="turn"/>
+    <position class="ratio" joint="turn" kv="1"/>
+    <position class="filtered" joint="turn" kp="6"/>
+    <position class="filtered" joint="turn" timeconst="0"/>
+    <general class="filtered" joint="turn"/>
+  </actuator>
+</mujoco>

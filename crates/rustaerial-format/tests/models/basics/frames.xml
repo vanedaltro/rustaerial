@@ -1,0 +1,32 @@
+<!-- Frames move everything in them, and are not bodies themselves. -->
+<mujoco model="frames">
+  <default>
+    <joint damping="1"/>
+    <site euler="0 0 90"/>
+    <default class="stiff">
+      <joint stiffness="5"/>
+    </default>
+  </default>
+  <worldbody>
+    <frame name="outer" pos="1 0 0" euler="0 0 90">
+      <site name="in_world" pos="1 0 0"/>
+      <frame pos="0 1 0" axisangle="1 0 0 45" childclass="stiff">
+        <body name="a" pos="0 0 1" euler="90 0 0">
+          <frame pos="0.1 0.2 0.3" euler="0 40 0">
+            <joint name="a_hinge" axis="1 1 0" pos="0 0 0.1"/>
+            <inertial pos="0 0 0.1" mass="1" fullinertia="0.3 0.4 0.5 0.01 0.02 0.03"/>
+            <site name="in_a" pos="1 0 0" quat="1 0 0 0"/>
+          </frame>
+          <body name="b">
+            <joint name="b_hinge"/>
+            <inertial pos="0 0 0" mass="1" diaginertia="0.1 0.1 0.1"/>
+          </body>
+        </body>
+      </frame>
+      <body name="c">
+        <joint name="c_hinge"/>
+        <inertial pos="0 0 0" mass="1" diaginertia="0.1 0.1 0.1"/>
+      </body>
+    </frame>
+  </worldbody>
+</mujoco>

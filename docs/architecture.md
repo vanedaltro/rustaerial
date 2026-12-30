@@ -29,8 +29,8 @@ Everything a person or an assistant can do goes through the session layer, so th
 | Crate | Role | May depend on |
 |---|---|---|
 | `rustaerial-math` | Spatial algebra, frames, units, the number type | none |
-| `rustaerial-model` | Model description, compiled model, properties | math |
-| `rustaerial-format` | Reads and writes MJCF, the aerial block, JSBSim and URDF | model |
+| `rustaerial-model` | Model description, compiled model, properties, and the scene around it: sites, shapes, cameras | math |
+| `rustaerial-format` | Reads and writes MJCF, the aerial block, JSBSim and URDF | model, dynamics for damping that a file gives relative to the inertia |
 | `rustaerial-dynamics` | Bodies, joints, contact, integration | model |
 | `rustaerial-flight` | Atmosphere, aerodynamics, propulsion, control systems, sensors | model |
 | `rustaerial-sim` | Stepping, batches, the backend interface, the CPU backend | dynamics, flight |
@@ -106,7 +106,7 @@ rustaerial is under the [MIT licence](../LICENSE), as are rustscape and robo-edi
 | Part of rustscape | Use here | Change |
 |---|---|---|
 | `rustscape-step`: STEP assemblies, mass from exact surfaces, closed triangles, frames on holes and faces, proposed joints | Directly, as the STEP reader | `add-cad-import` |
-| `rustscape-units` | Directly, if it covers JSBSim's units | `add-model-format` |
+| `rustscape-units` | Not used so far. The aerial block needs 25 unit names, which are a short table in `rustaerial-format` | `add-model-format` |
 | `xtask`, `rustscape-conformance` | Copied and adapted | `bootstrap-workspace` |
 | `rustscape-multibody`: joint trees, contact between convex shapes, URDF, mass properties | As a second reference for tests, and for ideas. It builds equations for an implicit solver, which does not suit thousands of fast copies | `add-flight-core`, `add-contact`, `add-model-format` |
 | `rustscape-python` | For the layout of the package and wheels | `add-rl-environments` |

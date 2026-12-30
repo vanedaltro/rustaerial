@@ -1,0 +1,16 @@
+//! Loads models and compares them with what MuJoCo makes of the same files.
+
+mod actuators;
+mod aerial;
+mod bodies;
+mod compare;
+mod copies_and_files;
+mod defaults;
+#[path = "../fuzz/mod.rs"]
+mod fuzz;
+mod messages;
+mod mistakes;
+mod robustness;
+mod schema;
+mod shapes;
+mod urdf;
