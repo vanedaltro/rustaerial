@@ -17,6 +17,8 @@ It prints every result, writes `report.md` and `report.json` to `target/conforma
 | `cases/<case>/<program>.xml` | Model for the reference program, written by us |
 | `cases/<case>/<program>.toml` | How to run it: duration, sample interval, start values, constant loads |
 | `cases/<case>/model.json` | For our engine: MuJoCo's compiled model with the start and loads, written by the script |
+| `cases/<case>/propeller.toml` | A propeller and the conditions to compare it at, for our engine and the script |
+| `cases/<case>/rotors.toml` | Rotors and batteries of an engine case, which MuJoCo does not have, for our engine and the script |
 | `cases/<case>/reference-<program>.csv` | Its results |
 | `cases/<case>/reference-<program>.toml` | Where they come from: program, version, script, input files, integrator, step, number of samples |
 | `references/` | The script `generate.py` that makes the results, its parts, and the pinned versions |
@@ -81,6 +83,8 @@ Nobody types the model twice. You write `mujoco.xml`; `generate.py --write` comp
 | `<joint>.position`, `.velocity` | Of a hinge or slide joint |
 | `<actuator>.force` | Force of an actuator, before its gear |
 | `<actuator>.activation` | Its activation, if it has one |
+| `<rotor>.speed` | How fast a rotor turns, in rad/s |
+| `<battery>.charge` | The charge that was taken from a battery, in coulomb |
 | `energy` | Kinetic and potential energy, with springs, as MuJoCo defines it |
 
 An attitude is compared as the angle between ours and the reference, in rad. The sign of the quaternion does not matter. In the report, our value is that angle and the reference is 0.
@@ -90,6 +94,7 @@ An attitude is compared as the angle between ours and the reference, in rad. The
 ```toml
 model = "../tree-euler/mujoco.xml"    # the model of another case
 integrator = "RK4"                    # instead of the one in the model: Euler, RK4 or implicitfast
+timestep = 0.004                      # instead of the one in the model
 
 [body_forces.drone]                   # constant, at the centre of mass, in world axes
 force = [1.0, 0.0, 0.0]
@@ -104,9 +109,26 @@ hinge = [0.4]
 
 The program `exact` is the exact solution of a free body that tumbles, in `references/exact.py`. It reads `model.json` as well.
 
+### Rotors
+
+`rotors = "rotors.toml"` in the subject adds rotors and batteries to `model.json`. Each rotor replaces an actuator, and turns steadily with `control_before` until the start. `motor-step` is an example. Its reference, the program `motor`, is `references/motor.py`: the equations of motor, propeller and battery in Runge-Kutta steps of 0.01 ms. `motor.toml` holds the duration and sample interval.
+
+### Propellers
+
+```toml
+[subject]
+kind = "propeller"
+signals = ["thrust", "power"]         # and "efficiency"
+```
+
+This compares single conditions and no motion. `propeller.toml` has the diameter, the table of coefficients, and for each condition the turns per minute, the advance ratio and the density of the air. The column `time` of the CSV file is the number of the condition, from 1.
+
+- **`jsbsim`** gets a propeller with the same table on a test stand that `references/propeller.py` makes. JSBSim lets nobody set the speed of a propeller, so the script moves the throttle until the speed is right.
+- **`uiuc`** are measurements from the [UIUC Propeller Database](https://m-selig.ae.illinois.edu/props/propDB.html). It names no licence, so do not add its files: a case may cite the few values that it needs, with their source.
+
 ### Tolerances of engine cases
 
-With the same integrator and step as MuJoCo, only rounding differs. How much that matters depends on how fast small errors grow, which this command measures:
+This is for motions compared with MuJoCo. With the same integrator and step as MuJoCo, only rounding differs. How much that matters depends on how fast small errors grow, which this command measures:
 
 ```sh
 python conformance/references/generate.py --growth <case>
@@ -124,7 +146,7 @@ Some tests need many small examples instead of a motion. Their data and the scri
 | `crates/rustaerial-flight/tests/data/fluid.py` | Fluid forces on 160 random bodies, from MuJoCo |
 | `crates/rustaerial-flight/tests/data/atmosphere.py` | The standard atmosphere, from JSBSim |
 | `crates/rustaerial-format/tests/data/schema.py` | The elements and attributes that MuJoCo knows |
-| `crates/rustaerial-format/tests/data/saved.py` | Our portable files after MuJoCo loaded and saved them, to see that the aerial block survives |
+| `crates/rustaerial-format/tests/data/saved.py` | Our portable files after MuJoCo loaded and saved them, to see that the aerial block survives. It also lets MuJoCo fly `examples/quadrotor.xml` |
 | `crates/rustaerial-format/tests/data/compile.py` | What MuJoCo compiles from our test models, and how it refuses wrong files |
 | `crates/rustaerial-format/tests/data/meshes.py` | The mesh files of our test models that are not text |
 
@@ -152,6 +174,6 @@ For each reference, the report gives the largest error and the value that comes 
 |---|---|
 | unverified | No case covers it, or a case that does is not passing |
 | harness only | Its cases pass, but their subject is a closed form |
-| verified | Its cases pass, and at least one of them runs our engine |
+| verified | Its cases pass, and at least one of them runs our engine or its propellers |
 
 A closed form shows that the references and this harness are right. It runs none of our simulation code, so it proves nothing about the engine.

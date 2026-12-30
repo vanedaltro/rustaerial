@@ -3,8 +3,9 @@ use std::collections::HashSet;
 use rustaerial_math::{MINIMUM, Quat, Real, Vec3};
 
 use crate::{
-    ActuatorSpec, Body, BuildError, Dynamics, Element, Ellipsoid, FluidCoefficients, Joint,
-    JointKind, MassProperties, Model, Options, Range, TargetSpec, actuator,
+    ActuatorSpec, BatterySpec, Body, BuildError, DragSpec, Dynamics, Element, Ellipsoid,
+    FluidCoefficients, Joint, JointKind, MassProperties, Model, MountSpec, Options, Range,
+    RotorSpec, TargetSpec, actuator, propulsion,
 };
 
 /// A body that was added to a [`ModelBuilder`].
@@ -128,6 +129,9 @@ pub struct ModelBuilder {
     pub options: Options<f64>,
     bodies: Vec<(BodyHandle, BodySpec)>,
     actuators: Vec<ActuatorSpec>,
+    rotors: Vec<RotorSpec>,
+    batteries: Vec<BatterySpec>,
+    drags: Vec<DragSpec>,
 }
 
 impl ModelBuilder {
@@ -148,6 +152,27 @@ impl ModelBuilder {
     pub fn add_actuator(&mut self, actuator: ActuatorSpec) -> usize {
         self.actuators.push(actuator);
         self.actuators.len() - 1
+    }
+
+    /// Adds a rotor, and returns its number in the compiled model. Its actuator and
+    /// battery can be added later. Mistakes are reported by [`build`](Self::build).
+    pub fn add_rotor(&mut self, rotor: RotorSpec) -> usize {
+        self.rotors.push(rotor);
+        self.rotors.len() - 1
+    }
+
+    /// Adds a battery, and returns its number in the compiled model. Mistakes are
+    /// reported by [`build`](Self::build).
+    pub fn add_battery(&mut self, battery: BatterySpec) -> usize {
+        self.batteries.push(battery);
+        self.batteries.len() - 1
+    }
+
+    /// Adds a drag area, and returns its number in the compiled model. Those of one
+    /// body add up. Mistakes are reported by [`build`](Self::build).
+    pub fn add_drag(&mut self, drag: DragSpec) -> usize {
+        self.drags.push(drag);
+        self.drags.len() - 1
     }
 
     /// The bodies so far, in the order in which they were added, without the
@@ -172,6 +197,23 @@ impl ModelBuilder {
         &mut self.actuators
     }
 
+    /// The rotors so far.
+    #[must_use]
+    pub fn rotors(&self) -> &[RotorSpec] {
+        &self.rotors
+    }
+
+    /// The rotors so far, to change them.
+    pub fn rotors_mut(&mut self) -> &mut [RotorSpec] {
+        &mut self.rotors
+    }
+
+    /// The batteries so far.
+    #[must_use]
+    pub fn batteries(&self) -> &[BatterySpec] {
+        &self.batteries
+    }
+
     /// Compiles the model for one number type.
     ///
     /// Bodies are put in depth-first order, the children of a body in the order
@@ -179,7 +221,7 @@ impl ModelBuilder {
     ///
     /// # Errors
     ///
-    /// Names the first option, body, joint or actuator that is impossible.
+    /// Names the first part that is impossible.
     /// [`problems`](Self::problems) gives all of them.
     pub fn build<T: Real>(&self) -> Result<Model<T>, BuildError> {
         match self.problems::<T>().into_iter().next() {
@@ -189,8 +231,8 @@ impl ModelBuilder {
     }
 
     /// Everything that keeps [`build`](Self::build) from working: for each
-    /// option set, body, joint, ellipsoid and actuator the first thing that is
-    /// wrong.
+    /// option set, body, joint, ellipsoid, actuator, rotor, battery and drag area the
+    /// first thing that is wrong.
     #[must_use]
     pub fn problems<T: Real>(&self) -> Vec<BuildError> {
         let mut problems = Vec::new();
@@ -198,6 +240,7 @@ impl ModelBuilder {
         self.check_bodies::<T>(&mut problems);
         self.check_moving_mass::<T>(&mut problems);
         self.check_actuators::<T>(&mut problems);
+        self.check_propulsion::<T>(&mut problems);
         problems
     }
 
@@ -226,6 +269,7 @@ impl ModelBuilder {
                 wind: o.wind.cast(),
                 density: T::from_f64(o.density),
                 viscosity: T::from_f64(o.viscosity),
+                air_density: T::from_f64(o.air_density),
                 implicit_damping: o.implicit_damping,
                 actuation: o.actuation,
             },
@@ -242,6 +286,10 @@ impl ModelBuilder {
             joints: Vec::new(),
             ellipsoids: Vec::new(),
             actuators: Vec::with_capacity(self.actuators.len()),
+            rotors: Vec::with_capacity(self.rotors.len()),
+            curve_points: Vec::new(),
+            batteries: Vec::with_capacity(self.batteries.len()),
+            drags: Vec::with_capacity(self.drags.len()),
             reference_positions: Vec::new(),
             spring_positions: Vec::new(),
             velocities: 0,
@@ -250,6 +298,8 @@ impl ModelBuilder {
             body_names: vec!["world".into()],
             joint_names: Vec::new(),
             actuator_names: Vec::with_capacity(self.actuators.len()),
+            rotor_names: Vec::with_capacity(self.rotors.len()),
+            battery_names: Vec::with_capacity(self.batteries.len()),
             numbers: vec![0; self.bodies.len() + 1],
         };
         for handle in self.depth_first().into_iter().skip(1) {
@@ -260,6 +310,15 @@ impl ModelBuilder {
         }
         for spec in &self.actuators {
             actuator::add_compiled(&mut model, spec);
+        }
+        for spec in &self.rotors {
+            propulsion::add_rotor(&mut model, spec);
+        }
+        for spec in &self.batteries {
+            propulsion::add_battery(&mut model, spec);
+        }
+        for spec in &self.drags {
+            propulsion::add_drag(&mut model, spec);
         }
         model
     }
@@ -363,15 +422,59 @@ impl ModelBuilder {
             _ if has_own_values => Err("only an actuator of a joint can have damping or armature"),
             TargetSpec::Nothing => Ok(()),
             TargetSpec::Site { site, reference } => {
-                for mount in [site].into_iter().chain(reference) {
-                    if mount.body.0 > self.bodies.len() {
-                        return Err("there is no such body");
-                    }
-                    if !mount.position.is_finite() || !is_attitude(mount.attitude) {
-                        return Err("its place must be finite, and its attitude not zero");
-                    }
-                }
-                Ok(())
+                [site].into_iter().chain(reference).try_for_each(|mount| self.check_mount(mount))
+            }
+        }
+    }
+
+    fn check_mount(&self, mount: &MountSpec) -> Result<(), &'static str> {
+        if mount.body.0 > self.bodies.len() {
+            return Err("there is no such body");
+        }
+        if !mount.position.is_finite() || !is_attitude(mount.attitude) {
+            return Err("its place must be finite, and its attitude not zero");
+        }
+        Ok(())
+    }
+
+    fn check_propulsion<T: Real>(&self, problems: &mut Vec<BuildError>) {
+        let mut names = HashSet::new();
+        let mut replaced = HashSet::new();
+        for (number, spec) in self.rotors.iter().enumerate() {
+            let checked = if !spec.name.is_empty() && !names.insert(&spec.name) {
+                Err("another rotor has the same name".into())
+            } else if spec.place.is_none() && !replaced.insert(spec.actuator) {
+                Err("another rotor replaces this actuator already".into())
+            } else {
+                let place = spec.place.iter().try_for_each(|mount| self.check_mount(mount));
+                let actuator = self.actuators.get(spec.actuator);
+                place.map_err(String::from).and_then(|()| {
+                    propulsion::check_rotor::<T>(spec, actuator, self.batteries.len())
+                })
+            };
+            if let Err(problem) = checked {
+                problems.push(BuildError::new(Element::Rotor(number), &spec.name, problem));
+            }
+        }
+        names.clear();
+        for (number, spec) in self.batteries.iter().enumerate() {
+            let checked = if !spec.name.is_empty() && !names.insert(&spec.name) {
+                Err("another battery has the same name")
+            } else {
+                propulsion::check_battery::<T>(spec)
+            };
+            if let Err(problem) = checked {
+                problems.push(BuildError::new(Element::Battery(number), &spec.name, problem));
+            }
+        }
+        for (number, spec) in self.drags.iter().enumerate() {
+            let checked = if spec.body.0 > self.bodies.len() {
+                Err("there is no such body")
+            } else {
+                propulsion::check_drag::<T>(spec)
+            };
+            if let Err(problem) = checked {
+                problems.push(BuildError::new(Element::Drag(number), "", problem));
             }
         }
     }
@@ -453,12 +556,12 @@ fn add_compiled<T: Real>(model: &mut Model<T>, parent: usize, spec: &BodySpec) {
 }
 
 /// Whether every value is finite, also after rounding to `T`.
-fn fits<T: Real>(values: &[f64]) -> bool {
+pub(crate) fn fits<T: Real>(values: &[f64]) -> bool {
     values.iter().all(|&value| T::from_f64(value).is_finite())
 }
 
 /// Whether every value also is zero or more.
-fn fits_and_not_negative<T: Real>(values: &[f64]) -> bool {
+pub(crate) fn fits_and_not_negative<T: Real>(values: &[f64]) -> bool {
     fits::<T>(values) && values.iter().all(|&value| value >= 0.0)
 }
 
@@ -468,12 +571,12 @@ fn is_attitude(attitude: Quat<f64>) -> bool {
 }
 
 fn check_options<T: Real>(options: &Options<f64>) -> Result<(), BuildError> {
-    let Options { timestep, gravity, wind, density, viscosity, .. } = options;
+    let Options { timestep, gravity, wind, density, viscosity, air_density, .. } = options;
     let problem = if !fits::<T>(&[*timestep]) || T::from_f64(*timestep) <= T::ZERO {
         "timestep must be finite and above zero"
     } else if !fits::<T>(&gravity.to_array()) || !fits::<T>(&wind.to_array()) {
         "gravity and wind must be finite"
-    } else if !fits_and_not_negative::<T>(&[*density, *viscosity]) {
+    } else if !fits_and_not_negative::<T>(&[*density, *viscosity, *air_density]) {
         "density and viscosity must be finite and not negative"
     } else {
         return Ok(());

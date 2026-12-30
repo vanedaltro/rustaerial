@@ -2,7 +2,7 @@
 
 The features of JSBSim, where each lands here, and what we would do better. The list was taken from JSBSim's source at commit `bc0b8b57` (29 December 2026), because its reference manual still has empty pages, among them the one about configuration files.
 
-No row is done yet. The parts of `add-flight-core` work: bodies and joints, three integrators, the standard atmosphere, constant wind, and repeatable random numbers. Only the atmosphere has been compared with JSBSim itself, and a row becomes *done* only with such a test.
+No row is done yet. The parts of `add-flight-core` work: bodies and joints, three integrators, the standard atmosphere, constant wind, and repeatable random numbers. So do those of `add-rotor-propulsion`: electric motors, batteries, and propellers with tables. Only the atmosphere and the thrust and power of propellers have been compared with JSBSim itself, and a row becomes *done* only when all of it has such a test.
 
 ## Equations of motion
 
@@ -39,15 +39,17 @@ No row is done yet. The parts of `add-flight-core` work: bodies and joints, thre
 
 | JSBSim | Change | Improvement |
 |---|---|---|
-| Electric engine, brushless motor | `add-rotor-propulsion` | Battery with voltage sag and charge, speed controller, heat |
-| Propeller: thrust and power tables, Mach and speed factors, variable pitch, constant speed, P-factor, gyroscopic torque | `add-rotor-propulsion`, variable pitch in `add-engine-library` | Reads APC data files; blade-element model without tables |
+| Electric engine, brushless motor | `add-rotor-propulsion` | Battery with voltage sag and charge, and a speed controller, both done. Heat is in no change yet |
+| Propeller: thrust and power tables, gyroscopic torque | `add-rotor-propulsion` | Tables agree with JSBSim within 2e-10. Reads APC data files. Counts the steps outside of a table. Blade-element model without tables in `add-vtol-aerodynamics` |
+| Propeller: variable pitch, constant speed | `add-engine-library` | |
+| Propeller: Mach and speed factors, P-factor | In no change yet | |
 | Helicopter rotor with collective and cyclic, flapping, inflow lag, ground effect | `add-vtol-aerodynamics` | Blade-element model and vortex ring state |
 | Transmission: clutch, brake, free wheel | `add-engine-library` | |
 | Piston engine with boost and mixture | `add-engine-library` | |
 | Turbine with start, stall, seizure, fire, reverse, afterburner and water injection | `add-engine-library` | |
 | Turboprop | `add-engine-library` | |
 | Rocket, solid and liquid; nozzle | `add-engine-library` | |
-| Direct thruster, thrust vectoring | `add-rotor-propulsion` | By real joints |
+| Direct thruster, thrust vectoring | `add-model-format`, `add-rotor-propulsion` | Any actuator at a site is a thruster. Vectoring by real joints |
 | Tanks: priority, standpipe, density, temperature, grain shape, dumping, refuelling, transfer, unusable fuel | `add-engine-library` | |
 
 ## Control systems

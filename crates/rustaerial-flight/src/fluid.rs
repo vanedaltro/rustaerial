@@ -19,7 +19,8 @@ pub(crate) struct Fluid<T> {
 /// the effect of the fluid that moves along. Any other body is treated as the
 /// box that has its mass and moments of inertia, with drag only. A body without
 /// mass gets no force, even if it has ellipsoids, as in MuJoCo. The box follows
-/// the mass in the state, which can change.
+/// the mass in the state, which can change. A body with [`AreaDrag`](crate::AreaDrag)
+/// gets none of this, so that its drag does not count twice.
 ///
 /// Density, viscosity and wind are those of the model's
 /// [`Options`](rustaerial_model::Options), the same everywhere. They do not
@@ -28,6 +29,8 @@ pub(crate) struct Fluid<T> {
 pub struct SimpleFluid<T> {
     /// By the number of the ellipsoid in the model.
     shapes: Vec<Shape<T>>,
+    /// By the number of the body: whether it has drag areas instead.
+    is_replaced: Vec<bool>,
 }
 
 impl<T: Real> SimpleFluid<T> {
@@ -39,7 +42,11 @@ impl<T: Real> SimpleFluid<T> {
         if options.density == T::ZERO && options.viscosity == T::ZERO {
             return None;
         }
-        Some(Self { shapes: model.ellipsoids().iter().map(Shape::new).collect() })
+        let mut is_replaced = vec![false; model.bodies().len()];
+        for drag in model.drags() {
+            is_replaced[drag.body] = true;
+        }
+        Some(Self { shapes: model.ellipsoids().iter().map(Shape::new).collect(), is_replaced })
     }
 }
 
@@ -49,8 +56,9 @@ impl<T: Real> ForceStage<T> for SimpleFluid<T> {
         let fluid = Fluid { density: options.density, viscosity: options.viscosity };
         let wants_damping = forces.wants_damping();
         let bodies = input.model.bodies().iter().zip(&input.state.masses).zip(input.bodies);
-        for (load, ((body, mass), motion)) in forces.bodies_mut().iter_mut().zip(bodies).skip(1) {
-            if mass.mass < T::from_f64(MINIMUM) {
+        let loads = forces.bodies_mut().iter_mut().zip(&self.is_replaced);
+        for ((load, is_replaced), ((body, mass), motion)) in loads.zip(bodies).skip(1) {
+            if *is_replaced || mass.mass < T::from_f64(MINIMUM) {
                 continue;
             }
             // The velocity through the air, in the axes of the frame.

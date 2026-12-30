@@ -22,5 +22,9 @@
  "Two blocks, one plain": "XML Error: Schema violation: unrecognized element Element 'aerial', line 2",
  "A block as the main file": "XML Error: Unrecognized XML model type: 'aerial'",
  "Tables twice and a battery that does not exist (accepted by MuJoCo)": null,
- "A battery that is on none of the vehicles (accepted by MuJoCo)": null
+ "A battery that is on none of the vehicles (accepted by MuJoCo)": null,
+ "Rotors that cannot replace their actuators (accepted by MuJoCo)": null,
+ "Rotors that leave something of their actuators out": null,
+ "Motors that cannot work (accepted by MuJoCo)": null,
+ "Table files that are wrong (accepted by MuJoCo)": null
 }

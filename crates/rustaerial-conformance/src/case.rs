@@ -15,6 +15,7 @@ use crate::compare::{Comparison, compare};
 use crate::engine::{self, Engine, Reading};
 use crate::expr::Expr;
 use crate::model;
+use crate::propulsion::{LoadReading, RotorsFile, Stand};
 use crate::table::Table;
 
 /// The content of `case.toml`.
@@ -39,6 +40,11 @@ enum Subject {
     },
     Engine {
         signals: Vec<String>,
+        /// A file with rotors and batteries, which MuJoCo does not have.
+        rotors: Option<String>,
+    },
+    Propeller {
+        signals: Vec<String>,
     },
 }
 
@@ -51,6 +57,15 @@ pub enum SubjectKind {
     ClosedForm,
     /// Our engine, with the model in `model.json`.
     Engine,
+    /// The propeller model of our engine, with `propeller.toml`.
+    Propeller,
+}
+
+impl SubjectKind {
+    /// Whether our simulation code gives the results.
+    pub fn is_ours(self) -> bool {
+        self != Self::ClosedForm
+    }
 }
 
 /// A subject that is ready to give results.
@@ -61,9 +76,14 @@ enum Prepared {
     },
     Engine {
         model: Arc<Model<f64>>,
-        start: State<f64>,
+        /// In a box, because the other variant is much smaller.
+        start: Box<State<f64>>,
         signals: Vec<(String, Reading)>,
         run: Engine,
+    },
+    Propeller {
+        stand: Stand,
+        signals: Vec<(String, LoadReading)>,
     },
 }
 
@@ -213,6 +233,7 @@ fn fill(
     result.subject = Some(match case.subject {
         Subject::ClosedForm { .. } => SubjectKind::ClosedForm,
         Subject::Engine { .. } => SubjectKind::Engine,
+        Subject::Propeller { .. } => SubjectKind::Propeller,
     });
     match prepare(folder, case.subject, engine) {
         Ok(subject) => {
@@ -262,27 +283,39 @@ fn prepare(folder: &Path, subject: Subject, engine: Engine) -> Result<Prepared, 
                 formulas(&parameters, &signals).map_err(|e| format!("case.toml: {e}"))?;
             Ok(Prepared::ClosedForm { parameters, formulas })
         }
-        Subject::Engine { signals } => {
-            let (model, start) = model::parse(&read(folder, "model.json")?)
+        Subject::Engine { signals, rotors } => {
+            let rotors: Option<RotorsFile> =
+                rotors.map(|file| read_toml(folder, &file)).transpose()?;
+            let (model, start) = model::parse(&read(folder, "model.json")?, rotors.as_ref())
                 .map_err(|problem| format!("model.json: {problem}"))?;
-            let signals =
-                readings(&model, signals).map_err(|problem| format!("case.toml: {problem}"))?;
-            Ok(Prepared::Engine { model: Arc::new(model), start, signals, run: engine })
+            let signals = readings(signals, |signal| Reading::parse(signal, &model))?;
+            let (model, start) = (Arc::new(model), Box::new(start));
+            Ok(Prepared::Engine { model, start, signals, run: engine })
+        }
+        Subject::Propeller { signals } => {
+            let stand = read_toml(folder, "propeller.toml")?;
+            Ok(Prepared::Propeller { stand, signals: readings(signals, LoadReading::parse)? })
         }
     }
 }
 
-fn readings(model: &Model<f64>, signals: Vec<String>) -> Result<Vec<(String, Reading)>, String> {
+fn readings<R>(
+    signals: Vec<String>,
+    parse: impl Fn(&str) -> Result<R, String>,
+) -> Result<Vec<(String, R)>, String> {
     if signals.is_empty() {
-        return Err("the subject has no signals".to_owned());
+        return Err("case.toml: the subject has no signals".to_owned());
     }
     let mut names = BTreeSet::new();
     if let Some(signal) = signals.iter().find(|signal| !names.insert(*signal)) {
-        return Err(format!("signal `{signal}` appears twice"));
+        return Err(format!("case.toml: signal `{signal}` appears twice"));
     }
     signals
         .into_iter()
-        .map(|signal| Reading::parse(&signal, model).map(|reading| (signal, reading)))
+        .map(|signal| match parse(&signal) {
+            Ok(reading) => Ok((signal, reading)),
+            Err(problem) => Err(format!("case.toml: {problem}")),
+        })
         .collect()
 }
 
@@ -318,6 +351,9 @@ impl Prepared {
             Self::Engine { signals, .. } => {
                 signals.iter().flat_map(|(signal, _)| attitude::columns(signal)).collect()
             }
+            Self::Propeller { signals, .. } => {
+                signals.iter().map(|(signal, _)| signal.clone()).collect()
+            }
         }
     }
 
@@ -336,6 +372,10 @@ impl Prepared {
                 let moments = run(model, start, &steps)?;
                 Ok(engine::read(model, signals, &moments).into_iter().collect())
             }
+            Self::Propeller { stand, signals } => signals
+                .iter()
+                .map(|(signal, reading)| Ok((signal.clone(), stand.read(*reading, times)?)))
+                .collect(),
         }
     }
 }

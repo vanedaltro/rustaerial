@@ -1,0 +1,55 @@
+<!-- Rotors with tables from files, two of them at sites of their own. -->
+<mujoco model="vtol">
+  <option timestep="0.002" integrator="implicitfast" density="1.1" wind="1 0 0"/>
+  <custom>
+    <text name="rustaerial"><![CDATA[
+<aerial version="1">
+  <default>
+    <battery resistance="15 mOhm"/>
+    <rotor diameter="10 inch" inertia="600 g*cm2">
+      <table name="C_THRUST" file="tables/speeds.dat" speed="5600 rpm"/>
+      <table name="C_POWER" file="tables/speeds.dat" speed="5600 rpm"/>
+      <motor kv="900 rpm/V" resistance="80 mOhm" no_load_current="0.8" current_limit="35 A"/>
+    </rotor>
+    <default class="tail">
+      <rotor diameter="6 inch" command="speed">
+        <table name="C_THRUST" file="tables/tail.csv"/>
+        <table name="C_POWER" file="tables/tail_power.csv"/>
+        <motor time_constant="40 ms"/>
+      </rotor>
+    </default>
+  </default>
+  <battery name="pack" cells="4" capacity="2200 mAh"/>
+  <rotor name="left" actuator="left" spin="cw" battery="pack"/>
+  <rotor name="right" actuator="right" spin="ccw" battery="pack"/>
+  <rotor name="tail" class="tail" site="tail" spin="cw"/>
+  <rotor name="nose" site="nose" spin="ccw" command="throttle" ct="0.1" cp="0.05"
+         battery="pack"/>
+  <drag body="hull" area="100 300 900 cm2" cd="1"/>
+  <drag name="boom" body="boom" area="1 1 1 cm2" cd="0.5"/>
+</aerial>
+    ]]></text>
+  </custom>
+  <worldbody>
+    <body name="hull" pos="0 0 1">
+      <freejoint/>
+      <inertial pos="0 0 0" mass="1.5" diaginertia="0.02 0.01 0.03"/>
+      <site name="left" pos="0 0.2 0"/>
+      <site name="right" pos="0 -0.2 0"/>
+      <site name="nose" pos="0.2 0 0"/>
+      <body name="boom" pos="-0.3 0 0">
+        <joint name="tilt" axis="0 1 0" damping="0.1"/>
+        <inertial pos="0 0 0" mass="0.1" diaginertia="0.0002 0.0002 0.0002"/>
+        <site name="tail" euler="0 20 0"/>
+      </body>
+    </body>
+  </worldbody>
+  <actuator>
+    <motor name="left" site="left" gear="0 0 1" ctrlrange="0 9"/>
+    <motor name="right" site="right" gear="0 0 1" ctrlrange="0 9"/>
+    <position name="tilt" joint="tilt" kp="1" kv="0.1"/>
+  </actuator>
+  <keyframe>
+    <key name="hover" qpos="0 0 2 1 0 0 0 0.1" ctrl="5 5 0.1"/>
+  </keyframe>
+</mujoco>

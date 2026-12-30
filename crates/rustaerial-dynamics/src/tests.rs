@@ -7,7 +7,7 @@ use rustaerial_model::{
 };
 
 use crate::Workspace;
-use crate::forward::{Implicit, evaluate, is_free_body};
+use crate::forward::{Implicit, Moment, evaluate_on_path, is_free_body};
 
 struct Numbers(Random);
 
@@ -97,8 +97,8 @@ fn paths_agree<T: Real>() {
             stages.add(StageKind::Air, Drag(random.vector()));
         }
         let (mut short, mut long) = (Workspace::new(&model), Workspace::new(&model));
-        evaluate(&model, &stages, &state, &mut short, implicit, true);
-        evaluate(&model, &stages, &state, &mut long, implicit, false);
+        evaluate_on_path(&model, &stages, &state, &mut short, implicit, Moment::Start, true);
+        evaluate_on_path(&model, &stages, &state, &mut long, implicit, Moment::Start, false);
         assert_eq!(short.bodies(), long.bodies());
         let pairs = || short.accelerations().iter().zip(long.accelerations());
         let size = pairs().fold(10.0, |most: f64, (a, _)| most.max(a.to_f64().abs()));

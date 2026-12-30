@@ -65,7 +65,9 @@ fn tree() -> ModelBuilder {
 }
 
 fn model<T: Real>() -> Model<T> {
-    tree().build().unwrap()
+    let mut builder = tree();
+    crate::propulsion::tests::add_parts(&mut builder);
+    builder.build().unwrap()
 }
 
 /// The expected numbers were printed by MuJoCo 4.2.0 for the same bodies, added
@@ -405,6 +407,15 @@ impl Numbers {
                 attitude: Quat::new(self.next(), v.x, v.y, v.z).normalized(),
             };
         }
+        for rotor in &mut state.rotors {
+            let Vec3 { x, y, z } = self.vec3();
+            *rotor = RotorState { speed: x, effectiveness: y, steps_outside: z };
+        }
+        for battery in &mut state.batteries {
+            let Vec3 { x, y, z } = self.vec3();
+            *battery =
+                BatteryState { charge_used: x, charge_carry: y, voltage: z, current: self.next() };
+        }
         state
     }
 }
@@ -442,6 +453,8 @@ fn copies_equal_single_states<T: Real>() {
                 assert_eq!(view.body_force(body), Some(state.body_forces[body]));
                 assert_eq!(view.mass(body), Some(state.masses[body]));
             }
+            assert!((0..2).all(|rotor| view.rotor(rotor) == Some(state.rotors[rotor])));
+            assert_eq!(view.battery(0), Some(state.batteries[0]));
 
             // The documented formula, which a shader uses.
             for (e, value) in state.positions.iter().enumerate() {
@@ -723,7 +736,12 @@ fn forces_at_points_agree_with_mujoco() {
     state.joint_forces[2] = 7.0;
     let mut forces = Forces::new(&model);
     forces.reset(true);
-    forces.add_applied(&StageInput { model: &model, state: &state, bodies: &bodies });
+    forces.add_applied(&StageInput {
+        model: &model,
+        state: &state,
+        bodies: &bodies,
+        rotor_accelerations: &[],
+    });
     let at_center = [0.5095789473684211, -0.12505263157894747, -0.5167368421052633, 0.4, -0.5, 0.6];
     close(in_world(&forces.bodies()[1]), at_center);
     assert_eq!(forces.joints()[2], JointLoad { force: 7.0, damping: 0.0 });
@@ -783,7 +801,10 @@ fn stages_act_in_their_fixed_order() {
     stages.add(StageKind::Aerodynamics, Digit(2.0));
     let (model, state, bodies) = turned_body();
     let mut forces = Forces::new(&model);
-    stages.apply(&StageInput { model: &model, state: &state, bodies: &bodies }, &mut forces);
+    stages.apply(
+        &StageInput { model: &model, state: &state, bodies: &bodies, rotor_accelerations: &[] },
+        &mut forces,
+    );
     assert_eq!(forces.joints()[0].force, 123_456.0);
 }
 

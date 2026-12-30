@@ -28,7 +28,7 @@ The table says which change reads what. The same table in code, with every attri
 | `equality`: `flex`, `flexstrain` | Not planned | Soft bodies |
 | `tendon` | `add-aerial-manipulation` | Slung loads |
 | `visual` | `add-viewer` | |
-| Fluid forces: inertia and ellipsoid models | `add-flight-core` | The forces work and agree with MuJoCo. Later off for a body that has aerial elements, so that drag is not counted twice |
+| Fluid forces: inertia and ellipsoid models | `add-flight-core` | The forces work and agree with MuJoCo. Off for a body with a `drag` element, so that drag is not counted twice. Later also for bodies with wings |
 | `deformable`: `flex` | Not planned | Soft bodies |
 | `deformable`: `skin` | `add-viewer` | Ignored |
 | `flexcomp` | Not planned | Soft bodies |

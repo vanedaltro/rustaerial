@@ -1,0 +1,5 @@
+# How generate.py exports mujoco.xml. The motors get these throttles at the start;
+# rotors.toml has those from before.
+[controls]
+stepped = 0.7
+steady = 0.5

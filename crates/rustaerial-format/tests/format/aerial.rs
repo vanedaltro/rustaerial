@@ -5,9 +5,12 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use rustaerial_format::{
-    Element, Form, LoadError, Loaded, Loader, Memory, Node, aerial_schema, load_file,
+    Element, Form, LoadError, Loaded, Loader, Memory, Message, Node, aerial_schema, load_file,
 };
-use rustaerial_model::scene::{Coefficient, RotorCommand, RotorMount, Spin};
+use rustaerial_model::scene::Site;
+use rustaerial_model::{
+    CoefficientSpec, MountSpec, RotorCommand, RotorDrive, RotorSpec, Spin, TargetSpec,
+};
 
 use crate::compare;
 
@@ -21,6 +24,10 @@ const WORLD: &str = "<worldbody><body name='hull'><freejoint/>\
     </actuator>";
 
 const ROTOR: &str = "diameter='0.2' ct='0.1' cp='0.05' spin='cw'";
+
+/// The same with an electric motor, without the end of the element.
+const ELECTRIC: &str = "diameter='0.2' ct='0.1' cp='0.05' spin='cw' inertia='1e-5'>\
+    <motor kv='100' resistance='0.1'/>";
 
 fn read(path: impl AsRef<Path>) -> String {
     std::fs::read_to_string(path).unwrap()
@@ -56,7 +63,7 @@ fn all_places_for_the_block_give_the_same_model() {
     );
     let escaped = block.replace('&', "&amp;").replace('<', "&lt;").replace('"', "&quot;");
     let plain = load_block(&block).unwrap();
-    assert_eq!((plain.scene.aerial.rotors.len(), plain.scene.aerial.drags.len()), (1, 1));
+    assert_eq!((plain.model.rotors().len(), plain.model.drags().len()), (1, 1));
     let text = |inside: &str| format!("<custom><text name='rustaerial' {inside}</custom>");
     for form in [
         text(&format!("><![CDATA[\n{block}\n]]></text>")),
@@ -124,39 +131,47 @@ fn mistakes_are_shown_where_they_are_in_the_file() {
 #[test]
 fn values_have_their_units_and_defaults() {
     let loaded = load_file(Path::new(CRATE).join("tests/aerial/plain/tricopter.xml")).unwrap();
-    let aerial = &loaded.scene.aerial;
     let close = |a: f64, b: f64| assert!((a - b).abs() <= 1e-15 * b.abs(), "{a} {b}");
+    let builder = &loaded.builder;
 
-    let [battery] = &aerial.batteries[..] else { panic!("{aerial:?}") };
-    assert_eq!((battery.name.as_str(), battery.body), ("pack ]]> <&\"'", Some(1)));
-    assert_eq!(battery.cells, 3);
+    let [battery] = builder.batteries() else { panic!() };
+    assert_eq!(battery.name, "pack ]]> <&\"'");
+    close(battery.full_voltage, 3.0 * 4.2);
+    close(battery.empty_voltage, 3.0 * 3.2);
     close(battery.capacity, 2.2 * 3600.0);
     close(battery.resistance, 0.008);
 
-    let [left, right, tail] = &aerial.rotors[..] else { panic!("{aerial:?}") };
-    let mounts = [left, right, tail].map(|rotor| rotor.mount);
-    assert_eq!(mounts, [RotorMount::Actuator(0), RotorMount::Actuator(1), RotorMount::Site(2)]);
+    let [left, right, tail] = builder.rotors() else { panic!() };
+    assert_eq!([left, right, tail].map(|rotor| rotor.actuator), [0, 1, 2]);
+    // The site of the tail is on the second body. MuJoCo has no control value for it.
+    let control = &builder.actuators()[2];
+    assert_eq!((control.name.as_str(), &control.target), ("tail\nrotor", &TargetSpec::Nothing));
+    let place = tail.place.unwrap();
+    assert_eq!((loaded.model.body_number(place.body), place.position.z), (Some(2), 0.02));
+    assert!(left.place.is_none() && right.place.is_none());
     let spins = [left, right, tail].map(|rotor| rotor.spin);
     assert_eq!(spins, [Spin::Clockwise, Spin::Counterclockwise, Spin::Counterclockwise]);
     assert_eq!((left.command, tail.command), (RotorCommand::Thrust, RotorCommand::Speed));
-    assert_eq!((left.battery, tail.battery), (Some(0), None));
-    assert_eq!((left.inertia, tail.name.as_str()), (None, "tail\nrotor"));
-    assert_eq!(left.thrust, Coefficient::Constant(0.1));
-    assert_eq!(tail.power, Coefficient::Constant(0.04));
+    assert_eq!(tail.name, "tail\nrotor");
+    assert_eq!(left.thrust, CoefficientSpec::Constant(0.1));
+    assert_eq!(tail.power, CoefficientSpec::Constant(0.04));
     close(left.diameter, 0.254);
     close(tail.diameter, 0.2);
-    close(right.inertia.unwrap(), 2.5e-5);
+    close(right.inertia, 2.5e-5);
     // 900 turns per minute are 15 per second.
-    for (rotor, no_load_current) in [(left, 0.0), (tail, 0.4)] {
-        let motor = rotor.motor.unwrap();
+    for (rotor, no_load_current, limit) in [(left, 0.0, None), (right, 0.4, Some(30.0))] {
+        let RotorDrive::Motor { motor, battery: 0 } = rotor.drive else { panic!("{rotor:?}") };
         close(motor.speed_constant, 15.0 * std::f64::consts::TAU);
-        assert_eq!(motor.resistance, 0.1);
+        assert_eq!((motor.resistance, motor.current_limit), (0.1, limit));
         close(motor.no_load_current, no_load_current);
     }
+    // The time constant of its class replaces the electric motor of the class around.
+    assert_eq!(tail.drive, RotorDrive::Lag(0.05));
 
-    let [drag] = &aerial.drags[..] else { panic!("{aerial:?}") };
-    assert_eq!((drag.body, drag.coefficient), (1, 1.1));
-    drag.area.iter().zip([0.015, 0.015, 0.04]).for_each(|(a, b)| close(*a, b));
+    let [drag] = loaded.model.drags() else { panic!() };
+    assert_eq!(drag.body, 1);
+    let area = drag.area.to_array().into_iter().zip([0.015, 0.015, 0.04]);
+    area.for_each(|(a, b)| close(a, b * 1.1));
 }
 
 #[test]
@@ -171,15 +186,16 @@ fn tables_are_found_beside_the_block_and_stay_found() {
         .with("m/main.xml", main)
         .with("m/parts/a.xml", block)
         .with("m/parts/more.xml", more)
-        .with("m/parts/own.csv", "");
+        .with("m/parts/own.csv", "0 0.1");
     let error = load(&files).unwrap_err().to_string();
     assert!(error.contains("there is no file 'm/ct.csv'"), "{error}");
-    let files = files.with("m/ct.csv", "").with("m/parts/cp.csv", "");
+    let files = files.with("m/ct.csv", "0 0.2").with("m/parts/cp.csv", "J CP\n0 0.05\n1 0.03");
     let loaded = load(&files).unwrap();
-    let thrusts = loaded.scene.aerial.rotors.iter().map(|rotor| rotor.thrust.clone());
-    let expected = ["m/parts/own.csv", "m/ct.csv"].map(|path| Coefficient::Table(path.into()));
-    assert_eq!(thrusts.collect::<Vec<_>>(), expected);
-    assert_eq!(loaded.scene.aerial.rotors[0].power, Coefficient::Table("m/parts/cp.csv".into()));
+    let table = |points: &[[f64; 2]]| CoefficientSpec::Table(points.to_vec());
+    let thrusts: Vec<_> =
+        loaded.builder.rotors().iter().map(|rotor| rotor.thrust.clone()).collect();
+    assert_eq!(thrusts, [table(&[[0.0, 0.1]]), table(&[[0.0, 0.2]])]);
+    assert_eq!(loaded.builder.rotors()[0].power, table(&[[0.0, 0.05], [1.0, 0.03]]));
 
     // In the plain form the block is in another folder than before.
     let [plain] = &loaded.document.converted(Form::Plain)[..] else { panic!() };
@@ -189,8 +205,8 @@ fn tables_are_found_beside_the_block_and_stay_found() {
 
     // What the rotor says itself is stronger than a table of its defaults.
     let files = files.with("m/parts/a.xml", block.replace("site='nose'", "site='nose' cp='2'"));
-    let rotor = load(&files).unwrap().scene.aerial.rotors.remove(1);
-    assert_eq!(rotor.power, Coefficient::Constant(2.0));
+    let loaded = load(&files).unwrap();
+    assert_eq!(loaded.builder.rotors()[1].power, CoefficientSpec::Constant(2.0));
 }
 
 /// Copies of a part of the model bring their own rotors and batteries.
@@ -205,7 +221,7 @@ fn copies_of_a_vehicle_have_their_own_rotors() {
     );
     let block = |battery: &str| {
         format!(
-            "<aerial version='1'><default><rotor {ROTOR}/></default>\
+            "<aerial version='1'><default><rotor {ELECTRIC}</rotor></default>\
              <battery name='pack' cells='1' capacity='1' {battery}/>\
              <rotor name='r' site='arm' battery='pack'/>\
              <drag name='d' body='hull' area='1 1 1' cd='1'/></aerial>"
@@ -213,13 +229,18 @@ fn copies_of_a_vehicle_have_their_own_rotors() {
     };
     let model = |block: &str| format!("<mujoco>{block}<worldbody>{vehicles}</worldbody></mujoco>");
     let names = |loaded: &Loaded| {
-        let aerial = &loaded.scene.aerial;
-        let rotors = aerial.rotors.iter().map(|rotor| {
-            let RotorMount::Site(site) = rotor.mount else { panic!("{rotor:?}") };
-            let battery = &aerial.batteries[rotor.battery.unwrap()].name;
-            format!("{} {} {battery}", rotor.name, loaded.scene.sites[site].name)
+        let rotors = loaded.builder.rotors().iter().map(|rotor| {
+            let RotorDrive::Motor { battery, .. } = rotor.drive else { panic!("{rotor:?}") };
+            let MountSpec { body, position, .. } = rotor.place.unwrap();
+            let body = loaded.model.body_number(body);
+            let is_here = |site: &&Site| Some(site.body) == body && site.position == position;
+            let site = loaded.scene.sites.iter().find(is_here).unwrap();
+            let battery = &loaded.builder.batteries()[battery].name;
+            format!("{} {} {battery}", rotor.name, site.name)
         });
-        rotors.chain(aerial.drags.iter().map(|drag| drag.name.clone())).collect::<Vec<_>>()
+        let bodies = loaded.model.drags().iter().map(|drag| drag.body);
+        let bodies = bodies.map(|body| loaded.model.body_name(body).to_owned());
+        rotors.chain(bodies).collect::<Vec<_>>()
     };
 
     let loaded = load(&Memory::new().with("m/main.xml", model(&block("body='hull'")))).unwrap();
@@ -228,17 +249,17 @@ fn copies_of_a_vehicle_have_their_own_rotors() {
         "r_a1_v0 arm_a1_v0 pack_v0",
         "r_a0_v1 arm_a0_v1 pack_v1",
         "r_a1_v1 arm_a1_v1 pack_v1",
-        "d_v0",
-        "d_v1",
+        "hull_v0",
+        "hull_v1",
     ];
     assert_eq!(names(&loaded), expected);
     let loaded = load(&Memory::new().with("m/main.xml", model(&block("")))).unwrap();
-    assert_eq!(loaded.scene.aerial.batteries.len(), 1);
+    assert_eq!(loaded.model.batteries().len(), 1);
 
     // A model with a block, attached twice. Only the hull is taken, so the drag
     // of the other body is left out.
     let part = format!(
-        "<mujoco><aerial version='1'><default><rotor {ROTOR}/></default>\
+        "<mujoco><aerial version='1'><default><rotor {ELECTRIC}</rotor></default>\
          <battery name='pack' cells='1' capacity='1'/>\
          <rotor name='r' site='arm' battery='pack'/>\
          <drag name='d' body='rest' area='1 1 1' cd='1'/></aerial><worldbody>\
@@ -251,16 +272,6 @@ fn copies_of_a_vehicle_have_their_own_rotors() {
     let files = Memory::new().with("m/main.xml", main).with("m/part.xml", part);
     let loaded = load(&files).unwrap();
     assert_eq!(names(&loaded), ["x_r x_arm x_pack", "y_r y_arm y_pack"]);
-}
-
-#[test]
-fn strict_mode_refuses_what_is_not_simulated() {
-    let block = format!("<aerial version='1'><rotor actuator='m1' {ROTOR}/></aerial>");
-    let text = format!("<mujoco>{block}{WORLD}</mujoco>");
-    let error = Loader::new().strict().load_text(&text, "a.xml").unwrap_err().to_string();
-    let expected = "a.xml:1:29: error: <rotor>: this rotor is read but not simulated yet, so the \
-                    actuator keeps its plain thrust; add-rotor-propulsion brings it";
-    assert!(error.contains(expected), "{error}");
 }
 
 /// What MuJoCo compiles from files that our writer made in the portable form.
@@ -334,9 +345,14 @@ fn parts(element: Element<'_>) -> Vec<String> {
 #[test]
 fn the_example_loads_and_converts() {
     let example = Loader::new().load_text(QUADROTOR, "quadrotor.xml").unwrap();
-    let aerial = &example.scene.aerial;
-    assert_eq!((aerial.rotors.len(), aerial.batteries.len(), aerial.drags.len()), (4, 1, 1));
-    assert_eq!(aerial.batteries[0].capacity, 5400.0);
+    let model = &example.model;
+    assert_eq!((model.rotors().len(), model.batteries().len(), model.drags().len()), (4, 1, 1));
+    assert_eq!(model.batteries()[0].capacity, 5400.0);
+    assert_eq!(model.options().air_density, 1.225);
+    // Collisions and sensors have no effect yet, but all of the block has.
+    let elements = ["geom", "accelerometer", "gyro"];
+    let is_other = |message: &Message| elements.contains(&message.element.as_str());
+    assert!(example.warnings.messages().iter().all(is_other), "{}", example.warnings);
     let [plain] = &example.document.converted(Form::Plain)[..] else { panic!() };
     // The section had nothing else.
     assert!(!plain.text.contains("custom"), "{}", plain.text);
@@ -353,8 +369,14 @@ fn the_block_survives_saving_in_mujoco() {
     for name in ["tricopter.xml", "quadrotor.xml"] {
         let original = load_file(folder.join("models/aerial").join(name)).unwrap();
         let saved = load_file(folder.join("aerial/saved").join(name)).unwrap();
-        assert!(original.scene.aerial.rotors.len() > 2);
-        assert_eq!(saved.scene.aerial, original.scene.aerial, "{name}");
+        let (saved, original) = (&saved.builder, &original.builder);
+        assert!(original.rotors().len() > 2);
+        assert_eq!(saved.rotors().len(), original.rotors().len(), "{name}");
+        for (saved, original) in saved.rotors().iter().zip(original.rotors()) {
+            // MuJoCo rounds the places of sites.
+            assert_eq!(RotorSpec { place: original.place, ..saved.clone() }, *original, "{name}");
+        }
+        assert_eq!(saved.batteries(), original.batteries(), "{name}");
     }
 }
 
@@ -398,14 +420,15 @@ fn large_blocks_load_in_reasonable_time() {
     }
     for (inside, is_good) in [(&comments, true), (&tables, false)] {
         let block = format!(
-            "<aerial version='1'>{batteries}<default><rotor {ROTOR}>{inside}</rotor></default>\
+            "<aerial version='1'>{batteries}<default><rotor {ELECTRIC}{inside}</rotor></default>\
              {rotors}</aerial>"
         );
         let text = format!("<mujoco>{block}<worldbody>{sites}</worldbody></mujoco>");
         let loaded = Loader::new().with_files(&Memory::new()).load_text(&text, "");
         assert_eq!(loaded.is_ok(), is_good);
         if let Ok(loaded) = loaded {
-            assert_eq!(loaded.scene.aerial.rotors[19_999].battery, Some(19_999));
+            let drive = loaded.model.rotors()[19_999].drive;
+            assert!(matches!(drive, RotorDrive::Motor { battery: 19_999, .. }), "{drive:?}");
             assert_eq!(loaded.document.converted(Form::Portable).len(), 1);
         }
     }
@@ -490,7 +513,7 @@ fn attached_models_are_converted_too() {
         .with("m/parts/quad.xml", quad)
         .with("m/parts/r.urdf", "<robot name='r'><link name='l'/></robot>");
     let plain = load(&files).unwrap();
-    assert_eq!(plain.scene.aerial.rotors.len(), 2);
+    assert_eq!(plain.model.rotors().len(), 2);
 
     let convert = |files: &Memory, form| {
         let (written, _) =
@@ -539,12 +562,10 @@ fn the_published_schema_is_that_of_the_reader() {
     assert_eq!(aerial_schema(), stored, "see crates/rustaerial-format/examples/schema.rs");
 }
 
-/// Blocks, and whether the schema and the reader accept them. The schema cannot
-/// say everything, but it must never refuse what the reader accepts.
-#[test]
-fn the_schema_and_the_reader_agree() {
+/// Insides of blocks, and whether the schema and the reader accept them.
+fn insides() -> Vec<(String, bool, bool)> {
     let rotor = |inside: &str| format!("<rotor actuator='m1' ct='1' cp='1' spin='cw' {inside}");
-    let blocks = [
+    vec![
         ("<rotor actuator='m1'/>".into(), true, false),
         (rotor("diameter='1'/>"), true, true),
         (rotor("diameter=' +1.5E0  inch '/>"), true, true),
@@ -563,7 +584,22 @@ fn the_schema_and_the_reader_agree() {
         (rotor("diameter='1' command='speed' inertia='1 kg*m2'/>"), true, true),
         (rotor("diameter='1' command='Speed'/>"), false, false),
         (rotor("diameter='1' colour='red'/>"), false, false),
-        (rotor("diameter='1'><motor kv='1 rad/s/V' resistance='1'/></rotor>"), true, true),
+        (rotor("diameter='1'><motor kv='1 rad/s/V' resistance='1'/></rotor>"), true, false),
+        (rotor("diameter='1'><motor time_constant='50 ms'/></rotor>"), true, true),
+        (rotor("diameter='1'><motor time_constant='50 A'/></rotor>"), false, false),
+        (rotor("diameter='1'><motor/></rotor>"), true, false),
+        (
+            rotor("diameter='1' inertia='1' battery='b'><motor kv='1' resistance='1' ")
+                + "current_limit='30 A'/></rotor><battery name='b' cells='1' capacity='1'/>",
+            true,
+            true,
+        ),
+        (rotor("diameter='1'><table name='C_POWER' file='p.csv'/></rotor>"), true, true),
+        (
+            rotor("diameter='1'><table name='C_POWER' file='p.csv' speed='1 rpm'/></rotor>"),
+            true,
+            false,
+        ),
         (rotor("diameter='1'><motor name='a' kv='1' resistance='1'/></rotor>"), false, false),
         (rotor("diameter='1'><battery/></rotor>"), false, false),
         (rotor("diameter='1'>a</rotor>"), false, false),
@@ -593,12 +629,20 @@ fn the_schema_and_the_reader_agree() {
         ("<include file='part.xml'/>".into(), true, true),
         ("<include/>".into(), false, false),
         ("<include file='part.xml' prefix='a'/>".into(), false, false),
-    ];
+    ]
+}
+
+/// The schema cannot say everything, but it must never refuse what the reader
+/// accepts.
+#[test]
+fn the_schema_and_the_reader_agree() {
     let folder = tempfile::tempdir().unwrap();
     let mut command = Command::new("xmllint");
     command.args(["--noout", "--schema"]).arg(Path::new(CRATE).join("../../schema/aerial.xsd"));
     let mut expected = Vec::new();
-    let files = Memory::new().with("m/part.xml", "<x><battery cells='1' capacity='1'/></x>");
+    let files = Memory::new()
+        .with("m/part.xml", "<x><battery cells='1' capacity='1'/></x>")
+        .with("m/p.csv", "0 0.1");
     let versions = [
         ("1", true),
         ("1.7", true),
@@ -610,7 +654,7 @@ fn the_schema_and_the_reader_agree() {
     ];
     let versions = versions
         .map(|(version, is_good)| (format!("<aerial version='{version}'/>"), is_good, is_good));
-    let blocks = blocks.map(|(block, schema, reader)| {
+    let blocks = insides().into_iter().map(|(block, schema, reader)| {
         (format!("<aerial version='1'>{block}</aerial>"), schema, reader)
     });
     let more = [
@@ -620,7 +664,7 @@ fn the_schema_and_the_reader_agree() {
         ("<aerial version='1' xmlns=''/>", true, true),
     ];
     let more = more.map(|(block, schema, reader)| (block.to_owned(), schema, reader));
-    for (block, by_schema, by_reader) in blocks.into_iter().chain(versions).chain(more) {
+    for (block, by_schema, by_reader) in blocks.chain(versions).chain(more) {
         let files = files.clone().with("m/main.xml", format!("<mujoco>{block}{WORLD}</mujoco>"));
         assert_eq!(load(&files).is_ok(), by_reader, "{block}");
         assert!(by_schema || !by_reader);

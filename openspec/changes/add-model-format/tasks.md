@@ -42,7 +42,7 @@ Files are in `crates/rustaerial-format/` if nothing else is said.
 | Public robot | `tests/data/public.py`, for two robots of Bullet and two drones of gym-pybullet-drones |
 | Inches | `values_have_their_units_and_defaults` in `tests/format/aerial.rs`, `units_become_si` in `src/aerial/units.rs` |
 
-Case `quadrotor-hover` in `conformance/cases/` and `the_example_hovers_with_plain_thrust` in `tests/format/actuators.rs` show that the example flies as in MuJoCo.
+Case `quadrotor-hover` in `conformance/cases/` and `the_example_hovers_with_a_quarter_of_its_weight_on_each_motor` in `tests/format/rotors.rs` show that the example flies as in MuJoCo.
 
 ## Open
 

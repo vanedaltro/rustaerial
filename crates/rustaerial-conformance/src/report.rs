@@ -172,6 +172,10 @@ impl Report {
                     "Compares a closed-form solution with the references, not our engine.\n"
                 }
                 Some(SubjectKind::Engine) => "Compares our engine with the references.\n",
+                Some(SubjectKind::Propeller) => {
+                    "Compares the propellers of our engine with the references. The time is \
+                     the number of the condition.\n"
+                }
                 None => "",
             });
             let mut lines: Vec<String> =
@@ -235,7 +239,7 @@ fn status(feature: Feature, cases: &[CaseResult]) -> FeatureStatus {
         cases.iter().filter(|case| case.features.contains(&feature.id)).collect();
     let status = if covering.is_empty() || covering.iter().any(|c| c.outcome != Outcome::Passed) {
         Status::Unverified
-    } else if covering.iter().any(|case| case.subject == Some(SubjectKind::Engine)) {
+    } else if covering.iter().any(|case| case.subject.is_some_and(SubjectKind::is_ours)) {
         Status::Verified
     } else {
         Status::HarnessOnly

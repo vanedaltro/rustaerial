@@ -105,7 +105,7 @@
     </xs:attribute>
     <xs:attribute name="inertia" type="moment_of_inertia">
       <xs:annotation>
-        <xs:documentation>The moment of inertia of all that turns, about its axis. In kg*m2 if there is no unit behind it.</xs:documentation>
+        <xs:documentation>The moment of inertia of all that turns, about its axis. Needed with an electric motor; 0 if left out. In kg*m2 if there is no unit behind it.</xs:documentation>
       </xs:annotation>
     </xs:attribute>
     <xs:attribute name="ct" type="number">
@@ -120,27 +120,37 @@
     </xs:attribute>
     <xs:attribute name="battery" type="xs:string">
       <xs:annotation>
-        <xs:documentation>The battery that feeds its motor.</xs:documentation>
+        <xs:documentation>The battery that feeds its motor. Needed with an electric motor.</xs:documentation>
       </xs:annotation>
     </xs:attribute>
   </xs:complexType>
   <xs:complexType name="motor_default">
     <xs:annotation>
-      <xs:documentation>The electric motor of a rotor, by the values of its data sheet.</xs:documentation>
+      <xs:documentation>The motor of a rotor. Either 'kv' and 'resistance' describe an electric motor by the values of its data sheet, or 'time_constant' says only how fast it reacts.</xs:documentation>
     </xs:annotation>
     <xs:attribute name="kv" type="speed_constant">
       <xs:annotation>
-        <xs:documentation>Its speed for each volt without load. It is needed here or in a default class. In rad/s/V if there is no unit behind it.</xs:documentation>
+        <xs:documentation>Its speed for each volt without load. In rad/s/V if there is no unit behind it.</xs:documentation>
       </xs:annotation>
     </xs:attribute>
     <xs:attribute name="resistance" type="resistance">
       <xs:annotation>
-        <xs:documentation>Of its windings. It is needed here or in a default class. In Ohm if there is no unit behind it.</xs:documentation>
+        <xs:documentation>Of its windings. In Ohm if there is no unit behind it.</xs:documentation>
       </xs:annotation>
     </xs:attribute>
     <xs:attribute name="no_load_current" type="current">
       <xs:annotation>
         <xs:documentation>The current that it needs to turn without load; 0 if left out. In A if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="current_limit" type="current">
+      <xs:annotation>
+        <xs:documentation>The largest current through its windings; no limit if left out. In A if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="time_constant" type="time">
+      <xs:annotation>
+        <xs:documentation>The time in which its speed makes 63 percent of a change. Without 'kv' and 'resistance'. In s if there is no unit behind it.</xs:documentation>
       </xs:annotation>
     </xs:attribute>
   </xs:complexType>
@@ -162,6 +172,11 @@
     <xs:attribute name="file" use="required" type="xs:string">
       <xs:annotation>
         <xs:documentation>The file with the table, seen from the file with this element.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="speed" type="speed">
+      <xs:annotation>
+        <xs:documentation>Which table of a file with one for each speed: the nearest is used. In rad/s if there is no unit behind it.</xs:documentation>
       </xs:annotation>
     </xs:attribute>
   </xs:complexType>
@@ -280,7 +295,7 @@
     </xs:attribute>
     <xs:attribute name="inertia" type="moment_of_inertia">
       <xs:annotation>
-        <xs:documentation>The moment of inertia of all that turns, about its axis. In kg*m2 if there is no unit behind it.</xs:documentation>
+        <xs:documentation>The moment of inertia of all that turns, about its axis. Needed with an electric motor; 0 if left out. In kg*m2 if there is no unit behind it.</xs:documentation>
       </xs:annotation>
     </xs:attribute>
     <xs:attribute name="ct" type="number">
@@ -295,27 +310,37 @@
     </xs:attribute>
     <xs:attribute name="battery" type="xs:string">
       <xs:annotation>
-        <xs:documentation>The battery that feeds its motor.</xs:documentation>
+        <xs:documentation>The battery that feeds its motor. Needed with an electric motor.</xs:documentation>
       </xs:annotation>
     </xs:attribute>
   </xs:complexType>
   <xs:complexType name="motor">
     <xs:annotation>
-      <xs:documentation>The electric motor of a rotor, by the values of its data sheet.</xs:documentation>
+      <xs:documentation>The motor of a rotor. Either 'kv' and 'resistance' describe an electric motor by the values of its data sheet, or 'time_constant' says only how fast it reacts.</xs:documentation>
     </xs:annotation>
     <xs:attribute name="kv" type="speed_constant">
       <xs:annotation>
-        <xs:documentation>Its speed for each volt without load. It is needed here or in a default class. In rad/s/V if there is no unit behind it.</xs:documentation>
+        <xs:documentation>Its speed for each volt without load. In rad/s/V if there is no unit behind it.</xs:documentation>
       </xs:annotation>
     </xs:attribute>
     <xs:attribute name="resistance" type="resistance">
       <xs:annotation>
-        <xs:documentation>Of its windings. It is needed here or in a default class. In Ohm if there is no unit behind it.</xs:documentation>
+        <xs:documentation>Of its windings. In Ohm if there is no unit behind it.</xs:documentation>
       </xs:annotation>
     </xs:attribute>
     <xs:attribute name="no_load_current" type="current">
       <xs:annotation>
         <xs:documentation>The current that it needs to turn without load; 0 if left out. In A if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="current_limit" type="current">
+      <xs:annotation>
+        <xs:documentation>The largest current through its windings; no limit if left out. In A if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="time_constant" type="time">
+      <xs:annotation>
+        <xs:documentation>The time in which its speed makes 63 percent of a change. Without 'kv' and 'resistance'. In s if there is no unit behind it.</xs:documentation>
       </xs:annotation>
     </xs:attribute>
   </xs:complexType>
@@ -337,6 +362,11 @@
     <xs:attribute name="file" use="required" type="xs:string">
       <xs:annotation>
         <xs:documentation>The file with the table, seen from the file with this element.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="speed" type="speed">
+      <xs:annotation>
+        <xs:documentation>Which table of a file with one for each speed: the nearest is used. In rad/s if there is no unit behind it.</xs:documentation>
       </xs:annotation>
     </xs:attribute>
   </xs:complexType>
@@ -411,9 +441,19 @@
       <xs:pattern value="\s*[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?(\s+(Ohm|mOhm))?\s*"/>
     </xs:restriction>
   </xs:simpleType>
+  <xs:simpleType name="speed">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="\s*[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?(\s+(rad/s|rpm))?\s*"/>
+    </xs:restriction>
+  </xs:simpleType>
   <xs:simpleType name="speed_constant">
     <xs:restriction base="xs:string">
       <xs:pattern value="\s*[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?(\s+(rad/s/V|rpm/V))?\s*"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="time">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="\s*[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?(\s+(s|ms))?\s*"/>
     </xs:restriction>
   </xs:simpleType>
   <xs:simpleType name="version">

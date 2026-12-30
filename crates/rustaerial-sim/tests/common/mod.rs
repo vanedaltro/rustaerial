@@ -1,11 +1,15 @@
 //! A model that uses everything the engine has.
 
+// Each test program uses only some of it.
+#![allow(dead_code)]
+
 use std::sync::Arc;
 
 use rustaerial_math::{Quat, Random, Real, SpatialForce, Vec3};
 use rustaerial_model::{
-    ActuatorSpec, BatchState, BodyHandle, BodySpec, Dynamics, EllipsoidSpec, ForceStage, Forces,
-    Integrator, JointKind, JointSpec, MassProperties, Model, ModelBuilder, MountSpec, Range,
+    ActuatorSpec, BatchState, BatterySpec, BodyHandle, BodySpec, CoefficientSpec, DragSpec,
+    Dynamics, EllipsoidSpec, ForceStage, Forces, Integrator, JointKind, JointSpec, MassProperties,
+    Model, ModelBuilder, Motor, MountSpec, Range, RotorCommand, RotorDrive, RotorSpec, Spin,
     StageInput, StageKind, Stages, State, TargetSpec,
 };
 
@@ -50,6 +54,7 @@ pub fn drone<T: Real>(integrator: Integrator) -> Arc<Model<T>> {
         bodies.push(builder.add_body(bodies[bodies.len() - 1], body));
     }
     add_actuators(&mut builder, &bodies);
+    add_rotors(&mut builder, &bodies);
     Arc::new(builder.build().unwrap())
 }
 
@@ -87,6 +92,61 @@ fn add_actuators(builder: &mut ModelBuilder, bodies: &[BodyHandle]) {
     }
 }
 
+/// A rotor with a motor in the place of an actuator, one that shares its battery and
+/// has a place of its own, one without a motor, and drag.
+fn add_rotors(builder: &mut ModelBuilder, bodies: &[BodyHandle]) {
+    let battery = builder.add_battery(BatterySpec {
+        name: "pack".into(),
+        full_voltage: 12.6,
+        empty_voltage: 9.6,
+        capacity: 3000.0,
+        resistance: 0.03,
+    });
+    let motor = Motor {
+        speed_constant: 120.0,
+        resistance: 0.1,
+        no_load_current: 0.5,
+        current_limit: Some(20.0),
+    };
+    let electric = RotorDrive::Motor { motor, battery };
+    let mount = |body: usize, y: f64| MountSpec {
+        body: bodies[body],
+        position: Vec3::new(0.1, y, 0.05),
+        attitude: Quat::new(0.9, 0.1, -0.2, 0.1),
+    };
+    for (body, is_replacement, command, drive) in [
+        (1, true, RotorCommand::Thrust, electric),
+        (4, false, RotorCommand::Throttle, electric),
+        (1, false, RotorCommand::Thrust, RotorDrive::Lag(0.02)),
+    ] {
+        let place = mount(body, if is_replacement { 0.2 } else { -0.2 });
+        let actuator = builder.add_actuator(ActuatorSpec {
+            target: if is_replacement {
+                TargetSpec::Site { site: place, reference: None }
+            } else {
+                TargetSpec::Nothing
+            },
+            gear: [0.0, 0.0, 2.0, 0.0, 0.0, 0.03],
+            dynamics: if body == 4 { Dynamics::None } else { Dynamics::Filter(0.05) },
+            ..ActuatorSpec::default()
+        });
+        builder.add_rotor(RotorSpec {
+            name: String::new(),
+            actuator,
+            place: (!is_replacement).then_some(place),
+            spin: Spin::Clockwise,
+            command,
+            diameter: 0.15,
+            inertia: 1e-5,
+            thrust: CoefficientSpec::Table(vec![[0.0, 0.12], [0.5, 0.06], [0.9, 0.0]]),
+            power: CoefficientSpec::Table(vec![[0.0, 0.05], [0.9, 0.02]]),
+            drive,
+        });
+    }
+    let area = Vec3::new(0.01, 0.02, 0.03);
+    builder.add_drag(DragSpec { body: bodies[3], area, coefficient: 1.1 });
+}
+
 /// Gives every copy its own start, applied forces and masses.
 pub fn scatter<T: Real>(model: &Model<T>, states: &mut BatchState<T>) {
     for copy in 0..states.copies() {
@@ -113,6 +173,11 @@ pub fn start<T: Real>(model: &Model<T>, copy: usize) -> State<T> {
     state.body_forces[1] =
         SpatialForce::new(Vec3::ZERO, Vec3::new(next(5.0), next(5.0), next(30.0)));
     state.masses[4].mass += next(0.2);
+    for rotor in &mut state.rotors {
+        rotor.speed = T::from_f64(300.0) + next(400.0);
+        rotor.effectiveness = T::ONE - next(1.0).abs();
+    }
+    state.batteries[0].charge_used = T::from_f64(1500.0) + next(2900.0);
     state
 }
 

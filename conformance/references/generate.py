@@ -7,7 +7,8 @@
 For each [[reference]] in cases/<case>/case.toml this runs the program on our
 own input files, <program>.xml (the model) and <program>.toml (how to run it).
 The signals are the ones that the reference has a tolerance for. For a case that
-tests our engine, it first exports MuJoCo's compiled model to model.json.
+tests our engine, it first exports MuJoCo's compiled model to model.json. Cases with
+a propeller.toml or rotors.toml use those files instead; ../README.md explains them.
 """
 
 import argparse
@@ -73,9 +74,16 @@ JSBSIM_INTEGRATORS = {
 
 
 def run_jsbsim(case, signals):
-    run = read_toml(case / "jsbsim.toml")
     # Read by JSBSim when it starts; keeps its banner out of our messages.
     os.environ["JSBSIM_DEBUG"] = "0"
+    if (case / "propeller.toml").exists():
+        import propeller
+
+        rows, step = propeller.jsbsim_results(case, signals)
+        files = ["propeller.toml", "../../references/propeller.py"]
+        return rows, "none, steady propeller", step, hashes(case, files)
+
+    run = read_toml(case / "jsbsim.toml")
     import jsbsim
 
     for signal in signals:
@@ -111,7 +119,44 @@ def run_jsbsim(case, signals):
     )
 
 
-PROGRAMS = {"mujoco": run_mujoco, "jsbsim": run_jsbsim, "exact": run_exact}
+def run_motor(case, signals):
+    """The motors in rotors.toml, solved in much smaller steps than ours."""
+    import motor
+
+    rotors = read_toml(case / "case.toml")["subject"]["rotors"]
+    files = [rotors, "motor.toml", "model.json"]
+    rows = motor.results(case, signals)
+    return rows, "Runge-Kutta 4", motor.STEP, hashes(
+        case, [*files, "../../references/motor.py"]
+    )
+
+
+def run_uiuc(case, signals):
+    """The measurements of a propeller that are stored with the case."""
+    import propeller
+
+    rows = propeller.measured_results(case, signals)
+    files = ["propeller.toml", "uiuc.toml", "../../references/propeller.py"]
+    return rows, "none, measured", None, hashes(case, files)
+
+
+PROGRAMS = {
+    "mujoco": run_mujoco,
+    "jsbsim": run_jsbsim,
+    "exact": run_exact,
+    "motor": run_motor,
+    "uiuc": run_uiuc,
+}
+
+
+def version_of(program):
+    if program == "exact":
+        return f"with numpy {importlib.metadata.version('numpy')}"
+    if program == "motor":
+        return "without packages"
+    if program == "uiuc":
+        return "volume 1, 3 February 2015"
+    return importlib.metadata.version(program)
 
 
 def generate(case, reference, folder):
@@ -130,12 +175,10 @@ def generate(case, reference, folder):
     result = folder / reference["file"]
     write_text(result, lines)
 
-    package = "numpy" if program == "exact" else program
-    version = importlib.metadata.version(package)
     origin = [
         "# Written by generate.py. Do not edit.",
         f'program = "{program}"',
-        f'version = "{version}"' if package == program else f'version = "with {package} {version}"',
+        f'version = "{version_of(program)}"',
         'script = "conformance/references/generate.py"',
         f'integrator = "{integrator}"',
         *([] if step is None else [f"step = {float(step)!r}"]),
@@ -288,7 +331,7 @@ def main():
         references = content.get("reference", [])
         is_engine = content.get("subject", {}).get("kind") == "engine"
         if arguments.growth:
-            if is_engine:
+            if is_engine and any(entry.get("program") == "mujoco" for entry in references):
                 show_growth(name, case, content["subject"]["signals"])
             continue
         done = "written" if arguments.write else "agrees"

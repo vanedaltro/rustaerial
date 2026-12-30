@@ -1,0 +1,16 @@
+<!-- Two motors on a test stand that does not move. MuJoCo only makes the model for
+     our engine. What turns there is in rotors.toml. -->
+<mujoco model="motor-stand">
+  <option timestep="0.0001" integrator="Euler" gravity="0 0 0"/>
+  <worldbody>
+    <body name="stand">
+      <inertial pos="0 0 0" mass="1" diaginertia="0.01 0.01 0.01"/>
+      <site name="s1" pos="0.2 0 0"/>
+      <site name="s2" pos="-0.2 0 0"/>
+    </body>
+  </worldbody>
+  <actuator>
+    <motor name="stepped" site="s1" gear="0 0 1 0 0 0" ctrlrange="0 1"/>
+    <motor name="steady" site="s2" gear="0 0 1 0 0 0" ctrlrange="0 1"/>
+  </actuator>
+</mujoco>

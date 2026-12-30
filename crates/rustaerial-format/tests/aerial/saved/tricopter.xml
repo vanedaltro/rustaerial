@@ -28,18 +28,20 @@
 
   <default>
     <battery resistance="8 mOhm"/>
-    <rotor diameter="10 inch" ct="0.1" cp="0.04" spin="cw">
+    <rotor diameter="10 inch" ct="0.1" cp="0.04" spin="cw" inertia="250 g*cm2">
       <motor kv="900 rpm/V" resistance="0.1"/>
     </rotor>
     <default class="tail ]]&gt; &amp;">
       <rotor diameter="0.2" spin="ccw" command="speed">
-        <motor no_load_current="400 mA"/>
+        <motor time_constant="50 ms"/>
       </rotor>
     </default>
   </default>
   <battery name="pack ]]&gt; &lt;&amp;&quot;'" body="frame" cells="3" capacity="2200 mAh"/>
   <rotor name="left" actuator="left ]]&gt;" battery="pack ]]&gt; &lt;&amp;&quot;'"/>
-  <rotor name="right" actuator="right" battery="pack ]]&gt; &lt;&amp;&quot;'" spin="ccw" inertia="250 g*cm2"/>
+  <rotor name="right" actuator="right" battery="pack ]]&gt; &lt;&amp;&quot;'" spin="ccw">
+    <motor no_load_current="400 mA" current_limit="30 A"/>
+  </rotor>
   <!-- Its site is on a body with a hinge, so its thrust tilts. -->
   <rotor name="tail&#10;rotor" class="tail ]]&gt; &amp;" site="tail"/>
   <drag body="frame" area="150 150 400 cm2" cd="1.1"/>

@@ -3,8 +3,9 @@ use rustaerial_model::{Integrator, Joint, JointKind, Model, Quantity, Stages, St
 
 use crate::Workspace;
 use crate::actuation::advance;
-use crate::forward::{Implicit, evaluate, is_free_body};
+use crate::forward::{Implicit, Moment, evaluate, is_free_body, move_bodies};
 use crate::kinematics::{attitude, vector};
+use crate::rotors;
 
 /// What a step keeps besides the accelerations.
 #[derive(Clone, Debug)]
@@ -73,22 +74,68 @@ pub fn step<T: Real>(
         Integrator::RungeKutta4 => runge_kutta(model, stages, state, workspace),
     }
     state.time = start;
+    let has_rotors = !state.rotors.is_empty();
+    if has_rotors {
+        workspace.rotors.finish(state);
+    }
     if state.is_finite() {
         state.advance(model.options().timestep);
         return Ok(());
     }
     let is_finite = |values: &[T]| values.iter().all(|value| value.is_finite());
-    let result = if !is_finite(&state.velocities) {
+    // Rotors come first in a step, so they are the cause.
+    let is_rotor_finite = state.rotors.iter().all(|rotor| rotor.speed.is_finite());
+    let result = if !is_rotor_finite {
+        Quantity::Rotors
+    } else if !is_finite(&state.velocities) {
         Quantity::Velocities
     } else if !is_finite(&state.positions) {
         Quantity::Positions
-    } else {
+    } else if !is_finite(&state.activations) {
         Quantity::Activations
+    } else {
+        Quantity::Batteries
     };
+    if has_rotors {
+        workspace.rotors.undo(state);
+    }
     state.positions.copy_from_slice(&workspace.memory.positions);
     state.velocities.copy_from_slice(&workspace.memory.velocities);
     state.activations.copy_from_slice(&workspace.memory.activations);
     Err(StateError::NotFinite { quantity: state.not_finite().unwrap_or(result) })
+}
+
+/// Gives every rotor the speed that it reaches in the end with the control values
+/// and the motion of the state, and every battery the voltage and current that
+/// belong to it. Uses no time and no charge.
+///
+/// A new state has rotors that stand still, so a vehicle would fall until they turn
+/// fast enough. After this call it can begin in flight.
+///
+/// # Errors
+///
+/// - [`StateError::WrongSize`] if the state is of another model.
+/// - [`StateError::NotFinite`] if a speed, voltage or current would be infinite or
+///   NaN. The state is then as before the call.
+pub fn settle_rotors<T: Real>(
+    model: &Model<T>,
+    stages: &Stages<T>,
+    state: &mut State<T>,
+    workspace: &mut Workspace<T>,
+) -> Result<(), StateError> {
+    workspace.fit(model, state)?;
+    if state.rotors.is_empty() {
+        return Ok(());
+    }
+    move_bodies(model, state, workspace, is_free_body(model));
+    rotors::advance(model, stages, state, workspace, T::ONE / T::ZERO);
+    workspace.rotors.settle(state);
+    if state.is_finite() {
+        return Ok(());
+    }
+    workspace.rotors.undo(state);
+    let quantity = state.not_finite().unwrap_or(Quantity::Rotors);
+    Err(StateError::NotFinite { quantity })
 }
 
 /// First the velocities, then the positions with the new velocities. This makes
@@ -100,7 +147,7 @@ fn euler<T: Real>(
     workspace: &mut Workspace<T>,
 ) {
     let time = model.options().timestep;
-    evaluate(model, stages, state, workspace, Implicit::of_step(model), is_free_body(model));
+    evaluate(model, stages, state, workspace, Implicit::of_step(model), Moment::Start);
     let Workspace { accelerations, actuation, memory, .. } = workspace;
     add(&memory.velocities, accelerations, time, &mut state.velocities);
     move_positions(model, &memory.positions, &state.velocities, time, &mut state.positions);
@@ -138,9 +185,11 @@ fn runge_kutta<T: Real>(
                 add(&memory.activations, &actuation.rates, time, &mut state.activations);
             }
             move_positions(model, &memory.positions, &memory.rates, time, &mut state.positions);
+            workspace.rotors.move_speeds(time, state);
             state.time = start + time;
         }
-        evaluate(model, stages, state, workspace, Implicit::NONE, is_free_body(model));
+        let moment = if part == T::ZERO { Moment::Start } else { Moment::Within };
+        evaluate(model, stages, state, workspace, Implicit::NONE, moment);
         let Workspace { accelerations, actuation, memory, .. } = &mut *workspace;
         if has_activations {
             if part == T::ZERO {

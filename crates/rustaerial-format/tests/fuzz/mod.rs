@@ -6,10 +6,11 @@
 use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
-use rustaerial_dynamics::{Workspace, step};
 use rustaerial_format::{Form, LoadError, Loaded, Loader, Memory, WrittenFile};
-use rustaerial_model::{Stages, State};
+use rustaerial_model::State;
+use rustaerial_sim::Simulation;
 
 /// The first model file, with all files beside it and in folders below.
 #[derive(Clone)]
@@ -64,7 +65,7 @@ const VALUES: [&str; 24] = [
 ];
 
 /// Pieces that mean something in one of the formats.
-const PIECES: [&[u8]; 26] = [
+const PIECES: [&[u8]; 31] = [
     b"nan",
     b"1e999",
     b"-1",
@@ -91,6 +92,11 @@ const PIECES: [&[u8]; 26] = [
     b"\nf 1 2 3 4 5\n",
     b"/",
     b"\r",
+    b"\nPROP RPM = 6000\n",
+    b"\nJ CT CP\n",
+    b"\n0 1\n",
+    b",",
+    b"(",
 ];
 
 /// Splitmix64 by Sebastiano Vigna, which is in the public domain.
@@ -340,13 +346,18 @@ fn check_model(loaded: &Loaded) {
     assert!(model.bodies().iter().all(|body| body.mass.mass.is_finite()));
     // The numbers may be too large for 32 bit, but then it says so.
     let _ = builder.build::<f32>();
-    let mut state = State::new(model);
+    let state = State::new(model);
     for key in &scene.keyframes {
         assert_eq!(key.positions.len(), state.positions.len());
         assert_eq!(key.velocities.len(), state.velocities.len());
     }
+    // Rotors need control values to have an effect.
+    let mut simulation = Simulation::new(Arc::new(model.clone()), 1).unwrap();
+    let state = State { controls: vec![0.5; state.controls.len()], ..state };
+    simulation.states_mut().store(0, &state).unwrap();
+    simulation.settle_rotors().unwrap();
     // It may say that the result is not finite.
-    let _ = step(model, &Stages::new(), &mut state, &mut Workspace::new(model));
+    let _ = simulation.step(2);
 }
 
 fn in_folder(folder: &Path) -> Vec<PathBuf> {

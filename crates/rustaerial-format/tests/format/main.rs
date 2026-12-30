@@ -11,6 +11,7 @@ mod fuzz;
 mod messages;
 mod mistakes;
 mod robustness;
+mod rotors;
 mod schema;
 mod shapes;
 mod urdf;

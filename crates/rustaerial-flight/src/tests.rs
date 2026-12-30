@@ -233,7 +233,7 @@ fn fluid_load<T: Real>(model: &Model<T>, case: &Case) -> BodyLoad<T> {
         BodyMotion { pose: pose * place, velocity: place.motion_to_child(velocity) },
     ];
     let state = State::new(model);
-    let input = StageInput { model, state: &state, bodies: &bodies };
+    let input = StageInput { model, state: &state, bodies: &bodies, rotor_accelerations: &[] };
     let mut forces = Forces::new(model);
     forces.reset(true);
     let stage = SimpleFluid::new(model).unwrap();
@@ -480,7 +480,10 @@ fn loads(
 ) -> Vec<BodyLoad<f64>> {
     let bodies = vec![motion; model.bodies().len()];
     let mut forces = Forces::new(model);
-    stage.apply(&StageInput { model, state, bodies: &bodies }, &mut forces);
+    stage.apply(
+        &StageInput { model, state, bodies: &bodies, rotor_accelerations: &[] },
+        &mut forces,
+    );
     forces.bodies().to_vec()
 }
 

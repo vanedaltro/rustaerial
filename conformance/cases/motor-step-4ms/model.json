@@ -1,0 +1,97 @@
+{
+  "source": {
+    "program": "mujoco",
+    "version": "4.2.0",
+    "script": "conformance/references/generate.py",
+    "inputs": [
+      {
+        "file": "mujoco.toml",
+        "sha256": "70e39a5b5f1d5b0018d9485ae1f977661dd7c02ae589e8826f2cab021415ed1a"
+      },
+      {
+        "file": "../motor-step/mujoco.xml",
+        "sha256": "8dc7a2fac19c372009e4d595d5b81ce2133aa6d266f784670208b5134f2d45b7"
+      }
+    ]
+  },
+  "options": {
+    "timestep": 0.004,
+    "gravity": [0.0, 0.0, 0.0],
+    "integrator": "Euler",
+    "wind": [0.0, 0.0, 0.0],
+    "density": 0.0,
+    "viscosity": 0.0
+  },
+  "bodies": [
+    {
+      "name": "stand",
+      "parent": 0,
+      "position": [0.0, 0.0, 0.0],
+      "attitude": [1.0, 0.0, 0.0, 0.0],
+      "mass": 1.0,
+      "center": [0.0, 0.0, 0.0],
+      "principal_moments": [0.01, 0.01, 0.01],
+      "principal_attitude": [1.0, 0.0, 0.0, 0.0],
+      "joints": [],
+      "ellipsoids": []
+    }
+  ],
+  "start": {
+    "positions": [],
+    "velocities": [],
+    "joint_forces": [],
+    "body_forces": [],
+    "controls": [0.7, 0.5],
+    "activations": []
+  },
+  "actuators": [
+    {
+      "name": "stepped",
+      "target": {
+        "site": {
+          "site": {
+            "body": 1,
+            "position": [0.2, 0.0, 0.0],
+            "attitude": [1.0, 0.0, 0.0, 0.0]
+          },
+          "reference": null
+        }
+      },
+      "gear": [0.0, 0.0, 1.0, 0.0, 0.0, 0.0],
+      "dynamics": "none",
+      "time_constant": 1.0,
+      "gain": [1.0, 0.0, 0.0],
+      "bias": [0.0, 0.0, 0.0],
+      "control_range": [0.0, 1.0],
+      "force_range": null,
+      "activation_range": null,
+      "acts_early": false,
+      "damping": 0.0,
+      "armature": 0.0
+    },
+    {
+      "name": "steady",
+      "target": {
+        "site": {
+          "site": {
+            "body": 1,
+            "position": [-0.2, 0.0, 0.0],
+            "attitude": [1.0, 0.0, 0.0, 0.0]
+          },
+          "reference": null
+        }
+      },
+      "gear": [0.0, 0.0, 1.0, 0.0, 0.0, 0.0],
+      "dynamics": "none",
+      "time_constant": 1.0,
+      "gain": [1.0, 0.0, 0.0],
+      "bias": [0.0, 0.0, 0.0],
+      "control_range": [0.0, 1.0],
+      "force_range": null,
+      "activation_range": null,
+      "acts_early": false,
+      "damping": 0.0,
+      "armature": 0.0
+    }
+  ]
+}

@@ -495,3 +495,98 @@ fn bad_engine_cases_are_errors() {
     let (_, _, _, text) = written(&run_with(suite.path(), falling), suite.path());
     assert!(text.contains("error: ball: model.json: "), "{text}");
 }
+
+const PROPELLER_CASE: &str = r#"
+description = "A propeller pushes"
+features = ["gravity"]
+[subject]
+kind = "propeller"
+signals = ["thrust", "efficiency"]
+[[reference]]
+program = "mujoco"
+file = "reference-mujoco.csv"
+[reference.tolerance.thrust]
+absolute = 1e-12
+relative = 0.0
+reason = "test"
+[reference.tolerance.efficiency]
+absolute = 1e-12
+relative = 0.0
+reason = "test"
+"#;
+
+/// At 60 turns per minute and with a diameter of 2 m, thrust is `16 * density * CT`.
+const PROPELLER: &str = "diameter = 2.0\ncoefficients = [[0, 0.2, 0.1], [1, 0.1, 0.1]]\n\
+                         conditions = [[60, 0, 1], [60, 0.5, 2], [60, 3, 1]]\n";
+const PROPELLER_DATA: &str = "time,thrust,efficiency\n1,3.2,0\n2,4.800000000000001,0.75\n3,1.6,3\n";
+
+fn propeller_suite(case: &str, propeller: &str, data: &str) -> TempDir {
+    let suite = suite();
+    write_case(suite.path(), "push", case, ORIGIN, data);
+    fs::write(suite.path().join("cases/push/propeller.toml"), propeller).unwrap();
+    suite
+}
+
+#[test]
+fn a_propeller_case_compares_every_condition_with_our_engine() {
+    let suite = propeller_suite(PROPELLER_CASE, PROPELLER, PROPELLER_DATA);
+    let (passed, json, markdown, text) = results(suite.path());
+    assert!(passed, "{text}");
+    assert_eq!(json["cases"][1]["subject"], "propeller");
+    assert_eq!(json["cases"][1]["references"][0]["compared"], 6);
+    assert!(markdown.contains("| Gravity | verified | push |"), "{markdown}");
+    let other = PROPELLER.replace("[1, 0.1, 0.1]", "[1, 0.11, 0.1]");
+    let suite = propeller_suite(PROPELLER_CASE, &other, PROPELLER_DATA);
+    let (passed, json, ..) = results(suite.path());
+    assert!(!passed);
+    assert_eq!(json["cases"][1]["outcome"], "failed");
+}
+
+#[test]
+fn bad_propeller_cases_are_errors() {
+    let case = PROPELLER_CASE;
+    let more = PROPELLER.replace("[60, 3, 1]", "[60, 3, 1], [60, 4, 1]");
+    for (case, propeller, message) in [
+        (case, more, "must count the conditions from 1 to 4"),
+        (case, PROPELLER.replace("[0, 0.2, 0.1]", "[2, 0.2, 0.1]"), "rotor"),
+        (case, PROPELLER.replace("diameter", "size"), "propeller.toml: line 1: unknown field"),
+        (
+            &*case.replace("\"thrust\", ", "\"noise\", "),
+            PROPELLER.to_owned(),
+            "case.toml: signal `noise`: a propeller has no such reading",
+        ),
+    ] {
+        let suite = propeller_suite(case, &propeller, PROPELLER_DATA);
+        let (_, json, _, text) = results(suite.path());
+        assert_eq!(json["cases"][1]["outcome"], "error", "{message}");
+        assert!(text.contains(message), "{text} lacks {message}");
+    }
+}
+
+#[test]
+fn rotors_that_do_not_fit_the_model_are_errors() {
+    let cases = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformance/cases/motor-step");
+    let stored = fs::read_to_string(cases.join("rotors.toml")).unwrap();
+    for (from, to, message) in [
+        (
+            "actuator = \"steady\"",
+            "actuator = \"other\"",
+            "rotor `steady`: the model has no actuator",
+        ),
+        ("battery = \"pack\"", "battery = \"other\"", "rotor `stepped`: the model has no battery"),
+        ("inertia = 4e-5", "inertia = -4e-5", "stepped"),
+        ("air_density", "density", "rotors.toml: line 4: unknown field `density`"),
+    ] {
+        assert!(stored.contains(from), "{from}");
+        let suite = suite();
+        let folder = suite.path().join("cases/motors");
+        fs::create_dir(&folder).unwrap();
+        for file in ["case.toml", "model.json", "reference-motor.csv", "reference-motor.toml"] {
+            fs::copy(cases.join(file), folder.join(file)).unwrap();
+        }
+        fs::write(folder.join("rotors.toml"), stored.replacen(from, to, 1)).unwrap();
+        let (_, json, _, text) = results(suite.path());
+        assert_eq!(json["cases"][1]["outcome"], "error", "{message}");
+        assert!(text.contains(message), "{text} lacks {message}");
+    }
+}

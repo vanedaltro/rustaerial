@@ -5,6 +5,7 @@ use rustaerial_model::{
 };
 
 use crate::actuation::{Actuation, Drive};
+use crate::rotors::{self, Rotors};
 use crate::step::Memory;
 use crate::tree::{Axis, Link};
 use crate::{actuation, free, kinematics, tree};
@@ -23,6 +24,7 @@ pub struct Workspace<T: Real> {
     pub(crate) added: Vec<T>,
     pub(crate) accelerations: Vec<T>,
     pub(crate) actuation: Actuation<T>,
+    pub(crate) rotors: Rotors<T>,
     pub(crate) memory: Memory<T>,
 }
 
@@ -39,6 +41,7 @@ impl<T: Real> Workspace<T> {
             added: vec![T::ZERO; velocities],
             accelerations: vec![T::ZERO; velocities],
             actuation: Actuation::new(model),
+            rotors: Rotors::new(model),
             memory: Memory::new(model),
         }
     }
@@ -56,7 +59,8 @@ impl<T: Real> Workspace<T> {
         &self.accelerations
     }
 
-    /// What an actuator did in the last calculation. `None` if there are fewer.
+    /// What an actuator did in the last calculation. For one that commands a rotor,
+    /// this is what it did at the start of the step. `None` if there are fewer.
     #[must_use]
     pub fn actuator(&self, number: usize) -> Option<ActuatorMotion<T>> {
         let &Drive { length, velocity, force, .. } = self.actuation.drives.get(number)?;
@@ -70,6 +74,13 @@ impl<T: Real> Workspace<T> {
         &self.actuation.rates
     }
 
+    /// How fast the speed of each rotor changes, from the last calculation: the
+    /// mean over the step that begins in this state.
+    #[must_use]
+    pub fn rotor_accelerations(&self) -> &[T] {
+        &self.rotors.accelerations
+    }
+
     /// Checks that the state is of this model, and makes the workspace again if it
     /// is for a model of another size. [`evaluate`] needs both.
     pub(crate) fn fit(&mut self, model: &Model<T>, state: &State<T>) -> Result<(), StateError> {
@@ -77,6 +88,7 @@ impl<T: Real> Workspace<T> {
         let sizes = (self.bodies.len(), self.axes.len(), self.memory.position_count());
         if sizes != (model.bodies().len(), model.velocity_count(), model.position_count())
             || self.actuation.sizes() != actuation::sizes_for(model)
+            || self.rotors.sizes() != [model.rotors().len(), model.batteries().len()]
         {
             *self = Self::new(model);
         }
@@ -124,7 +136,7 @@ impl<T: Real> Implicit<T> {
 }
 
 /// Computes the motion of all bodies and the accelerations of all joints,
-/// without changing the state.
+/// without changing the state. Rotors speed up as in a step from this state.
 ///
 /// Allocates nothing, unless `workspace` was made for a model of another size:
 /// then it is made again.
@@ -142,7 +154,7 @@ pub fn forward<T: Real>(
     workspace: &mut Workspace<T>,
 ) -> Result<(), StateError> {
     workspace.fit(model, state)?;
-    evaluate(model, stages, state, workspace, Implicit::NONE, is_free_body(model));
+    evaluate(model, stages, state, workspace, Implicit::NONE, Moment::Start);
     Ok(())
 }
 
@@ -165,7 +177,7 @@ pub fn step_accelerations<T: Real>(
     workspace: &mut Workspace<T>,
 ) -> Result<(), StateError> {
     workspace.fit(model, state)?;
-    evaluate(model, stages, state, workspace, Implicit::of_step(model), is_free_body(model));
+    evaluate(model, stages, state, workspace, Implicit::of_step(model), Moment::Start);
     Ok(())
 }
 
@@ -174,13 +186,33 @@ pub(crate) fn is_free_body<T: Real>(model: &Model<T>) -> bool {
     model.bodies().len() == 2 && matches!(model.joints(), [Joint { kind: JointKind::Free, .. }])
 }
 
-/// `shorter` chooses the path for a single free body.
+/// Which part of a step a calculation is for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Moment {
+    /// The start, where the rotors are moved on for the whole step.
+    Start,
+    /// A later one.
+    Within,
+}
+
+/// Computes the accelerations at one moment of a step.
 pub(crate) fn evaluate<T: Real>(
     model: &Model<T>,
     stages: &Stages<T>,
     state: &State<T>,
     workspace: &mut Workspace<T>,
     implicit: Implicit<T>,
+    moment: Moment,
+) {
+    let shorter = is_free_body(model);
+    evaluate_on_path(model, stages, state, workspace, implicit, moment, shorter);
+}
+
+/// Fills in the motion of all bodies.
+pub(crate) fn move_bodies<T: Real>(
+    model: &Model<T>,
+    state: &State<T>,
+    workspace: &mut Workspace<T>,
     shorter: bool,
 ) {
     if shorter {
@@ -188,17 +220,34 @@ pub(crate) fn evaluate<T: Real>(
     } else {
         kinematics::tree(model, state, workspace);
     }
-    let Workspace { bodies, forces, .. } = &mut *workspace;
+}
+
+/// `shorter` chooses the path for a single free body.
+pub(crate) fn evaluate_on_path<T: Real>(
+    model: &Model<T>,
+    stages: &Stages<T>,
+    state: &State<T>,
+    workspace: &mut Workspace<T>,
+    implicit: Implicit<T>,
+    moment: Moment,
+    shorter: bool,
+) {
+    move_bodies(model, state, workspace, shorter);
+    if moment == Moment::Start && !model.rotors().is_empty() {
+        rotors::advance(model, stages, state, workspace, model.options().timestep);
+    }
+    let Workspace { bodies, forces, rotors, .. } = &mut *workspace;
     forces.reset(implicit.stages > T::ZERO);
-    let input = StageInput { model, state, bodies };
+    let input = StageInput { model, state, bodies, rotor_accelerations: &rotors.accelerations };
     forces.add_applied(&input);
     // This saves time in models without actuators.
     let has_actuators = !model.actuators().is_empty();
     if has_actuators {
         stages.apply_some(..StageKind::Contact, &input, forces);
         actuation::apply(model, state, workspace);
-        let Workspace { bodies, forces, .. } = &mut *workspace;
-        stages.apply_some(StageKind::Contact.., &StageInput { model, state, bodies }, forces);
+        let Workspace { bodies, forces, rotors, .. } = &mut *workspace;
+        let input = StageInput { model, state, bodies, rotor_accelerations: &rotors.accelerations };
+        stages.apply_some(StageKind::Contact.., &input, forces);
     } else {
         stages.apply(&input, forces);
     }
@@ -286,7 +335,16 @@ impl<'m, T: Real> Mobility<'m, T> {
     pub fn new(model: &'m Model<T>, state: &'m State<T>) -> Result<Self, StateError> {
         state.check(model)?;
         let mut workspace = Workspace::new(model);
-        evaluate(model, &Stages::new(), state, &mut workspace, Implicit::NONE, false);
+        let stages = Stages::new();
+        evaluate_on_path(
+            model,
+            &stages,
+            state,
+            &mut workspace,
+            Implicit::NONE,
+            Moment::Start,
+            false,
+        );
         Ok(Self { model, state, workspace })
     }
 

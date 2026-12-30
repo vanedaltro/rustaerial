@@ -1,0 +1,41 @@
+# Two rotors with the motors and propellers of examples/quadrotor.xml. They share a
+# small battery, so that each feels what the other takes, and the voltage falls soon.
+
+air_density = 1.225 # kg/m^3
+
+[[battery]]
+name = "pack"
+full_voltage = 16.8 # V
+empty_voltage = 12.8 # V
+capacity = 60.0 # C
+resistance = 0.03 # ohm
+
+[[rotor]]
+name = "stepped"
+actuator = "stepped"
+spin = "clockwise"
+command = "throttle"
+diameter = 0.24 # m
+inertia = 4e-5 # kg m^2
+thrust_coefficient = 0.11
+power_coefficient = 0.045
+speed_constant = 96.34217471008698 # rad/s per volt, 920 rpm/V
+resistance = 0.12 # ohm
+no_load_current = 0.6 # A
+battery = "pack"
+control_before = 0.3 # It turns steadily with this before the start.
+
+[[rotor]]
+name = "steady"
+actuator = "steady"
+spin = "counterclockwise"
+command = "throttle"
+diameter = 0.24
+inertia = 4e-5
+thrust_coefficient = 0.11
+power_coefficient = 0.045
+speed_constant = 96.34217471008698
+resistance = 0.12
+no_load_current = 0.6
+battery = "pack"
+control_before = 0.5

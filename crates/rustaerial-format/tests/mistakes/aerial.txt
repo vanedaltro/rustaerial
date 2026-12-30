@@ -12,17 +12,15 @@
 <actuator><motor name="front" site="nose"/></actuator>
 </mujoco>
 > main.xml:3:3: error: <defualt>: this element is unknown inside <aerial>; did you mean 'default'?
-> main.xml:4:3: warning: <battery>: this battery is read but not simulated yet; add-rotor-propulsion brings it
 > main.xml:4:24: error: <battery>: attribute 'cells' must be a whole number from 1 to 1000
 > main.xml:4:36: error: <battery>: attribute 'capacity' has the unit 'V', but a charge is in C, Ah, mAh
 > main.xml:4:53: error: <battery>: unknown attribute 'voltage'
-> main.xml:5:3: warning: <rotor>: this rotor is read but not simulated yet, so the actuator keeps its plain thrust; add-rotor-propulsion brings it
 > main.xml:5:3: error: <rotor>: a rotor needs the attribute 'cp' or a table C_POWER
 > main.xml:5:19: error: <rotor>: there is no actuator 'fornt'; did you mean 'front'?
 > main.xml:5:36: error: <rotor>: attribute 'diameter' has the unit 'kg', but a length is in m, cm, mm, inch, in, ft
 > main.xml:5:53: error: <rotor>: attribute 'spin' must be 'cw' or 'ccw'
 > main.xml:5:65: error: <rotor>: attribute 'ct' must not be negative
-> main.xml:6:3: warning: <drag>: this drag is read but not simulated yet; add-rotor-propulsion brings it
+> main.xml:5:73: warning: <rotor>: the battery has no effect: only a motor with 'kv' and 'resistance' uses it
 > main.xml:6:9: error: <drag>: there is no body 'hul'; did you mean 'hull'?
 > main.xml:6:20: error: <drag>: attribute 'area' needs 3 numbers
 > main.xml:6:31: error: <drag>: attribute 'cd' needs one number, and 'nan' is none
@@ -84,20 +82,20 @@
 </mujoco>
 > main.xml:4:3: error: <battery>: attribute 'cells' is missing
 > main.xml:4:3: error: <battery>: attribute 'capacity' is missing
-> main.xml:4:3: warning: <battery>: this battery is read but not simulated yet; add-rotor-propulsion brings it
 > main.xml:5:3: error: <rotor>: attribute 'spin' is missing
 > main.xml:5:3: error: <rotor>: its <motor> needs the attribute 'resistance'
-> main.xml:5:3: warning: <rotor>: this rotor and its motor are read but not simulated yet, so the actuator keeps its plain thrust; add-rotor-propulsion brings it
+> main.xml:5:3: error: <rotor>: attribute 'inertia' is missing: how fast an electric motor turns a rotor depends on it
+> main.xml:5:3: error: <rotor>: attribute 'battery' is missing: an electric motor needs one
 > main.xml:5:3: error: <rotor>: a rotor needs the attribute 'ct' or a table C_THRUST
 > main.xml:5:3: error: <rotor>: a rotor needs the attribute 'cp' or a table C_POWER
-> main.xml:6:3: warning: <rotor>: this rotor and its motor are read but not simulated yet; add-rotor-propulsion brings it
+> main.xml:6:3: error: <rotor>: attribute 'inertia' is missing: how fast an electric motor turns a rotor depends on it
+> main.xml:6:3: error: <rotor>: attribute 'battery' is missing: an electric motor needs one
 > main.xml:6:22: error: <rotor>: there is no default class 'y'
 > main.xml:6:64: error: <motor>: <rotor> can have only one, and has one at main.xml:6:56
 > main.xml:6:64: error: <motor>: attribute 'resistance' is missing
 > main.xml:7:3: error: <drag>: attribute 'body' is missing
 > main.xml:7:3: error: <drag>: attribute 'area' is missing
 > main.xml:7:3: error: <drag>: attribute 'cd' is missing
-> main.xml:7:3: warning: <drag>: this drag is read but not simulated yet; add-rotor-propulsion brings it
 # Where a rotor is (accepted by MuJoCo)
 <mujoco><custom><text name="rustaerial"><![CDATA[
 <aerial version="1">
@@ -112,15 +110,10 @@
 <worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/><site name="nose"/></body></worldbody>
 <actuator><motor name="front" site="nose"/></actuator>
 </mujoco>
-> main.xml:4:3: warning: <rotor>: this rotor is read but not simulated yet; add-rotor-propulsion brings it
 > main.xml:4:3: error: <rotor>: a rotor needs either an 'actuator' or a 'site'
-> main.xml:5:3: warning: <rotor>: this rotor is read but not simulated yet, so the actuator keeps its plain thrust; add-rotor-propulsion brings it
 > main.xml:5:3: error: <rotor>: a rotor needs either an 'actuator' or a 'site', not both
-> main.xml:6:3: warning: <rotor>: this rotor is read but not simulated yet, so the actuator keeps its plain thrust; add-rotor-propulsion brings it
-> main.xml:7:3: warning: <rotor>: this rotor is read but not simulated yet, so the actuator keeps its plain thrust; add-rotor-propulsion brings it
 > main.xml:7:10: error: <rotor>: the rotor at main.xml:6:3 replaces this actuator already
 > main.xml:7:27: error: <rotor>: the name 'a' is already that of the rotor at main.xml:6:3
-> main.xml:8:3: warning: <rotor>: this rotor is read but not simulated yet; add-rotor-propulsion brings it
 > main.xml:8:45: error: <table>: there is no file 'ct.csv'
 > main.xml:8:67: error: <table>: attribute 'name' must be 'C_THRUST' or 'C_POWER'; did you mean 'C_POWER'?
 > main.xml:8:81: error: <table>: attribute 'file' must name a file
@@ -201,7 +194,6 @@
 > main.xml:3:2: error: <drag>: attribute 'body' is missing
 > main.xml:3:2: error: <drag>: attribute 'area' is missing
 > main.xml:3:2: error: <drag>: attribute 'cd' is missing
-> main.xml:3:2: warning: <drag>: this drag is read but not simulated yet; add-rotor-propulsion brings it
 > main.xml:3:11: error: <drag>: unknown attribute 'bdy'; did you mean 'body'?
 # The file of the block is missing (accepted by MuJoCo)
 <mujoco><custom>
@@ -220,7 +212,6 @@
 </aerial>
 > a.xml:2:3: error: <drag>: attribute 'area' is missing
 > a.xml:2:3: error: <drag>: attribute 'cd' is missing
-> a.xml:2:3: warning: <drag>: this drag is read but not simulated yet; add-rotor-propulsion brings it
 > a.xml:2:9: error: <drag>: there is no body 'hull'
 # Two blocks, one plain
 <mujoco><custom><text name="rustaerial"><![CDATA[<aerial version="1"/>]]></text></custom>
@@ -235,13 +226,14 @@
 <custom><text name="rustaerial"><![CDATA[<aerial version="1">
   <battery name="main" cells="4" capacity="1 Ah"/>
   <rotor site="s" spin="cw" diameter="1" ct="0.1" battery="mian">
-    <table name="C_POWER" file="main.xml"/>
-    <table name="C_POWER" file="main.xml"/>
+    <table name="C_POWER" file="cp.csv"/>
+    <table name="C_POWER" file="cp.csv"/>
   </rotor>
 </aerial>]]></text></custom>
 </mujoco>
-> main.xml:4:3: warning: <battery>: this battery is read but not simulated yet; add-rotor-propulsion brings it
-> main.xml:5:3: warning: <rotor>: this rotor is read but not simulated yet; add-rotor-propulsion brings it
+@ cp.csv
+0 0.1
+> main.xml:5:51: warning: <rotor>: the battery has no effect: only a motor with 'kv' and 'resistance' uses it
 > main.xml:5:51: error: <rotor>: there is no battery 'mian'; did you mean 'main'?
 > main.xml:7:12: error: <table>: this rotor has the same table already at main.xml:6:5
 # A battery that is on none of the vehicles (accepted by MuJoCo)
@@ -255,6 +247,176 @@
   <rotor site="s" spin="cw" diameter="1" ct="0.1" cp="0.1" battery="main"/>
 </aerial>]]></text></custom>
 </mujoco>
-> main.xml:7:3: warning: <battery>: this battery is read but not simulated yet; add-rotor-propulsion brings it
-> main.xml:8:3: warning: <rotor>: this rotor is read but not simulated yet; add-rotor-propulsion brings it
+> main.xml:8:60: warning: <rotor>: the battery has no effect: only a motor with 'kv' and 'resistance' uses it
 > main.xml:8:60: error: <rotor>: the battery 'main' has 2 copies, and none is on this vehicle
+# Rotors that cannot replace their actuators (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+  <default><rotor spin="cw" diameter="0.2" ct="0.1" cp="0.05"/></default>
+  <rotor actuator="hinge"/>
+  <rotor actuator="torque"/>
+  <rotor actuator="front" spin="ccw"/>
+  <rotor name="back" site="nose"/>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/><site name="nose"/><site name="tail"/>
+<body><joint name="hinge"/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body></body></worldbody>
+<actuator>
+  <motor name="hinge" joint="hinge"/>
+  <motor name="front" site="nose" gear="0 0 1 0 0 0.02" ctrlrange="-1 1"/>
+  <motor name="side" site="nose" gear="0 0 2 0.02 0 0.03" ctrlrange="0 1"/>
+  <motor name="back" site="tail" gear="0 0 1"/>
+  <motor name="torque" site="tail" gear="0 0 0 0 0 1"/>
+</actuator>
+</mujoco>
+> main.xml:4:3: error: <rotor>: a rotor can only replace an actuator that acts on a site
+> main.xml:5:3: error: <rotor>: the actuator that a rotor replaces needs a gear with a force
+> main.xml:6:3: error: <rotor>: the rotor turns the wrong way: the torque in the gear of its actuator has the other sign
+> main.xml:6:10: warning: <rotor>: the control range of this actuator goes below zero, but a rotor does not turn the other way: it stands still then
+> main.xml:6:10: warning: <rotor>: the gear of this actuator has a torque of 0.0200 for each unit of thrust, which is not used: 'ct', 'cp' and 'diameter' of the rotor give 0.0159
+> main.xml:7:10: error: <rotor>: the control value of a rotor at a site has the name of the rotor, and 'back' is already that of the actuator at main.xml:16:3
+# Rotors that leave something of their actuators out
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+  <default><rotor spin="cw" diameter="0.2" ct="0.1" cp="0.05"/></default>
+  <battery name="pack" cells="4" capacity="1 Ah"/>
+  <rotor actuator="front" battery="pack"/>
+  <rotor actuator="side"/>
+  <rotor actuator="back"><motor time_constant="50 ms"/></rotor>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/><site name="nose"/><site name="tail"/>
+<body><joint name="hinge"/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body></body></worldbody>
+<actuator>
+  <motor name="hinge" joint="hinge"/>
+  <motor name="front" site="nose" gear="0 0 1 0 0 0.02" ctrlrange="-1 1"/>
+  <motor name="side" site="nose" gear="0 0 2 0.02 0 0.03" ctrlrange="0 1"/>
+  <motor name="back" site="tail" gear="0 0 1"/>
+  <motor name="torque" site="tail" gear="0 0 0 0 0 1"/>
+</actuator>
+</mujoco>
+> main.xml:5:10: warning: <rotor>: the control range of this actuator goes below zero, but a rotor does not turn the other way: it stands still then
+> main.xml:5:10: warning: <rotor>: the gear of this actuator has a torque of 0.0200 for each unit of thrust, which is not used: 'ct', 'cp' and 'diameter' of the rotor give 0.0159
+> main.xml:5:27: warning: <rotor>: the battery has no effect: only a motor with 'kv' and 'resistance' uses it
+> main.xml:6:10: warning: <rotor>: the gear of this actuator has a torque of 0.0180 for each unit of thrust, which is not used: 'ct', 'cp' and 'diameter' of the rotor give 0.0159
+# Motors that cannot work (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+  <default><rotor spin="cw" diameter="0.2" ct="0.1" cp="0.05"/></default>
+  <battery name="pack" cells="4" capacity="1 Ah"/>
+  <rotor site="nose"><motor/></rotor>
+  <rotor site="nose"><motor current_limit="0 A" no_load_current="-1"/></rotor>
+  <rotor site="nose"><motor kv="1" time_constant="50 ms"/></rotor>
+  <rotor site="nose"><motor kv="1" resistance="1"/></rotor>
+  <rotor site="nose" battery="pack" inertia="1e-4"><motor kv="1e300" resistance="1e-320"/></rotor>
+  <rotor site="nose" command="throttle"/>
+  <rotor site="nose" ct="0"/>
+  <rotor site="nose" diameter="1e100"/>
+  <drag body="hull" area="1e200 1 1" cd="1e200"/>
+  <battery cells="4" capacity="1e-320"/>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/><site name="nose"/><site name="tail"/>
+<body><joint name="hinge"/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body></body></worldbody>
+<actuator>
+  <motor name="hinge" joint="hinge"/>
+  <motor name="front" site="nose" gear="0 0 1 0 0 0.02" ctrlrange="-1 1"/>
+  <motor name="side" site="nose" gear="0 0 2 0.02 0 0.03" ctrlrange="0 1"/>
+  <motor name="back" site="tail" gear="0 0 1"/>
+  <motor name="torque" site="tail" gear="0 0 0 0 0 1"/>
+</actuator>
+</mujoco>
+> main.xml:5:22: error: <motor>: a motor needs 'kv' and 'resistance', or 'time_constant'
+> main.xml:6:22: error: <motor>: a motor needs 'kv' and 'resistance', or 'time_constant'
+> main.xml:6:29: error: <motor>: attribute 'current_limit' must be greater than 0
+> main.xml:6:49: error: <motor>: attribute 'no_load_current' must not be negative
+> main.xml:7:36: error: <motor>: a motor has either 'time_constant', or the values of a data sheet
+> main.xml:8:3: error: <rotor>: attribute 'inertia' is missing: how fast an electric motor turns a rotor depends on it
+> main.xml:8:3: error: <rotor>: attribute 'battery' is missing: an electric motor needs one
+> main.xml:9:3: error: <rotor>: speed constant and resistance of the motor must be finite and above zero
+> main.xml:10:3: error: <rotor>: a throttle command needs a motor and a battery
+> main.xml:11:3: error: <rotor>: the thrust coefficient in still air must be above zero
+> main.xml:12:3: error: <rotor>: diameter must be finite and above zero
+> main.xml:13:3: error: <drag>: area and drag coefficient must be finite and not negative
+> main.xml:14:3: error: <battery>: capacity must be finite and above zero
+# Table files that are wrong (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+  <default><rotor spin="cw" diameter="0.2" ct="0.1" cp="0.05"/></default>
+  <rotor site="nose">
+    <table name="C_THRUST" file="two.dat"/>
+  </rotor>
+  <rotor site="nose">
+    <table name="C_THRUST" file="two.dat" speed="9000 rpm"/>
+  </rotor>
+  <rotor site="nose">
+    <table name="C_THRUST" file="two.dat" speed="9000 V"/>
+  </rotor>
+  <rotor site="nose">
+    <table name="C_THRUST" file="cp.csv"/>
+  </rotor>
+  <rotor site="nose">
+    <table name="C_THRUST" file="cp.csv" speed="1 rpm"/>
+  </rotor>
+  <rotor site="nose">
+    <table name="C_THRUST" file="zero.csv"/>
+  </rotor>
+  <rotor site="nose">
+    <table name="C_THRUST" file="damaged.csv"/>
+  </rotor>
+  <rotor site="nose">
+    <table name="C_THRUST" file="damaged.csv"/>
+  </rotor>
+  <rotor site="nose">
+    <table name="C_THRUST" file="text.txt"/>
+  </rotor>
+  <rotor site="nose">
+    <table name="C_THRUST" file="empty.txt"/>
+  </rotor>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/><site name="nose"/><site name="tail"/>
+<body><joint name="hinge"/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body></body></worldbody>
+<actuator>
+  <motor name="hinge" joint="hinge"/>
+  <motor name="front" site="nose" gear="0 0 1 0 0 0.02" ctrlrange="-1 1"/>
+  <motor name="side" site="nose" gear="0 0 2 0.02 0 0.03" ctrlrange="0 1"/>
+  <motor name="back" site="tail" gear="0 0 1"/>
+  <motor name="torque" site="tail" gear="0 0 0 0 0 1"/>
+</actuator>
+</mujoco>
+@ two.dat
+PROP RPM = 1000
+J CT
+0 0.1
+PROP RPM = 2000
+J CT
+0 0.1
+@ cp.csv
+J, CP
+0, 0.1
+@ zero.csv
+0, 0
+0.5, 0.1
+@ damaged.csv
+J, CT
+0, 0.1
+0.1, O.1
+0.2
+0.3, 0.1
+0.3, 0.1
+@ text.txt
+Dear reader,
+this is no table.
+@ empty.txt
+> main.xml:5:5: error: <table>: the file 'two.dat' has 2 tables, from 1000 to 2000 rpm; say with 'speed' which one to use
+> main.xml:8:43: error: <table>: the file 'two.dat' has tables only from 1000 to 2000 rpm
+> main.xml:11:43: error: <table>: attribute 'speed' has the unit 'V', but a speed is in rad/s, rpm
+> main.xml:14:28: error: <table>: the file 'cp.csv' has no column 'CT'
+> main.xml:17:42: error: <table>: the file 'cp.csv' does not say for which speed it is, so 'speed' has no meaning
+> main.xml:19:3: error: <rotor>: the thrust coefficient in still air must be above zero
+> damaged.csv:3:6: error: 'O.1' is not a number
+> damaged.csv:4:1: error: this row has 1 of 2 values
+> damaged.csv:6:1: error: the advance ratio must be larger than in the row before
+> text.txt:1:1: error: a table has a heading with 'J', and with 'CT' or 'CP', or only rows with two numbers
+> empty.txt: error: the table has no rows

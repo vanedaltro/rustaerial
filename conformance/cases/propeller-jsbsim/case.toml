@@ -1,0 +1,28 @@
+description = "A propeller with tables gives the thrust and power that JSBSim gives, at 20 conditions"
+features = ["propellers"]
+
+[subject]
+kind = "propeller"
+signals = ["thrust", "power"]
+
+[[reference]]
+program = "jsbsim"
+file = "reference-jsbsim.csv"
+
+[reference.tolerance.thrust]
+absolute = 0.0
+relative = 1.6e-10
+reason = """\
+Both use the same formula and straight lines between the same points. The speed of \
+JSBSim's propeller is within 1e-11 of the wanted one. Thrust changes by at most \
+2 + J * slope / CT = 16 times that, which is reached at the last point of the table. \
+Rounding is far below."""
+
+[reference.tolerance.power]
+absolute = 0.0
+relative = 7.4e-11
+reason = """\
+Both use the same formula and straight lines between the same points. The speed of \
+JSBSim's propeller is within 1e-11 of the wanted one. Power changes by at most \
+3 + J * slope / CP = 7.4 times that, which is reached at the last point of the \
+table. Rounding is far below."""

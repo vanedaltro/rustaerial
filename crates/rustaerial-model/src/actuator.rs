@@ -199,6 +199,8 @@ pub struct Actuator<T> {
     /// be reached the short way round. That is so for a servo on a ball joint, or
     /// on a site that turns against a reference.
     pub period: Option<T>,
+    /// Whether rotors use its force as their command. It then pushes nothing itself.
+    pub commands_rotor: bool,
     /// Which velocities the force changes.
     pub coupling: Coupling,
 }
@@ -239,6 +241,16 @@ pub struct Mount<T> {
     pub frame: Frame<T>,
 }
 
+impl<T: Real> Mount<T> {
+    /// The place in a model that has all bodies.
+    pub(crate) fn compiled(model: &Model<T>, spec: &MountSpec) -> Self {
+        Self {
+            body: model.numbers[spec.body.0],
+            frame: Frame::new(spec.attitude.normalized().cast(), spec.position.cast()),
+        }
+    }
+}
+
 /// Which velocities the force of an actuator changes. An implicit integrator
 /// needs to know, because the damping of the actuator couples them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -277,10 +289,7 @@ fn common_carrier<T: Real>(model: &Model<T>, mut a: usize, mut b: usize) -> usiz
 
 /// Adds a described actuator to a model that has all bodies.
 pub(crate) fn add_compiled<T: Real>(model: &mut Model<T>, spec: &ActuatorSpec) {
-    let mount = |mount: &MountSpec| Mount {
-        body: model.numbers[mount.body.0],
-        frame: Frame::new(mount.attitude.normalized().cast(), mount.position.cast()),
-    };
+    let mount = |mount: &MountSpec| Mount::compiled(model, mount);
     let (target, coupling) = match &spec.target {
         TargetSpec::Nothing => (Target::Nothing, Coupling::Nothing),
         TargetSpec::Joint { body, joint, in_parent } => {
@@ -341,6 +350,7 @@ pub(crate) fn add_compiled<T: Real>(model: &mut Model<T>, spec: &ActuatorSpec) {
         acts_early: spec.acts_early,
         is_enabled: spec.is_enabled,
         period: period.map(n),
+        commands_rotor: false,
         coupling,
     });
 }

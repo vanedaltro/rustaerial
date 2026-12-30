@@ -29,6 +29,12 @@ pub enum Element {
     },
     /// An actuator. They count from 0.
     Actuator(usize),
+    /// A rotor. They count from 0.
+    Rotor(usize),
+    /// A battery. They count from 0.
+    Battery(usize),
+    /// A drag area. They count from 0.
+    Drag(usize),
 }
 
 /// A model that cannot be built. The text names the part that is wrong.
@@ -70,6 +76,9 @@ impl Display for BuildError {
                 write!(f, "ellipsoid {ellipsoid} of body {body} '{name}': {problem}")
             }
             Element::Actuator(actuator) => write!(f, "actuator {actuator} '{name}': {problem}"),
+            Element::Rotor(rotor) => write!(f, "rotor {rotor} '{name}': {problem}"),
+            Element::Battery(battery) => write!(f, "battery {battery} '{name}': {problem}"),
+            Element::Drag(drag) => write!(f, "drag {drag}: {problem}"),
         }
     }
 }
@@ -119,6 +128,20 @@ pub enum StateError {
         /// The number of bodies, with the world.
         bodies: usize,
     },
+    /// The model has fewer rotors.
+    NoSuchRotor {
+        /// The rotor asked for.
+        rotor: usize,
+        /// The number of rotors.
+        rotors: usize,
+    },
+    /// The model has fewer batteries.
+    NoSuchBattery {
+        /// The battery asked for.
+        battery: usize,
+        /// The number of batteries.
+        batteries: usize,
+    },
     /// No body can have this mass.
     Mass(MassError),
     /// The batch has fewer copies.
@@ -150,6 +173,15 @@ impl Display for StateError {
             Self::TooManyCopies { copies } => write!(f, "no memory for {copies} copies"),
             Self::NoSuchBody { body, bodies } => {
                 write!(f, "there is no body {body}: the model has {bodies}, counted from 0")
+            }
+            Self::NoSuchRotor { rotor, rotors } => {
+                write!(f, "there is no rotor {rotor}: the model has {rotors}, counted from 0")
+            }
+            Self::NoSuchBattery { battery, batteries } => {
+                write!(
+                    f,
+                    "there is no battery {battery}: the model has {batteries}, counted from 0"
+                )
             }
             Self::Mass(error) => error.fmt(f),
             Self::NoSuchCopy { copy, copies } => {
