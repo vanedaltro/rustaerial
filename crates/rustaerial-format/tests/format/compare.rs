@@ -82,6 +82,12 @@ impl Expected<'_> {
         self.close_for(what, expected, ours, &sizes);
     }
 
+    /// Compares two rows of numbers with a relative tolerance of their own.
+    pub fn close_within(&mut self, tolerance: f64, what: &str, expected: &[f64], ours: &[f64]) {
+        let sizes: Vec<_> = expected.iter().map(|value| value * tolerance / TOLERANCE).collect();
+        self.close_for(what, expected, ours, &sizes);
+    }
+
     /// The same, with differences relative to these sizes.
     fn close_for(&mut self, what: &str, expected: &[f64], ours: &[f64], sizes: &[f64]) {
         let is_close =

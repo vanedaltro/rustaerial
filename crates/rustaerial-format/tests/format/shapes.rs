@@ -224,7 +224,11 @@ fn cameras(loaded: &Loaded, expected: &mut Expected<'_>) {
     expected.same("cam_bodyid", cameras.iter().map(|camera| number(camera.body)));
     expected.same("cam_pos", cameras.iter().flat_map(|camera| camera.position.to_array()));
     expected.attitudes("cam_quat", cameras.iter().map(|camera| camera.attitude));
-    expected.same("cam_fovy", cameras.iter().map(|camera| camera.field_of_view.to_degrees()));
+    // MuJoCo calculates it from the sensor with 32 bits. The last of them, 1.2e-7,
+    // depends on the platform.
+    let fovy: Vec<_> = cameras.iter().map(|camera| camera.field_of_view.to_degrees()).collect();
+    let stored = expected.numbers("cam_fovy");
+    expected.close_within(2e-7, "cam_fovy", &stored, &fovy);
     aims("cam", cameras.iter().map(|camera| camera.aim), expected);
 }
 
