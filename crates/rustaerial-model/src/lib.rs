@@ -9,7 +9,9 @@
 //!    integrator runs the [`Stages`] and knows nothing about them.
 //! 5. An [`Actuator`] turns a control value of the state into a force. It is part
 //!    of the model, not a stage.
-//! 6. A [`Scene`](scene::Scene) holds what a file says about a model and the
+//! 6. A [`Rotor`], a [`Battery`] and a [`Drag`] are part of the model too. A force
+//!    stage has their physics, and an actuator commands each rotor.
+//! 7. A [`Scene`](scene::Scene) holds what a file says about a model and the
 //!    engine does not need.
 //!
 //! # Conventions
@@ -32,6 +34,7 @@ mod error;
 mod force;
 mod mass;
 mod model;
+mod propulsion;
 pub mod scene;
 mod state;
 
@@ -45,8 +48,12 @@ pub use batch::{BatchState, BlockMut, BlocksMut, CopyMut, CopyRef, Lane, LaneMut
 pub use builder::{BodyHandle, BodySpec, EllipsoidSpec, JointSpec, ModelBuilder};
 pub use error::{BuildError, Element, MassError, StateError};
 pub use force::{
-    BodyLoad, BodyMotion, ForceStage, Forces, JointLoad, StageInput, StageKind, Stages,
+    BodyLoad, BodyMotion, ForceStage, Forces, JointLoad, RotorsMut, StageInput, StageKind, Stages,
 };
 pub use mass::MassProperties;
 pub use model::{Body, Ellipsoid, FluidCoefficients, Integrator, Joint, JointKind, Model, Options};
+pub use propulsion::{
+    Battery, BatterySpec, BatteryState, CoefficientSpec, CurvePoint, Drag, DragSpec, Motor, Rotor,
+    RotorCommand, RotorDrive, RotorSpec, RotorState, Spin,
+};
 pub use state::{Quantity, RandomKey, State};

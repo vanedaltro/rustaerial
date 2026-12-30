@@ -60,6 +60,7 @@ Physics crates never depend on a file format or an interface.
 | Numbers | Code generic over 32 and 64 bit; 64 bit by default, 32 bit for batches | Accuracy where it is compared, speed where it is trained. |
 | Batches | Same model, many states, stored field by field in blocks of 8 copies | Fits processor vector units and GPUs, and threads can work on different blocks. |
 | Threads | `rayon-core` | Starting threads for each call costs more than a step of a small batch. |
+| Rotors | Speeds are solved once per step, by backward Euler, before all other forces | Small rotors react much faster than a step of 2 ms. Between, the speed changes evenly, so a rotor gives its body exactly the momentum that it loses. |
 | Random numbers | Philox4x32-10, from seed, copy, step and purpose | The result does not depend on the order of threads, and a GPU can compute it too. |
 | Contact | Soft convex contact with MuJoCo's parameters | MJCF files carry `solref` and `solimp`, which must keep their meaning. |
 | GPU | WebGPU compute through `wgpu`, with physics in WGSL, after a measured trial | Runs on Apple, NVIDIA and AMD, and the renderer already needs `wgpu`. The price is a second version of the physics, tested against the CPU. |
@@ -106,7 +107,7 @@ rustaerial is under the [MIT licence](../LICENSE), as are rustscape and robo-edi
 | Part of rustscape | Use here | Change |
 |---|---|---|
 | `rustscape-step`: STEP assemblies, mass from exact surfaces, closed triangles, frames on holes and faces, proposed joints | Directly, as the STEP reader | `add-cad-import` |
-| `rustscape-units` | Not used so far. The aerial block needs 25 unit names, which are a short table in `rustaerial-format` | `add-model-format` |
+| `rustscape-units` | Not used so far. The aerial block needs 29 unit names, which are a short table in `rustaerial-format` | `add-model-format` |
 | `xtask`, `rustscape-conformance` | Copied and adapted | `bootstrap-workspace` |
 | `rustscape-multibody`: joint trees, contact between convex shapes, URDF, mass properties | As a second reference for tests, and for ideas. It builds equations for an implicit solver, which does not suit thousands of fast copies | `add-flight-core`, `add-contact`, `add-model-format` |
 | `rustscape-python` | For the layout of the package and wheels | `add-rl-environments` |

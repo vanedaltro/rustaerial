@@ -10,6 +10,7 @@
 //! - [`forward()`] computes the accelerations of a state.
 //! - [`step_accelerations`] computes those that a step with implicit damping
 //!   uses.
+//! - [`settle_rotors`] gives the rotors the speeds that fit their commands.
 //! - A [`Mobility`] tells how much inertia a joint or actuator feels.
 //! - A [`Workspace`] holds the memory for all of them. Each thread has its own.
 //!
@@ -43,11 +44,12 @@ mod actuation;
 mod forward;
 mod free;
 mod kinematics;
+mod rotors;
 mod step;
 mod tree;
 
 pub use forward::{ActuatorMotion, Mobility, Workspace, forward, step_accelerations};
-pub use step::step;
+pub use step::{settle_rotors, step};
 
 #[cfg(test)]
 mod tests;

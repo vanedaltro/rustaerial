@@ -8,10 +8,7 @@
 
 use std::rc::Rc;
 
-use rustaerial_model::scene::Site;
-use rustaerial_model::{
-    ActuatorSpec, BodyHandle, Dynamics, JointKind, MountSpec, Range, TargetSpec,
-};
+use rustaerial_model::{ActuatorSpec, BodyHandle, Dynamics, JointKind, Range, TargetSpec};
 
 use super::joints::first_of_polynomial;
 use super::{Context, Origin, Scope, Source};
@@ -440,10 +437,7 @@ struct Item<'a> {
 }
 
 pub(super) fn compile(context: &mut Context<'_, '_>) {
-    let handles: Vec<BodyHandle> = [BodyHandle::WORLD]
-        .into_iter()
-        .chain(context.builder.bodies().map(|(body, _)| body))
-        .collect();
+    let handles = context.body_handles();
     let joints: Vec<(BodyHandle, usize, JointKind)> = context
         .builder
         .bodies()
@@ -608,12 +602,8 @@ fn add<'a>(
         for (attribute, name) in control.unsupported() {
             warn_unsupported(*element, attribute, name, context.report);
         }
-        let mount = |site: usize| {
-            let Site { body, position, attitude, .. } = *context.scene.sites.get(site)?;
-            Some(MountSpec { body: *handles.get(body)?, position, attitude })
-        };
-        let place = Place { target: *target, reference: *reference, joints };
-        spec.target = place.target(*element, mount, context.report);
+        let place = Place { target: *target, reference: *reference, joints, handles };
+        spec.target = place.target(*element, context);
         let joint = target.and_then(|joint| joints.get(joint)).map(|(_, _, kind)| *kind);
         inherit_range(context, *element, &mut control, *target, joint);
     }
@@ -687,15 +677,12 @@ struct Place<'j> {
     target: Option<usize>,
     reference: Option<usize>,
     joints: &'j [(BodyHandle, usize, JointKind)],
+    handles: &'j [BodyHandle],
 }
 
 impl Place<'_> {
-    fn target(
-        &self,
-        element: Element<'_>,
-        mount: impl Fn(usize) -> Option<MountSpec>,
-        report: &mut Report,
-    ) -> TargetSpec {
+    fn target(&self, element: Element<'_>, context: &mut Context<'_, '_>) -> TargetSpec {
+        let report = &mut *context.report;
         let Some((attribute, _)) = target_of(element) else {
             let text = "an actuator needs something to act on, such as 'joint' or 'site'";
             report.error(element, text);
@@ -713,6 +700,7 @@ impl Place<'_> {
             let text = "'refsite' is only possible together with 'site'";
             report.error_at(element, "refsite", text);
         }
+        let mount = |site| context.mount(site, self.handles);
         // Names that were not found are reported already.
         match (attribute, self.target) {
             ("joint" | "jointinparent", Some(joint)) => match self.joints.get(joint) {

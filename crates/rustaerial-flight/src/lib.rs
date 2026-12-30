@@ -3,16 +3,28 @@
 //! - [`standard_atmosphere`] gives the air at an altitude.
 //! - [`SimpleFluid`] is the force of air or water on every body, by the two
 //!   simple models of MuJoCo.
+//! - [`AreaDrag`] is the drag of bodies by areas along their axes.
+//! - [`Propulsion`] is the force of rotors. It also moves their speeds and the charge
+//!   of the batteries on. [`propeller_load`] is what a single propeller does.
 //!
 //! All forces depend on the velocity relative to the air, which
 //! [`BodyMotion::air_velocity`](rustaerial_model::BodyMotion::air_velocity) gives
 //! for any point of a body. A body that drifts with the wind feels nothing.
 
 mod atmosphere;
+mod drag;
+mod drivetrain;
 mod ellipsoid;
 mod fluid;
+mod propeller;
+mod propulsion;
+#[cfg(test)]
+mod rotor_tests;
 #[cfg(test)]
 mod tests;
 
 pub use atmosphere::{Air, standard_atmosphere};
+pub use drag::AreaDrag;
 pub use fluid::SimpleFluid;
+pub use propeller::{PropellerLoad, propeller_load};
+pub use propulsion::Propulsion;

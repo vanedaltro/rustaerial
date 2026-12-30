@@ -197,12 +197,14 @@ fn a_failed_copy_is_reported_and_the_others_continue() {
     }
 }
 
-/// The air of the model acts without being asked for, and only once.
+/// Air, drag and rotors of the model act without being asked for, and only once.
 #[test]
-fn simple_fluid_forces_are_added() {
+fn the_stages_of_the_model_are_added() {
     let model = drone::<f64>(Integrator::Euler);
     let mut stages = Stages::new();
     stages.add(StageKind::Air, rustaerial_flight::SimpleFluid::new(&model).unwrap());
+    stages.add(StageKind::Air, rustaerial_flight::AreaDrag::new(&model).unwrap());
+    stages.add(StageKind::Propulsion, rustaerial_flight::Propulsion::new(&model).unwrap());
     let mut expected = start(&model, 0);
     let mut workspace = rustaerial_dynamics::Workspace::new(&model);
     for _ in 0..10 {

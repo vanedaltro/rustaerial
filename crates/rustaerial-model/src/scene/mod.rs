@@ -7,12 +7,10 @@
 //! Bodies are given by their number in the compiled [`Model`](crate::Model), and
 //! other things by their position in the lists here.
 
-mod aerial;
 mod keyframe;
 mod shape;
 mod site;
 
-pub use aerial::*;
 pub use keyframe::*;
 pub use shape::*;
 pub use site::*;
@@ -42,8 +40,6 @@ pub struct Scene {
     pub lights: Vec<Light>,
     /// States that the model can start from.
     pub keyframes: Vec<Keyframe>,
-    /// Rotors and what else flies.
-    pub aerial: Aerial,
 }
 
 /// How far a joint can move: in radians, or in metres for a slide joint. For a

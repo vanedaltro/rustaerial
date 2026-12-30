@@ -1,0 +1,8 @@
+# How generate.py exports the model of the other case, with a step of the size that a
+# learning task uses.
+model = "../motor-step/mujoco.xml"
+timestep = 0.004
+
+[controls]
+stepped = 0.7
+steady = 0.5

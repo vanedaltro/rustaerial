@@ -2,6 +2,8 @@
 
 How long a step takes on one machine. The numbers say nothing about other machines, and they change with the code.
 
+The first parts are from before there were rotors. [The last one](#quadcopter-with-rotors) is about a quadcopter, beside MuJoCo, JSBSim and our targets.
+
 ## Setup
 
 | | |
@@ -101,3 +103,114 @@ With those parts off, MuJoCo takes 9 times as long as rustaerial for one copy (l
 - It says nothing about models with joints or contact. Contact does not exist here yet, and trees were not compared.
 - `rollout` stores the state after each of the 10 steps, and we store the last. This costs MuJoCo little: with one thread, `rollout` takes 5 to 6 % longer for each step than `mj_step` alone, by the least times and everything included.
 - MuJoCo was used as published on PyPI, not compiled for this machine.
+
+## Quadcopter with rotors
+
+Measured on 30 December 2026 at change `add-rotor-propulsion`, on the same machine and system.
+
+```sh
+cargo bench -p rustaerial-sim --bench stepping -- quadrotor
+cargo bench -p rustaerial-sim --bench stepping -- "free body"
+python crates/rustaerial-sim/benches/quadrotor_references.py
+```
+
+- **Ours** is `examples/quadrotor.xml` with its aerial block: a free body with four rotors, four motors, a battery and a drag area, at 2 ms. It has no sensors, because we have none yet, and no floor. Each motor carries a quarter of the weight, and the rotors turn from the start.
+- The file asks for Runge-Kutta 4, which calculates all forces four times in a step. Euler does it once.
+- These three programs ran in turns, four times. The tables have the median of the four medians, the smallest and largest of them, and the least time of all.
+- The machine was busy with other programs, as before: its load average was about 12, for 8 cores.
+
+| Model | Copies | Bits | Threads | Median ns | Range | Least | Million steps/s |
+|---|---|---|---|---|---|---|---|
+| quadrotor, Euler | 1 | 64 | 1 | 452 | 447 to 455 | 441 | 2.2 |
+| quadrotor, Euler | 64 | 64 | 1 | 480 | 478 to 486 | 467 | 2.1 |
+| quadrotor, Euler | 64 | 64 | 8 | 331 | 288 to 376 | 233 | 3.0 |
+| quadrotor, Euler | 1024 | 64 | 1 | 479 | 474 to 510 | 465 | 2.1 |
+| quadrotor, Euler | 1024 | 64 | 8 | 152 | 134 to 182 | 119 | 6.6 |
+| quadrotor, Euler | 16384 | 64 | 1 | 482 | 474 to 505 | 466 | 2.1 |
+| quadrotor, Euler | 16384 | 64 | 8 | 110 | 105 to 123 | 91 | 9.0 |
+| quadrotor, Runge-Kutta 4 | 1 | 64 | 1 | 1076 | 1070 to 1099 | 1059 | 0.9 |
+| quadrotor, Runge-Kutta 4 | 64 | 64 | 1 | 1113 | 1102 to 1130 | 1085 | 0.9 |
+| quadrotor, Runge-Kutta 4 | 64 | 64 | 8 | 630 | 575 to 727 | 476 | 1.6 |
+| quadrotor, Runge-Kutta 4 | 1024 | 64 | 1 | 1120 | 1101 to 1177 | 1085 | 0.9 |
+| quadrotor, Runge-Kutta 4 | 1024 | 64 | 8 | 308 | 274 to 368 | 243 | 3.2 |
+| quadrotor, Runge-Kutta 4 | 16384 | 64 | 1 | 1129 | 1111 to 1184 | 1089 | 0.9 |
+| quadrotor, Runge-Kutta 4 | 16384 | 64 | 8 | 258 | 240 to 278 | 218 | 3.9 |
+| quadrotor, Euler | 1 | 32 | 1 | 414 | 412 to 414 | 406 | 2.4 |
+| quadrotor, Euler | 64 | 32 | 1 | 440 | 436 to 444 | 428 | 2.3 |
+| quadrotor, Euler | 64 | 32 | 8 | 303 | 281 to 381 | 230 | 3.3 |
+| quadrotor, Euler | 1024 | 32 | 1 | 442 | 437 to 451 | 428 | 2.3 |
+| quadrotor, Euler | 1024 | 32 | 8 | 139 | 125 to 165 | 108 | 7.2 |
+| quadrotor, Euler | 16384 | 32 | 1 | 440 | 437 to 457 | 428 | 2.3 |
+| quadrotor, Euler | 16384 | 32 | 8 | 104 | 97 to 110 | 86 | 9.7 |
+| quadrotor, Runge-Kutta 4 | 1 | 32 | 1 | 1018 | 1013 to 1104 | 997 | 1.0 |
+| quadrotor, Runge-Kutta 4 | 64 | 32 | 1 | 1054 | 1052 to 1065 | 1033 | 0.9 |
+| quadrotor, Runge-Kutta 4 | 64 | 32 | 8 | 594 | 554 to 736 | 426 | 1.7 |
+| quadrotor, Runge-Kutta 4 | 1024 | 32 | 1 | 1058 | 1056 to 1168 | 1037 | 0.9 |
+| quadrotor, Runge-Kutta 4 | 1024 | 32 | 8 | 296 | 263 to 349 | 235 | 3.4 |
+| quadrotor, Runge-Kutta 4 | 16384 | 32 | 1 | 1084 | 1057 to 1105 | 1037 | 0.9 |
+| quadrotor, Runge-Kutta 4 | 16384 | 32 | 8 | 242 | 231 to 270 | 210 | 4.1 |
+| free body | 1 | 64 | 1 | 123 | 122 to 123 | 120 | 8.1 |
+| free body | 64 | 64 | 1 | 134 | 133 to 135 | 131 | 7.5 |
+| free body | 64 | 64 | 8 | 151 | 132 to 169 | 101 | 6.6 |
+| free body | 1024 | 64 | 1 | 134 | 134 to 144 | 131 | 7.4 |
+| free body | 1024 | 64 | 8 | 53 | 44 to 60 | 38 | 18.9 |
+| free body | 16384 | 64 | 1 | 134 | 134 to 138 | 131 | 7.4 |
+| free body | 16384 | 64 | 8 | 36 | 31 to 40 | 28 | 28.2 |
+
+### The same drone in MuJoCo
+
+MuJoCo flies the same file, where plain forces take the place of our rotors, motors, battery and drag. So it calculates less than we do there. "All parts" includes the two sensors and the search for contacts with the floor, but the drone touches nothing. "Unused parts off" leaves out constraints, contacts, springs, dampers and sensors. What the free body needs care with, above, holds here too.
+
+### The F450 of JSBSim
+
+JSBSim 1.3.3 as published on PyPI flies the F450 that comes with it, at its own step of 8.3 ms, with turning rotors. Python calls `run()` for each step, which is part of the time. Its model is not ours: it also has a flight controller, sensors with noise, landing gear, a round planet and an atmosphere, but no battery. We cannot load it before `add-jsbsim-models`.
+
+JSBSim has no batches. Eight programs at the same time made 0.83 to 0.99 million steps per second together (medians of the four runs).
+
+| Program | Copies | Bits | Threads | Median ns | Range | Least | Million steps/s |
+|---|---|---|---|---|---|---|---|
+| MuJoCo, Euler, all parts | 1 | 64 | 1 | 1474 | 1433 to 1514 | 1424 | 0.7 |
+| MuJoCo, Euler, all parts | 64 | 64 | 1 | 1636 | 1589 to 1653 | 1578 | 0.6 |
+| MuJoCo, Euler, all parts | 64 | 64 | 8 | 570 | 549 to 605 | 415 | 1.8 |
+| MuJoCo, Euler, all parts | 1024 | 64 | 1 | 1618 | 1587 to 1638 | 1574 | 0.6 |
+| MuJoCo, Euler, all parts | 1024 | 64 | 8 | 352 | 296 to 375 | 283 | 2.8 |
+| MuJoCo, Euler, all parts | 16384 | 64 | 1 | 1638 | 1610 to 1684 | 1582 | 0.6 |
+| MuJoCo, Euler, all parts | 16384 | 64 | 8 | 321 | 298 to 336 | 270 | 3.1 |
+| MuJoCo, Euler, unused parts off | 1 | 64 | 1 | 1222 | 1204 to 1248 | 1197 | 0.8 |
+| MuJoCo, Euler, unused parts off | 64 | 64 | 1 | 1362 | 1338 to 1377 | 1318 | 0.7 |
+| MuJoCo, Euler, unused parts off | 64 | 64 | 8 | 528 | 489 to 612 | 368 | 1.9 |
+| MuJoCo, Euler, unused parts off | 1024 | 64 | 1 | 1350 | 1336 to 1363 | 1315 | 0.7 |
+| MuJoCo, Euler, unused parts off | 1024 | 64 | 8 | 292 | 252 to 338 | 237 | 3.4 |
+| MuJoCo, Euler, unused parts off | 16384 | 64 | 1 | 1386 | 1341 to 1436 | 1319 | 0.7 |
+| MuJoCo, Euler, unused parts off | 16384 | 64 | 8 | 275 | 259 to 289 | 231 | 3.6 |
+| MuJoCo, Runge-Kutta 4, all parts | 1 | 64 | 1 | 5468 | 5416 to 5601 | 5326 | 0.2 |
+| MuJoCo, Runge-Kutta 4, all parts | 64 | 64 | 1 | 5820 | 5761 to 5857 | 5635 | 0.2 |
+| MuJoCo, Runge-Kutta 4, all parts | 64 | 64 | 8 | 1362 | 1286 to 1532 | 1098 | 0.7 |
+| MuJoCo, Runge-Kutta 4, all parts | 1024 | 64 | 1 | 5867 | 5742 to 6001 | 5618 | 0.2 |
+| MuJoCo, Runge-Kutta 4, all parts | 1024 | 64 | 8 | 1196 | 1067 to 1292 | 981 | 0.8 |
+| MuJoCo, Runge-Kutta 4, all parts | 16384 | 64 | 1 | 5964 | 5740 to 6171 | 5678 | 0.2 |
+| MuJoCo, Runge-Kutta 4, all parts | 16384 | 64 | 8 | 1148 | 1137 to 1204 | 972 | 0.9 |
+| MuJoCo, Runge-Kutta 4, unused parts off | 1 | 64 | 1 | 4731 | 4622 to 4831 | 4515 | 0.2 |
+| MuJoCo, Runge-Kutta 4, unused parts off | 64 | 64 | 1 | 5056 | 4892 to 5205 | 4878 | 0.2 |
+| MuJoCo, Runge-Kutta 4, unused parts off | 64 | 64 | 8 | 1176 | 1161 to 1214 | 955 | 0.9 |
+| MuJoCo, Runge-Kutta 4, unused parts off | 1024 | 64 | 1 | 5018 | 4915 to 5132 | 4873 | 0.2 |
+| MuJoCo, Runge-Kutta 4, unused parts off | 1024 | 64 | 8 | 1034 | 937 to 1068 | 858 | 1.0 |
+| MuJoCo, Runge-Kutta 4, unused parts off | 16384 | 64 | 1 | 5146 | 4983 to 5290 | 4941 | 0.2 |
+| MuJoCo, Runge-Kutta 4, unused parts off | 16384 | 64 | 8 | 1002 | 948 to 1038 | 834 | 1.0 |
+| JSBSim, F450 | 1 | 64 | 1 | 5048 | 4876 to 5083 | 4819 | 0.2 |
+
+### Against the targets
+
+[ROADMAP.md](../ROADMAP.md#speed-targets) has the targets. None of them can be judged fully yet.
+
+| Target | So far |
+|---|---|
+| The JSBSim F450 model, one core: 5 times JSBSim | Not measurable yet. Our own quadcopter takes 441 ns with Euler and 1059 ns with Runge-Kutta 4, against 4819 ns of the F450 (least times): 10.9 and 4.6 times as fast, but without controller, sensors and gear |
+| A quadcopter with rotors and sensors but no contact, all cores: 5 million environment steps per second | 9.0 million steps of 2 ms with Euler, 3.9 million with Runge-Kutta 4 (medians, 16,384 copies, 64 bit), both without sensors. An environment step of several physics steps divides this |
+| A quadcopter costs little more than a free body (the first goal of `add-rotor-propulsion`) | **Missed**, and replaced by the target above. With Euler it takes 3.7 times as long: 441 ns against 120 ns. The four rotors, their motors, the battery and the drag area cost about 320 ns |
+
+What else this shows:
+
+- With one thread and one copy, MuJoCo with unused parts off takes 2.7 times as long as we do with Euler, and 4.3 times with Runge-Kutta 4 (least times). With 8 threads and 16,384 copies it is 2.5 and 3.9 times (medians).
+- 32 bit is 5 to 8 % faster here, unlike for the free body: least times, one thread.
+- 8 threads make 16,384 copies 4.4 times as fast as one, beside the other programs.

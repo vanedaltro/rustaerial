@@ -2,7 +2,7 @@ use std::ops;
 
 use rustaerial_math::{Quat, Real, SpatialMotion, Vec3};
 
-use crate::{Actuator, MassProperties, Range};
+use crate::{Actuator, Battery, CurvePoint, Drag, MassProperties, Range, Rotor};
 
 /// How a step is made.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -40,6 +40,10 @@ pub struct Options<T> {
     /// The viscosity of the air for the simple fluid models, in Pa s. Zero turns
     /// it off.
     pub viscosity: T,
+    /// The density of the air for rotors and drag areas, in kg/m^3. It is separate,
+    /// because in MuJoCo no `density` only means no simple fluid models: drones fly
+    /// in such files. The default is that of the standard atmosphere at sea level.
+    pub air_density: T,
     /// Whether [`Integrator::Euler`] treats joint damping as implicit. MuJoCo's
     /// `eulerdamp`.
     pub implicit_damping: bool,
@@ -58,6 +62,7 @@ impl<T: Real> Default for Options<T> {
             wind: Vec3::ZERO,
             density: T::ZERO,
             viscosity: T::ZERO,
+            air_density: T::from_f64(1.225),
             implicit_damping: true,
             actuation: true,
         }
@@ -220,6 +225,10 @@ pub struct Model<T> {
     pub(crate) joints: Vec<Joint<T>>,
     pub(crate) ellipsoids: Vec<Ellipsoid<T>>,
     pub(crate) actuators: Vec<Actuator<T>>,
+    pub(crate) rotors: Vec<Rotor<T>>,
+    pub(crate) curve_points: Vec<CurvePoint<T>>,
+    pub(crate) batteries: Vec<Battery<T>>,
+    pub(crate) drags: Vec<Drag<T>>,
     pub(crate) reference_positions: Vec<T>,
     pub(crate) spring_positions: Vec<T>,
     pub(crate) velocities: usize,
@@ -229,6 +238,8 @@ pub struct Model<T> {
     pub(crate) body_names: Vec<String>,
     pub(crate) joint_names: Vec<String>,
     pub(crate) actuator_names: Vec<String>,
+    pub(crate) rotor_names: Vec<String>,
+    pub(crate) battery_names: Vec<String>,
     /// The number of each body, by the order in which it was added.
     pub(crate) numbers: Vec<usize>,
 }
@@ -264,6 +275,32 @@ impl<T: Real> Model<T> {
     #[must_use]
     pub fn actuators(&self) -> &[Actuator<T>] {
         &self.actuators
+    }
+
+    /// All rotors, in the order in which they were added.
+    #[inline]
+    #[must_use]
+    pub fn rotors(&self) -> &[Rotor<T>] {
+        &self.rotors
+    }
+
+    /// The coefficients of all propellers. Each rotor has two parts of this list.
+    #[inline]
+    #[must_use]
+    pub fn curve_points(&self) -> &[CurvePoint<T>] {
+        &self.curve_points
+    }
+
+    /// All batteries, in the order in which they were added.
+    #[must_use]
+    pub fn batteries(&self) -> &[Battery<T>] {
+        &self.batteries
+    }
+
+    /// All drag areas, in the order in which they were added.
+    #[must_use]
+    pub fn drags(&self) -> &[Drag<T>] {
+        &self.drags
     }
 
     /// How many actuators have an activation.
@@ -326,6 +363,30 @@ impl<T: Real> Model<T> {
     #[must_use]
     pub fn actuator_named(&self, name: &str) -> Option<usize> {
         find(&self.actuator_names, name)
+    }
+
+    /// The name of a rotor, empty if it has none.
+    #[must_use]
+    pub fn rotor_name(&self, rotor: usize) -> &str {
+        self.rotor_names.get(rotor).map_or("", String::as_str)
+    }
+
+    /// The number of the rotor with this name.
+    #[must_use]
+    pub fn rotor_named(&self, name: &str) -> Option<usize> {
+        find(&self.rotor_names, name)
+    }
+
+    /// The name of a battery, empty if it has none.
+    #[must_use]
+    pub fn battery_name(&self, battery: usize) -> &str {
+        self.battery_names.get(battery).map_or("", String::as_str)
+    }
+
+    /// The number of the battery with this name.
+    #[must_use]
+    pub fn battery_named(&self, name: &str) -> Option<usize> {
+        find(&self.battery_names, name)
     }
 
     /// The number of the body with this name.

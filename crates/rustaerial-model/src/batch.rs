@@ -18,7 +18,9 @@ use std::iter::FusedIterator;
 use rustaerial_math::{Real, SpatialForce, Vec3};
 
 use crate::state::{FORCE_SIZE, check_sizes};
-use crate::{MassProperties, Model, Quantity, RandomKey, State, StateError};
+use crate::{
+    BatteryState, MassProperties, Model, Quantity, RandomKey, RotorState, State, StateError,
+};
 
 const N: usize = Quantity::COUNT;
 
@@ -356,9 +358,11 @@ impl<'a, T: Real> Lane<'a, T> {
     }
 
     /// How many numbers there are.
+    #[inline]
     #[must_use]
     pub fn len(self) -> usize {
-        self.data.len().div_ceil(self.stride)
+        // Many models have no rotors, and a division takes time.
+        if self.data.is_empty() { 0 } else { self.data.len().div_ceil(self.stride) }
     }
 
     /// Whether there are none.
@@ -388,6 +392,7 @@ impl<'a, T: Real> Lane<'a, T> {
         Some(std::array::from_fn(|i| self.data[(first + i) * self.stride]))
     }
 
+    #[inline]
     fn groups<const SIZE: usize>(self) -> impl Iterator<Item = [T; SIZE]> + 'a {
         (0..self.len() / SIZE).filter_map(move |index| self.group(index))
     }
@@ -503,6 +508,18 @@ impl<'a, T: Real> CopyRef<'a, T> {
         self.quantity(Quantity::Masses).group(body).map(MassProperties::from_array)
     }
 
+    /// The speed and health of a rotor.
+    #[must_use]
+    pub fn rotor(&self, rotor: usize) -> Option<RotorState<T>> {
+        self.quantity(Quantity::Rotors).group(rotor).map(RotorState::from_array)
+    }
+
+    /// The charge, voltage and current of a battery.
+    #[must_use]
+    pub fn battery(&self, battery: usize) -> Option<BatteryState<T>> {
+        self.quantity(Quantity::Batteries).group(battery).map(BatteryState::from_array)
+    }
+
     /// Reads everything into `state`. Allocates only if `state` was smaller.
     pub fn load(&self, state: &mut State<T>) {
         let State {
@@ -517,6 +534,8 @@ impl<'a, T: Real> CopyRef<'a, T> {
             joint_forces,
             body_forces,
             masses,
+            rotors,
+            batteries,
         } = state;
         *time = self.time();
         *time_carry = self.quantity(Quantity::TimeCarry).get(0).unwrap_or_default();
@@ -529,6 +548,11 @@ impl<'a, T: Real> CopyRef<'a, T> {
         refill(joint_forces, self.joint_forces().iter());
         refill(body_forces, self.quantity(Quantity::BodyForces).groups().map(force_from_array));
         refill(masses, self.quantity(Quantity::Masses).groups().map(MassProperties::from_array));
+        refill(rotors, self.quantity(Quantity::Rotors).groups().map(RotorState::from_array));
+        refill(
+            batteries,
+            self.quantity(Quantity::Batteries).groups().map(BatteryState::from_array),
+        );
     }
 }
 
@@ -598,7 +622,7 @@ impl<'a, T: Real> CopyMut<'a, T> {
         body: usize,
         force: SpatialForce<T>,
     ) -> Result<(), StateError> {
-        self.write_group(Quantity::BodyForces, body, force_to_array(force))
+        self.write_body(Quantity::BodyForces, body, force_to_array(force))
     }
 
     /// Changes the mass of a body. Its velocity stays the same.
@@ -610,7 +634,31 @@ impl<'a, T: Real> CopyMut<'a, T> {
     /// When there is no such body, or no body can have this mass.
     pub fn set_mass(&mut self, body: usize, mass: &MassProperties<T>) -> Result<(), StateError> {
         mass.check().map_err(StateError::Mass)?;
-        self.write_group(Quantity::Masses, body, mass.with_unit_attitude().to_array())
+        self.write_body(Quantity::Masses, body, mass.with_unit_attitude().to_array())
+    }
+
+    /// Changes the speed and health of a rotor, for example to let it fail.
+    ///
+    /// # Errors
+    ///
+    /// When there is no such rotor.
+    pub fn set_rotor(&mut self, rotor: usize, state: &RotorState<T>) -> Result<(), StateError> {
+        self.write_group(Quantity::Rotors, rotor, state.to_array())
+            .map_err(|rotors| StateError::NoSuchRotor { rotor, rotors })
+    }
+
+    /// Changes the charge of a battery. The next step replaces voltage and current.
+    ///
+    /// # Errors
+    ///
+    /// When there is no such battery.
+    pub fn set_battery(
+        &mut self,
+        battery: usize,
+        state: &BatteryState<T>,
+    ) -> Result<(), StateError> {
+        self.write_group(Quantity::Batteries, battery, state.to_array())
+            .map_err(|batteries| StateError::NoSuchBattery { battery, batteries })
     }
 
     /// Writes everything from `state`, except its random key: that belongs to the
@@ -635,7 +683,8 @@ impl<'a, T: Real> CopyMut<'a, T> {
         Ok(())
     }
 
-    /// Writes what a step changes: time, positions, velocities and activations.
+    /// Writes what a step changes: time, positions, velocities, activations, rotors
+    /// and batteries.
     /// Faster than [`store`](Self::store) if the state came from this copy.
     ///
     /// # Errors
@@ -659,20 +708,39 @@ impl<'a, T: Real> CopyMut<'a, T> {
         self.positions_mut().write(0, state.positions.iter().copied());
         self.velocities_mut().write(0, state.velocities.iter().copied());
         self.activations_mut().write(0, state.activations.iter().copied());
+        if !state.rotors.is_empty() {
+            let rotors = state.rotors.iter().flat_map(|rotor| rotor.to_array());
+            self.quantity_mut(Quantity::Rotors).write(0, rotors);
+        }
+        if !state.batteries.is_empty() {
+            let batteries = state.batteries.iter().flat_map(|battery| battery.to_array());
+            self.quantity_mut(Quantity::Batteries).write(0, batteries);
+        }
     }
 
-    fn write_group<const SIZE: usize>(
+    fn write_body<const SIZE: usize>(
         &mut self,
         quantity: Quantity,
         body: usize,
         values: [T; SIZE],
     ) -> Result<(), StateError> {
+        self.write_group(quantity, body, values)
+            .map_err(|bodies| StateError::NoSuchBody { body, bodies })
+    }
+
+    /// Returns how many groups there are if there is no group `index`.
+    fn write_group<const SIZE: usize>(
+        &mut self,
+        quantity: Quantity,
+        index: usize,
+        values: [T; SIZE],
+    ) -> Result<(), usize> {
         let lane = self.quantity_mut(quantity);
-        let bodies = lane.as_ref().len() / SIZE;
-        if body >= bodies {
-            return Err(StateError::NoSuchBody { body, bodies });
+        let groups = lane.as_ref().len() / SIZE;
+        if index >= groups {
+            return Err(groups);
         }
-        lane.write(body * SIZE, values);
+        lane.write(index * SIZE, values);
         Ok(())
     }
 }

@@ -9,6 +9,8 @@ use rustaerial_model::{
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 
+use crate::propulsion::RotorsFile;
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ModelFile {
@@ -172,8 +174,8 @@ struct BodyForceEntry {
     torque: [f64; 3],
 }
 
-/// Builds the model and its state at the start.
-pub fn parse(text: &str) -> Result<(Model<f64>, State<f64>), String> {
+/// Builds the model, with these rotors if there are any, and its state at the start.
+pub fn parse(text: &str, rotors: Option<&RotorsFile>) -> Result<(Model<f64>, State<f64>), String> {
     let file: ModelFile = serde_json::from_str(text).map_err(|error| error.to_string())?;
     let mut builder = ModelBuilder::new();
     builder.options = options(&file.options);
@@ -188,12 +190,17 @@ pub fn parse(text: &str) -> Result<(Model<f64>, State<f64>), String> {
         .bodies()
         .flat_map(|(body, spec)| (0..spec.joints.len()).map(move |joint| (body, joint)))
         .collect();
+    let mut actuators = Vec::new();
     for entry in file.actuators {
         let name = entry.name.clone();
         let actuator = actuator_spec(entry, &handles, &joints);
         builder.add_actuator(
             actuator.ok_or_else(|| format!("actuator `{name}`: there is no such joint or body"))?,
         );
+        actuators.push(name);
+    }
+    if let Some(rotors) = rotors {
+        rotors.add(&mut builder, &actuators)?;
     }
     let model = builder.build::<f64>().map_err(|error| error.to_string())?;
     // Positions and forces are listed by MuJoCo's numbers.
@@ -224,6 +231,9 @@ pub fn parse(text: &str) -> Result<(Model<f64>, State<f64>), String> {
             .ok_or_else(|| format!("start: there is no body {}", load.body))?;
         *target = SpatialForce::new(Vec3::from_array(load.torque), Vec3::from_array(load.force));
     }
+    if let Some(rotors) = rotors {
+        rotors.settle(&model, &mut state)?;
+    }
     Ok((model, state))
 }
 
@@ -240,7 +250,7 @@ fn options(entry: &OptionsEntry) -> Options<f64> {
         density: entry.density,
         viscosity: entry.viscosity,
         implicit_damping: entry.implicit_damping,
-        actuation: true,
+        ..Options::default()
     }
 }
 

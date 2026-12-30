@@ -39,6 +39,16 @@ name = "Steps that are implicit in velocity"
 origin = "rustaerial"
 
 [[feature]]
+id = "propellers"
+name = "Thrust and power of propellers from tables over the advance ratio"
+origin = "rustaerial"
+
+[[feature]]
+id = "electric-motors"
+name = "Motors with propellers that share a battery"
+origin = "rustaerial"
+
+[[feature]]
 id = "vtol-aerodynamics"
 name = "Wings by strips beyond stall, rotor wash on wings, rotors near ground and in their own wake"
 origin = "rustaerial"

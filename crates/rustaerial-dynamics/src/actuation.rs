@@ -9,7 +9,8 @@
 
 use rustaerial_math::{Mat3, Quat, Real, SpatialForce, SpatialInertia, SymMat3, Vec3};
 use rustaerial_model::{
-    Actuator, BodyMotion, Coupling, Dynamics, Forces, Joint, JointKind, Model, State, Target,
+    Actuator, BodyMotion, Coupling, Dynamics, Forces, Joint, JointKind, Model, Options, State,
+    Target,
 };
 
 use crate::Workspace;
@@ -175,6 +176,18 @@ impl<T: Real> Drive<T> {
         drive
     }
 
+    /// Sets the force and its damping for this input.
+    #[inline]
+    fn push(&mut self, actuator: &Actuator<T>, input: T) {
+        let of_target = |[constant, by_length, by_velocity]: [T; 3]| {
+            constant + by_length * self.length + by_velocity * self.velocity
+        };
+        let input = nearest_turn(actuator, input, self.length);
+        let force = of_target(actuator.gain) * input + of_target(actuator.bias);
+        self.force = limited(force, actuator.force_range);
+        self.damping = -(actuator.gain[2] * input + actuator.bias[2]);
+    }
+
     /// A unit force along one velocity of a joint.
     pub fn along(bodies: &[BodyMotion<T>], joint: &Joint<T>, velocity: usize) -> Self {
         let mut drive = Self::default();
@@ -192,10 +205,10 @@ impl<T: Real> Drive<T> {
 }
 
 /// Adds the forces of all actuators, and their damping if the integrator wants
-/// it. Also computes how fast the activations change.
+/// it. Also computes how fast the activations change. Those that command rotors
+/// push nothing, and [`command`] has computed their force for the whole step.
 pub(crate) fn apply<T: Real>(model: &Model<T>, state: &State<T>, workspace: &mut Workspace<T>) {
     let Workspace { bodies, links, axes, forces, actuation, .. } = workspace;
-    let step = model.options().timestep;
     let has_actuation = model.options().actuation;
     let has_limits = model.joints().iter().any(|joint| joint.actuator_force_range.is_some());
     if has_limits {
@@ -203,28 +216,16 @@ pub(crate) fn apply<T: Real>(model: &Model<T>, state: &State<T>, workspace: &mut
         actuation.efforts.fill(T::ZERO);
     }
     for (number, actuator) in model.actuators().iter().enumerate() {
-        let mut drive = Drive::of(model, actuator, state, bodies);
-        let control = limited(state.controls[number], actuator.control_range);
-        let mut input = control;
+        let (input, rate) = input(model, actuator, state.controls[number], &state.activations);
         if let Some(at) = actuator.activation {
-            let activation = state.activations[at];
-            let rate = if has_actuation { rate(actuator, control, activation) } else { T::ZERO };
             actuation.rates[at] = rate;
-            input = if actuator.acts_early {
-                next_activation(actuator, activation, rate, step)
-            } else {
-                activation
-            };
         }
+        if actuator.commands_rotor {
+            continue;
+        }
+        let mut drive = Drive::of(model, actuator, state, bodies);
         if actuator.is_enabled && has_actuation {
-            let (length, velocity) = (drive.length, drive.velocity);
-            let of_target = |[constant, by_length, by_velocity]: [T; 3]| {
-                constant + by_length * length + by_velocity * velocity
-            };
-            input = nearest_turn(actuator, input, length);
-            let force = of_target(actuator.gain) * input + of_target(actuator.bias);
-            drive.force = limited(force, actuator.force_range);
-            drive.damping = -(actuator.gain[2] * input + actuator.bias[2]);
+            drive.push(actuator, input);
             add_force(&drive, forces);
             if has_limits {
                 for (body, push) in drive.on_bodies {
@@ -244,6 +245,46 @@ pub(crate) fn apply<T: Real>(model: &Model<T>, state: &State<T>, workspace: &mut
     }
     if forces.wants_damping() {
         add_damping(model, actuation, has_limits, forces);
+    }
+}
+
+/// The force of an actuator that commands a rotor, before its gear. Zero if it is off.
+pub(crate) fn command<T: Real>(
+    model: &Model<T>,
+    number: usize,
+    state: &State<T>,
+    bodies: &[BodyMotion<T>],
+    actuation: &mut Actuation<T>,
+) -> T {
+    let actuator = &model.actuators()[number];
+    let drive = &mut actuation.drives[number];
+    *drive = Drive::of(model, actuator, state, bodies);
+    if actuator.is_enabled && model.options().actuation {
+        let (input, _) = input(model, actuator, state.controls[number], &state.activations);
+        drive.push(actuator, input);
+        // It does not push the body, so it does not damp it either.
+        drive.damping = T::ZERO;
+    }
+    drive.force
+}
+
+/// What the gain of an actuator multiplies, and how fast its activation changes.
+#[inline]
+fn input<T: Real>(
+    model: &Model<T>,
+    actuator: &Actuator<T>,
+    control: T,
+    activations: &[T],
+) -> (T, T) {
+    let control = limited(control, actuator.control_range);
+    let Some(at) = actuator.activation else { return (control, T::ZERO) };
+    let Options { timestep, actuation, .. } = *model.options();
+    let activation = activations[at];
+    let rate = if actuation { rate(actuator, control, activation) } else { T::ZERO };
+    if actuator.acts_early {
+        (next_activation(actuator, activation, rate, timestep), rate)
+    } else {
+        (activation, rate)
     }
 }
 

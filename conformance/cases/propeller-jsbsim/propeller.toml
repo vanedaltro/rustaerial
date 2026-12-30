@@ -1,0 +1,46 @@
+# A propeller on a test stand, for our engine and for JSBSim. The numbers are
+# made up by us, with the usual shape: thrust falls with the advance ratio and
+# ends before the power does.
+
+# m
+diameter = 0.3
+
+# Advance ratio, thrust coefficient, power coefficient. On purpose not evenly
+# spaced.
+coefficients = [
+  [0.00, 0.112, 0.046],
+  [0.10, 0.109, 0.047],
+  [0.25, 0.098, 0.049],
+  [0.32, 0.089, 0.048],
+  [0.45, 0.067, 0.043],
+  [0.60, 0.036, 0.031],
+  [0.70, 0.012, 0.019],
+]
+
+# Turns per minute, advance ratio, density of the air in kg/m^3.
+conditions = [
+  # In still air, from slow to fast.
+  [600, 0.0, 1.225],
+  [3000, 0.0, 1.225],
+  [9000, 0.0, 1.225],
+  # On points of the table and between them.
+  [6000, 0.05, 1.225],
+  [6000, 0.10, 1.225],
+  [6000, 0.17, 1.225],
+  [6000, 0.25, 1.225],
+  [6000, 0.29, 1.225],
+  [6000, 0.32, 1.225],
+  [6000, 0.40, 1.225],
+  [6000, 0.52, 1.225],
+  [6000, 0.60, 1.225],
+  [6000, 0.66, 1.225],
+  [6000, 0.70, 1.225],
+  # Beyond both ends, where the value at the end holds.
+  [6000, 0.85, 1.225],
+  [6000, -0.15, 1.225],
+  # In thinner and denser air, at other speeds.
+  [4500, 0.38, 0.9],
+  [7500, 0.21, 0.4],
+  [12000, 0.55, 0.736],
+  [2000, 0.13, 1.42],
+]

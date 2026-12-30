@@ -6,8 +6,8 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 
 use rayon_core::{ThreadPool, ThreadPoolBuilder};
-use rustaerial_dynamics::{Workspace, step};
-use rustaerial_flight::SimpleFluid;
+use rustaerial_dynamics::{Workspace, settle_rotors, step};
+use rustaerial_flight::{AreaDrag, Propulsion, SimpleFluid};
 use rustaerial_math::Real;
 use rustaerial_model::{BlocksMut, CopyMut, Model, StageKind, Stages, State, StateError};
 
@@ -25,17 +25,36 @@ pub struct CpuBackend<T: Real> {
 }
 
 impl<T: Real> CpuBackend<T> {
-    /// One thread. The simple fluid forces are added to the stages if the model
-    /// has air.
+    /// One thread. The simple fluid forces, drag areas and rotors are added to the
+    /// stages if the model has them.
     #[must_use]
     pub fn new(model: Arc<Model<T>>, stages: Stages<T>) -> Self {
         let parts = vec![Part::new(&model)];
-        let stages = Arc::new(with_fluid(&model, stages));
+        let stages = Arc::new(with_model_stages(&model, stages));
         Self { physics: Physics { model, stages }, parts, team: None }
     }
 
     pub(crate) fn set_stages(&mut self, stages: Stages<T>) {
-        self.physics.stages = Arc::new(with_fluid(&self.physics.model, stages));
+        self.physics.stages = Arc::new(with_model_stages(&self.physics.model, stages));
+    }
+
+    /// Gives the rotors of every copy that has not failed the speeds that fit their
+    /// control values. A copy where that is not possible stays as it is: its next
+    /// step will fail.
+    pub(crate) fn settle_rotors(&mut self, copies: &mut Snapshot<T>) {
+        let Physics { model, stages } = &self.physics;
+        let [Part { state, workspace }, ..] = &mut self.parts[..] else { return };
+        for (number, failure) in copies.failures.iter().enumerate() {
+            if failure.is_none()
+                && let Some(mut copy) = copies.states.copy_mut(number)
+            {
+                copy.as_ref().load(state);
+                if settle_rotors(model, stages, state, workspace).is_ok() {
+                    // Cannot fail, because the state came from here.
+                    let _ = copy.store_motion(state);
+                }
+            }
+        }
     }
 
     pub(crate) fn set_threads(&mut self, threads: usize) -> Result<(), SimulationError> {
@@ -75,9 +94,16 @@ impl<T: Real> Backend<T> for CpuBackend<T> {
     }
 }
 
-fn with_fluid<T: Real>(model: &Model<T>, mut stages: Stages<T>) -> Stages<T> {
+/// Adds the stages for what is in the model itself.
+fn with_model_stages<T: Real>(model: &Model<T>, mut stages: Stages<T>) -> Stages<T> {
     if let Some(fluid) = SimpleFluid::new(model) {
         stages.add(StageKind::Air, fluid);
+    }
+    if let Some(drag) = AreaDrag::new(model) {
+        stages.add(StageKind::Air, drag);
+    }
+    if let Some(propulsion) = Propulsion::new(model) {
+        stages.add(StageKind::Propulsion, propulsion);
     }
     stages
 }

@@ -1,0 +1,3 @@
+# How generate.py solves the motors in very small steps.
+duration = 0.6
+sample_interval = 0.02

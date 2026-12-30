@@ -44,8 +44,18 @@ pub(super) fn compile(context: &mut Context<'_, '_>) {
     let gravity = vector("gravity", standard.gravity);
     let wind = vector("wind", standard.wind);
     let integrator = layers.word("integrator", &INTEGRATORS, report).unwrap_or(standard.integrator);
-    context.builder.options =
-        Options { timestep, gravity, integrator, wind, density, viscosity, ..Options::default() };
+    // Without a density, MuJoCo has no air. Propellers still need some.
+    let air_density = if density > 0.0 { density } else { standard.air_density };
+    context.builder.options = Options {
+        timestep,
+        gravity,
+        integrator,
+        wind,
+        density,
+        viscosity,
+        air_density,
+        ..Options::default()
+    };
     context.origins.options = Some(Origin::new(last, errors, report));
 }
 

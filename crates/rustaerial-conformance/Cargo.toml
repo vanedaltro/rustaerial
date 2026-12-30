@@ -10,6 +10,7 @@ publish = false
 
 [dependencies]
 rustaerial-dynamics.workspace = true
+rustaerial-flight.workspace = true
 rustaerial-math.workspace = true
 rustaerial-model.workspace = true
 rustaerial-sim.workspace = true

@@ -1,32 +1,46 @@
-//! Reads aerial blocks into the scene.
+//! Reads aerial blocks: their rotors, batteries and drag areas.
 //!
 //! Elements refer to parts of the MuJoCo model by name. When `replicate` or
 //! `attach` made several copies of such a part, the element is copied with it, as
 //! MuJoCo does with actuators.
 
+use std::cell::Cell;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
-use rustaerial_model::scene::{
-    Battery, Coefficient, Drag, Motor, Rotor, RotorCommand, RotorMount, Spin,
+use rustaerial_math::Vec3;
+use rustaerial_model::{
+    ActuatorSpec, BatterySpec, BodyHandle, CoefficientSpec, DragSpec, Dynamics, Motor, MountSpec,
+    Range, RotorCommand, RotorDrive, RotorSpec, Spin,
 };
 
 use super::check;
-use super::table::{AERIAL, Entry, Need, POWER_TABLE, THRUST_TABLE, Value};
-use crate::compile::Context;
+use super::curves::Coefficient;
+use super::table::{
+    AERIAL, Entry, KV, Need, POWER_TABLE, RESISTANCE, SPEED, THRUST_TABLE, TIME_CONSTANT, Value,
+};
+use super::tables::Tables;
+use crate::compile::{Context, Origin};
 use crate::defaults::{ClassId, Classes};
 use crate::document::{Document, Element, NodeId};
 use crate::names::{Affixes, Kind};
-use crate::paths;
 use crate::report::{Place, Report};
 
-/// The change that simulates what is read here.
-const CHANGE: &str = "add-rotor-propulsion";
+/// The voltages of a lithium polymer cell without current: full, and when the charge
+/// ends that its data sheet promises. The line between them stands for the real
+/// curve, which is flatter in the middle.
+const FULL_CELL: f64 = 4.2;
+const EMPTY_CELL: f64 = 3.2;
+
+/// How much the torque in the gear of a replaced motor may differ from that of the
+/// rotor before there is a warning. Smaller differences come from rounded values.
+const GEAR_TOLERANCE: f64 = 0.05;
 
 /// Reads the blocks, each with the number of its source. They are checked
 /// already, so wrong values are only skipped.
 pub(super) fn read<'a>(context: &mut Context<'a, '_>, blocks: &[(usize, Element<'a>)]) {
     let (mut names, mut replaced) = (HashMap::new(), HashMap::new());
+    let (mut tables, handles) = (Tables::default(), context.body_handles());
     for &(source, block) in blocks {
         let classes = Classes::inside(block, context.report);
         let document = context.sources[source].document;
@@ -39,6 +53,8 @@ pub(super) fn read<'a>(context: &mut Context<'a, '_>, blocks: &[(usize, Element<
             written: if source > 0 { names_in(document) } else { HashSet::new() },
             names: &mut names,
             replaced: &mut replaced,
+            tables: &mut tables,
+            handles: &handles,
         };
         // Rotors refer to batteries, which can stand anywhere.
         for element in block.children_named("battery") {
@@ -68,13 +84,16 @@ struct Reader<'x, 'a, 'c> {
     names: &'x mut HashMap<(&'static str, String), Place>,
     /// The rotors that replace actuators, by the number of the actuator.
     replaced: &'x mut HashMap<usize, Place>,
+    tables: &'x mut Tables,
+    /// Of all bodies, by their numbers.
+    handles: &'x [BodyHandle],
 }
 
 /// The compiled copies of a battery.
 #[derive(Default)]
 struct Copies<'a> {
     /// What to add when a vehicle needs its own. Only for a battery without a body.
-    original: Option<(Element<'a>, Battery)>,
+    original: Option<(Element<'a>, BatterySpec, Origin)>,
     /// By prefix and suffix.
     made: HashMap<(String, String), usize>,
     /// The lengths of these suffixes.
@@ -101,9 +120,16 @@ struct Item<'a> {
     entry: &'static Entry,
     /// The weakest default first, the element itself last.
     layers: Vec<Element<'a>>,
+    /// Whether a value is missing or wrong. That is reported once, but every
+    /// element that uses the same default has the problem.
+    is_broken: Cell<bool>,
 }
 
 impl<'a> Item<'a> {
+    fn new(entry: &'static Entry, layers: Vec<Element<'a>>) -> Self {
+        Self { entry, layers, is_broken: Cell::new(false) }
+    }
+
     /// The strongest value of an attribute, with the element that has it.
     fn given(&self, name: &str) -> Option<(Element<'a>, &'a str)> {
         self.layers.iter().rev().find_map(|layer| Some((*layer, layer.value(name)?)))
@@ -114,7 +140,9 @@ impl<'a> Item<'a> {
     }
 
     fn numbers(&self, name: &str) -> Option<Vec<f64>> {
-        check::numbers(self.entry.field(name, false)?, self.word(name)?).ok()
+        let found = check::numbers(self.entry.field(name, false)?, self.word(name)?);
+        self.is_broken.set(self.is_broken.get() || found.is_err());
+        found.ok()
     }
 
     fn number(&self, name: &str) -> Option<f64> {
@@ -122,21 +150,17 @@ impl<'a> Item<'a> {
     }
 
     fn whole(&self, name: &str) -> Option<u32> {
-        check::whole(self.entry.field(name, false)?, self.word(name)?).ok()
+        let found = check::whole(self.entry.field(name, false)?, self.word(name)?);
+        self.is_broken.set(self.is_broken.get() || found.is_err());
+        found.ok()
     }
 
-    /// Reports needed attributes that neither the element nor its defaults have,
-    /// at the element that should have them.
+    /// Reports needed attributes that neither the element nor its defaults have.
     fn check_needs(&self, place: Element<'_>, report: &mut Report) {
         for field in self.entry.fields(false).filter(|field| field.need == Need::Somewhere) {
             if self.given(field.name).is_none() {
-                let (name, field) = (self.entry.name, field.name);
-                let text = if place.name() == name {
-                    format!("attribute '{field}' is missing")
-                } else {
-                    format!("its <{name}> needs the attribute '{field}'")
-                };
-                report.error(place, text);
+                self.is_broken.set(true);
+                report.error(place, format!("attribute '{}' is missing", field.name));
             }
         }
     }
@@ -148,31 +172,35 @@ impl<'a> Reader<'_, 'a, '_> {
         let entry = AERIAL.children.iter().find(|entry| entry.name == element.name())?;
         let layers = self.classes.layers(element, ClassId::MAIN, self.context.report);
         let layers = self.context.limited(layers, element);
-        let item = Item { entry, layers: layers.elements().to_vec() };
+        let item = Item::new(entry, layers.elements().to_vec());
         item.check_needs(element, self.context.report);
         Some(item)
     }
 
-    fn warn(&mut self, element: Element<'_>, what: &str, consequence: &str) {
-        let text = format!("{what} read but not simulated yet{consequence}; {CHANGE} brings it");
-        self.context.report.warn(element, text);
+    /// Where a part of the builder comes from. `errors` is how many there were before
+    /// it was read.
+    fn origin(&self, element: Element<'_>, errors: usize, item: &Item<'_>) -> Origin {
+        let mut origin = Origin::new(element, errors, self.context.report);
+        origin.has_errors |= item.is_broken.get();
+        origin
     }
 
     fn battery(&mut self, element: Element<'a>) {
+        let errors = self.context.report.errors();
         let Some(item) = self.item(element) else { return };
-        self.warn(element, "this battery is", "");
-        let mut battery = Battery {
+        let cells = f64::from(item.whole("cells").unwrap_or_default());
+        let battery = BatterySpec {
             name: String::new(),
-            body: None,
-            cells: item.whole("cells").unwrap_or_default(),
+            full_voltage: FULL_CELL * cells,
+            empty_voltage: EMPTY_CELL * cells,
             capacity: item.number("capacity").unwrap_or_default(),
             resistance: item.number("resistance").unwrap_or_default(),
         };
+        let origin = self.origin(element, errors, &item);
         let mut copies = Copies::default();
         if item.word("body").is_some() {
-            for (body, affixes) in self.targets(element, &item, "body") {
-                battery.body = Some(body);
-                if let Some(made) = self.add_battery(element, &battery, &affixes) {
+            for (_, affixes) in self.targets(element, &item, "body") {
+                if let Some(made) = self.add_battery(element, &battery, &origin, &affixes) {
                     copies.add(made);
                 }
             }
@@ -180,11 +208,11 @@ impl<'a> Reader<'_, 'a, '_> {
             // One for each copy of a vehicle: see `battery_for`.
             if self.source == 0 {
                 let affixes = Affixes::default();
-                if let Some(made) = self.add_battery(element, &battery, &affixes) {
+                if let Some(made) = self.add_battery(element, &battery, &origin, &affixes) {
                     copies.add(made);
                 }
             }
-            copies.original = Some((element, battery));
+            copies.original = Some((element, battery, origin));
         }
         if let Some(name) = element.value("name").filter(|name| !name.is_empty()) {
             self.batteries.entry(name).or_insert(copies);
@@ -194,7 +222,8 @@ impl<'a> Reader<'_, 'a, '_> {
     fn add_battery(
         &mut self,
         element: Element<'_>,
-        battery: &Battery,
+        battery: &BatterySpec,
+        origin: &Origin,
         affixes: &Affixes,
     ) -> Option<((String, String), usize)> {
         // The affixes are kept beside the name.
@@ -203,27 +232,20 @@ impl<'a> Reader<'_, 'a, '_> {
             return None;
         }
         let name = self.name("battery", element, affixes);
-        let batteries = &mut self.context.scene.aerial.batteries;
-        batteries.push(Battery { name, ..battery.clone() });
-        Some(((affixes.prefix.clone(), affixes.suffix.clone()), batteries.len() - 1))
+        self.context.origins.batteries.push(origin.clone());
+        let index = self.context.builder.add_battery(BatterySpec { name, ..battery.clone() });
+        Some(((affixes.prefix.clone(), affixes.suffix.clone()), index))
     }
 
     fn rotor(&mut self, element: Element<'a>) {
+        let errors = self.context.report.errors();
         let Some(item) = self.item(element) else { return };
         let insides: Vec<_> = item.layers.iter().map(|layer| self.inside(*layer)).collect();
-        let motors = insides.iter().filter_map(|inside| inside.motor).collect();
-        let motor = self.motor(element, &item, motors);
-        let thrusts = insides.iter().map(|inside| inside.thrust);
-        let powers = insides.iter().map(|inside| inside.power);
-        let has_actuator = element.attribute("actuator").is_some();
-        self.warn(
-            element,
-            if motor.is_some() { "this rotor and its motor are" } else { "this rotor is" },
-            if has_actuator { ", so the actuator keeps its plain thrust" } else { "" },
-        );
-        let rotor = Rotor {
+        let drive = self.drive(element, &item, &insides);
+        let rotor = RotorSpec {
             name: String::new(),
-            mount: RotorMount::Site(0),
+            actuator: 0,
+            place: None,
             spin: match item.word("spin") {
                 Some("ccw") => Spin::Counterclockwise,
                 _ => Spin::Clockwise,
@@ -234,12 +256,15 @@ impl<'a> Reader<'_, 'a, '_> {
                 _ => RotorCommand::Thrust,
             },
             diameter: item.number("diameter").unwrap_or_default(),
-            inertia: item.number("inertia"),
-            thrust: self.coefficient(element, &item, "ct", THRUST_TABLE, thrusts),
-            power: self.coefficient(element, &item, "cp", POWER_TABLE, powers),
-            battery: None,
-            motor,
+            inertia: item.number("inertia").unwrap_or_default(),
+            thrust: self.coefficient(element, &item, Coefficient::Thrust, &insides),
+            power: self.coefficient(element, &item, Coefficient::Power, &insides),
+            drive,
         };
+        if let (RotorDrive::Lag(_), Some((place, _))) = (rotor.drive, item.given("battery")) {
+            let text = "the battery has no effect: only a motor with 'kv' and 'resistance' uses it";
+            self.context.report.warn_at(place, "battery", text);
+        }
         let attribute = match (element.attribute("actuator"), element.attribute("site")) {
             (Some(_), None) => "actuator",
             (None, Some(_)) => "site",
@@ -250,27 +275,75 @@ impl<'a> Reader<'_, 'a, '_> {
                 return;
             }
         };
-        for (index, affixes) in self.targets(element, &item, attribute) {
+        for (copy, (index, affixes)) in
+            self.targets(element, &item, attribute).into_iter().enumerate()
+        {
             if !self.context.count(element) {
                 return;
             }
-            let mount = if attribute == "site" {
-                RotorMount::Site(index)
-            } else {
-                self.replace_actuator(index, element);
-                RotorMount::Actuator(index)
-            };
-            let name = self.name("rotor", element, &affixes);
+            // The points of the first were counted when the tables were read.
+            if copy > 0 && !self.tables.count_copy(&rotor, element, self.context.report) {
+                return;
+            }
+            let mut rotor =
+                RotorSpec { name: self.name("rotor", element, &affixes), ..rotor.clone() };
             let battery = self.battery_for(&item, &affixes);
-            let rotor = Rotor { name, mount, battery, ..rotor.clone() };
-            self.context.scene.aerial.rotors.push(rotor);
+            if let RotorDrive::Motor { battery: place, .. } = &mut rotor.drive {
+                *place = battery.unwrap_or_default();
+            }
+            if attribute == "site" {
+                let Some(place) = self.context.mount(index, self.handles) else { continue };
+                self.add_control(element, &mut rotor, place);
+            } else {
+                rotor.actuator = index;
+                self.replace_actuator(element, &rotor);
+            }
+            let origin = self.origin(element, errors, &item);
+            self.context.origins.rotors.push(origin);
+            self.context.builder.add_rotor(rotor);
         }
     }
 
-    fn replace_actuator(&mut self, actuator: usize, element: Element<'_>) {
-        if let Some(first) = self.replaced.insert(actuator, element.place().clone()) {
+    /// Puts a rotor at a site. It gets a control value of its own, behind those of
+    /// all actuators and with the name of the rotor.
+    fn add_control(&mut self, element: Element<'_>, rotor: &mut RotorSpec, place: MountSpec) {
+        let Context { names, report, builder, origins, .. } = &mut *self.context;
+        let mut name = rotor.name.clone();
+        if let Some(first) = names.get(Kind::Actuator, &name) {
+            let first = &first.place;
+            let text = format!(
+                "the control value of a rotor at a site has the name of the rotor, and '{name}' \
+                 is already that of the actuator at {first}"
+            );
+            report.error_at(element, "name", text);
+            name.clear();
+        }
+        origins.actuators.push(Origin::new(element, report.errors(), report));
+        rotor.actuator = builder.add_actuator(ActuatorSpec { name, ..ActuatorSpec::default() });
+        rotor.place = Some(place);
+    }
+
+    /// Notes that a rotor replaces its actuator, and says what of that is lost.
+    fn replace_actuator(&mut self, element: Element<'_>, rotor: &RotorSpec) {
+        let report = &mut *self.context.report;
+        if let Some(first) = self.replaced.insert(rotor.actuator, element.place().clone()) {
             let text = format!("the rotor at {first} replaces this actuator already");
-            self.context.report.error_at(element, "actuator", text);
+            report.error_at(element, "actuator", text);
+        }
+        let Some(actuator) = self.context.builder.actuators().get(rotor.actuator) else { return };
+        if goes_below_zero(actuator) {
+            let text = "the control range of this actuator goes below zero, but a rotor does not \
+                        turn the other way: it stands still then";
+            report.warn_at(element, "actuator", text);
+        }
+        if rotor.command == RotorCommand::Thrust
+            && let Some((given, expected)) = other_torque(actuator, rotor)
+        {
+            let text = format!(
+                "the gear of this actuator has a torque of {given:.4} for each unit of thrust, \
+                 which is not used: 'ct', 'cp' and 'diameter' of the rotor give {expected:.4}"
+            );
+            report.warn_at(element, "actuator", text);
         }
     }
 
@@ -297,71 +370,155 @@ impl<'a> Reader<'_, 'a, '_> {
         inside
     }
 
-    fn motor(
+    /// What turns a rotor. Its battery is not known yet.
+    ///
+    /// A motor is described in one of two ways. The strongest layer that says
+    /// something about either decides.
+    fn drive(
         &mut self,
         rotor: Element<'a>,
         item: &Item<'a>,
-        layers: Vec<Element<'a>>,
-    ) -> Option<Motor> {
-        let entry = item.entry.children.iter().find(|entry| entry.name == "motor")?;
-        let motor = Item { entry, layers };
-        let place = *motor.layers.last()?;
+        insides: &[Inside<'a>],
+    ) -> RotorDrive<f64> {
+        // The speed is always the commanded one.
+        let ideal = RotorDrive::Lag(0.0);
+        let layers: Vec<_> = insides.iter().filter_map(|inside| inside.motor).collect();
+        let Some(&last) = layers.last() else { return ideal };
+        let entry = item.entry.children.iter().find(|entry| entry.name == last.name());
+        let Some(entry) = entry else { return ideal };
+        let motor = Item::new(entry, layers);
         // The rotor is what is incomplete if only its defaults have a motor.
-        let is_own = place.holder().is_some_and(|holder| holder.id() == rotor.id());
-        motor.check_needs(if is_own { place } else { rotor }, self.context.report);
-        Some(Motor {
-            speed_constant: motor.number("kv").unwrap_or_default(),
-            resistance: motor.number("resistance").unwrap_or_default(),
-            no_load_current: motor.number("no_load_current").unwrap_or_default(),
-        })
+        let is_own = last.holder().is_some_and(|holder| holder.id() == rotor.id());
+        let report = &mut *self.context.report;
+        let place = if is_own { last } else { rotor };
+        let is_electric = |layer: &Element<'_>| {
+            [KV, RESISTANCE].iter().any(|name| layer.attribute(name).is_some())
+        };
+        let has_time = |layer: &Element<'_>| layer.attribute(TIME_CONSTANT).is_some();
+        let strongest = motor.layers.iter().rposition(|at| is_electric(at) || has_time(at));
+        let (_, stronger) = motor.layers.split_at(strongest.map_or(0, |index| index + 1));
+        let drive = match strongest.map(|index| &motor.layers[index]) {
+            None => {
+                report.error(place, "a motor needs 'kv' and 'resistance', or 'time_constant'");
+                ideal
+            }
+            Some(given) if has_time(given) => {
+                if given.attributes().len() > 1 {
+                    let text = "a motor has either 'time_constant', or the values of a data sheet";
+                    report.error_at(*given, TIME_CONSTANT, text);
+                }
+                for (layer, name) in stronger.iter().flat_map(|layer| {
+                    ["no_load_current", "current_limit"].map(|name| (*layer, name))
+                }) {
+                    if layer.attribute(name).is_some() {
+                        let text = format!(
+                            "'{name}' has no effect without 'kv' and 'resistance': the default at \
+                             {} gives this motor a 'time_constant'",
+                            given.place()
+                        );
+                        report.error_at(layer, name, text);
+                    }
+                }
+                RotorDrive::Lag(motor.number(TIME_CONSTANT).unwrap_or_default())
+            }
+            Some(_) => {
+                for name in [KV, RESISTANCE] {
+                    if motor.given(name).is_none() {
+                        let text = if is_own {
+                            format!("attribute '{name}' is missing")
+                        } else {
+                            format!("its <motor> needs the attribute '{name}'")
+                        };
+                        report.error(place, text);
+                    }
+                }
+                let motor = Motor {
+                    speed_constant: motor.number(KV).unwrap_or_default(),
+                    resistance: motor.number(RESISTANCE).unwrap_or_default(),
+                    no_load_current: motor.number("no_load_current").unwrap_or_default(),
+                    current_limit: motor.number("current_limit"),
+                };
+                for (name, why) in [
+                    ("inertia", "how fast an electric motor turns a rotor depends on it"),
+                    ("battery", "an electric motor needs one"),
+                ] {
+                    if item.given(name).is_none() {
+                        report.error(rotor, format!("attribute '{name}' is missing: {why}"));
+                    }
+                }
+                RotorDrive::Motor { motor, battery: 0 }
+            }
+        };
+        if motor.is_broken.get() {
+            item.is_broken.set(true);
+        }
+        drive
     }
 
-    /// A coefficient of a propeller. `tables` are those of each layer of the rotor.
-    /// The strongest layer that has one of the two decides, and in the same layer
-    /// the table, since it is the more exact description.
+    /// A coefficient of a propeller. The strongest layer that has the attribute or
+    /// the table decides, and in the same layer the table, since it is the more exact
+    /// description.
     fn coefficient(
         &mut self,
         element: Element<'_>,
         item: &Item<'a>,
-        attribute: &str,
-        table: &str,
-        tables: impl DoubleEndedIterator<Item = Option<Element<'a>>> + ExactSizeIterator,
-    ) -> Coefficient {
+        coefficient: Coefficient,
+        insides: &[Inside<'a>],
+    ) -> CoefficientSpec {
+        let (attribute, name) = match coefficient {
+            Coefficient::Thrust => ("ct", THRUST_TABLE),
+            Coefficient::Power => ("cp", POWER_TABLE),
+        };
+        let tables = insides.iter().map(|inside| match coefficient {
+            Coefficient::Thrust => inside.thrust,
+            Coefficient::Power => inside.power,
+        });
         let mut layers = item.layers.iter().zip(tables).rev();
         let strongest =
             layers.find(|(layer, table)| table.is_some() || layer.attribute(attribute).is_some());
+        let report = &mut *self.context.report;
         let Some((_, found)) = strongest else {
-            let text = format!("a rotor needs the attribute '{attribute}' or a table {table}");
-            self.context.report.error(element, text);
-            return Coefficient::Constant(0.0);
+            let text = format!("a rotor needs the attribute '{attribute}' or a table {name}");
+            report.error(element, text);
+            return CoefficientSpec::Constant(0.0);
         };
         let Some(found) = found else {
-            return Coefficient::Constant(item.number(attribute).unwrap_or_default());
+            return CoefficientSpec::Constant(item.number(attribute).unwrap_or_default());
         };
-        let file = found.value("file").unwrap_or_default().trim();
-        if file.is_empty() {
-            return Coefficient::Table(String::new());
+        let entry = item.entry.children.iter().find(|entry| entry.name == found.name());
+        let speed = entry.and_then(|entry| {
+            let table = Item::new(entry, vec![found]);
+            let speed = table.number(SPEED);
+            item.is_broken.set(item.is_broken.get() || table.is_broken.get());
+            speed
+        });
+        if found.attribute(SPEED).is_some() && speed.is_none() {
+            return CoefficientSpec::Constant(0.0);
         }
-        let path = paths::join(paths::folder(&found.place().file), file);
-        if self.context.files.exists(&path) {
-            return Coefficient::Table(path);
-        }
-        let text = format!("there is no file '{path}'");
-        self.context.report.error_at(found, "file", text);
-        Coefficient::Table(String::new())
+        let points = self.tables.points(found, coefficient, speed, self.context.files, report);
+        item.is_broken.set(item.is_broken.get() || points.is_none());
+        CoefficientSpec::Table(points.unwrap_or_default())
     }
 
     fn drag(&mut self, element: Element<'a>) {
+        let errors = self.context.report.errors();
         let Some(item) = self.item(element) else { return };
-        self.warn(element, "this drag is", "");
         let area = item.numbers("area").and_then(|area| area.try_into().ok()).unwrap_or_default();
         let coefficient = item.number("cd").unwrap_or_default();
         for (body, affixes) in self.targets(element, &item, "body") {
             if !self.context.count(element) {
                 return;
             }
-            let name = self.name("drag", element, &affixes);
-            self.context.scene.aerial.drags.push(Drag { name, body, area, coefficient });
+            // The engine has no names for drag areas, but two may not have the same.
+            self.name("drag", element, &affixes);
+            let Some(&body) = self.handles.get(body) else { continue };
+            let origin = self.origin(element, errors, &item);
+            self.context.origins.drags.push(origin);
+            self.context.builder.add_drag(DragSpec {
+                body,
+                area: Vec3::from_array(area),
+                coefficient,
+            });
         }
     }
 
@@ -408,11 +565,11 @@ impl<'a> Reader<'_, 'a, '_> {
         if let Some(index) = ends.into_iter().find_map(|key| copies.made.get(&key)) {
             return Some(*index);
         }
-        if let Some((original, battery)) = copies.original.clone() {
+        if let Some((original, battery, origin)) = copies.original.clone() {
             // The first rotor of another attached vehicle. Without a body, nothing
             // says that copies by `replicate` need one each, so they share it.
             let affixes = Affixes { prefix: prefix.clone(), ..Affixes::default() };
-            let made = self.add_battery(original, &battery, &affixes)?;
+            let made = self.add_battery(original, &battery, &origin, &affixes)?;
             let index = made.1;
             self.batteries.get_mut(name)?.add(made);
             return Some(index);
@@ -447,6 +604,31 @@ impl<'a> Reader<'_, 'a, '_> {
         self.names.insert(key, element.place().clone());
         name
     }
+}
+
+/// Whether an actuator can be told to push backwards.
+fn goes_below_zero(actuator: &ActuatorSpec) -> bool {
+    // An integrator is told how fast to change, not what to reach.
+    let is_plain = actuator.bias == [0.0; 3] && actuator.dynamics != Dynamics::Integrator;
+    let lowest =
+        |range: Range<f64>| (range.lower * actuator.gain[0]).min(range.upper * actuator.gain[0]);
+    is_plain && actuator.control_range.is_some_and(|range| lowest(range) < 0.0)
+}
+
+/// The torque that an actuator has for each unit of thrust, and that of the rotor in
+/// its place, if they differ much. A gear without torque leaves it out on purpose.
+fn other_torque(actuator: &ActuatorSpec, rotor: &RotorSpec) -> Option<(f64, f64)> {
+    let [x, y, z, u, v, w] = actuator.gear;
+    let (force, torque) = (Vec3::new(x, y, z), Vec3::new(u, v, w));
+    let given = torque.norm() / force.norm();
+    let expected = rotor.torque_per_thrust()?;
+    let axis = force * (1.0 / force.norm());
+    // The builder checks the sign. Here a part across the thrust counts too.
+    let along = axis * torque.dot(axis);
+    let across = (torque - along).norm() / force.norm();
+    let difference = (along.norm() / force.norm() - expected).hypot(across);
+    // With values that are not finite, there is an error somewhere else.
+    (given > 0.0 && difference > GEAR_TOLERANCE * expected).then_some((given, expected))
 }
 
 /// All names in a model file that a block can mean.

@@ -22,7 +22,8 @@ mod views;
 use std::rc::Rc;
 
 use rustaerial_model::scene::Scene;
-use rustaerial_model::{BuildError, Element as Part, ModelBuilder};
+use rustaerial_model::scene::Site;
+use rustaerial_model::{BodyHandle, BuildError, Element as Part, ModelBuilder, MountSpec};
 
 use tuning::Tuning;
 
@@ -114,7 +115,7 @@ pub(crate) struct Context<'a, 'c> {
     /// numbers of control values and activations in MuJoCo.
     pub has_other_actuators: bool,
     /// Where the parts of the builder come from.
-    origins: Origins,
+    pub origins: Origins,
     /// How many elements were made.
     elements: usize,
     /// How many defaults act on them.
@@ -152,24 +153,39 @@ impl<'a> Context<'a, '_> {
         }
         self.elements <= MAX_ELEMENTS
     }
+
+    /// The handles of all bodies by their numbers, the world first.
+    pub(crate) fn body_handles(&self) -> Vec<BodyHandle> {
+        let bodies = self.builder.bodies().map(|(body, _)| body);
+        [BodyHandle::WORLD].into_iter().chain(bodies).collect()
+    }
+
+    /// Where a site is. `handles` are those of [`body_handles`](Self::body_handles).
+    pub(crate) fn mount(&self, site: usize, handles: &[BodyHandle]) -> Option<MountSpec> {
+        let Site { body, position, attitude, .. } = *self.scene.sites.get(site)?;
+        Some(MountSpec { body: *handles.get(body)?, position, attitude })
+    }
 }
 
 /// The places of the parts of a [`ModelBuilder`], for its mistakes.
 #[derive(Default)]
-struct Origins {
+pub(crate) struct Origins {
     options: Option<Origin>,
     /// Without the world.
     bodies: Vec<BodyOrigin>,
-    actuators: Vec<Origin>,
+    pub actuators: Vec<Origin>,
+    pub rotors: Vec<Origin>,
+    pub batteries: Vec<Origin>,
+    pub drags: Vec<Origin>,
 }
 
 #[derive(Clone)]
-struct Origin {
+pub(crate) struct Origin {
     place: Place,
     element: String,
     /// Whether it has mistakes that are reported already. More would only follow
     /// from them.
-    has_errors: bool,
+    pub has_errors: bool,
 }
 
 struct BodyOrigin {
@@ -179,7 +195,7 @@ struct BodyOrigin {
 
 impl Origin {
     /// `errors` is how many there were before the element was read.
-    fn new(element: Element<'_>, errors: usize, report: &Report) -> Self {
+    pub(crate) fn new(element: Element<'_>, errors: usize, report: &Report) -> Self {
         Self {
             place: element.place().clone(),
             element: element.name().to_owned(),
@@ -196,6 +212,9 @@ impl Origins {
             Part::Joint { body: number, joint } => body(number)?.joints.get(joint),
             Part::Actuator(number) => self.actuators.get(number),
             Part::Body(number) | Part::Ellipsoid { body: number, .. } => Some(&body(number)?.body),
+            Part::Rotor(number) => self.rotors.get(number),
+            Part::Battery(number) => self.batteries.get(number),
+            Part::Drag(number) => self.drags.get(number),
         }
     }
 
@@ -246,8 +265,8 @@ pub(crate) fn compile(
     actuators::compile(&mut context);
     tuning::compile(&mut context);
     options::apply_flags(&mut context);
-    keyframes::compile(&mut context);
     aerial::compile(&mut context);
+    keyframes::compile(&mut context);
 
     let Context { builder, scene, origins, report, .. } = context;
     for problem in builder.problems::<f64>() {

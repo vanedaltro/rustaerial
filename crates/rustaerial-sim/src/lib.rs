@@ -29,6 +29,8 @@
 //!
 //! # What a step does
 //!
+//! First, rotors and batteries move on by the whole step.
+//!
 //! The integrator of the model asks for the forces once or several times. Each
 //! time, the applied forces of the state come first, then the
 //! [`Stages`](rustaerial_model::Stages) in their fixed order, with the actuators

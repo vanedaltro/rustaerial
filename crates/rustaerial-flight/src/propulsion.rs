@@ -1,0 +1,220 @@
+use rustaerial_math::{Mat3, Real, SpatialForce, SpatialInertia, SpatialMatrix, Vec3};
+use rustaerial_model::{
+    BodyMotion, ForceStage, Forces, JointKind, Model, Rotor, RotorDrive, RotorState, RotorsMut,
+    StageInput,
+};
+
+use crate::drivetrain::{Demand, Electric, follow, share_voltage};
+use crate::propeller::Air;
+
+/// How many rotors of a battery are prepared once in a step, on the stack. If there
+/// are more, those are prepared again for each voltage that is tried.
+const PREPARED: usize = 8;
+
+/// Propellers, motors and batteries, for
+/// [`StageKind::Propulsion`](rustaerial_model::StageKind::Propulsion). Without it,
+/// the rotors of a model stand still and push nothing.
+///
+/// # What a rotor does to its body
+///
+/// With the axis `a` in the direction of the thrust, and `s` = 1 for a rotor that
+/// turns counterclockwise, seen from where the thrust points to, and -1 otherwise:
+///
+/// ```text
+/// force  = thrust a
+/// torque = -s (torque of the air + inertia * change of speed) a
+///          - turning rate of the body x (s inertia speed a)
+/// ```
+///
+/// The second part of the first torque belongs to spinning up, the last torque is the
+/// gyroscopic one. Together they are what the body loses to the turning momentum of
+/// the rotor. So a clockwise rotor turns its body counterclockwise.
+///
+/// The inertia of the body has to include the rotor as if it stood still. That the
+/// rotor resists when the body speeds up about its axis is part of that; how this
+/// changes the speed of the rotor is left out. It would be about the inertia of the
+/// rotor divided by that of the body, and nothing at a constant turning rate.
+///
+/// The density of the air is the
+/// [`air_density`](rustaerial_model::Options::air_density) of the model, and wind
+/// counts.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Propulsion {
+    /// The rotors with motors, those of each battery together.
+    electric: Vec<usize>,
+    /// How many each battery has.
+    counts: Vec<usize>,
+    /// For each rotor, whether the implicit integrator treats gyroscopic torques on
+    /// its body as implicit.
+    is_implicit: Vec<bool>,
+}
+
+impl Propulsion {
+    /// Prepares the rotors of a model. `None` if it has none.
+    #[must_use]
+    pub fn new<T: Real>(model: &Model<T>) -> Option<Self> {
+        if model.rotors().is_empty() {
+            return None;
+        }
+        let mut electric: Vec<(usize, usize)> = Vec::new();
+        let mut counts = vec![0; model.batteries().len()];
+        for (number, rotor) in model.rotors().iter().enumerate() {
+            if let RotorDrive::Motor { battery, .. } = rotor.drive {
+                electric.push((battery, number));
+                counts[battery] += 1;
+            }
+        }
+        electric.sort_unstable();
+        let is_implicit = model.rotors().iter().map(|rotor| is_standalone(model, rotor.body));
+        Some(Self {
+            is_implicit: is_implicit.collect(),
+            electric: electric.into_iter().map(|(_, rotor)| rotor).collect(),
+            counts,
+        })
+    }
+}
+
+/// Whether a body is a free body, or fixed to one, that nothing else is jointed to.
+fn is_standalone<T: Real>(model: &Model<T>, body: usize) -> bool {
+    // The body whose joints move this one.
+    let mover = |mut body: usize| {
+        while body != 0 && model.bodies()[body].joints.is_empty() {
+            body = model.bodies()[body].parent;
+        }
+        body
+    };
+    let own = mover(body);
+    let is_free =
+        model.joints().iter().any(|joint| joint.body == own && joint.kind == JointKind::Free);
+    let has_parts = model
+        .bodies()
+        .iter()
+        .any(|other| !other.joints.is_empty() && other.parent != 0 && mover(other.parent) == own);
+    is_free && !has_parts
+}
+
+/// How fast a rotor moves through the air along its axis.
+#[inline]
+fn airspeed<T: Real>(rotor: &Rotor<T>, bodies: &[BodyMotion<T>], wind: Vec3<T>) -> T {
+    bodies[rotor.body].air_velocity(rotor.position, wind).dot(rotor.axis)
+}
+
+/// The share of a rotor that works.
+#[inline]
+fn share<T: Real>(state: &RotorState<T>) -> T {
+    let share = state.effectiveness;
+    let share = T::ONE.select_less(share, T::ONE, share);
+    share.select_less(T::ZERO, T::ZERO, share)
+}
+
+impl<T: Real> ForceStage<T> for Propulsion {
+    fn apply(&self, input: &StageInput<'_, T>, forces: &mut Forces<T>) {
+        let wants_damping = forces.wants_damping();
+        let timestep = input.model.options().timestep;
+        let rotors = input.model.rotors().iter().zip(&input.state.rotors);
+        let rotors = rotors.zip(input.rotor_accelerations).zip(&self.is_implicit);
+        for (((rotor, state), acceleration), is_implicit) in rotors {
+            let airspeed = airspeed(rotor, input.bodies, input.model.options().wind);
+            let air = Air::new(input.model, rotor, airspeed);
+            let (thrust, torque) = (air.thrust(state.speed), air.torque(state.speed));
+            let share = share(state);
+            let along = rotor.axis * (rotor.spin * share);
+            let momentum = along * (rotor.inertia * state.speed);
+            let body = &mut forces.bodies_mut()[rotor.body];
+            let push = SpatialForce::at_point(rotor.axis, rotor.position);
+            body.force += push * (thrust * share);
+            body.add_torque(-along * (torque + rotor.inertia * *acceleration));
+            let rate = input.bodies[rotor.body].velocity.angular;
+            body.add_torque(momentum.cross(rate));
+            if wants_damping {
+                if *is_implicit {
+                    // Then it is the torque at the end of the step, where the rotor has
+                    // another speed. The damping takes care of the other rate.
+                    let change = along * (rotor.inertia * *acceleration * timestep);
+                    body.add_torque(change.cross(rate));
+                }
+                // That of the torque of the air is left out, since it is much smaller.
+                let damping = air.thrust_damping(state.speed, rotor.diameter) * share;
+                body.damping += (SpatialInertia::outer(push) * damping).into();
+                body.damping += SpatialMatrix {
+                    angular_to_torque: -Mat3::skew(momentum),
+                    ..SpatialMatrix::ZERO
+                };
+            }
+        }
+    }
+
+    fn advance_rotors(
+        &self,
+        input: &StageInput<'_, T>,
+        step: T,
+        commands: &[T],
+        next: &mut RotorsMut<'_, T>,
+    ) {
+        let (model, now) = (input.model, &input.state.rotors);
+        let wind = model.options().wind;
+        let air = |rotor: &Rotor<T>| Air::new(model, rotor, airspeed(rotor, input.bodies, wind));
+        // Where a comparison would hide a value that is not a number.
+        let is_valid = |number: usize, air: &Air<'_, T>| {
+            commands[number].is_finite() && now[number].speed.is_finite() && air.is_finite()
+        };
+        for (number, rotor) in model.rotors().iter().enumerate() {
+            if let RotorDrive::Lag(time) = rotor.drive {
+                let air = air(rotor);
+                let speed = match Demand::new(rotor, commands[number], &air) {
+                    Demand::Speed(target) => follow(now[number].speed, target, time, step),
+                    // Refused when the model is built.
+                    Demand::Share(_) => T::ZERO,
+                };
+                let is_valid = is_valid(number, &air);
+                next.rotors[number].speed = if is_valid { speed } else { T::from_f64(f64::NAN) };
+            }
+        }
+        // `None` if a value is not finite.
+        let prepare = |number: usize| {
+            let rotor = &model.rotors()[number];
+            let RotorDrive::Motor { motor, .. } = rotor.drive else { return None };
+            let (air, speed) = (air(rotor), now[number].speed);
+            is_valid(number, &air).then(|| Electric {
+                air,
+                motor,
+                emf: T::ONE / motor.speed_constant,
+                demand: Demand::new(rotor, commands[number], &air),
+                speed: speed.select_less(T::ZERO, T::ZERO, speed),
+                inertia: rotor.inertia / step,
+            })
+        };
+        let mut waiting = &self.electric[..];
+        let batteries = model.batteries().iter().zip(next.batteries.iter_mut());
+        for ((battery, state), count) in batteries.zip(&self.counts) {
+            let (own, others) = waiting.split_at(*count);
+            waiting = others;
+            let mut prepared = [None; PREPARED];
+            for (slot, &number) in prepared.iter_mut().zip(own) {
+                *slot = prepare(number);
+            }
+            share_voltage(battery, state, |voltage| {
+                let (mut current, mut slope) = (T::ZERO, T::ZERO);
+                for (at, &number) in own.iter().enumerate() {
+                    let electric = prepared.get(at).copied().unwrap_or_else(|| prepare(number));
+                    let Some(electric) = electric else {
+                        next.rotors[number].speed = T::from_f64(f64::NAN);
+                        continue;
+                    };
+                    let draw = electric.draw(voltage);
+                    next.rotors[number].speed = draw.speed;
+                    let share = share(&now[number]);
+                    current += share * draw.current;
+                    slope += share * draw.current_slope;
+                }
+                (current, slope)
+            });
+            state.take(state.current * step);
+        }
+        for (rotor, state) in model.rotors().iter().zip(next.rotors.iter_mut()) {
+            if air(rotor).is_outside(state.speed) {
+                state.steps_outside += T::ONE;
+            }
+        }
+    }
+}

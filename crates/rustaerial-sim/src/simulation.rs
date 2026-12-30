@@ -15,7 +15,8 @@ pub struct Simulation<T: Real, B = CpuBackend<T>> {
 
 impl<T: Real> Simulation<T> {
     /// This many copies in the starting state of the model, on the processor with
-    /// one thread. The simple fluid forces act if the model has air.
+    /// one thread. The simple fluid forces, drag areas and rotors act if the model has
+    /// them.
     ///
     /// # Errors
     ///
@@ -25,12 +26,30 @@ impl<T: Real> Simulation<T> {
         Self::with_backend(model, copies, backend)
     }
 
-    /// Replaces all force stages by these, except for the simple fluid forces,
-    /// which are always added.
+    /// Replaces all force stages by these, except for the simple fluid forces, drag
+    /// areas and rotors of the model, which are always added.
     #[must_use]
     pub fn with_stages(mut self, stages: Stages<T>) -> Self {
         self.backend.set_stages(stages);
         self
+    }
+
+    /// Gives the rotors of every copy the speeds that they reach in the end with the
+    /// present control values and motion, and the batteries the voltages that belong
+    /// to them. This uses no time and no charge.
+    ///
+    /// Rotors stand still in a new state and after [`reset`](Self::reset). So set the
+    /// control values and call this to begin in flight. A copy with values that are
+    /// not finite stays as it is.
+    ///
+    /// # Errors
+    ///
+    /// When the states were replaced by some of other sizes.
+    pub fn settle_rotors(&mut self) -> Result<(), SimulationError> {
+        self.copies.states.check(&self.model)?;
+        self.copies.failures.resize(self.copies.states.copies(), None);
+        self.backend.settle_rotors(&mut self.copies);
+        Ok(())
     }
 
     /// Shares the work among this many threads, at least one. More than the

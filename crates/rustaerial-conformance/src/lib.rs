@@ -10,6 +10,7 @@ mod engine;
 mod expr;
 mod features;
 mod model;
+mod propulsion;
 mod report;
 mod table;
 #[cfg(test)]

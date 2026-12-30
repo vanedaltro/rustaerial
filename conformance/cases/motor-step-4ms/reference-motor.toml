@@ -1,0 +1,23 @@
+# Written by generate.py. Do not edit.
+program = "motor"
+version = "without packages"
+script = "conformance/references/generate.py"
+integrator = "Runge-Kutta 4"
+step = 1e-05
+samples = 31
+
+[[input]]
+file = "../motor-step/rotors.toml"
+sha256 = "fcbf660636ef625b05ccf9b6371259741151e8a666392160211f60e920c3616f"
+
+[[input]]
+file = "motor.toml"
+sha256 = "43c6c2d1d979dec9d076ec3956515675736fccb00a7300635a2a680932f8be2a"
+
+[[input]]
+file = "model.json"
+sha256 = "098123df5bfad11f6ecdba517076a3e004a0d73e5cb006f4d77ac1c3b198206d"
+
+[[input]]
+file = "../../references/motor.py"
+sha256 = "1b1162818126417d57d4b2125cd1130d2899a61a62230ee79c71538afe366266"

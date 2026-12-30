@@ -3,7 +3,7 @@ use std::ops::RangeBounds;
 
 use rustaerial_math::{Frame, Real, SpatialForce, SpatialMatrix, SpatialMotion, Vec3};
 
-use crate::{Model, State};
+use crate::{BatteryState, Model, RotorState, State};
 
 /// Where a body is and how it moves.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -43,6 +43,18 @@ pub struct StageInput<'a, T> {
     pub state: &'a State<T>,
     /// The motion of every body that follows from the state, by body number.
     pub bodies: &'a [BodyMotion<T>],
+    /// How fast the speed of every rotor changes during this step, in rad/s^2.
+    pub rotor_accelerations: &'a [T],
+}
+
+/// The rotors and batteries at the end of a step, to fill in. They begin as those
+/// at its start.
+#[derive(Debug)]
+pub struct RotorsMut<'a, T> {
+    /// By the number of the rotor.
+    pub rotors: &'a mut [RotorState<T>],
+    /// By the number of the battery.
+    pub batteries: &'a mut [BatteryState<T>],
 }
 
 /// The forces on one body, in body axes and about the body origin.
@@ -204,6 +216,22 @@ impl<T: Real> Forces<T> {
 pub trait ForceStage<T: Real>: Send + Sync {
     /// Adds its forces to `forces`.
     fn apply(&self, input: &StageInput<'_, T>, forces: &mut Forces<T>);
+
+    /// Moves the rotors and batteries on by a step of this length, for a model that
+    /// has some. An infinite length asks for the speeds that they reach in the end.
+    /// `commands` has the force of its actuator for every rotor.
+    ///
+    /// This is called once in each step, before `apply`. Rotors need a method of
+    /// their own, because small ones react much faster than a step.
+    fn advance_rotors(
+        &self,
+        input: &StageInput<'_, T>,
+        step: T,
+        commands: &[T],
+        next: &mut RotorsMut<'_, T>,
+    ) {
+        let _ = (input, step, commands, next);
+    }
 }
 
 /// The place of a stage in the order, which is that of this list.
@@ -262,6 +290,19 @@ impl<T: Real> Stages<T> {
     /// Lets every stage add its forces.
     pub fn apply(&self, input: &StageInput<'_, T>, forces: &mut Forces<T>) {
         self.apply_some(.., input, forces);
+    }
+
+    /// Lets every stage move the rotors and batteries on.
+    pub fn advance_rotors(
+        &self,
+        input: &StageInput<'_, T>,
+        step: T,
+        commands: &[T],
+        next: &mut RotorsMut<'_, T>,
+    ) {
+        for (_, stage) in &self.list {
+            stage.advance_rotors(input, step, commands, next);
+        }
     }
 
     /// Lets the stages of some kinds add their forces.

@@ -1,0 +1,39 @@
+description = "Two motors on one battery: the throttle of one steps from 30 to 70 percent, at a step of 4 ms"
+features = ["electric-motors"]
+
+[subject]
+kind = "engine"
+rotors = "../motor-step/rotors.toml"
+signals = ["stepped.speed", "steady.speed", "pack.charge"]
+
+[[reference]]
+program = "motor"
+file = "reference-motor.csv"
+
+# The reference is exact within 1e-9. What follows are the errors of the first order
+# that our implicit step makes at 4 ms.
+
+[reference.tolerance."stepped.speed"]
+absolute = 10.0
+relative = 0.0
+reason = """\
+The speed changes by 478 rad/s with a time constant of 0.036 s. An implicit step of \
+size h lags behind such a change by at most 478 * h / (2 * e * 0.036 s), which is \
+9.8 rad/s."""
+
+[reference.tolerance."steady.speed"]
+absolute = 2.4
+relative = 0.0
+reason = """\
+Each implicit step errs by half its size times the change of the acceleration, and \
+old errors fade. All changes of the acceleration add up to 1206 rad/s^2, so the error \
+is at most 2.4 rad/s."""
+
+[reference.tolerance."pack.charge"]
+absolute = 0.058
+relative = 0.0
+reason = """\
+We add up the current at the end of each step of size h. It falls from 39.7 to 13.9 A, \
+so the sum is too small by at most h / 2 * 25.8 A. The lag of the speed, which adds up \
+to h / 2 * 478 rad, makes it larger by at most that * 0.7 / (96.3 rad/s/V * 0.12 ohm). \
+The larger of the two is 0.058 C."""

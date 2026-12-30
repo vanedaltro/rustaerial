@@ -166,6 +166,7 @@ name = "rustaerial-conformance"
 version = "0.0.0"
 dependencies = [
  "rustaerial-dynamics",
+ "rustaerial-flight",
  "rustaerial-math",
  "rustaerial-model",
  "rustaerial-sim",

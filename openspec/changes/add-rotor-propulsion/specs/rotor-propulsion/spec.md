@@ -28,8 +28,12 @@ Rotor speed SHALL follow from motor torque, propeller torque and inertia, with v
 Rotors SHALL exert reaction torque, spin-up torque and gyroscopic torque on their body.
 
 #### Scenario: Conserved momentum
-- **WHEN** a free vehicle without air changes the speed of one rotor
-- **THEN** total angular momentum changes by less than 1e-8 relative
+- **WHEN** a free vehicle without air and without angular momentum in total changes the speed of one rotor
+- **THEN** total angular momentum changes by less than 1e-8 of that of the rotor, with every integrator
+
+#### Scenario: Conserved momentum while tumbling
+- **WHEN** such a vehicle tumbles while the speed of one rotor changes
+- **THEN** total angular momentum changes by less than 1e-8 of that of the rotor with Runge-Kutta 4, and with the other integrators the change halves with the step
 
 ### Requirement: Battery
 A battery SHALL lower its voltage with current and charge used, and SHALL report charge.

@@ -1,7 +1,8 @@
 use rustaerial_math::{Random, Real, SpatialForce};
 
 use crate::mass::MASS_SIZE;
-use crate::{MassProperties, Model, StateError};
+use crate::propulsion::{BATTERY_SIZE, ROTOR_SIZE};
+use crate::{BatteryState, MassProperties, Model, RotorState, StateError};
 
 /// The numbers of one spatial force.
 pub(crate) const FORCE_SIZE: usize = 6;
@@ -41,10 +42,15 @@ pub struct State<T> {
     /// have an attitude of length one. [`BatchState::store`](crate::BatchState::store)
     /// takes care of both, a step does not.
     pub masses: Vec<MassProperties<T>>,
+    /// The speed and health of every rotor.
+    pub rotors: Vec<RotorState<T>>,
+    /// The charge, voltage and current of every battery.
+    pub batteries: Vec<BatteryState<T>>,
 }
 
 impl<T: Real> State<T> {
-    /// The state in which every body is as described, at rest at time zero.
+    /// The state in which every body is as described, at rest at time zero. Rotors
+    /// stand still, and batteries are full.
     #[must_use]
     pub fn new(model: &Model<T>) -> Self {
         Self {
@@ -59,6 +65,15 @@ impl<T: Real> State<T> {
             joint_forces: vec![T::ZERO; model.velocity_count()],
             body_forces: vec![SpatialForce::ZERO; model.bodies().len()],
             masses: model.bodies().iter().map(|body| body.mass).collect(),
+            rotors: vec![RotorState::default(); model.rotors().len()],
+            batteries: model
+                .batteries()
+                .iter()
+                .map(|battery| BatteryState {
+                    voltage: battery.full_voltage,
+                    ..BatteryState::default()
+                })
+                .collect(),
         }
     }
 
@@ -90,13 +105,20 @@ impl<T: Real> State<T> {
         self.time_carry = T::ZERO;
     }
 
-    /// Whether time, its carry, positions, velocities and activations are finite.
+    /// Whether time, its carry, positions, velocities, activations, rotors and
+    /// batteries are finite.
     /// If not, the simulation of this copy has failed.
     #[must_use]
     pub fn is_finite(&self) -> bool {
         let motion = self.positions.iter().chain(&self.velocities).chain(&self.activations);
         let time = self.time.is_finite() && self.time_carry.is_finite();
-        time && motion.copied().all(Real::is_finite)
+        time && motion.copied().all(Real::is_finite) && self.is_propulsion_finite()
+    }
+
+    fn is_propulsion_finite(&self) -> bool {
+        let finite = |values: &[T]| values.iter().all(|value| value.is_finite());
+        self.rotors.iter().all(|rotor| finite(&rotor.to_array()))
+            && self.batteries.iter().all(|battery| finite(&battery.to_array()))
     }
 
     /// The first quantity with an infinite or NaN value. Looks at everything, not
@@ -116,6 +138,8 @@ impl<T: Real> State<T> {
             Quantity::JointForces => list(&self.joint_forces),
             Quantity::BodyForces => self.body_forces.iter().all(force),
             Quantity::Masses => self.masses.iter().all(mass),
+            Quantity::Rotors => self.rotors.iter().all(|rotor| list(&rotor.to_array())),
+            Quantity::Batteries => self.batteries.iter().all(|battery| list(&battery.to_array())),
         })
     }
 
@@ -141,6 +165,8 @@ impl<T: Real> State<T> {
             Quantity::JointForces => self.joint_forces.len(),
             Quantity::BodyForces => self.body_forces.len() * FORCE_SIZE,
             Quantity::Masses => self.masses.len() * MASS_SIZE,
+            Quantity::Rotors => self.rotors.len() * ROTOR_SIZE,
+            Quantity::Batteries => self.batteries.len() * BATTERY_SIZE,
         }
     }
 }
@@ -170,7 +196,7 @@ pub struct RandomKey {
 
 /// The numbers of a [`State`], as [`BatchState`](crate::BatchState) stores them.
 ///
-/// To store something new, such as rotor speeds, add it here and to `State`.
+/// To store something new, add it here and to `State`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Quantity {
     /// The time: 1 number.
@@ -192,13 +218,17 @@ pub enum Quantity {
     /// For each body 11 numbers: mass, centre, principal moments, attitude of the
     /// principal axes.
     Masses,
+    /// For each rotor 3 numbers, those of [`RotorState`] in their order.
+    Rotors,
+    /// For each battery 4 numbers, those of [`BatteryState`] in their order.
+    Batteries,
 }
 
 impl Quantity {
     /// How many there are.
     pub const COUNT: usize = Self::ALL.len();
     /// All of them, in the order in which they are stored.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 11] = [
         Self::Time,
         Self::TimeCarry,
         Self::Positions,
@@ -208,6 +238,8 @@ impl Quantity {
         Self::JointForces,
         Self::BodyForces,
         Self::Masses,
+        Self::Rotors,
+        Self::Batteries,
     ];
 
     /// How many numbers each copy of this model has.
@@ -222,6 +254,8 @@ impl Quantity {
             Self::Controls => model.actuators().len(),
             Self::BodyForces => model.bodies().len() * FORCE_SIZE,
             Self::Masses => model.bodies().len() * MASS_SIZE,
+            Self::Rotors => model.rotors().len() * ROTOR_SIZE,
+            Self::Batteries => model.batteries().len() * BATTERY_SIZE,
         }
     }
 }

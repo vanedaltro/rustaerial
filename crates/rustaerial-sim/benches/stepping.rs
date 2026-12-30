@@ -4,18 +4,23 @@
 //! cargo bench -p rustaerial-sim --bench stepping
 //! ```
 //!
+//! `-- <word>` after that measures only the models with this word in their name.
+//!
 //! Prints a Markdown table. Another program that runs at the same time slows
 //! some measurements down. So all settings take turns, round after round, and
 //! the table shows how much the rounds differ.
 
+use std::env;
 use std::hint::black_box;
 use std::sync::Arc;
 use std::thread::available_parallelism;
 use std::time::{Duration, Instant};
 
-use rustaerial_math::{Random, Real, Vec3};
+use rustaerial_math::{Quat, Random, Real, Vec3};
 use rustaerial_model::{
-    BodyHandle, BodySpec, JointKind, JointSpec, MassProperties, Model, ModelBuilder,
+    ActuatorSpec, BatterySpec, BodyHandle, BodySpec, CoefficientSpec, DragSpec, Integrator,
+    JointKind, JointSpec, MassProperties, Model, ModelBuilder, Motor, MountSpec, Range,
+    RotorCommand, RotorDrive, RotorSpec, Spin, TargetSpec,
 };
 use rustaerial_sim::Simulation;
 
@@ -59,6 +64,60 @@ fn model<T: Real>(arms: u8) -> Arc<Model<T>> {
     Arc::new(builder.build().expect("the model is valid"))
 }
 
+/// The drone of `examples/quadrotor.xml` with its aerial block, but without its
+/// sensors and floor. The crates below a file format cannot read the file.
+fn quadrotor<T: Real>(integrator: Integrator) -> Arc<Model<T>> {
+    let mut builder = ModelBuilder::new();
+    builder.options.integrator = integrator;
+    let mut spec = body(JointKind::Free, Vec3::new(0.0, 0.0, 1.0));
+    spec.mass.center = Vec3::ZERO;
+    spec.mass.principal = Vec3::new(0.01, 0.01, 0.02);
+    let chassis = builder.add_body(BodyHandle::WORLD, spec);
+    let battery = builder.add_battery(BatterySpec {
+        name: "pack".into(),
+        full_voltage: 16.8,
+        empty_voltage: 12.8,
+        capacity: 1.5 * 3600.0,
+        resistance: 0.012,
+    });
+    let motor = Motor {
+        speed_constant: 920.0 * std::f64::consts::TAU / 60.0,
+        resistance: 0.12,
+        no_load_current: 0.6,
+        current_limit: None,
+    };
+    for (x, y, spin, yaw) in [
+        (0.15, 0.15, Spin::Clockwise, 0.016),
+        (-0.15, 0.15, Spin::Counterclockwise, -0.016),
+        (-0.15, -0.15, Spin::Clockwise, 0.016),
+        (0.15, -0.15, Spin::Counterclockwise, -0.016),
+    ] {
+        let position = Vec3::new(x, y, 0.02);
+        let site = MountSpec { body: chassis, position, attitude: Quat::IDENTITY };
+        let actuator = builder.add_actuator(ActuatorSpec {
+            target: TargetSpec::Site { site, reference: None },
+            gear: [0.0, 0.0, 1.0, 0.0, 0.0, yaw],
+            control_range: Some(Range { lower: 0.0, upper: 8.0 }),
+            ..ActuatorSpec::default()
+        });
+        builder.add_rotor(RotorSpec {
+            name: String::new(),
+            actuator,
+            place: None,
+            spin,
+            command: RotorCommand::Thrust,
+            diameter: 0.24,
+            inertia: 4e-5,
+            thrust: CoefficientSpec::Constant(0.11),
+            power: CoefficientSpec::Constant(0.045),
+            drive: RotorDrive::Motor { motor, battery },
+        });
+    }
+    let area = Vec3::new(0.012, 0.012, 0.035);
+    builder.add_drag(DragSpec { body: chassis, area, coefficient: 1.1 });
+    Arc::new(builder.build().expect("the model is valid"))
+}
+
 /// One line of the table.
 struct Setting {
     name: String,
@@ -82,7 +141,12 @@ impl Setting {
             for velocity in copy.velocities_mut().iter_mut() {
                 *velocity = random.uniform::<T>() - T::HALF;
             }
+            // Each motor of the drone carries a quarter of its weight.
+            for control in copy.controls_mut().iter_mut() {
+                *control = T::from_f64(1.2 * 9.81 / 4.0);
+            }
         }
+        simulation.settle_rotors().expect("the states fit");
         let bits = 8 * size_of::<T>();
         let steps = if copies == 1 { STEPS_ALONE } else { STEPS_IN_BATCH };
         let start = simulation.save();
@@ -128,9 +192,16 @@ impl Setting {
     }
 }
 
-fn add<T: Real>(settings: &mut Vec<Setting>, cores: usize) {
-    for (name, arms) in [("free body", 0), ("tree of 10", 3)] {
-        let model = model::<T>(arms);
+fn add<T: Real>(settings: &mut Vec<Setting>, cores: usize, word: &str) {
+    for (name, model) in [
+        ("free body", model::<T>(0)),
+        ("tree of 10", model(3)),
+        ("quadrotor, Euler", quadrotor(Integrator::Euler)),
+        ("quadrotor, Runge-Kutta 4", quadrotor(Integrator::RungeKutta4)),
+    ] {
+        if !name.contains(word) {
+            continue;
+        }
         settings.push(Setting::new(name, &model, 1, 1));
         for copies in [64, 1024, 16384] {
             for threads in [1, cores] {
@@ -142,9 +213,11 @@ fn add<T: Real>(settings: &mut Vec<Setting>, cores: usize) {
 
 fn main() {
     let cores = available_parallelism().map_or(1, usize::from);
+    // Cargo adds an option of its own.
+    let word = env::args().skip(1).find(|word| !word.starts_with('-')).unwrap_or_default();
     let mut settings = Vec::new();
-    add::<f64>(&mut settings, cores);
-    add::<f32>(&mut settings, cores);
+    add::<f64>(&mut settings, cores, &word);
+    add::<f32>(&mut settings, cores, &word);
     for _ in 0..ROUNDS {
         for setting in &mut settings {
             setting.run_round();

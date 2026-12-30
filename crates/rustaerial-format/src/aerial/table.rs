@@ -193,7 +193,8 @@ static ROTOR: Entry = Entry {
             "inertia",
             Quantity::Inertia,
             Sign::Positive,
-            "The moment of inertia of all that turns, about its axis",
+            "The moment of inertia of all that turns, about its axis. Needed with an electric \
+             motor; 0 if left out",
         ),
         Field::number(
             "ct",
@@ -207,34 +208,55 @@ static ROTOR: Entry = Entry {
             Sign::NotNegative,
             "The power coefficient: power / (density * turns per second^3 * diameter^5)",
         ),
-        Field::new("battery", Value::Battery, "The battery that feeds its motor"),
+        Field::new(
+            "battery",
+            Value::Battery,
+            "The battery that feeds its motor. Needed with an \
+             electric motor",
+        ),
     ],
     children: &[&MOTOR, &TABLE],
 };
 
 static MOTOR: Entry = Entry {
     name: "motor",
-    about: "The electric motor of a rotor, by the values of its data sheet",
+    about: "The motor of a rotor. Either 'kv' and 'resistance' describe an electric motor by the \
+            values of its data sheet, or 'time_constant' says only how fast it reacts",
     is_single: true,
     fields: &[
         Field::number(
-            "kv",
+            KV,
             Quantity::SpeedConstant,
             Sign::Positive,
             "Its speed for each volt without load",
-        )
-        .needed(Need::Somewhere),
-        Field::number("resistance", Quantity::Resistance, Sign::Positive, "Of its windings")
-            .needed(Need::Somewhere),
+        ),
+        Field::number(RESISTANCE, Quantity::Resistance, Sign::Positive, "Of its windings"),
         Field::number(
             "no_load_current",
             Quantity::Current,
             Sign::NotNegative,
             "The current that it needs to turn without load; 0 if left out",
         ),
+        Field::number(
+            "current_limit",
+            Quantity::Current,
+            Sign::Positive,
+            "The largest current through its windings; no limit if left out",
+        ),
+        Field::number(
+            TIME_CONSTANT,
+            Quantity::Time,
+            Sign::NotNegative,
+            "The time in which its speed makes 63 percent of a change. Without 'kv' and \
+             'resistance'",
+        ),
     ],
     children: &[],
 };
+
+pub(super) const KV: &str = "kv";
+pub(super) const RESISTANCE: &str = "resistance";
+pub(super) const TIME_CONSTANT: &str = "time_constant";
 
 static TABLE: Entry = Entry {
     name: "table",
@@ -249,12 +271,19 @@ static TABLE: Entry = Entry {
             "The file with the table, seen from the file with this element",
         )
         .needed(Need::Here),
+        Field::number(
+            SPEED,
+            Quantity::Speed,
+            Sign::Positive,
+            "Which table of a file with one for each speed: the nearest is used",
+        ),
     ],
     children: &[],
 };
 
 pub(super) const THRUST_TABLE: &str = "C_THRUST";
 pub(super) const POWER_TABLE: &str = "C_POWER";
+pub(super) const SPEED: &str = "speed";
 
 static DRAG: Entry = Entry {
     name: "drag",

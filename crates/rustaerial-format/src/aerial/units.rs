@@ -18,8 +18,13 @@ pub(super) enum Quantity {
     Resistance,
     Current,
     Charge,
+    Time,
+    /// How fast something turns.
+    Speed,
 }
 
+/// Turns per minute in rad/s.
+pub(super) const RPM: f64 = PI / 30.0;
 const INCH: f64 = 0.0254;
 const FOOT: f64 = 0.3048;
 
@@ -35,6 +40,8 @@ impl Quantity {
             Self::Resistance => "resistance",
             Self::Current => "current",
             Self::Charge => "charge",
+            Self::Time => "time",
+            Self::Speed => "speed",
         }
     }
 
@@ -65,10 +72,12 @@ impl Quantity {
                 ("g*cm2", 1e-7),
                 ("g*mm2", 1e-9),
             ],
-            Self::SpeedConstant => &[("rad/s/V", 1.0), ("rpm/V", PI / 30.0)],
+            Self::SpeedConstant => &[("rad/s/V", 1.0), ("rpm/V", RPM)],
             Self::Resistance => &[("Ohm", 1.0), ("mOhm", 1e-3)],
             Self::Current => &[("A", 1.0), ("mA", 1e-3)],
             Self::Charge => &[("C", 1.0), ("Ah", 3600.0), ("mAh", 3.6)],
+            Self::Time => &[("s", 1.0), ("ms", 1e-3)],
+            Self::Speed => &[("rad/s", 1.0), ("rpm", RPM)],
         }
     }
 }
@@ -162,6 +171,8 @@ mod tests {
             // 60 turns per minute are one turn per second.
             ("60 rpm/V", Quantity::SpeedConstant, std::f64::consts::TAU),
             ("1500 mAh", Quantity::Charge, 5400.0),
+            ("50 ms", Quantity::Time, 0.05),
+            ("60 rpm", Quantity::Speed, std::f64::consts::TAU),
             ("12 mOhm", Quantity::Resistance, 0.012),
             ("-.5e1", Quantity::Ratio, -5.0),
         ] {
@@ -202,6 +213,8 @@ mod tests {
             Quantity::Resistance,
             Quantity::Current,
             Quantity::Charge,
+            Quantity::Time,
+            Quantity::Speed,
         ] {
             let mut names: Vec<_> = quantity.units().iter().map(|(name, _)| *name).collect();
             assert!(quantity.units().first().is_none_or(|(_, factor)| *factor == 1.0));

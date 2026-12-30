@@ -97,6 +97,10 @@ pub enum Reading {
     Force(usize),
     /// Activation number of an actuator.
     Activation(usize),
+    /// How fast a rotor turns.
+    RotorSpeed(usize),
+    /// The charge that was taken from a battery.
+    Charge(usize),
 }
 
 impl Reading {
@@ -130,6 +134,18 @@ impl Reading {
             return activation
                 .map(Self::Activation)
                 .ok_or_else(|| format!("signal `{signal}`: this actuator has no activation"));
+        }
+        if quantity == "speed" {
+            return model
+                .rotor_named(name)
+                .map(Self::RotorSpeed)
+                .ok_or_else(|| format!("signal `{signal}`: the model has no rotor `{name}`"));
+        }
+        if quantity == "charge" {
+            return model
+                .battery_named(name)
+                .map(Self::Charge)
+                .ok_or_else(|| format!("signal `{signal}`: the model has no battery `{name}`"));
         }
         let body = model
             .body_named(name)
@@ -168,6 +184,8 @@ impl Reading {
             Self::JointVelocity(number) => state.velocities[number],
             Self::Force(number) => moment.forces[number],
             Self::Activation(number) => state.activations[number],
+            Self::RotorSpeed(number) => state.rotors[number].speed,
+            Self::Charge(number) => state.batteries[number].charge_used,
         };
         vec![value]
     }
@@ -338,7 +356,9 @@ mod tests {
             ("x", "no body ``"),
             ("a.position", "no joint `a`"),
             ("float.position", "needs a hinge or slide joint"),
-            ("a.speed", "nothing is called `speed`"),
+            ("a.weight", "nothing is called `weight`"),
+            ("a.speed", "no rotor `a`"),
+            ("a.charge", "no battery `a`"),
             ("rail.force", "no actuator `rail`"),
             ("pull.activation", "this actuator has no activation"),
         ] {

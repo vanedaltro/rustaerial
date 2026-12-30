@@ -1,6 +1,6 @@
 # Third-party notices
 
-Code in this repository that was adapted from other projects. Crates that Cargo downloads are not listed here; they bring their own licences.
+Code and data in this repository that come from other projects. Crates that Cargo downloads are not listed here; they bring their own licences.
 
 ## rustscape
 
@@ -83,3 +83,13 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
+
+## UIUC Propeller Database
+
+`conformance/cases/propeller-wind-tunnel` cites the 17 measured points of one propeller, the APC Slow Flyer 10x4.7 at 5018 turns per minute (volume 1, run kt0837), to compare our propellers with a wind tunnel. The site names no licence, so no file of it is stored here.
+
+J.B. Brandt, R.W. Deters, G.K. Ananda, O.D. Dantsker, and M.S. Selig (29 December 2026), UIUC Propeller Database, Vols 1-4, University of Illinois at Urbana-Champaign, Department of Aerospace Engineering, retrieved from https://m-selig.ae.illinois.edu/props/propDB.html.
+
+## APC propeller data
+
+A test in `crates/rustaerial-format/src/aerial/curves.rs` quotes a few numbers from five rows of `PER3_10x5E.dat`, dated 22 September 2022, of the [performance files of APC Propellers](https://www.apcprop.com/technical-information/performance-data/), to show that we read this form. The site names no licence, so no file of it is stored here.

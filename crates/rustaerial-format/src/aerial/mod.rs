@@ -6,9 +6,11 @@
 //! [`Element::block`], so nothing here depends on the form.
 
 mod check;
+mod curves;
 mod read;
 mod schema;
 mod table;
+mod tables;
 mod units;
 
 pub use schema::aerial_schema;

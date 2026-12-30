@@ -95,7 +95,7 @@ pub(crate) struct Named {
     pub index: usize,
     /// How its name differs from the one in the file.
     pub affixes: Rc<Affixes>,
-    place: Place,
+    pub place: Place,
 }
 
 /// All names that were given so far.

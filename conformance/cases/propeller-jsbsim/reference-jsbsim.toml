@@ -1,0 +1,15 @@
+# Written by generate.py. Do not edit.
+program = "jsbsim"
+version = "1.3.3"
+script = "conformance/references/generate.py"
+integrator = "none, steady propeller"
+step = 0.0009765625
+samples = 20
+
+[[input]]
+file = "propeller.toml"
+sha256 = "f48cd286f4406533d90722085e0cb8e8b09a0da661e724dd8ea78f2e6217267a"
+
+[[input]]
+file = "../../references/propeller.py"
+sha256 = "e8ddd48e9170f6d05de47aa6cc89eb50cf5a6a348b9757d09a25a9eb262f26db"

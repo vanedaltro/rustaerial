@@ -46,6 +46,8 @@ class Case:
             if name not in INTEGRATORS:
                 raise Problem(f"mujoco.toml: unknown integrator {name!r}")
             model.opt.integrator = INTEGRATORS[name]
+        if "timestep" in self.run:
+            model.opt.timestep = self.run["timestep"]
         self.integrator = next(
             (name for name, value in INTEGRATORS.items() if value == model.opt.integrator), None
         )

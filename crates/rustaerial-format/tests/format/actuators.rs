@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use rustaerial_format::{Loaded, Loader, Memory, load_file};
+use rustaerial_format::{Loaded, Loader, Memory};
 use rustaerial_math::Quat;
 use rustaerial_model::{Actuator, Dynamics, Joint, Mount, Range, State, Target};
 use rustaerial_sim::Simulation;
@@ -13,9 +13,15 @@ pub fn compare(loaded: &Loaded, expected: &mut Expected<'_>) {
     keyframes(loaded, expected);
 }
 
+/// How many actuators MuJoCo has. Ours for rotors at sites come after these.
+fn in_mujoco(loaded: &Loaded) -> usize {
+    let rotors = loaded.builder.rotors().iter().filter(|rotor| rotor.place.is_some());
+    loaded.model.actuators().len() - rotors.count()
+}
+
 fn actuators(loaded: &Loaded, expected: &mut Expected<'_>) {
     let model = &loaded.model;
-    let actuators = model.actuators();
+    let actuators = &model.actuators()[..in_mujoco(loaded)];
     expected.names("actuator", (0..actuators.len()).map(|number| model.actuator_name(number)));
     expected.same("actuator_gear", actuators.iter().flat_map(|actuator| actuator.gear));
     expected.same("actuator_actearly", actuators.iter().map(|a| f64::from(a.acts_early)));
@@ -85,7 +91,7 @@ fn targets(loaded: &Loaded, expected: &mut Expected<'_>) {
     let kinds = expected.numbers("actuator_trntype");
     let numbers = expected.numbers("actuator_trnid");
     let sites = &loaded.scene.sites;
-    for (index, actuator) in loaded.model.actuators().iter().enumerate() {
+    for (index, actuator) in loaded.model.actuators()[..in_mujoco(loaded)].iter().enumerate() {
         let row = [kinds[index], numbers[2 * index], numbers[2 * index + 1]];
         // Several sites can be at the same place, so ours is compared with
         // MuJoCo's site instead of looking for its number.
@@ -139,7 +145,8 @@ fn keyframes(loaded: &Loaded, expected: &mut Expected<'_>) {
     expected.same("key_time", keys.iter().map(|key| key.time));
     expected.same("key_qpos", keys.iter().flat_map(|key| key.positions.clone()));
     expected.same("key_qvel", keys.iter().flat_map(|key| key.velocities.clone()));
-    expected.same("key_ctrl", keys.iter().flat_map(|key| key.controls.clone()));
+    expected
+        .same("key_ctrl", keys.iter().flat_map(|key| key.controls[..in_mujoco(loaded)].to_vec()));
     expected.same("key_act", keys.iter().flat_map(|key| key.activations.clone()));
 }
 
@@ -301,22 +308,4 @@ fn many_copies_of_actuators_and_keyframes_are_refused_in_time() {
             "{error}"
         );
     }
-}
-
-/// The same as the case `quadrotor-hover`, but through our reader.
-#[test]
-fn the_example_hovers_with_plain_thrust() {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/quadrotor.xml");
-    let model = Arc::new(load_file(path).unwrap().model);
-    let mut simulation = Simulation::new(Arc::clone(&model), 1).unwrap();
-    let mut state = State::new(&model);
-    // They carry 1.2 kg, and the pairs that turn the same way differ by 0.1 N.
-    state.controls.copy_from_slice(&[2.993, 2.893, 2.993, 2.893]);
-    simulation.states_mut().store(0, &state).unwrap();
-    simulation.step(2000).unwrap();
-    simulation.states().load(0, &mut state).unwrap();
-    // 2000 steps with a rounding of a few 1e-16, which grow with time.
-    assert!((state.positions[2] - 1.0).abs() < 1e-11, "{:?}", state.positions);
-    // 4 motors, 0.05 N, 0.016 m and 0.02 kg m2 give 0.16 rad/s2 for 4 s.
-    assert!((state.velocities[5] - 0.64).abs() < 1e-11, "{:?}", state.velocities);
 }
