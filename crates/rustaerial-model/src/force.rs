@@ -3,7 +3,7 @@ use std::ops::RangeBounds;
 
 use rustaerial_math::{Frame, Real, SpatialForce, SpatialMatrix, SpatialMotion, Vec3};
 
-use crate::{BatteryState, Model, RotorState, State};
+use crate::{BatteryState, Model, RotorState, Sensor, State};
 
 /// Where a body is and how it moves.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -232,6 +232,14 @@ pub trait ForceStage<T: Real>: Send + Sync {
     ) {
         let _ = (input, step, commands, next);
     }
+
+    /// Writes the true values of a sensor if this stage knows them better than the
+    /// dynamics, such as those of the air. Returns whether it did. Later stages and the
+    /// dynamics are not asked then.
+    fn measure(&self, input: &StageInput<'_, T>, sensor: &Sensor<T>, values: &mut [T]) -> bool {
+        let _ = (input, sensor, values);
+        false
+    }
 }
 
 /// The place of a stage in the order, which is that of this list.
@@ -303,6 +311,12 @@ impl<T: Real> Stages<T> {
         for (_, stage) in &self.list {
             stage.advance_rotors(input, step, commands, next);
         }
+    }
+
+    /// Lets the first stage that can do it write the true values of a sensor. Returns
+    /// whether there was one.
+    pub fn measure(&self, input: &StageInput<'_, T>, sensor: &Sensor<T>, values: &mut [T]) -> bool {
+        self.list.iter().any(|(_, stage)| stage.measure(input, sensor, values))
     }
 
     /// Lets the stages of some kinds add their forces.

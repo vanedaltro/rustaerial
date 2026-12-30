@@ -14,8 +14,7 @@ use rustaerial_sim::Simulation;
 fn main() -> Result<(), Box<dyn Error>> {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/quadrotor.xml");
     let loaded = rustaerial_format::load_file(path)?;
-    // Collisions and sensors have no effect yet.
-    eprintln!("{}", loaded.warnings);
+    eprint!("{}", loaded.warnings);
 
     let model = Arc::new(loaded.model);
     let mass: f64 = model.bodies().iter().map(|body| body.mass.mass).sum();

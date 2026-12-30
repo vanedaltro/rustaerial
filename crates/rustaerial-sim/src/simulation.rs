@@ -74,6 +74,25 @@ impl<T: Real> Simulation<T> {
         self.backend.contacts(&state)
     }
 
+    /// What the sensors of a copy would show in its present state if they had no errors, no
+    /// rate and no delay, in the order of their readings. The readings themselves are in the
+    /// state: [`State::sensor_values`].
+    ///
+    /// # Errors
+    ///
+    /// When there is no such copy, or the states were replaced by some of other sizes.
+    ///
+    /// # Panics
+    ///
+    /// Only if a force stage panics.
+    pub fn true_sensor_values(&mut self, copy: usize) -> Result<&[T], StateError> {
+        let states = &self.copies.states;
+        states.check(&self.model)?;
+        let copies = states.copies();
+        let state = states.copy(copy).ok_or(StateError::NoSuchCopy { copy, copies })?;
+        self.backend.true_sensor_values(&state)
+    }
+
     /// Shares the work among this many threads, at least one. More than the
     /// machine has processors makes it slower.
     ///

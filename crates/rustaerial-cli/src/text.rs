@@ -31,10 +31,11 @@ fn contents(model: &SessionInfo) -> String {
         format!("{} batteries", model.batteries)
     };
     format!(
-        "{bodies}, {}, {}, {}, {batteries}",
+        "{bodies}, {}, {}, {}, {batteries}, {}",
         plural(model.joints, "joint"),
         plural(model.actuators, "actuator"),
         plural(model.rotors, "rotor"),
+        plural(model.sensors, "sensor"),
     )
 }
 
@@ -159,6 +160,7 @@ pub fn model(info: &SessionInfo, hover_control: Option<f64>, session: &Session) 
         ("actuators", "actuator"),
         ("rotors", "rotor"),
         ("batteries", "battery"),
+        ("sensors", "sensor"),
         ("shapes", "shape"),
     ] {
         rows.push([title.into(), names(kind)]);
@@ -268,9 +270,13 @@ fn table<const N: usize>(rows: impl Iterator<Item = [String; N]>) -> String {
     let widths: [usize; N] = std::array::from_fn(|column| width(column).unwrap_or(0));
     let mut text = String::new();
     for row in &rows {
-        let cells: Vec<_> =
-            row.iter().zip(widths).map(|(cell, width)| format!("{cell:width$}")).collect();
-        line(&mut text, cells.join("  ").trim_end());
+        let mut cells = String::new();
+        for (cell, width) in row.iter().zip(widths) {
+            cells += cell;
+            // Not by `{cell:width$}`, which panics above 65,535 characters.
+            cells.extend(std::iter::repeat_n(' ', width - cell.chars().count() + 2));
+        }
+        line(&mut text, cells.trim_end());
     }
     text
 }
@@ -285,6 +291,8 @@ fn data(data: &Data) -> String {
         Data::Flag(flag) => flag.to_string(),
         Data::Integer(number) => number.to_string(),
         Data::Number(content) => number(*content),
+        // What a sensor remembers can be very long.
+        Data::Vector(numbers) if numbers.len() > 12 => counted(numbers.len(), "number"),
         Data::Vector(numbers) => {
             numbers.iter().map(|content| number(*content)).collect::<Vec<_>>().join(" ")
         }

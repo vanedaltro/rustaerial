@@ -8,6 +8,7 @@ use crate::actuation::{Actuation, Drive};
 use crate::collision::{Contact, Contacts};
 use crate::constraint::{self, Constraints};
 use crate::rotors::{self, Rotors};
+use crate::sensors::Sensors;
 use crate::step::Memory;
 use crate::tree::{Axis, Link};
 use crate::{actuation, free, kinematics, tree};
@@ -35,6 +36,7 @@ pub struct Workspace<T: Real> {
     /// What to remember of the step so far.
     pub(crate) record: ConstraintRecord,
     pub(crate) memory: Memory<T>,
+    pub(crate) sensors: Sensors<T>,
 }
 
 impl<T: Real> Workspace<T> {
@@ -65,6 +67,7 @@ impl<T: Real> Workspace<T> {
             constraints: Constraints::none(),
             record: ConstraintRecord::default(),
             memory: Memory::new(model),
+            sensors: Sensors::new(model),
         }
     }
 
@@ -128,6 +131,7 @@ impl<T: Real> Workspace<T> {
         if sizes != (model.bodies().len(), model.velocity_count(), model.position_count())
             || self.actuation.sizes() != actuation::sizes_for(model)
             || self.rotors.sizes() != [model.rotors().len(), model.batteries().len()]
+            || !self.sensors.fits(model)
             // They keep more than sizes: how easily the bodies of the model move.
             || (self.model != model.id()
                 && (model.has_constraints()
@@ -169,7 +173,7 @@ pub(crate) struct Implicit<T> {
 impl<T: Real> Implicit<T> {
     pub const NONE: Self = Self { joints: T::ZERO, stages: T::ZERO };
 
-    fn is_none(self) -> bool {
+    pub fn is_none(self) -> bool {
         self.joints == T::ZERO && self.stages == T::ZERO
     }
 
@@ -347,6 +351,37 @@ pub(crate) fn evaluate_on_path<T: Real>(
     }
 }
 
+/// Replaces the accelerations by those without implicit damping, which belong to the
+/// forces at this moment. Everything else must be left from [`evaluate`] with `implicit`,
+/// and what it kept for the solution is lost.
+#[inline(never)]
+pub(crate) fn make_explicit<T: Real>(
+    model: &Model<T>,
+    state: &State<T>,
+    workspace: &mut Workspace<T>,
+    implicit: Implicit<T>,
+) {
+    if implicit.is_none() {
+        return;
+    }
+    if workspace.constraints.is_active() {
+        // The solver began with them.
+        let Workspace { accelerations, constraints, .. } = workspace;
+        accelerations.copy_from_slice(&constraints.accelerations);
+        return;
+    }
+    let is_damped = model.joints().iter().any(|joint| joint.damping != T::ZERO);
+    if implicit.stages == T::ZERO && !is_damped {
+        return;
+    }
+    add_inertia(model, workspace, Implicit::NONE);
+    if is_free_body(model) {
+        free::solve(model, state, workspace, Implicit::NONE);
+    } else {
+        tree::solve(model, state, workspace, Implicit::NONE);
+    }
+}
+
 /// Adds the forces of contacts, joint limits and friction loss, if any of them act. The
 /// order is that of MuJoCo: these forces follow from the accelerations without them and
 /// without implicit damping.
@@ -418,7 +453,7 @@ fn add_joint_forces<T: Real>(model: &Model<T>, state: &State<T>, workspace: &mut
 /// How far a joint is from the rest position of its spring, along each of its
 /// velocities. For an attitude it is the shortest rotation vector, in body axes,
 /// as in MuJoCo.
-fn displacement<T: Real>(joint: &Joint<T>, positions: &[T], rest: &[T]) -> [T; 6] {
+pub(crate) fn displacement<T: Real>(joint: &Joint<T>, positions: &[T], rest: &[T]) -> [T; 6] {
     let at = joint.position;
     let turn = |at| {
         let rest = kinematics::attitude(rest, at).conjugate();

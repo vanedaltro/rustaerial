@@ -3,7 +3,14 @@ use rustaerial_math::{Random, Real, SpatialForce};
 use crate::contact::RECORD_SIZE;
 use crate::mass::MASS_SIZE;
 use crate::propulsion::{BATTERY_SIZE, ROTOR_SIZE};
-use crate::{BatteryState, ConstraintRecord, MassProperties, Model, RotorState, StateError};
+use crate::sensor::FAULT_SIZE;
+use crate::{
+    BatteryState, ConstraintRecord, MassProperties, Model, RotorState, Sensor, SensorFault,
+    SensorStatus, StateError,
+};
+
+/// The stream of random numbers that belongs to sensors.
+pub const SENSOR_STREAM: u8 = u8::MAX;
 
 /// The numbers of one spatial force.
 pub(crate) const FORCE_SIZE: usize = 6;
@@ -54,6 +61,14 @@ pub struct State<T> {
     /// What the copy remembers of its contacts and of the solver. `None` if nothing in
     /// the model can touch and it has no [constraints](Model::has_constraints).
     pub record: Option<ConstraintRecord>,
+    /// The readings of all sensors, MuJoCo's `sensordata`. Each has its part,
+    /// [`Sensor::values`].
+    pub sensor_values: Vec<T>,
+    /// What the errors, rates and delays of sensors need from step to step.
+    /// [`SensorMemory`](crate::SensorMemory) explains it.
+    pub sensor_memory: Vec<T>,
+    /// What is wrong with each sensor. It stays until changed.
+    pub sensor_faults: Vec<SensorFault<T>>,
 }
 
 impl<T: Real> State<T> {
@@ -84,6 +99,9 @@ impl<T: Real> State<T> {
                 .collect(),
             warm_start: vec![T::ZERO; Quantity::WarmStart.size(model)],
             record: (Quantity::Record.size(model) > 0).then(ConstraintRecord::default),
+            sensor_values: vec![T::ZERO; model.sensor_value_count()],
+            sensor_memory: model.sensor_memory().to_vec(),
+            sensor_faults: vec![SensorFault::None; model.sensors().len()],
         }
     }
 
@@ -101,12 +119,19 @@ impl<T: Real> State<T> {
         self.steps = self.steps.wrapping_add(1);
     }
 
-    /// The random numbers of this step for one purpose. Force stages that need
-    /// some must each have their own `stream`. All calls within a step get the
-    /// same numbers, also when the integrator calls a stage several times.
+    /// The random numbers of this step for one purpose. Force stages that need some must
+    /// each have their own `stream`, but not [`SENSOR_STREAM`]. All calls within a step get
+    /// the same numbers, also when the integrator calls a stage several times.
     #[must_use]
     pub fn random(&self, stream: u8) -> Random {
         Random::new(self.key.seed, self.key.copy, self.steps, stream)
+    }
+
+    /// How the reading of a sensor of the model came about.
+    #[must_use]
+    pub fn sensor_status(&self, sensor: &Sensor<T>) -> SensorStatus {
+        let memory = |at| self.sensor_memory.get(at).copied().unwrap_or_default();
+        SensorStatus::new(sensor, self.steps, memory)
     }
 
     /// Sets the time, but not the number of steps.
@@ -117,6 +142,7 @@ impl<T: Real> State<T> {
 
     /// Whether time, its carry, positions, velocities, activations, rotors, batteries
     /// and the start of the solver are finite.
+    /// Sensors have no part in the motion, so a step checks them itself.
     /// If not, the simulation of this copy has failed.
     #[must_use]
     pub fn is_finite(&self) -> bool {
@@ -152,6 +178,11 @@ impl<T: Real> State<T> {
             Quantity::Rotors => self.rotors.iter().all(|rotor| list(&rotor.to_array())),
             Quantity::Batteries => self.batteries.iter().all(|battery| list(&battery.to_array())),
             Quantity::WarmStart => list(&self.warm_start),
+            Quantity::SensorValues => list(&self.sensor_values),
+            Quantity::SensorMemory => list(&self.sensor_memory),
+            Quantity::SensorFaults => {
+                self.sensor_faults.iter().all(|fault| list(&fault.to_array()))
+            }
             // Whole numbers always are.
             Quantity::Record => true,
         })
@@ -165,40 +196,47 @@ impl<T: Real> State<T> {
     /// [`StateError::WrongSize`] with the first quantity that differs.
     #[inline]
     pub fn check(&self, model: &Model<T>) -> Result<(), StateError> {
-        check_sizes(|quantity| quantity.size(model), |quantity| self.size(quantity))
+        check_sizes(&model.state_sizes, &self.sizes())
     }
 
+    /// How many numbers it has of each quantity, in the order of [`Quantity::ALL`]. Every
+    /// step asks for them.
     #[inline]
-    pub(crate) fn size(&self, quantity: Quantity) -> usize {
-        match quantity {
-            Quantity::Time | Quantity::TimeCarry => 1,
-            Quantity::Positions => self.positions.len(),
-            Quantity::Velocities => self.velocities.len(),
-            Quantity::Activations => self.activations.len(),
-            Quantity::Controls => self.controls.len(),
-            Quantity::JointForces => self.joint_forces.len(),
-            Quantity::BodyForces => self.body_forces.len() * FORCE_SIZE,
-            Quantity::Masses => self.masses.len() * MASS_SIZE,
-            Quantity::Rotors => self.rotors.len() * ROTOR_SIZE,
-            Quantity::Batteries => self.batteries.len() * BATTERY_SIZE,
-            Quantity::WarmStart => self.warm_start.len(),
-            Quantity::Record => self.record.map_or(0, |_| RECORD_SIZE),
-        }
+    pub(crate) fn sizes(&self) -> Sizes {
+        [
+            1,
+            1,
+            self.positions.len(),
+            self.velocities.len(),
+            self.activations.len(),
+            self.controls.len(),
+            self.joint_forces.len(),
+            self.body_forces.len() * FORCE_SIZE,
+            self.masses.len() * MASS_SIZE,
+            self.rotors.len() * ROTOR_SIZE,
+            self.batteries.len() * BATTERY_SIZE,
+            self.warm_start.len(),
+            self.record.map_or(0, |_| RECORD_SIZE),
+            self.sensor_values.len(),
+            self.sensor_memory.len(),
+            self.sensor_faults.len() * FAULT_SIZE,
+        ]
     }
 }
 
+/// How many numbers there are of each quantity, in the order of [`Quantity::ALL`].
+pub(crate) type Sizes = [usize; Quantity::COUNT];
+
 #[inline]
-pub(crate) fn check_sizes(
-    expected: impl Fn(Quantity) -> usize,
-    found: impl Fn(Quantity) -> usize,
-) -> Result<(), StateError> {
-    for quantity in Quantity::ALL {
-        let (expected, found) = (expected(quantity), found(quantity));
-        if expected != found {
-            return Err(StateError::WrongSize { quantity, expected, found });
-        }
+pub(crate) fn check_sizes(expected: &Sizes, found: &Sizes) -> Result<(), StateError> {
+    if expected == found {
+        return Ok(());
     }
-    Ok(())
+    let sizes = expected.iter().zip(found);
+    let differs = Quantity::ALL.into_iter().zip(sizes).find(|(_, sizes)| sizes.0 != sizes.1);
+    differs.map_or(Ok(()), |(quantity, (&expected, &found))| {
+        Err(StateError::WrongSize { quantity, expected, found })
+    })
 }
 
 /// What the random numbers of a copy depend on besides the step.
@@ -245,13 +283,21 @@ pub enum Quantity {
     /// [`ConstraintRecord`]: the first pair that touched, counted from 1, or 0 for none;
     /// the most contacts left out; and the steps that the solver did not finish.
     Record,
+    /// The readings of all sensors, one after the other.
+    SensorValues,
+    /// What each sensor remembers, one after the other, in the order that
+    /// [`SensorMemory`](crate::SensorMemory) gives.
+    SensorMemory,
+    /// For each sensor 4 numbers, those of its [`SensorFault`]: 0 for none, 1 for frozen,
+    /// 2 for dropped or 3 for biased, and the bias.
+    SensorFaults,
 }
 
 impl Quantity {
     /// How many there are.
     pub const COUNT: usize = Self::ALL.len();
     /// All of them, in the order in which they are stored.
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 16] = [
         Self::Time,
         Self::TimeCarry,
         Self::Positions,
@@ -265,6 +311,9 @@ impl Quantity {
         Self::Batteries,
         Self::WarmStart,
         Self::Record,
+        Self::SensorValues,
+        Self::SensorMemory,
+        Self::SensorFaults,
     ];
 
     /// How many numbers each copy of this model has.
@@ -286,6 +335,9 @@ impl Quantity {
                 RECORD_SIZE
             }
             Self::WarmStart | Self::Record => 0,
+            Self::SensorValues => model.sensor_value_count(),
+            Self::SensorMemory => model.sensor_memory().len(),
+            Self::SensorFaults => model.sensors().len() * FAULT_SIZE,
         }
     }
 }

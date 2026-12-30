@@ -6,8 +6,8 @@ use crate::model::Id;
 use crate::{
     ActuatorSpec, BatterySpec, Body, BuildError, ConstraintOptions, ConvexMesh, DragSpec, Dynamics,
     Element, Ellipsoid, FluidCoefficients, FrictionLoss, HeightFieldSpec, Joint, JointFrictionLoss,
-    JointKind, JointLimit, Limit, MassProperties, Model, MountSpec, Options, PairSpec, Range,
-    RotorSpec, ShapeSpec, TargetSpec, actuator, contact, propulsion,
+    JointKind, JointLimit, Limit, MassProperties, Model, MountSpec, Options, PairSpec, Quantity,
+    Range, RotorSpec, SensorSpec, ShapeSpec, TargetSpec, actuator, contact, propulsion, sensor,
 };
 
 /// A body that was added to a [`ModelBuilder`].
@@ -145,6 +145,7 @@ pub struct ModelBuilder {
     exclusions: Vec<[BodyHandle; 2]>,
     meshes: Vec<ConvexMesh>,
     height_fields: Vec<HeightFieldSpec>,
+    sensors: Vec<SensorSpec>,
 }
 
 impl ModelBuilder {
@@ -222,6 +223,24 @@ impl ModelBuilder {
     pub fn add_height_field(&mut self, field: HeightFieldSpec) -> usize {
         self.height_fields.push(field);
         self.height_fields.len() - 1
+    }
+
+    /// Adds a sensor, and returns its number in the compiled model. Mistakes are reported
+    /// by [`build`](Self::build).
+    pub fn add_sensor(&mut self, sensor: SensorSpec) -> usize {
+        self.sensors.push(sensor);
+        self.sensors.len() - 1
+    }
+
+    /// The sensors so far.
+    #[must_use]
+    pub fn sensors(&self) -> &[SensorSpec] {
+        &self.sensors
+    }
+
+    /// The sensors so far, to change them.
+    pub fn sensors_mut(&mut self) -> &mut [SensorSpec] {
+        &mut self.sensors
     }
 
     /// The shapes so far.
@@ -313,7 +332,7 @@ impl ModelBuilder {
 
     /// Everything that keeps [`build`](Self::build) from working: for each
     /// option set, body, joint, ellipsoid, actuator, rotor, battery, drag area, shape,
-    /// pair, exclusion and height field the first thing that is wrong.
+    /// pair, exclusion, height field and sensor the first thing that is wrong.
     #[must_use]
     pub fn problems<T: Real>(&self) -> Vec<BuildError> {
         let mut problems = Vec::new();
@@ -323,6 +342,7 @@ impl ModelBuilder {
         self.check_actuators::<T>(&mut problems);
         self.check_propulsion::<T>(&mut problems);
         self.check_contact::<T>(&mut problems);
+        self.check_sensors::<T>(&mut problems);
         problems
     }
 
@@ -352,6 +372,8 @@ impl ModelBuilder {
                 density: T::from_f64(o.density),
                 viscosity: T::from_f64(o.viscosity),
                 air_density: T::from_f64(o.air_density),
+                magnetic_field: o.magnetic_field.cast(),
+                place: o.place,
                 implicit_damping: o.implicit_damping,
                 actuation: o.actuation,
                 constraints: o.constraints.cast(),
@@ -386,6 +408,10 @@ impl ModelBuilder {
             heights: Vec::new(),
             limits: Vec::new(),
             friction_losses: Vec::new(),
+            zones: Vec::new(),
+            sensors: Vec::with_capacity(self.sensors.len()),
+            sensor_value_count: 0,
+            sensor_memory: Vec::new(),
             reference_positions: Vec::new(),
             spring_positions: Vec::new(),
             velocities: 0,
@@ -397,7 +423,9 @@ impl ModelBuilder {
             rotor_names: Vec::with_capacity(self.rotors.len()),
             battery_names: Vec::with_capacity(self.batteries.len()),
             shape_names: Vec::with_capacity(self.shapes.len()),
+            sensor_names: Vec::with_capacity(self.sensors.len()),
             numbers: vec![0; self.bodies.len() + 1],
+            state_sizes: [0; Quantity::COUNT],
             id: Id::new(),
         };
         for handle in self.depth_first().into_iter().skip(1) {
@@ -419,6 +447,11 @@ impl ModelBuilder {
             propulsion::add_drag(&mut model, spec);
         }
         self.compile_contact(&mut model);
+        for spec in &self.sensors {
+            sensor::add_sensor(&mut model, &self.meshes, spec, o.timestep);
+        }
+        // Last, because they depend on everything.
+        model.state_sizes = Quantity::ALL.map(|quantity| quantity.size(&model));
         model
     }
 
@@ -558,7 +591,21 @@ impl ModelBuilder {
         }
     }
 
-    fn check_mount(&self, mount: &MountSpec) -> Result<(), &'static str> {
+    pub(crate) fn mesh_count(&self) -> usize {
+        self.meshes.len()
+    }
+
+    /// Whether a body is `root` or hangs on it, directly or not.
+    pub(crate) fn is_below(&self, body: BodyHandle, root: BodyHandle) -> bool {
+        // Wrong parents are reported elsewhere. A right one has a smaller number.
+        let parent = |body: &BodyHandle| {
+            let (parent, _) = self.bodies.get(body.0.checked_sub(1)?)?;
+            (parent.0 < body.0).then_some(*parent)
+        };
+        std::iter::successors(Some(body), parent).any(|body| body == root)
+    }
+
+    pub(crate) fn check_mount(&self, mount: &MountSpec) -> Result<(), &'static str> {
         if mount.body.0 > self.bodies.len() {
             return Err("there is no such body");
         }
@@ -607,6 +654,32 @@ impl ModelBuilder {
             if let Err(problem) = checked {
                 problems.push(BuildError::new(Element::Drag(number), "", problem));
             }
+        }
+    }
+
+    fn check_sensors<T: Real>(&self, problems: &mut Vec<BuildError>) {
+        let mut names = HashSet::new();
+        // A wrong timestep is reported already.
+        let usual = Options::<f64>::default().timestep;
+        let timestep = Some(self.options.timestep).filter(|&step| step > 0.0 && step.is_finite());
+        let timestep = timestep.unwrap_or(usual);
+        let first = problems.len();
+        for (number, spec) in self.sensors.iter().enumerate() {
+            let checked = if !spec.name.is_empty() && !names.insert(&spec.name) {
+                Err("another sensor has the same name".into())
+            } else {
+                sensor::check_target::<T>(self, spec)
+                    .and_then(|()| sensor::check_sensor::<T>(spec, timestep))
+            };
+            if let Err(problem) = checked {
+                problems.push(BuildError::new(Element::Sensor(number), &spec.name, problem));
+            }
+        }
+        if problems.len() == first
+            && let Err((number, problem)) = sensor::check_sizes_of_all(&self.sensors, timestep)
+        {
+            let name = &self.sensors[number].name;
+            problems.push(BuildError::new(Element::Sensor(number), name, problem));
         }
     }
 
@@ -767,12 +840,17 @@ pub(crate) fn is_attitude(attitude: Quat<f64>) -> bool {
 
 fn check_options<T: Real>(options: &Options<f64>) -> Result<(), BuildError> {
     let Options { timestep, gravity, wind, density, viscosity, air_density, .. } = options;
+    let magnetic = options.magnetic_field.to_array();
     let problem = if !fits::<T>(&[*timestep]) || T::from_f64(*timestep) <= T::ZERO {
         "timestep must be finite and above zero"
     } else if !fits::<T>(&gravity.to_array()) || !fits::<T>(&wind.to_array()) {
         "gravity and wind must be finite"
     } else if !fits_and_not_negative::<T>(&[*density, *viscosity, *air_density]) {
         "density and viscosity must be finite and not negative"
+    } else if !fits::<T>(&magnetic) || magnetic.iter().any(|value| value.abs() > 1e12) {
+        "the magnetic field must be finite and at most 1e12"
+    } else if let Err(problem) = options.place.map_or(Ok(()), |place| place.check()) {
+        problem
     } else if let Err(problem) = contact::check_options::<T>(&options.constraints) {
         problem
     } else {

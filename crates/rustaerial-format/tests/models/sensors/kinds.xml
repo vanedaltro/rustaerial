@@ -1,0 +1,120 @@
+<!-- Every sensor of MuJoCo that is simulated, on bodies that move, touch and push. -->
+<mujoco model="kinds">
+  <option timestep="0.002" magnetic="0.2 -0.1 0.4"/>
+  <asset>
+    <material name="glass" rgba="1 1 1 0"/>
+    <mesh name="wedge" vertex="0 0 0  .2 0 0  0 .3 0  0 0 .1"/>
+  </asset>
+  <worldbody>
+    <geom name="floor" type="plane" size="4 4 1"/>
+    <geom name="wall" type="box" pos="2 0 1" size=".1 1 1"/>
+    <!-- Rays pass through what cannot be seen, but not through what cannot be touched. -->
+    <geom name="window" type="box" pos="1.2 0 1" size=".01 1 1" material="glass" contype="0" conaffinity="0"/>
+    <geom name="cloud" pos="0 0 3" size=".2" contype="0" conaffinity="0"/>
+    <site name="here" pos=".3 .1 .2" euler="10 20 30"/>
+    <site name="zone" type="box" pos="0 0 1" size=".5 .5 .5"/>
+    <camera name="tower" pos="1 -2 1.5" xyaxes="1 0 0 0 .6 .8"/>
+    <body name="hull" pos="0 0 1" euler="5 -8 20">
+      <freejoint name="fly"/>
+      <geom name="box" type="box" size=".1 .08 .03" pos=".01 0 0" mass="1.1"/>
+      <geom name="ear" size=".02" pos="0 .1 .02" euler="0 40 0" mass=".1"/>
+      <site name="imu" pos=".03 -.02 .01" euler="3 2 -90"/>
+      <site name="nose" pos=".1 0 0" zaxis="1 0 0"/>
+      <site name="top" pos="0 0 .05"/>
+      <camera name="eye" pos=".1 0 .02" xyaxes="0 -1 0 0 0 1"/>
+      <body name="arm" pos="0 0 -.05" euler="0 0 10">
+        <joint name="swing" axis="0 1 0" range="-30 20" damping=".01"/>
+        <geom name="rod" type="capsule" fromto="0 0 0 .15 0 -.1" size=".01" mass=".2"/>
+        <site name="wrist" pos=".15 0 -.1" euler="0 90 0"/>
+        <body name="slider" pos=".15 0 -.1">
+          <joint name="push" type="slide" axis="1 0 0" range="0 .05"/>
+          <geom name="block" type="box" size=".02 .02 .02" mass=".05"/>
+        </body>
+      </body>
+      <body name="ball" pos="-.1 0 -.05">
+        <joint name="turn" type="ball" range="0 40"/>
+        <geom name="bob" size=".03" pos="0 0 -.08" mass=".1"/>
+      </body>
+    </body>
+    <body name="crate" pos="-1 0 .0995">
+      <freejoint/>
+      <geom name="crate" type="box" size=".1 .1 .1" mass="2"/>
+      <site name="crate" type="box" size=".12 .12 .12"/>
+      <site name="wedge" type="mesh" mesh="wedge" pos="0 0 .3"/>
+    </body>
+  </worldbody>
+  <actuator>
+    <motor name="lift" site="top" gear="0 0 1 0 0 .02"/>
+    <position name="swing" joint="swing" kp="2"/>
+    <motor name="push" joint="push" gear="3"/>
+  </actuator>
+  <sensor>
+    <accelerometer name="accelerometer" site="imu"/>
+    <gyro name="gyro" site="imu"/>
+    <velocimeter name="velocimeter" site="imu"/>
+    <magnetometer name="magnetometer" site="imu"/>
+    <framepos name="pos_site" objtype="site" objname="imu"/>
+    <framepos name="pos_inertia" objtype="body" objname="arm"/>
+    <framepos name="pos_body" objtype="xbody" objname="arm"/>
+    <framepos name="pos_geom" objtype="geom" objname="ear"/>
+    <framepos name="pos_camera" objtype="camera" objname="eye"/>
+    <framepos name="pos_seen" objtype="site" objname="wrist" reftype="camera" refname="tower"/>
+    <framepos name="pos_of_world" objtype="xbody" objname="world" reftype="body" refname="hull"/>
+    <framequat name="quat" objtype="body" objname="hull"/>
+    <framequat name="quat_seen" objtype="geom" objname="ear" reftype="xbody" refname="arm"/>
+    <framexaxis name="x" objtype="site" objname="wrist"/>
+    <frameyaxis name="y" objtype="site" objname="wrist" reftype="site" refname="here"/>
+    <framezaxis name="z" objtype="camera" objname="eye" reftype="geom" refname="ear"/>
+    <framelinvel name="linvel" objtype="body" objname="slider"/>
+    <framelinvel name="linvel_seen" objtype="site" objname="wrist" reftype="site" refname="imu"/>
+    <frameangvel name="angvel" objtype="xbody" objname="arm"/>
+    <frameangvel name="angvel_seen" objtype="xbody" objname="arm" reftype="xbody" refname="ball"/>
+    <framelinacc name="linacc" objtype="site" objname="wrist"/>
+    <frameangacc name="angacc" objtype="body" objname="arm"/>
+    <subtreecom name="com" body="hull"/>
+    <subtreecom body="world"/>
+    <subtreelinvel name="com_velocity" body="arm"/>
+    <subtreeangmom name="angmom" body="hull"/>
+    <jointpos name="swing" joint="swing"/>
+    <jointvel name="swing_velocity" joint="swing"/>
+    <jointpos name="push" joint="push"/>
+    <jointactuatorfrc name="push_force" joint="push"/>
+    <ballquat name="turn" joint="turn"/>
+    <ballangvel name="turn_velocity" joint="turn"/>
+    <actuatorpos name="length" actuator="push"/>
+    <actuatorvel name="speed" actuator="push"/>
+    <actuatorfrc name="force" actuator="swing"/>
+    <jointlimitpos name="limit" joint="swing"/>
+    <jointlimitvel name="limit_velocity" joint="swing"/>
+    <jointlimitfrc name="limit_force" joint="swing"/>
+    <force name="wrist_force" site="wrist"/>
+    <torque name="wrist_torque" site="wrist"/>
+    <touch name="touch" site="crate"/>
+    <insidesite name="inside" site="zone" objtype="body" objname="hull"/>
+    <insidesite name="outside" site="wedge" objtype="site" objname="imu"/>
+    <rangefinder name="ahead" site="nose"/>
+    <rangefinder name="above" site="top"/>
+    <rangefinder name="more" site="nose" data="dist dir origin point normal depth"/>
+    <distance name="distance" geom1="block" geom2="wall" cutoff="5"/>
+    <distance name="too_far" geom1="block" body2="crate" cutoff=".1"/>
+    <distance name="to_cloud" site1="top" geom2="cloud" cutoff="5"/>
+    <normal name="normal" geom1="bob" geom2="wall" cutoff="5"/>
+    <fromto name="fromto" geom1="bob" geom2="wall" cutoff="5"/>
+    <contact name="contacts" num="5"/>
+    <contact name="crate_contact" geom1="floor" body2="crate" reduce="netforce" data="found force dist"/>
+    <contact name="hull_contact" subtree1="hull"/>
+    <clock name="clock"/>
+    <e_potential name="potential"/>
+    <e_kinetic name="kinetic"/>
+    <!-- What limits a reading, in each of its forms. -->
+    <gyro name="short_gyro" site="imu" cutoff=".5"/>
+    <jointpos name="short_joint" joint="swing" cutoff=".05"/>
+    <touch name="short_touch" site="crate" cutoff="3"/>
+    <distance name="short_distance" geom1="block" geom2="wall" cutoff=".7"/>
+  </sensor>
+  <keyframe>
+    <key name="flight" time="1.5"
+      qpos=".1 .05 1.02 .98 .05 -.1 .15  -.55 .01  .96 .2 .1 -.15  -1 0 .0995 1 0 0 0"
+      qvel=".5 -.3 .2 1.2 -.7 .4  -2 .3  .9 -.4 1.1  0 0 0 0 0 0" ctrl="9 .2 .7"/>
+  </keyframe>
+</mujoco>

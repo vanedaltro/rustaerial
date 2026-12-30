@@ -4,7 +4,7 @@
 //! cargo bench -p rustaerial-sim --bench stepping
 //! ```
 //!
-//! `-- <word>` after that measures only the models with this word in their name.
+//! `-- <word> ...` after that measures only the models with one of these in their name.
 //!
 //! Prints a Markdown table. Another program that runs at the same time slows
 //! some measurements down. So all settings take turns, round after round, and
@@ -20,7 +20,8 @@ use rustaerial_math::{Quat, Random, Real, Vec3};
 use rustaerial_model::{
     ActuatorSpec, BatterySpec, BodyHandle, BodySpec, CoefficientSpec, DragSpec, Integrator,
     JointKind, JointSpec, MassProperties, Model, ModelBuilder, Motor, MountSpec, Range,
-    RotorCommand, RotorDrive, RotorSpec, ShapeSpec, Solid, Spin, TargetSpec,
+    RotorCommand, RotorDrive, RotorSpec, SensorErrors, SensorKind, SensorSpec, SensorTargetSpec,
+    SensorTiming, ShapeSpec, Solid, Spin, TargetSpec,
 };
 use rustaerial_sim::Simulation;
 
@@ -64,10 +65,39 @@ fn model<T: Real>(arms: u8) -> Arc<Model<T>> {
     Arc::new(builder.build().expect("the model is valid"))
 }
 
+/// The [`quadrotor`] with an accelerometer and a gyroscope. With `is_noisy`, they have
+/// errors as in the data sheet of a small IMU, and a delay of 4 ms.
+fn quadrotor_with_sensors<T: Real>(integrator: Integrator, is_noisy: bool) -> Arc<Model<T>> {
+    let mut builder = quadrotor_builder(integrator, None);
+    let body = builder.bodies().next().map_or(BodyHandle::WORLD, |(body, _)| body);
+    for (kind, noise) in [(SensorKind::Accelerometer, 2e-3), (SensorKind::Gyroscope, 1e-4)] {
+        let site = MountSpec { body, position: Vec3::ZERO, attitude: Quat::IDENTITY };
+        let errors = SensorErrors {
+            noise_density: Vec3::splat(noise),
+            instability: Vec3::splat(noise * 0.1),
+            bias_deviation: Vec3::splat(noise),
+            ..SensorErrors::default()
+        };
+        let delay = if is_noisy { 0.004 } else { 0.0 };
+        builder.add_sensor(SensorSpec {
+            name: String::new(),
+            kind,
+            target: SensorTargetSpec::Site { site, reference: None },
+            errors: if is_noisy { errors } else { SensorErrors::default() },
+            timing: SensorTiming { delay, ..SensorTiming::default() },
+        });
+    }
+    Arc::new(builder.build().expect("the model is valid"))
+}
+
+fn quadrotor<T: Real>(integrator: Integrator, floor: Option<f64>) -> Arc<Model<T>> {
+    Arc::new(quadrotor_builder(integrator, floor).build().expect("the model is valid"))
+}
+
 /// The drone of `examples/quadrotor.xml` with its aerial block, but without its
 /// sensors. With `floor`, it has its box, and a floor that far below that.
 /// The crates below a file format cannot read the file.
-fn quadrotor<T: Real>(integrator: Integrator, floor: Option<f64>) -> Arc<Model<T>> {
+fn quadrotor_builder(integrator: Integrator, floor: Option<f64>) -> ModelBuilder {
     let mut builder = ModelBuilder::new();
     builder.options.integrator = integrator;
     let mut spec = body(JointKind::Free, Vec3::ZERO);
@@ -123,7 +153,7 @@ fn quadrotor<T: Real>(integrator: Integrator, floor: Option<f64>) -> Arc<Model<T
     }
     let area = Vec3::new(0.012, 0.012, 0.035);
     builder.add_drag(DragSpec { body: chassis, area, coefficient: 1.1 });
-    Arc::new(builder.build().expect("the model is valid"))
+    builder
 }
 
 /// Six boxes on a floor, in rows of three, two and one. They begin a millimetre apart.
@@ -251,7 +281,7 @@ impl Setting {
     }
 }
 
-fn add<T: Real>(settings: &mut Vec<Setting>, cores: usize, word: &str) {
+fn add<T: Real>(settings: &mut Vec<Setting>, cores: usize, words: &[String]) {
     let (euler, runge_kutta) = (Integrator::Euler, Integrator::RungeKutta4);
     // So deep that no copy lands during the measurement. How far away it is changes
     // nothing: the first quick test finds it out.
@@ -263,10 +293,12 @@ fn add<T: Real>(settings: &mut Vec<Setting>, cores: usize, word: &str) {
         ("quadrotor, Runge-Kutta 4", quadrotor(runge_kutta, None), FLIGHT),
         ("quadrotor and floor, Euler", quadrotor(euler, floor), FLIGHT),
         ("quadrotor and floor, Runge-Kutta 4", quadrotor(runge_kutta, floor), FLIGHT),
+        ("quadrotor and exact IMU, Euler", quadrotor_with_sensors(euler, false), FLIGHT),
+        ("quadrotor and noisy IMU, Euler", quadrotor_with_sensors(euler, true), FLIGHT),
         ("contact, a landing", quadrotor(euler, Some(0.1)), LANDING),
         ("contact, six boxes in a pile", pile(), PILE),
     ] {
-        if !name.contains(word) {
+        if !words.is_empty() && !words.iter().any(|word| name.contains(word)) {
             continue;
         }
         settings.push(Setting::new(name, &model, motion, 1, 1));
@@ -283,10 +315,10 @@ fn add<T: Real>(settings: &mut Vec<Setting>, cores: usize, word: &str) {
 fn main() {
     let cores = available_parallelism().map_or(1, usize::from);
     // Cargo adds an option of its own.
-    let word = env::args().skip(1).find(|word| !word.starts_with('-')).unwrap_or_default();
+    let words: Vec<_> = env::args().skip(1).filter(|word| !word.starts_with('-')).collect();
     let mut settings = Vec::new();
-    add::<f64>(&mut settings, cores, &word);
-    add::<f32>(&mut settings, cores, &word);
+    add::<f64>(&mut settings, cores, &words);
+    add::<f32>(&mut settings, cores, &words);
     for _ in 0..ROUNDS {
         for setting in &mut settings {
             setting.run_round();

@@ -7,6 +7,7 @@
 mod reduce;
 
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 
 use rustaerial_math::Vec3;
 use rustaerial_model::scene::{Camera, Light, Shape, ShapeKind, Site};
@@ -118,6 +119,7 @@ pub(super) fn compile(context: &mut Context<'_, '_>) {
         reduce::fuse_static(context, &mut tree.bodies);
     }
     finish(context, tree.bodies, &assets);
+    context.models = tree.models;
 }
 
 /// The bodies of a source. The names are registered only for the main one, since
@@ -163,7 +165,18 @@ pub(super) fn tree_of<'a>(
             }
             "frame" => open.push(in_frame(context, &mut tree, item, body, part)),
             "replicate" => open.extend(replicate::copies(context, &item, body)),
-            "attach" => open.extend(attach::inside(context, &mut tree, &item, body, library)),
+            "attach" => {
+                let first = tree.models.len();
+                let levels = attach::inside(context, &mut tree, &item, body, library);
+                // Everything that it brings belongs to the same copy.
+                if let Some(level) = levels.first() {
+                    for model in &mut tree.models[first..] {
+                        let affixes = Rc::make_mut(&mut model.affixes);
+                        affixes.copies.clone_from(&level.scope.affixes.copies);
+                    }
+                }
+                open.extend(levels);
+            }
             "joint" | "freejoint" if part == Part::Replica => {
                 let text = "a joint cannot be directly in <replicate>, only in a body inside it";
                 context.report.error(element, text);
@@ -338,7 +351,15 @@ fn compile_body<'a>(
         mass::is_from_shapes(source, !body.inertials.is_empty())
     });
     for item in std::mem::take(&mut body.geoms) {
-        let Some(solid) = shapes::compile(context, &item, assets, has_mass) else { continue };
+        let Some(solid) = shapes::compile(context, &item, assets, has_mass) else {
+            // Its number would be that of another shape.
+            let name = item.element.value("name").unwrap_or_default();
+            let name = item.scope.affixes.name(name);
+            if !context.report.has_errors() {
+                context.names.remove(Kind::Geom, &name);
+            }
+            continue;
+        };
         // The builder says so only of those that can touch something.
         if matches!(solid.shape.kind, ShapeKind::Plane { .. }) && !is_fixed {
             let text = "a plane is only possible on a body that cannot move";

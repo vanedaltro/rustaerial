@@ -12,4 +12,4 @@ sha256 = "cae92bc4446d28ff7a84381576a0736143f022edb1cf664485af5c37546359a0"
 
 [[input]]
 file = "../../../examples/quadrotor.xml"
-sha256 = "43bb2174701665f0d0bdacd9d46f0d72487971fa161f21b60b47b9abd2f991ea"
+sha256 = "6ede7408c3603244507d4bda0a4d5a6eaf289ea07de8b2d0c8514c3ca45e53ba"

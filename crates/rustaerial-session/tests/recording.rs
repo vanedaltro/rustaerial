@@ -348,8 +348,8 @@ fn without_a_choice_the_motion_is_recorded() {
     let mut session = load(&flying());
     session.start_recording(&record(&path, &[], RecordRate::Hertz(100.0))).unwrap();
     let columns = session.finish_recording().unwrap().columns;
-    // Time, copy, 13 of the body, 4 controls, 4 speeds and 3 of the battery.
-    assert_eq!(columns.len(), 2 + 13 + 4 + 4 + 3);
+    // Time, copy, 13 of the body, 4 controls, 4 speeds, 3 of the battery and 7 of sensors.
+    assert_eq!(columns.len(), 2 + 13 + 4 + 4 + 3 + 7);
     let fixed = "<mujoco><worldbody><body/></worldbody></mujoco>";
     let mut session = load(&LoadRequest::text(fixed));
     let request = record(&folder.path().join("b.csv"), &[], RecordRate::Hertz(100.0));

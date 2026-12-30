@@ -43,6 +43,8 @@ pub enum Element {
     Exclusion(usize),
     /// A height field. They count from 0.
     HeightField(usize),
+    /// A sensor. They count from 0.
+    Sensor(usize),
 }
 
 /// A model that cannot be built. The text names the part that is wrong.
@@ -91,6 +93,7 @@ impl Display for BuildError {
             Element::Pair(pair) => write!(f, "pair {pair} '{name}': {problem}"),
             Element::Exclusion(exclusion) => write!(f, "exclusion {exclusion}: {problem}"),
             Element::HeightField(field) => write!(f, "height field {field}: {problem}"),
+            Element::Sensor(sensor) => write!(f, "sensor {sensor} '{name}': {problem}"),
         }
     }
 }
@@ -154,6 +157,13 @@ pub enum StateError {
         /// The number of batteries.
         batteries: usize,
     },
+    /// The model has fewer sensors.
+    NoSuchSensor {
+        /// The sensor asked for.
+        sensor: usize,
+        /// The number of sensors.
+        sensors: usize,
+    },
     /// No body can have this mass.
     Mass(MassError),
     /// The batch has fewer copies.
@@ -194,6 +204,9 @@ impl Display for StateError {
                     f,
                     "there is no battery {battery}: the model has {batteries}, counted from 0"
                 )
+            }
+            Self::NoSuchSensor { sensor, sensors } => {
+                write!(f, "there is no sensor {sensor}: the model has {sensors}, counted from 0")
             }
             Self::Mass(error) => error.fmt(f),
             Self::NoSuchCopy { copy, copies } => {

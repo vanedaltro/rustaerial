@@ -15,6 +15,7 @@ mod keyframes;
 mod mass;
 mod options;
 mod replicate;
+mod sensors;
 mod shapes;
 mod sites;
 mod tuning;
@@ -24,7 +25,9 @@ use std::rc::Rc;
 
 use rustaerial_model::scene::Scene;
 use rustaerial_model::scene::Site;
-use rustaerial_model::{BodyHandle, BuildError, Element as Part, ModelBuilder, MountSpec};
+use rustaerial_model::{
+    BodyHandle, BuildError, Element as Part, JointKind, ModelBuilder, MountSpec,
+};
 
 use tuning::Tuning;
 
@@ -58,6 +61,8 @@ pub(crate) struct Source<'a> {
     pub folder: &'a str,
     pub settings: Settings,
     pub classes: Classes<'a>,
+    /// Whether a `replicate` or `attach` copies a part of this file.
+    pub copies_itself: bool,
 }
 
 impl<'a> Source<'a> {
@@ -65,7 +70,12 @@ impl<'a> Source<'a> {
         let folder = paths::folder(&document.root().place().file);
         let settings = Settings::read(document, report);
         let classes = Classes::read(document, report);
-        Self { document, name: "", parent: None, folder, settings, classes }
+        let copies_itself = document.elements().any(|element| match element.name() {
+            "replicate" => true,
+            "attach" => element.value("model").is_none(),
+            _ => false,
+        });
+        Self { document, name: "", parent: None, folder, settings, classes, copies_itself }
     }
 
     /// The elements in all sections with this name.
@@ -98,6 +108,9 @@ impl Scope {
     }
 }
 
+/// The body of a joint, its number among those of the body, and its kind.
+pub(crate) type JointPlace = (BodyHandle, usize, JointKind);
+
 /// What all areas share.
 pub(crate) struct Context<'a, 'c> {
     pub sources: &'c [Source<'a>],
@@ -117,6 +130,12 @@ pub(crate) struct Context<'a, 'c> {
     /// Whether there are actuators that we do not simulate. They may have other
     /// numbers of control values and activations in MuJoCo.
     pub has_other_actuators: bool,
+    /// The shapes of the scene that are in the builder, for what refers to them.
+    pub solids: contact::Solids,
+    /// Whether there are sensors. A flag can leave them out.
+    pub has_sensors: bool,
+    /// The attached models: which source each is, and what it adds to names.
+    pub models: Vec<Scope>,
     /// Where the parts of the builder come from.
     pub origins: Origins,
     /// How many elements were made.
@@ -163,6 +182,16 @@ impl<'a> Context<'a, '_> {
         [BodyHandle::WORLD].into_iter().chain(bodies).collect()
     }
 
+    /// All joints by their numbers.
+    pub(crate) fn joints(&self) -> Vec<JointPlace> {
+        let bodies = self.builder.bodies();
+        bodies
+            .flat_map(|(handle, body)| {
+                body.joints.iter().enumerate().map(move |(joint, spec)| (handle, joint, spec.kind))
+            })
+            .collect()
+    }
+
     /// Where a site is. `handles` are those of [`body_handles`](Self::body_handles).
     pub(crate) fn mount(&self, site: usize, handles: &[BodyHandle]) -> Option<MountSpec> {
         let Site { body, position, attitude, .. } = *self.scene.sites.get(site)?;
@@ -182,6 +211,7 @@ pub(crate) struct Origins {
     pub drags: Vec<Origin>,
     pub shapes: Vec<Origin>,
     pub pairs: Vec<Origin>,
+    pub sensors: Vec<Origin>,
 }
 
 #[derive(Clone)]
@@ -222,6 +252,7 @@ impl Origins {
             Part::Drag(number) => self.drags.get(number),
             Part::Shape(number) => self.shapes.get(number),
             Part::Pair(number) => self.pairs.get(number),
+            Part::Sensor(number) => self.sensors.get(number),
             // The reader checks all that the builder does.
             Part::Exclusion(_) | Part::HeightField(_) => None,
         }
@@ -265,6 +296,9 @@ pub(crate) fn compile(
         candidates: Vec::new(),
         disabled_groups: Vec::new(),
         has_other_actuators: false,
+        solids: contact::Solids::default(),
+        has_sensors: true,
+        models: Vec::new(),
         origins: Origins::default(),
         elements: 0,
         layers: 0,
@@ -276,6 +310,7 @@ pub(crate) fn compile(
     actuators::compile(&mut context);
     tuning::compile(&mut context);
     options::apply_flags(&mut context);
+    sensors::compile(&mut context);
     aerial::compile(&mut context);
     keyframes::compile(&mut context);
 

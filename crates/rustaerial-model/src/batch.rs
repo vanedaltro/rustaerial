@@ -19,8 +19,8 @@ use rustaerial_math::{Real, SpatialForce, Vec3};
 
 use crate::state::{FORCE_SIZE, check_sizes};
 use crate::{
-    BatteryState, ConstraintRecord, MassProperties, Model, Quantity, RandomKey, RotorState, State,
-    StateError,
+    BatteryState, ConstraintRecord, MassProperties, Model, Quantity, RandomKey, RotorState, Sensor,
+    SensorFault, SensorStatus, State, StateError,
 };
 
 const N: usize = Quantity::COUNT;
@@ -83,7 +83,7 @@ impl<T: Real> BatchState<T> {
     /// apart, 2^32.
     pub fn with_width(model: &Model<T>, copies: usize, width: usize) -> Result<Self, StateError> {
         let start = State::new(model);
-        let sizes = Quantity::ALL.map(|quantity| quantity.size(model));
+        let sizes = model.state_sizes;
         let width = width.clamp(1, copies.max(1));
         let blocks = copies.div_ceil(width);
         let too_many = StateError::TooManyCopies { copies };
@@ -116,7 +116,7 @@ impl<T: Real> BatchState<T> {
     ///
     /// [`StateError::WrongSize`] with the first quantity that differs.
     pub fn check(&self, model: &Model<T>) -> Result<(), StateError> {
-        check_sizes(|quantity| quantity.size(model), |quantity| self.size(quantity))
+        check_sizes(&model.state_sizes, &self.sizes)
     }
 
     /// The number of copies in a block.
@@ -153,6 +153,35 @@ impl<T: Real> BatchState<T> {
     /// length one, otherwise the motion is wrong without a failure.
     pub fn array_mut(&mut self, quantity: Quantity) -> &mut [T] {
         &mut self.arrays[quantity as usize]
+    }
+
+    /// Writes a quantity of all copies as a plain table, for programs that want one: the
+    /// numbers of copy 0, then those of copy 1, and so on. For example
+    /// [`Quantity::SensorValues`] gives what a policy sees. [`array`](Self::array) gives the
+    /// same numbers in blocks, without any copying.
+    ///
+    /// # Errors
+    ///
+    /// [`StateError::WrongSize`] if `table` does not have [`size`](Self::size) times
+    /// [`copies`](Self::copies) numbers. It does not change then.
+    pub fn write_table(&self, quantity: Quantity, table: &mut [T]) -> Result<(), StateError> {
+        let size = self.size(quantity);
+        let (expected, found) = (size * self.copies, table.len());
+        if expected != found {
+            return Err(StateError::WrongSize { quantity, expected, found });
+        }
+        if size == 0 {
+            return Ok(());
+        }
+        let blocks = self.array(quantity).chunks_exact(size * self.width);
+        for (block, rows) in blocks.zip(table.chunks_mut(size * self.width)) {
+            for (lane, row) in rows.chunks_exact_mut(size).enumerate() {
+                for (number, lanes) in row.iter_mut().zip(block.chunks_exact(self.width)) {
+                    *number = lanes[lane];
+                }
+            }
+        }
+        Ok(())
     }
 
     /// The steps made, one number for each lane of each block.
@@ -527,6 +556,25 @@ impl<'a, T: Real> CopyRef<'a, T> {
         self.quantity(Quantity::Record).group(0).map(ConstraintRecord::from_array::<T>)
     }
 
+    /// The readings of all sensors. Each has its part, [`Sensor::values`].
+    #[must_use]
+    pub fn sensor_values(&self) -> Lane<'a, T> {
+        self.quantity(Quantity::SensorValues)
+    }
+
+    /// How the reading of a sensor of the model came about.
+    #[must_use]
+    pub fn sensor_status(&self, sensor: &Sensor<T>) -> SensorStatus {
+        let memory = self.quantity(Quantity::SensorMemory);
+        SensorStatus::new(sensor, self.steps, |at| memory.get(at).unwrap_or_default())
+    }
+
+    /// What is wrong with a sensor.
+    #[must_use]
+    pub fn sensor_fault(&self, sensor: usize) -> Option<SensorFault<T>> {
+        self.quantity(Quantity::SensorFaults).group(sensor).map(SensorFault::from_array)
+    }
+
     /// Reads everything into `state`. Allocates only if `state` was smaller.
     pub fn load(&self, state: &mut State<T>) {
         let State {
@@ -545,6 +593,9 @@ impl<'a, T: Real> CopyRef<'a, T> {
             batteries,
             warm_start,
             record,
+            sensor_values,
+            sensor_memory,
+            sensor_faults,
         } = state;
         *time = self.time();
         *time_carry = self.quantity(Quantity::TimeCarry).get(0).unwrap_or_default();
@@ -564,6 +615,13 @@ impl<'a, T: Real> CopyRef<'a, T> {
         );
         refill(warm_start, self.quantity(Quantity::WarmStart).iter());
         *record = self.record();
+        // Even empty lists take time that a model without sensors should not pay.
+        let faults = self.quantity(Quantity::SensorFaults);
+        if faults.len() + sensor_faults.len() > 0 {
+            refill(sensor_values, self.sensor_values().iter());
+            refill(sensor_memory, self.quantity(Quantity::SensorMemory).iter());
+            refill(sensor_faults, faults.groups().map(SensorFault::from_array));
+        }
     }
 }
 
@@ -672,6 +730,21 @@ impl<'a, T: Real> CopyMut<'a, T> {
             .map_err(|batteries| StateError::NoSuchBattery { battery, batteries })
     }
 
+    /// Lets a sensor fail from the next step on, or work again with
+    /// [`SensorFault::None`].
+    ///
+    /// # Errors
+    ///
+    /// When there is no such sensor.
+    pub fn set_sensor_fault(
+        &mut self,
+        sensor: usize,
+        fault: SensorFault<T>,
+    ) -> Result<(), StateError> {
+        self.write_group(Quantity::SensorFaults, sensor, fault.to_array())
+            .map_err(|sensors| StateError::NoSuchSensor { sensor, sensors })
+    }
+
     /// Writes everything from `state`, except its random key: that belongs to the
     /// place in the batch. The attitudes of the principal axes get length one, as
     /// in [`set_mass`](Self::set_mass).
@@ -684,18 +757,21 @@ impl<'a, T: Real> CopyMut<'a, T> {
         self.check(state)?;
         state.masses.iter().try_for_each(MassProperties::check).map_err(StateError::Mass)?;
         self.write_motion(state);
-        let State { controls, joint_forces, body_forces, masses, .. } = state;
+        let State { controls, joint_forces, body_forces, masses, sensor_faults, .. } = state;
         self.controls_mut().write(0, controls.iter().copied());
         self.joint_forces_mut().write(0, joint_forces.iter().copied());
         let forces = body_forces.iter().copied().flat_map(force_to_array);
         self.quantity_mut(Quantity::BodyForces).write(0, forces);
         let masses = masses.iter().flat_map(|mass| mass.with_unit_attitude().to_array());
         self.quantity_mut(Quantity::Masses).write(0, masses);
+        let faults = sensor_faults.iter().flat_map(|fault| fault.to_array());
+        self.quantity_mut(Quantity::SensorFaults).write(0, faults);
         Ok(())
     }
 
     /// Writes what a step changes: time, positions, velocities, activations, rotors,
-    /// batteries, the start of the solver and the record of the constraints.
+    /// batteries, the start of the solver, the record of the constraints, and the readings
+    /// and the memory of sensors.
     /// Faster than [`store`](Self::store) if the state came from this copy.
     ///
     /// # Errors
@@ -709,7 +785,7 @@ impl<'a, T: Real> CopyMut<'a, T> {
 
     fn check(&self, state: &State<T>) -> Result<(), StateError> {
         let view = self.as_ref();
-        check_sizes(|quantity| view.quantity(quantity).len(), |quantity| state.size(quantity))
+        check_sizes(&view.lanes.map(Lane::len), &state.sizes())
     }
 
     fn write_motion(&mut self, state: &State<T>) {
@@ -733,6 +809,12 @@ impl<'a, T: Real> CopyMut<'a, T> {
         }
         if let Some(record) = state.record {
             self.quantity_mut(Quantity::Record).write(0, record.to_array());
+        }
+        if !state.sensor_memory.is_empty() {
+            let values = state.sensor_values.iter().copied();
+            self.quantity_mut(Quantity::SensorValues).write(0, values);
+            let memory = state.sensor_memory.iter().copied();
+            self.quantity_mut(Quantity::SensorMemory).write(0, memory);
         }
     }
 

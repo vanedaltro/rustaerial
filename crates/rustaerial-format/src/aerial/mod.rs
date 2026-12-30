@@ -7,8 +7,10 @@
 
 mod check;
 mod curves;
+mod parts;
 mod read;
 mod schema;
+mod sensors;
 mod table;
 mod tables;
 mod units;

@@ -5,7 +5,7 @@ use crate::Workspace;
 use crate::actuation::advance;
 use crate::forward::{Implicit, Moment, evaluate, is_free_body, move_bodies};
 use crate::kinematics::{attitude, vector};
-use crate::rotors;
+use crate::{rotors, sensors};
 
 /// What a step keeps besides the accelerations.
 #[derive(Clone, Debug)]
@@ -45,6 +45,9 @@ impl<T: Real> Memory<T> {
 
 /// Makes one step with the integrator and timestep of the model.
 ///
+/// Sensors measure at its start, and what they show afterwards is in the state.
+/// [`SensorSpec`](rustaerial_model::SensorSpec) explains it.
+///
 /// The applied forces, the control values and the masses in the state stay the
 /// same during the step. Allocates nothing, unless `workspace` was made for a
 /// model of another size. Afterwards `workspace` holds what was last calculated
@@ -78,7 +81,12 @@ pub fn step<T: Real>(
     if has_rotors {
         workspace.rotors.finish(state);
     }
-    if state.is_finite() {
+    let has_sensors = !model.sensors().is_empty();
+    let is_measured = !has_sensors || workspace.sensors.is_finite(model, state);
+    if is_measured && state.is_finite() {
+        if has_sensors {
+            workspace.sensors.finish(model, state);
+        }
         if workspace.constraints.is_on() {
             let Workspace { constraints, accelerations, .. } = &*workspace;
             let last =
@@ -102,8 +110,10 @@ pub fn step<T: Real>(
         Quantity::Positions
     } else if !is_finite(&state.activations) {
         Quantity::Activations
-    } else {
+    } else if is_measured {
         Quantity::Batteries
+    } else {
+        Quantity::SensorValues
     };
     if has_rotors {
         workspace.rotors.undo(state);
@@ -156,7 +166,11 @@ fn euler<T: Real>(
     workspace: &mut Workspace<T>,
 ) {
     let time = model.options().timestep;
-    evaluate(model, stages, state, workspace, Implicit::of_step(model), Moment::Start);
+    let implicit = Implicit::of_step(model);
+    evaluate(model, stages, state, workspace, implicit, Moment::Start);
+    if !model.sensors().is_empty() {
+        sensors::measure_due(model, stages, state, workspace, implicit);
+    }
     let Workspace { accelerations, actuation, memory, .. } = workspace;
     add(&memory.velocities, accelerations, time, &mut state.velocities);
     move_positions(model, &memory.positions, &state.velocities, time, &mut state.positions);
@@ -199,6 +213,9 @@ fn runge_kutta<T: Real>(
         }
         let moment = if part == T::ZERO { Moment::Start } else { Moment::Within };
         evaluate(model, stages, state, workspace, Implicit::NONE, moment);
+        if moment == Moment::Start && !model.sensors().is_empty() {
+            sensors::measure_due(model, stages, state, workspace, Implicit::NONE);
+        }
         let Workspace { accelerations, actuation, memory, .. } = &mut *workspace;
         if has_activations {
             if part == T::ZERO {

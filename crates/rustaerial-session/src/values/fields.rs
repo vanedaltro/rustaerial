@@ -9,12 +9,13 @@ use rustaerial::math::{MINIMUM, Quat, Vec3};
 use rustaerial::model::{
     ActuatorSpec, BatterySpec, BodyHandle, BodySpec, CoefficientSpec, Cone, ConstraintOptions,
     ContactMode, ContactOverride, ContactParameters, DragSpec, Dynamics, EllipsoidSpec,
-    FluidCoefficients, FrictionLoss, FrictionMix, Integrator, JointKind, JointSpec, Limit,
-    MassProperties, ModelBuilder, Motor, MountSpec, Options, PairSpec, Range, RotorCommand,
-    RotorDrive, RotorSpec, ShapeSpec, Softness, SoftnessMix, Solid, Spin, TargetSpec,
+    FluidCoefficients, FrictionLoss, FrictionMix, Integrator, Interpolation, JointKind, JointSpec,
+    Limit, MassProperties, ModelBuilder, Motor, MountSpec, Options, PairSpec, Range, RotorCommand,
+    RotorDrive, RotorSpec, ShapeSpec, Softness, SoftnessMix, Solid, Spin, TargetSpec, Visibility,
 };
 
 use super::When::{self, Always, AtStart, Never};
+use super::sensors::{self, ErrorUnits};
 use super::units::{ForceUnits, UNKNOWN};
 use crate::data::Data;
 
@@ -46,6 +47,7 @@ pub(crate) enum Owner {
     Drag(usize),
     Shape(usize),
     Pair(usize),
+    Sensor(usize),
 }
 
 /// The paths of the elements that others refer to, without a `/` at the end.
@@ -55,8 +57,10 @@ pub(crate) struct ElementPaths {
     /// By body, and the number among its joints.
     pub joints: HashMap<(BodyHandle, usize), String>,
     pub actuators: Vec<String>,
+    pub rotors: Vec<String>,
     pub batteries: Vec<String>,
     pub shapes: Vec<String>,
+    pub sensors: Vec<String>,
 }
 
 /// One parameter.
@@ -88,6 +92,7 @@ pub(crate) enum Place<'a> {
     Integrator(&'a mut Integrator),
     Spin(&'a mut Spin),
     Command(&'a mut RotorCommand),
+    Interpolation(&'a mut Interpolation),
     Curve(&'a mut CoefficientSpec),
     /// What makes the structure of the model.
     Fixed(String),
@@ -114,6 +119,11 @@ const COMMANDS: &[(&str, RotorCommand)] = &[
     ("thrust", RotorCommand::Thrust),
     ("speed", RotorCommand::Speed),
     ("throttle", RotorCommand::Throttle),
+];
+const INTERPOLATIONS: &[(&str, Interpolation)] = &[
+    ("hold", Interpolation::Hold),
+    ("linear", Interpolation::Linear),
+    ("cubic", Interpolation::Cubic),
 ];
 
 impl Place<'_> {
@@ -147,6 +157,7 @@ impl Place<'_> {
             Self::Integrator(value) => word(INTEGRATORS, value),
             Self::Spin(value) => word(SPINS, value),
             Self::Command(value) => word(COMMANDS, value),
+            Self::Interpolation(value) => word(INTERPOLATIONS, value),
             Self::Curve(CoefficientSpec::Constant(value)) => Data::Number(*value),
             Self::Curve(CoefficientSpec::Table(points)) => Data::Table(points.clone()),
             Self::Fixed(text) => Data::Text(text.clone()),
@@ -204,6 +215,7 @@ impl Place<'_> {
             Self::Integrator(value) => **value = choose(INTEGRATORS, data)?,
             Self::Spin(value) => **value = choose(SPINS, data)?,
             Self::Command(value) => **value = choose(COMMANDS, data)?,
+            Self::Interpolation(value) => **value = choose(INTERPOLATIONS, data)?,
             Self::Curve(value) => {
                 **value = match data {
                     Data::Table(points) => CoefficientSpec::Table(points.clone()),
@@ -224,12 +236,12 @@ fn count(data: &Data) -> Result<usize, String> {
     count.ok_or_else(|| "a whole number from 0 is needed".into())
 }
 
-fn word<T: PartialEq>(words: &[(&str, T)], value: &T) -> Data {
+pub(super) fn word<T: PartialEq>(words: &[(&str, T)], value: &T) -> Data {
     let found = words.iter().find(|(_, other)| other == value);
     Data::Text(found.map_or_else(String::new, |(word, _)| (*word).to_owned()))
 }
 
-fn choose<T: Copy>(words: &[(&str, T)], data: &Data) -> Result<T, String> {
+pub(super) fn choose<T: Copy>(words: &[(&str, T)], data: &Data) -> Result<T, String> {
     let found = words
         .iter()
         .find(|(word, _)| matches!(data, Data::Text(text) if text.eq_ignore_ascii_case(word)));
@@ -257,7 +269,7 @@ pub(crate) fn attitude(numbers: &[f64]) -> Result<Quat<f64>, String> {
     }
 }
 
-fn field<'a>(
+pub(super) fn field<'a>(
     name: &'static str,
     unit: &'static str,
     when: When,
@@ -306,6 +318,12 @@ pub(crate) fn fields<'a>(
         Owner::Pair(number) => {
             builder.pairs_mut().get_mut(number).map_or_default(|spec| pair(spec, paths))
         }
+        Owner::Sensor(number) => {
+            let units = builder.sensors().get(number).map(|spec| ErrorUnits::new(builder, spec));
+            units
+                .zip(builder.sensors_mut().get_mut(number))
+                .map_or_default(|(units, spec)| sensors::sensor(spec, &units, paths))
+        }
     }
 }
 
@@ -319,6 +337,8 @@ fn options(options: &mut Options<f64>) -> Vec<Field<'_>> {
         density,
         viscosity,
         air_density,
+        magnetic_field,
+        place,
         implicit_damping,
         actuation,
         constraints,
@@ -381,9 +401,55 @@ fn options(options: &mut Options<f64>) -> Vec<Field<'_>> {
             Place::Number(viscosity),
             "Viscosity for MuJoCo's simple fluid forces; 0 turns it off",
         ),
+        field(
+            "earth/magnetic_field",
+            UNKNOWN,
+            Always,
+            Place::Vector(magnetic_field),
+            "Magnetic field in world axes, in the unit of the model file; a place with a year \
+             has that of the Earth instead",
+        ),
     ];
+    fields.extend(place.as_mut().map_or_default(self::place));
     fields.extend(constraint_options(constraints));
     fields
+}
+
+fn place(place: &mut rustaerial::model::Place) -> Vec<Field<'_>> {
+    let rustaerial::model::Place { latitude, longitude, altitude, heading, year } = place;
+    let field = |name, unit, place, description| field(name, unit, Always, place, description);
+    vec![
+        field(
+            "earth/latitude",
+            "rad",
+            Place::Number(latitude),
+            "Latitude of the origin of the world, above zero in the north",
+        ),
+        field(
+            "earth/longitude",
+            "rad",
+            Place::Number(longitude),
+            "Longitude of the origin of the world, above zero in the east",
+        ),
+        field(
+            "earth/altitude",
+            "m",
+            Place::Number(altitude),
+            "Altitude of the origin of the world above the sea",
+        ),
+        field(
+            "earth/heading",
+            "rad",
+            Place::Number(heading),
+            "Where the x axis of the world points to, from north to the east",
+        ),
+        field(
+            "earth/year",
+            "year",
+            Place::Limit(year),
+            "Date for the magnetic field of the Earth, as a year with a fraction",
+        ),
+    ]
 }
 
 /// Whether there are constraints decides what a state holds, so none of this can change
@@ -480,7 +546,12 @@ fn constraint_options(options: &mut ConstraintOptions<f64>) -> Vec<Field<'_>> {
             Place::Flag(warm_start),
             "Whether the solver starts from the result of the step before",
         ),
-        field("solver/iterations", "1", Place::Count(iterations), "The most iterations"),
+        field(
+            "solver/iterations",
+            "1",
+            Place::Count(iterations),
+            "The most iterations, up to 10,000",
+        ),
         field(
             "solver/tolerance",
             "1",
@@ -582,6 +653,7 @@ fn shape<'a>(spec: &'a mut ShapeSpec, paths: &ElementPaths) -> Vec<Field<'a>> {
         softness,
         margin,
         gap,
+        visibility,
     } = spec;
     let word = match solid {
         Solid::Plane => "plane",
@@ -604,6 +676,7 @@ fn shape<'a>(spec: &'a mut ShapeSpec, paths: &ElementPaths) -> Vec<Field<'a>> {
         fixed("affinity", collision_affinity.to_string(), "The bits of conaffinity"),
         fixed("dimensions", dimensions.count().to_string(), "In how many directions it pushes"),
         fixed("priority", priority.to_string(), "The higher one decides about a contact"),
+        fixed("visibility", seen(visibility), "What the rays of sensors hit of it"),
         field("position", "m", AtStart, Place::Vector(position), "Its position in its body"),
         field("attitude", "1", AtStart, Place::Attitude(attitude), "Its attitude in its body"),
         field(
@@ -617,24 +690,35 @@ fn shape<'a>(spec: &'a mut ShapeSpec, paths: &ElementPaths) -> Vec<Field<'a>> {
         length("gap", gap, "How much farther away contacts are found"),
     ];
     fields.extend(self::softness(softness, ["reference", "impedance"]));
+    fields.extend(sizes(solid, ["radius", "half_length", "half_lengths"]));
+    fields
+}
+
+fn seen(visibility: &Visibility<f64>) -> String {
+    match visibility {
+        Visibility::Full => "all".into(),
+        Visibility::Hidden => "nothing".into(),
+        Visibility::Within([x, y]) => format!("up to {x} m along x and {y} m along y, 0 is all"),
+    }
+}
+
+/// The lengths of a solid. `names` are those of a radius, half a length, and all half
+/// lengths.
+pub(super) fn sizes<'a>(solid: &'a mut Solid, names: [&'static str; 3]) -> Vec<Field<'a>> {
+    let length =
+        |name, value, description| field(name, "m", AtStart, Place::Number(value), description);
     match solid {
-        Solid::Plane | Solid::HeightField(_) | Solid::Mesh(_) => {}
-        Solid::Sphere { radius } => fields.push(length("radius", radius, "Its radius")),
-        Solid::Capsule { radius, half_length } | Solid::Cylinder { radius, half_length } => {
-            fields.push(length("radius", radius, "Its radius"));
-            fields.push(length("half_length", half_length, "Half the length of its cylinder"));
-        }
+        Solid::Plane | Solid::HeightField(_) | Solid::Mesh(_) => Vec::new(),
+        Solid::Sphere { radius } => vec![length(names[0], radius, "Its radius")],
+        Solid::Capsule { radius, half_length } | Solid::Cylinder { radius, half_length } => vec![
+            length(names[0], radius, "Its radius"),
+            length(names[1], half_length, "Half the length of its cylinder"),
+        ],
         Solid::Ellipsoid { semi_axes: size } | Solid::Box { half_lengths: size } => {
-            fields.push(field(
-                "half_lengths",
-                "m",
-                AtStart,
-                Place::Vector(size),
-                "Half its lengths",
-            ));
+            let place = Place::Vector(size);
+            vec![field(names[2], "m", AtStart, place, "Half its lengths")]
         }
     }
-    fields
 }
 
 fn pair<'a>(spec: &'a mut PairSpec, paths: &ElementPaths) -> Vec<Field<'a>> {
@@ -903,12 +987,12 @@ fn ellipsoid(spec: &mut EllipsoidSpec) -> Vec<Field<'_>> {
 }
 
 /// The builder made sure that there is such an element.
-fn found(path: Option<&String>) -> String {
+pub(super) fn found(path: Option<&String>) -> String {
     path.cloned().unwrap_or_default()
 }
 
 /// The two parameters of a place in a body, and which body it is.
-fn mount<'a>(
+pub(super) fn mount<'a>(
     spec: &'a mut MountSpec,
     paths: &ElementPaths,
     names: [&'static str; 3],

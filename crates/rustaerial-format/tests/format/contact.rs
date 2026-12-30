@@ -336,6 +336,35 @@ fn a_file_cannot_make_the_solver_go_on_without_end() {
 }
 
 /// All models of this file, saved and loaded again in every form.
+/// Another one of the fuzzer. A light ball is 10^10 m large and deep in others, so each
+/// iteration brings the solver only a little nearer to its end. Without a limit of our own
+/// it goes on for hours.
+#[test]
+fn a_file_cannot_ask_for_a_solver_without_a_limit() {
+    const LIGHT: &str = "mass='1e-06' diaginertia='4e-09 4.4e-09 5.2e-09'";
+    let text = format!(
+        "<mujoco><option cone='pyramidal' integrator='implicitfast' iterations='2147483647' \
+         tolerance='0' ls_iterations='200' ls_tolerance='1e-10'/><worldbody>\
+         <geom type='plane' size='1 1 1'/>\
+         <body pos='0 0 0.099'><freejoint/><inertial pos='0.01 0 0.002' {LIGHT}/>\
+         <geom size='0.1'/><body pos='0.19 0 -0.0055'>\
+         <joint axis='0 1 0' pos='-0.1 0 0' range='-1 30' frictionloss='2e-08'/>\
+         <inertial pos='0 0 0' {LIGHT}/><geom size='1e10'/></body></body>\
+         <body pos='0.02 0.03 0.293'><freejoint/><inertial pos='0 0 0' {LIGHT}/>\
+         <geom size='0.1'/></body>\
+         <body pos='0.2 0.16 0.24'>\
+         <joint type='ball' pos='0 0 0.4' range='0 1' solreflimit='-3000 -60'/>\
+         <inertial pos='0 0 0' mass='1' diaginertia='0.004 0.0044 0.0052'/>\
+         <geom size='0.13'/></body></worldbody></mujoco>"
+    );
+    let model = Loader::new().load_text(&text, "main.xml").unwrap().model;
+    let (mut state, mut workspace) = (State::new(&model), Workspace::new(&model));
+    // Whether the motion is still finite does not matter.
+    let _ = step(&model, &Stages::new(), &mut state, &mut workspace);
+    let report = workspace.solver();
+    assert_eq!((report.iterations, report.has_converged), (10_000, false));
+}
+
 #[test]
 fn everything_about_contact_survives_saving() {
     let mut texts = Vec::new();

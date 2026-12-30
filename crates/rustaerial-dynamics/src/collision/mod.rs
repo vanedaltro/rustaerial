@@ -7,6 +7,7 @@
 
 mod boxes;
 mod convex;
+pub(crate) mod distance;
 mod epa;
 mod faces;
 mod gjk;

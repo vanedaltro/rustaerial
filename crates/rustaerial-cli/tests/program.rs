@@ -34,11 +34,11 @@ fn a_first_flight_reports_its_end_and_writes_a_recording() {
         "State after 5 s:\n",
         "\n  body/chassis/position ",
         "with 1 copy and 1 thread.",
-        "\nRecorded 501 rows with 26 columns to flight.csv\n",
+        "\nRecorded 501 rows with 33 columns to flight.csv\n",
     ] {
         assert!(out.contains(part), "{part}: {out}");
     }
-    assert!(err.contains("examples/quadrotor.xml:44:5: warning: <accelerometer>"), "{err}");
+    assert_eq!(err, "");
 
     let text = fs::read_to_string(folder.path().join("flight.csv")).unwrap();
     let rows: Vec<Vec<&str>> = text.lines().map(|line| line.split(',').collect()).collect();
@@ -113,10 +113,14 @@ fn a_script_gets_the_place_of_each_mistake() {
 fn every_kind_of_end_has_its_exit_code() {
     let folder = folder();
     fs::write(folder.path().join("there.csv"), "mine").unwrap();
+    // MuJoCo itself only stores this attribute.
+    let warns = "<mujoco><sensor>\n<clock noise=\"1\"/></sensor></mujoco>";
+    fs::write(folder.path().join("warns.xml"), warns).unwrap();
     let fails = ["--set", "body/chassis/velocity/x=1e200", "--steps", "5"];
     for (arguments, code, kind) in [
-        (&["check", EXAMPLE][..], 0, None),
-        (&["check", EXAMPLE, "--strict"], 3, Some("model")),
+        (&["check", "warns.xml"][..], 0, None),
+        (&["run", "warns.xml", "--steps", "1"], 0, None),
+        (&["check", "warns.xml", "--strict"], 3, Some("model")),
         (&["check", "missing.xml"], 3, Some("model")),
         (&["check"], 2, Some("usage")),
         (&["fly", EXAMPLE], 2, Some("usage")),
@@ -143,8 +147,10 @@ fn every_kind_of_end_has_its_exit_code() {
     ] {
         let outcome = run(folder.path(), arguments);
         assert_eq!(outcome.code, code, "{arguments:?}: {outcome:?}");
-        // People see why.
-        assert_ne!(outcome.err, "");
+        // People see why. A failed simulation is a part of the result.
+        let shown = if code == 4 { &outcome.out } else { &outcome.err };
+        let words = ["failed", "error: ", "warning: "];
+        assert!(words.iter().any(|word| shown.contains(word)), "{arguments:?}: {outcome:?}");
         let with_json = run(folder.path(), &[arguments, &["--json"]].concat());
         assert_eq!(with_json.code, code, "{arguments:?}: {with_json:?}");
         let answer = with_json.json();
@@ -308,6 +314,23 @@ fn a_search_lists_values_with_units() {
     assert_eq!((outcome.code, &*outcome.out), (0, "No value has all of: nothing like this\n"));
 }
 
+/// The names of all copies stand together in one cell of a table.
+#[test]
+fn a_model_with_very_many_names_can_be_inspected() {
+    let folder = folder();
+    let model = "<mujoco><worldbody><replicate count='5000' offset='1 0 0'><body name='arm'>\
+                 <joint name='elbow'/><geom size='0.1' contype='0' conaffinity='0'/>\
+                 <site name='s'/></body></replicate></worldbody>\
+                 <sensor><jointpos name='angle_of_the_elbow' joint='elbow'/>\
+                 <gyro name='gyroscope' site='s'/></sensor></mujoco>";
+    fs::write(folder.path().join("many.xml"), model).unwrap();
+    let outcome = run(folder.path(), &["inspect", "many.xml"]);
+    assert_eq!(outcome.code, 0, "{}", outcome.err);
+    assert!(outcome.out.lines().all(|line| !line.ends_with(' ')));
+    let outcome = run(folder.path(), &["inspect", "many.xml", "--json"]);
+    assert_eq!(outcome.code, 0, "{}", outcome.err);
+}
+
 #[test]
 fn a_recording_replaces_only_what_it_may() {
     let folder = folder();
@@ -421,9 +444,7 @@ fn the_examples_in_the_help_work() {
             }
             let words: Vec<_> = words[1..].iter().map(String::as_str).collect();
             let outcome = run(folder.path(), &words);
-            // The strict one is about warnings.
-            let code = if line.contains("--strict") { 3 } else { 0 };
-            assert_eq!(outcome.code, code, "{line}: {outcome:?}");
+            assert_eq!(outcome.code, 0, "{line}: {outcome:?}");
             count += 1;
         }
     }

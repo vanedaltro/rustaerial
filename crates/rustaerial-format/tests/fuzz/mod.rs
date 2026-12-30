@@ -39,7 +39,7 @@ pub struct Corpus {
 }
 
 /// Values that are special for some reader.
-const VALUES: [&str; 28] = [
+const VALUES: [&str; 40] = [
     "",
     " ",
     "0",
@@ -69,6 +69,19 @@ const VALUES: [&str; 28] = [
     "-1000 -10",
     "0.9 0.95 0.001 0.5 2",
     "elliptic",
+    // For what sensors measure, when they do, and how they err.
+    "site",
+    "xbody",
+    "camera",
+    "0.01 -0.005",
+    "16777216",
+    "dist dir origin point normal depth",
+    "found force torque dist pos normal tangent",
+    "netforce",
+    "bmi088",
+    "1 2 3 deg/s/sqrt(Hz)",
+    "90 deg",
+    "1e-9 Hz",
 ];
 
 /// Pieces that mean something in one of the formats.

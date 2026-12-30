@@ -28,6 +28,20 @@
   <!-- Its site is on a body with a hinge, so its thrust tilts. -->
   <rotor name="tail&#10;rotor" class="tail ]]&gt; &amp;" site="tail"/>
   <drag body="frame" area="150 150 400 cm2" cd="1.1"/>
+  <!-- Sensors that MuJoCo does not have, and how all of them err. -->
+  <place latitude="47.4 deg" longitude="8.55 deg" altitude="430" heading="90 deg" year="2026.5"/>
+  <barometer name="barometer ]]&gt;" site="left"/>
+  <airspeed name="pitot" site="left"/>
+  <gps_position name="position" site="right"/>
+  <gps_velocity name="velocity" site="right"/>
+  <optical_flow name="flow" site="right"/>
+  <rotor_speed name="left speed" rotor="left"/>
+  <battery_voltage battery="pack ]]&gt; &lt;&amp;&quot;'"/>
+  <battery_current battery="pack ]]&gt; &lt;&amp;&quot;'"/>
+  <battery_charge battery="pack ]]&gt; &lt;&amp;&quot;'"/>
+  <sensor_errors sensor="gyro" part="bmi088" noise_density="0.01 deg/s/sqrt(Hz)" rate="250 Hz" delay="4 ms"/>
+  <sensor_errors sensor="accelerometer" scale="1.01 0.99 1" misalignment="0.5 0 -0.2 deg" bias="10 mg" instability="40 ug" drift="1 ug/sqrt(s)" range="-8 8 g"/>
+  <sensor_errors sensor="barometer ]]&gt;" bias_deviation="0.5 hPa" noise="2 Pa" resolution="1 Pa" rate="50"/>
 </aerial>
     ]]></text>
   </custom>
@@ -53,5 +67,10 @@
     <motor name="left ]]&gt;" site="left" gear="0 0 1 0 0 0.016"/>
     <motor name="right" site="right" gear="0 0 1 0 0 -0.016"/>
   </actuator>
+  <sensor>
+    <gyro name="gyro" site="left"/>
+    <accelerometer name="accelerometer" site="left"/>
+    <magnetometer name="compass" site="left"/>
+  </sensor>
 </mujoco>
 <!-- after everything -->

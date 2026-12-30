@@ -31,8 +31,8 @@ Everything a person or an assistant can do goes through the session layer, so th
 | `rustaerial-math` | Spatial algebra, frames, units, the number type | none |
 | `rustaerial-model` | Model description, compiled model, properties, and the scene around it: sites, shapes, cameras | math |
 | `rustaerial-format` | Reads and writes MJCF, the aerial block, JSBSim and URDF | model, dynamics for damping that a file gives relative to the inertia |
-| `rustaerial-dynamics` | Bodies, joints, contact, integration | model |
-| `rustaerial-flight` | Atmosphere, aerodynamics, propulsion, control systems, sensors | model |
+| `rustaerial-dynamics` | Bodies, joints, contact, integration, sensors and their errors | model |
+| `rustaerial-flight` | Atmosphere, aerodynamics, propulsion, control systems, and what sensors measure of the air | model |
 | `rustaerial-sim` | Stepping, batches, the backend interface, the CPU backend | dynamics, flight |
 | `rustaerial-gpu` | GPU backend | sim |
 | `rustaerial-analysis` | Trim, linearisation, sweeps | sim |
@@ -66,6 +66,12 @@ Physics crates never depend on a file format or an interface.
 | Random numbers | Philox4x32-10, from seed, copy, step and purpose | The result does not depend on the order of threads, and a GPU can compute it too. |
 | Contact | Soft convex contact with MuJoCo's parameters | MJCF files carry `solref` and `solimp`, which must keep their meaning. |
 | Contacts in memory | A list of all pairs that can touch, made once by the builder. A copy stores only the start of the solver and three numbers: what touched first, how many contacts had no room, and in how many steps the solver did not finish; the contacts themselves are in the memory of a thread, which has room for a fixed number | Contacts follow from the state, so thousands of copies need no memory for them. See the design of `add-contact`. |
+| Sensors | A true value, then one chain of errors for all kinds. True values are taken at the start of a step with every integrator, as in MuJoCo, and written when the step has succeeded | Files keep their meaning, and a reading and its age are the same whatever integrates. A step that fails changes no sensor. |
+| True values | A sensor that MuJoCo has too means the same as there. Those of air and planet come from a stage in `rustaerial-flight` | A file shows the same numbers in both programs, and the dynamics know neither air nor planet. |
+| Place on Earth | One optional `Place` in the options: latitude, longitude, altitude, heading and year. The magnetic field is that of the World Magnetic Model at the start, with its gradient | The world stays flat, and a step costs a few multiplications. A year for which the model does not hold is refused. |
+| Time of a sensor | Rates and delays never change the step. A measurement is made by the first step at or after its time, and arrives with the first step at least the delay later. The times are fractions of whole numbers of steps | MuJoCo's rule for `interval` and `delay`; no step has to end between two others. |
+| Noise of sensors | Density and bias instability as in IEEE Std 952; the instability is a sum of four processes with time constants from 1 to 1000 s | A sum of a few numbers for each axis can run on a GPU; exact 1/f noise needs the whole past. |
+| Sensors in a session | Readings, bias, failures and all errors are values with a path, like everything else. What decides how much a copy remembers, such as a delay, can change only at the start | One way to read, search, record and change. For learning, the readings of all copies are one array in blocks of 8, or a plain table by `BatchState::write_table`. |
 | GPU | WebGPU compute through `wgpu`, with physics in WGSL, after a measured trial | Runs on Apple, NVIDIA and AMD, and the renderer already needs `wgpu`. The price is a second version of the physics, tested against the CPU. |
 | Desktop | GPUI and gpui-component; 3D drawn by our own wgpu renderer | GPUI has no 3D. The same renderer makes camera images without a window. |
 | Getting 3D into GPUI | Copy the image to GPUI everywhere; share the surface on macOS later | GPUI 0.3 takes foreign surfaces only on macOS and iOS. |

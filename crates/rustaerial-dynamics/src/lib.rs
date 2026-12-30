@@ -10,6 +10,8 @@
 //! - [`forward()`] computes the accelerations of a state.
 //! - [`Workspace::contacts`] then tells where shapes touch, and with what force.
 //! - [`motion`] computes only where the bodies are and how they move.
+//! - [`measure`] computes what the sensors of the model would show without errors. A
+//!   step also applies the errors, and writes the readings into the state.
 //! - [`step_accelerations`] computes those that a step with implicit damping
 //!   uses.
 //! - [`settle_rotors`] gives the rotors the speeds that fit their commands.
@@ -49,12 +51,14 @@ mod forward;
 mod free;
 mod kinematics;
 mod rotors;
+mod sensors;
 mod step;
 mod tree;
 
 pub use collision::Contact;
 pub use constraint::SolverReport;
 pub use forward::{ActuatorMotion, Mobility, Workspace, forward, motion, step_accelerations};
+pub use sensors::measure;
 pub use step::{settle_rotors, step};
 
 #[cfg(test)]

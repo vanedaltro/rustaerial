@@ -13,7 +13,9 @@
 //!    stage has their physics, and an actuator commands each rotor.
 //! 7. A [`Shape`] can touch others. The builder chooses which ones can, a
 //!    [`ShapePair`] for each two, and what holds then. The dynamics find the contacts.
-//! 8. A [`Scene`](scene::Scene) holds what a file says about a model and the
+//! 8. A [`Sensor`] is part of the model as well. The dynamics measure during a step, and
+//!    the state holds the readings.
+//! 9. A [`Scene`](scene::Scene) holds what a file says about a model and the
 //!    engine does not need.
 //!
 //! # Conventions
@@ -37,8 +39,10 @@ mod error;
 mod force;
 mod mass;
 mod model;
+mod place;
 mod propulsion;
 pub mod scene;
+mod sensor;
 mod state;
 
 #[cfg(test)]
@@ -53,7 +57,7 @@ pub use contact::{
     Cone, ConstraintOptions, ConstraintRecord, ContactMode, ContactOverride, ContactParameters,
     ConvexMesh, ConvexPart, Dimensions, Form, FrictionLoss, FrictionMix, HeightField,
     HeightFieldSpec, JointFrictionLoss, JointLimit, Limit, MeshFace, PairSpec, Shape, ShapePair,
-    ShapeSpec, Softness, SoftnessMix, Solid, convex_hull, most_contacts_between,
+    ShapeSpec, Softness, SoftnessMix, Solid, Visibility, convex_hull, most_contacts_between,
 };
 pub use error::{BuildError, Element, MassError, StateError};
 pub use force::{
@@ -61,8 +65,16 @@ pub use force::{
 };
 pub use mass::MassProperties;
 pub use model::{Body, Ellipsoid, FluidCoefficients, Integrator, Joint, JointKind, Model, Options};
+pub use place::{Location, MAGNETIC_YEARS, Place};
 pub use propulsion::{
     Battery, BatterySpec, BatteryState, CoefficientSpec, CurvePoint, Drag, DragSpec, Motor, Rotor,
     RotorCommand, RotorDrive, RotorSpec, RotorState, Spin,
 };
-pub use state::{Quantity, RandomKey, State};
+pub use sensor::{
+    ContactFields, ContactReading, ContactReduction, Interpolation, Mapping, RayFields,
+    SENSOR_CLOCK, SLOW_PROCESSES, Sensor, SensorChain, SensorErrors, SensorFault, SensorForm,
+    SensorInfo, SensorKind, SensorMemory, SensorObject, SensorObjectSpec, SensorPeriod, SensorSpec,
+    SensorStatus, SensorTarget, SensorTargetKind, SensorTargetSpec, SensorTiming, SlowNoise,
+    ZoneSpec,
+};
+pub use state::{Quantity, RandomKey, SENSOR_STREAM, State};

@@ -44,6 +44,14 @@
 //! values can be chosen, the beginning of a path chooses all below it, and `*` stands
 //! for any letters within one part: `rotor/*/speed`.
 //!
+//! # Sensors
+//!
+//! `sensor/<name>/value` is what a sensor shows, `samples` counts its readings, and `age`
+//! tells how old the present one is. Its errors are parameters, such as `noise_density`,
+//! and `present_bias` is what has become of its bias in each copy. `fault` is an input,
+//! which can change for one copy at any time: `frozen`, `dropped`, `biased` by
+//! `fault_bias`, or `none`.
+//!
 //! # What a change does
 //!
 //! [`ValueInfo::change`] tells when a value can be changed.

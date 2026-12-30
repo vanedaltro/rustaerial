@@ -15,6 +15,10 @@
   <rotor name="rear_right" actuator="m3" spin="cw"/>
   <rotor name="front_right" actuator="m4" spin="ccw"/>
   <drag body="chassis" area="0.012 0.012 0.035" cd="1.1"/>
+  <barometer name="baro" site="imu"/>
+  <!-- What the data sheet of a common inertial sensor says about its errors. -->
+  <sensor_errors sensor="accel" part="bmi270"/>
+  <sensor_errors sensor="gyro" part="bmi270"/>
 </aerial>
     ]]></text>
   </custom>

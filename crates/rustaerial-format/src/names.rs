@@ -25,6 +25,9 @@ pub(crate) enum Kind {
     Pair,
     Exclusion,
     Actuator,
+    Sensor,
+    /// Only in aerial blocks.
+    Rotor,
     Key,
 }
 
@@ -51,6 +54,8 @@ impl Display for Kind {
             Self::Pair => "pair",
             Self::Exclusion => "exclude",
             Self::Actuator => "actuator",
+            Self::Sensor => "sensor",
+            Self::Rotor => "rotor",
             Self::Key => "key",
         })
     }

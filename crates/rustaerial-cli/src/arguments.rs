@@ -15,8 +15,8 @@ Exit codes:
 
 /// Simulates robots that fly.
 ///
-/// Models are MuJoCo XML files with an <aerial> block for rotors, motors, batteries and
-/// drag, or URDF files.
+/// Models are MuJoCo XML files with an <aerial> block for rotors, motors, batteries, drag
+/// and the errors of sensors, or URDF files.
 #[derive(Debug, Parser)]
 #[command(name = "rustaerial", version, after_help = EXIT_CODES, disable_help_subcommand = true)]
 pub struct Arguments {
@@ -145,7 +145,7 @@ pub struct Run {
     #[arg(long, value_name = "FILE")]
     pub record: Option<PathBuf>,
     /// Record this value, or all that a pattern chooses. Can be repeated. Without it,
-    /// the motion, controls, rotors and batteries
+    /// the motion, controls, rotors, batteries and sensors
     #[arg(long, value_name = "PATH", requires = "record")]
     pub value: Vec<String>,
     /// Rows per simulated second. Without it, 100 or the nearest that fits the step

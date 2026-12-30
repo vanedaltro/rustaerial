@@ -2,7 +2,7 @@
 
 The features of JSBSim, where each lands here, and what we would do better. The list was taken from JSBSim's source at commit `bc0b8b57` (29 December 2026), because its reference manual still has empty pages, among them the one about configuration files.
 
-No row is done yet. The parts of `add-flight-core` work: bodies and joints, three integrators, the standard atmosphere, constant wind, and repeatable random numbers. So do those of `add-rotor-propulsion`: electric motors, batteries, and propellers with tables. Only the atmosphere and the thrust and power of propellers have been compared with JSBSim itself, and a row becomes *done* only when all of it has such a test.
+No row is done yet. The parts of `add-flight-core` work: bodies and joints, three integrators, the standard atmosphere, constant wind, and repeatable random numbers. So do those of `add-rotor-propulsion`: electric motors, batteries, and propellers with tables, and those of `add-sensors`: accelerometers, gyroscopes, magnetometers and more, with noise, drift, delay, steps and failures. JSBSim's elements for sensors are not read yet. Only the atmosphere and the thrust and power of propellers have been compared with JSBSim itself, and a row becomes *done* only when all of it has such a test.
 
 ## Equations of motion
 
@@ -60,7 +60,7 @@ No row is done yet. The parts of `add-flight-core` work: bodies and joints, thre
 | `summer`, `pure_gain`, `scheduled_gain`, `aerosurface_scale`, `deadband`, `switch`, `kinematic`, `fcs_function`, `distributor` | `add-flight-control` | |
 | `lag_filter`, `lead_lag_filter`, `washout_filter`, `second_order_filter`, `integrator`, `pid` | `add-flight-control` | Multirotor mixers and rate controllers as ready parts |
 | `actuator` with lag, rate limit, hysteresis, bias, failures; `linear_actuator` | `add-flight-control` | |
-| `sensor`, `accelerometer`, `gyro`, `magnetometer` with noise, drift, delay, steps, failures | `add-flight-control`, on top of `add-sensors` | Noise given as in data sheets |
+| `sensor`, `accelerometer`, `gyro`, `magnetometer` with noise, drift, delay, steps, failures | `add-flight-control`, on top of `add-sensors` | Noise given as in data sheets, bias instability, scale and misalignment, and the same errors for the same seed. Also GPS, barometer, airspeed, optical flow and range finders. The field of the Earth is that of the World Magnetic Model |
 | `waypoint_heading`, `waypoint_distance`, `angle` | `add-flight-control` | |
 
 ## Ground

@@ -5,11 +5,11 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use rustaerial_format::{
-    Element, Form, LoadError, Loaded, Loader, Memory, Message, Node, aerial_schema, load_file,
+    Element, Form, LoadError, Loaded, Loader, Memory, Node, aerial_schema, load_file,
 };
 use rustaerial_model::scene::Site;
 use rustaerial_model::{
-    CoefficientSpec, MountSpec, RotorCommand, RotorDrive, RotorSpec, Spin, TargetSpec,
+    CoefficientSpec, MountSpec, RotorCommand, RotorDrive, RotorSpec, SensorSpec, Spin, TargetSpec,
 };
 
 use crate::compare;
@@ -349,10 +349,7 @@ fn the_example_loads_and_converts() {
     assert_eq!((model.rotors().len(), model.batteries().len(), model.drags().len()), (4, 1, 1));
     assert_eq!(model.batteries()[0].capacity, 5400.0);
     assert_eq!(model.options().air_density, 1.225);
-    // Collisions and sensors have no effect yet, but all of the block has.
-    let elements = ["geom", "accelerometer", "gyro"];
-    let is_other = |message: &Message| elements.contains(&message.element.as_str());
-    assert!(example.warnings.messages().iter().all(is_other), "{}", example.warnings);
+    assert!(example.warnings.is_empty(), "{}", example.warnings);
     let [plain] = &example.document.converted(Form::Plain)[..] else { panic!() };
     // The section had nothing else.
     assert!(!plain.text.contains("custom"), "{}", plain.text);
@@ -377,6 +374,14 @@ fn the_block_survives_saving_in_mujoco() {
             assert_eq!(RotorSpec { place: original.place, ..saved.clone() }, *original, "{name}");
         }
         assert_eq!(saved.batteries(), original.batteries(), "{name}");
+        assert_eq!(saved.options.place, original.options.place, "{name}");
+        assert!(original.sensors().len() > 2);
+        assert_eq!(saved.sensors().len(), original.sensors().len(), "{name}");
+        for (saved, original) in saved.sensors().iter().zip(original.sensors()) {
+            // The places of sites again.
+            let target = original.target;
+            assert_eq!(SensorSpec { target, ..saved.clone() }, *original, "{name}");
+        }
     }
 }
 

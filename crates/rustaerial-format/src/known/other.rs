@@ -4,7 +4,6 @@
 use super::{Attributes, Known, Status, attributes, quiet, reason, used};
 
 const ARMS: Status = Status::Later("add-aerial-manipulation");
-const SENSORS: Status = Status::Later("add-sensors");
 const COVERED: &str = "the element gives a warning";
 const DISPLAY: Status = Status::Quiet(reason::DISPLAY);
 
@@ -242,66 +241,78 @@ pub(super) static FLEXCOMP: Known = Known::new(
 ]);
 
 /// What nearly all sensors have.
-const SHARED_SENSOR: Attributes =
+const SHARED_SENSOR: Attributes = used("cutoff delay interp interval name noise nsample");
+const COVERED_SENSOR: Attributes =
     quiet(COVERED, "cutoff delay interp interval name noise nsample user");
 
 /// A sensor with these other attributes.
 macro_rules! sensor {
-    ($name:literal, $change:expr, $names:literal) => {
-        known!(Known::new($name, $change, &[SHARED_SENSOR, quiet(COVERED, $names)]))
+    ($name:literal, $names:literal) => {
+        known!(Known::new(
+            $name,
+            Status::Used,
+            &[SHARED_SENSOR, quiet(reason::USER, "user"), used($names)]
+        ))
+    };
+}
+
+/// The same for one that has no effect.
+macro_rules! other_sensor {
+    ($name:literal, $status:expr, $names:literal) => {
+        known!(Known::new($name, $status, &[COVERED_SENSOR, quiet(COVERED, $names)]))
     };
 }
 
 pub(super) static SENSOR: Known = Known::new("sensor", Status::Used, &[]).with(&[
-    sensor!("touch", SENSORS, "site"),
-    sensor!("accelerometer", SENSORS, "site"),
-    sensor!("velocimeter", SENSORS, "site"),
-    sensor!("gyro", SENSORS, "site"),
-    sensor!("force", SENSORS, "site"),
-    sensor!("torque", SENSORS, "site"),
-    sensor!("magnetometer", SENSORS, "site"),
-    sensor!("camprojection", SENSORS, "camera site"),
-    sensor!("rangefinder", SENSORS, "camera data site"),
-    sensor!("jointpos", SENSORS, "joint"),
-    sensor!("jointvel", SENSORS, "joint"),
-    sensor!("tendonpos", ARMS, "tendon"),
-    sensor!("tendonvel", ARMS, "tendon"),
-    sensor!("actuatorpos", SENSORS, "actuator"),
-    sensor!("actuatorvel", SENSORS, "actuator"),
-    sensor!("actuatorfrc", SENSORS, "actuator"),
-    sensor!("jointactuatorfrc", SENSORS, "joint"),
-    sensor!("tendonactuatorfrc", ARMS, "tendon"),
-    sensor!("ballquat", SENSORS, "joint"),
-    sensor!("ballangvel", SENSORS, "joint"),
-    sensor!("jointlimitpos", SENSORS, "joint"),
-    sensor!("jointlimitvel", SENSORS, "joint"),
-    sensor!("jointlimitfrc", SENSORS, "joint"),
-    sensor!("tendonlimitpos", ARMS, "tendon"),
-    sensor!("tendonlimitvel", ARMS, "tendon"),
-    sensor!("tendonlimitfrc", ARMS, "tendon"),
-    sensor!("framepos", SENSORS, "objname objtype refname reftype"),
-    sensor!("framequat", SENSORS, "objname objtype refname reftype"),
-    sensor!("framexaxis", SENSORS, "objname objtype refname reftype"),
-    sensor!("frameyaxis", SENSORS, "objname objtype refname reftype"),
-    sensor!("framezaxis", SENSORS, "objname objtype refname reftype"),
-    sensor!("framelinvel", SENSORS, "objname objtype refname reftype"),
-    sensor!("frameangvel", SENSORS, "objname objtype refname reftype"),
-    sensor!("framelinacc", SENSORS, "objname objtype"),
-    sensor!("frameangacc", SENSORS, "objname objtype"),
-    sensor!("subtreecom", SENSORS, "body"),
-    sensor!("subtreelinvel", SENSORS, "body"),
-    sensor!("subtreeangmom", SENSORS, "body"),
-    sensor!("insidesite", SENSORS, "enclosed objname objtype site"),
-    sensor!("distance", SENSORS, "body1 body2 geom1 geom2 site1 site2"),
-    sensor!("normal", SENSORS, "body1 body2 geom1 geom2 site1 site2"),
-    sensor!("fromto", SENSORS, "body1 body2 geom1 geom2 site1 site2"),
-    sensor!("contact", SENSORS, "body1 body2 data geom1 geom2 num reduce site subtree1 subtree2"),
-    sensor!("e_potential", SENSORS, ""),
-    sensor!("e_kinetic", SENSORS, ""),
-    sensor!("clock", SENSORS, ""),
+    sensor!("touch", "site"),
+    sensor!("accelerometer", "site"),
+    sensor!("velocimeter", "site"),
+    sensor!("gyro", "site"),
+    sensor!("force", "site"),
+    sensor!("torque", "site"),
+    sensor!("magnetometer", "site"),
+    other_sensor!("camprojection", Status::NotPlanned, "camera site"),
+    sensor!("rangefinder", "camera data site"),
+    sensor!("jointpos", "joint"),
+    sensor!("jointvel", "joint"),
+    other_sensor!("tendonpos", ARMS, "tendon"),
+    other_sensor!("tendonvel", ARMS, "tendon"),
+    sensor!("actuatorpos", "actuator"),
+    sensor!("actuatorvel", "actuator"),
+    sensor!("actuatorfrc", "actuator"),
+    sensor!("jointactuatorfrc", "joint"),
+    other_sensor!("tendonactuatorfrc", ARMS, "tendon"),
+    sensor!("ballquat", "joint"),
+    sensor!("ballangvel", "joint"),
+    sensor!("jointlimitpos", "joint"),
+    sensor!("jointlimitvel", "joint"),
+    sensor!("jointlimitfrc", "joint"),
+    other_sensor!("tendonlimitpos", ARMS, "tendon"),
+    other_sensor!("tendonlimitvel", ARMS, "tendon"),
+    other_sensor!("tendonlimitfrc", ARMS, "tendon"),
+    sensor!("framepos", "objname objtype refname reftype"),
+    sensor!("framequat", "objname objtype refname reftype"),
+    sensor!("framexaxis", "objname objtype refname reftype"),
+    sensor!("frameyaxis", "objname objtype refname reftype"),
+    sensor!("framezaxis", "objname objtype refname reftype"),
+    sensor!("framelinvel", "objname objtype refname reftype"),
+    sensor!("frameangvel", "objname objtype refname reftype"),
+    sensor!("framelinacc", "objname objtype"),
+    sensor!("frameangacc", "objname objtype"),
+    sensor!("subtreecom", "body"),
+    sensor!("subtreelinvel", "body"),
+    sensor!("subtreeangmom", "body"),
+    sensor!("insidesite", "enclosed objname objtype site"),
+    sensor!("distance", "body1 body2 geom1 geom2 site1 site2"),
+    sensor!("normal", "body1 body2 geom1 geom2 site1 site2"),
+    sensor!("fromto", "body1 body2 geom1 geom2 site1 site2"),
+    sensor!("contact", "body1 body2 data geom1 geom2 num reduce site subtree1 subtree2"),
+    sensor!("e_potential", ""),
+    sensor!("e_kinetic", ""),
+    sensor!("clock", ""),
     known!(Known::new(
         "tactile",
-        SENSORS,
+        Status::NotPlanned,
         &[quiet(COVERED, "cutoff delay geom interp interval mesh name nsample user")]
     )),
     known!(Known::new(

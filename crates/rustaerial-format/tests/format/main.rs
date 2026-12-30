@@ -14,5 +14,6 @@ mod mistakes;
 mod robustness;
 mod rotors;
 mod schema;
+mod sensors;
 mod shapes;
 mod urdf;

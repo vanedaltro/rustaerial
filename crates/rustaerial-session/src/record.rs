@@ -19,8 +19,8 @@ use csv::Csv;
 use file::GrowingFile;
 use parquet::Parquet;
 
-/// What is recorded if nothing is chosen: how everything moves, and the control
-/// values.
+/// What is recorded if nothing is chosen: how everything moves, the control values, and
+/// what sensors show.
 pub const DEFAULT_RECORDING: &[&str] = &[
     "body/*/position",
     "body/*/attitude",
@@ -34,6 +34,7 @@ pub const DEFAULT_RECORDING: &[&str] = &[
     "battery/*/voltage",
     "battery/*/current",
     "battery/*/charge_left",
+    "sensor/*/value",
 ];
 
 /// The form of a recording. Both have the same columns: `time [s]`, `copy`, and one

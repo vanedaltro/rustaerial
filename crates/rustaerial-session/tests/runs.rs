@@ -216,9 +216,12 @@ fn mistakes_in_a_model_have_a_place() {
     assert_eq!(problem.suggestion.as_deref(), Some("name"));
     assert_eq!(serde_json::to_value(problem).unwrap()["line"], 3);
 
-    let session = load(&LoadRequest::file(quadrotor()));
-    assert!(session.warnings().iter().any(|warning| !warning.is_error && warning.line > 0));
-    let strict = LoadRequest { strict: true, ..LoadRequest::file(quadrotor()) };
+    // MuJoCo itself only stores this attribute.
+    let text = "<mujoco><sensor>\n<clock noise=\"1\"/></sensor></mujoco>";
+    let warnings = load(&LoadRequest::text(text)).warnings().to_vec();
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    assert_eq!((warnings[0].is_error, warnings[0].line), (false, 2));
+    let strict = LoadRequest { strict: true, ..LoadRequest::text(text) };
     assert!(matches!(Session::load(&strict), Err(SessionError::Model(_))));
     let missing = Session::load(&LoadRequest::file("no such file.xml"));
     assert!(matches!(missing, Err(SessionError::Model(_))));

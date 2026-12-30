@@ -14,6 +14,18 @@
     <motor time_constant="50 ms"/>
   </rotor>
   <drag body="arm" area="0.012 0.012 0.035" cd="1.1"/>
+  <place latitude="45 deg" longitude="7 deg" altitude="300" heading="10 deg" year="2026.5"/>
+  <default><sensor_errors rate="100 Hz" delay="20 ms"/></default>
+  <barometer name="baro" site="own"/>
+  <optical_flow name="flow" site="own"/>
+  <rotor_speed name="turns" rotor="left/front"/>
+  <battery_voltage name="volts" battery="arm"/>
+  <gps_position name="gps" site="own"/>
+  <sensor_errors sensor="baro" instability="1 Pa"/>
+  <sensor_errors sensor="flow"/>
+  <sensor_errors sensor="turns"/>
+  <sensor_errors sensor="volts"/>
+  <sensor_errors sensor="gps" noise="0.5 m"/>
 </aerial>
     ]]></text>
   </custom>
@@ -54,6 +66,24 @@
   <contact>
     <pair name="landing" geom1="floor" geom2="tool"/>
   </contact>
+  <sensor>
+    <accelerometer name="acc/el" site="own" interval="0.0105 -0.003" delay="0.02" nsample="1"/>
+    <magnetometer name="compass" site="own" interval="0.0105 -0.003" delay="0.02" nsample="1"/>
+    <framequat name="attitude" objtype="site" objname="hand" reftype="site" refname="own"
+               interval="0.0105 -0.003" delay="0.02" nsample="1"/>
+    <framexaxis name="ahead" objtype="site" objname="own" interval="0.0105 -0.003" delay="0.02" nsample="1"/>
+    <jointpos name="slide" joint="slide" interval="0.0105 -0.003" delay="0.02" nsample="1"/>
+    <actuatorfrc name="push" actuator="exact" interval="0.0105 -0.003" delay="0.02" nsample="1"/>
+    <subtreecom body="arm" interval="0.0105 -0.003" delay="0.02" nsample="1"/>
+    <touch name="grip" site="hand" interval="0.0105 -0.003" delay="0.02" nsample="1"/>
+    <insidesite name="inside" site="hand" objtype="site" objname="own" interval="0.0105 -0.003" delay="0.02" nsample="1"/>
+    <contact name="ground" geom1="floor" subtree2="arm" num="2" data="found force"
+             interval="0.0105 -0.003" delay="0.02" nsample="1"/>
+    <distance name="gap" geom1="floor" body2="arm" cutoff="5" interval="0.0105 -0.003" delay="0.02" nsample="1"/>
+    <fromto name="ends" geom1="floor" body2="arm" cutoff="5" interval="0.0105 -0.003" delay="0.02" nsample="1"/>
+    <rangefinder name="ray" site="hand" data="dist point" interval="0.0105 -0.003" delay="0.02" nsample="1"/>
+    <clock name="clock" interval="0.0105 -0.003" delay="0.02" nsample="1"/>
+  </sensor>
   <keyframe>
     <key name="up" qpos="0 0 5 1 0 0 0 1 0 0 0 0.2 0.01" ctrl="3 0 0 0 0 0 2"/>
     <key time="2"/>

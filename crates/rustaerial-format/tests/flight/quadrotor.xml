@@ -1,0 +1,106 @@
+<!-- A quadcopter with a gimbal, a load on a cord and a gripper, with all sensors that MuJoCo
+     has. Motors with a plain thrust replace its rotors, because MuJoCo has none.
+     The step is 2^-9 s, and all times of sensors are multiples of it. MuJoCo adds up its
+     clock, and with 0.002 s the rounding makes it measure one step late after 2.03 s. -->
+<mujoco model="recorded flight">
+  <option timestep="0.001953125" magnetic="0.21 0.02 -0.43"/>
+  <visual><map znear=".001"/></visual>
+  <default>
+    <site size=".005"/>
+    <motor ctrlrange="0 8"/>
+  </default>
+  <worldbody>
+    <geom name="floor" type="plane" size="10 10 1"/>
+    <geom name="wall" type="box" pos="3 0 1" size=".1 2 1"/>
+    <site name="room" type="box" pos="0 0 1.5" size="3 3 1.4"/>
+    <camera name="tower" pos="0 -4 2" xyaxes="1 0 0 0 .3 1"/>
+    <body name="drone" pos="0 0 .3">
+      <freejoint/>
+      <geom name="hull" type="box" size=".08 .08 .03" mass="1"/>
+      <geom name="foot_1" size=".02" pos=".15 .15 -.14" mass=".02"/>
+      <geom name="foot_2" size=".02" pos="-.15 .15 -.14" mass=".02"/>
+      <geom name="foot_3" size=".02" pos="-.15 -.15 -.14" mass=".02"/>
+      <geom name="foot_4" size=".02" pos=".15 -.15 -.14" mass=".02"/>
+      <site name="imu" pos=".02 -.01 .01" euler="2 -3 90"/>
+      <site name="nose" pos=".09 0 0" zaxis="1 0 0"/>
+      <site name="belly" pos="0 0 -.035" zaxis="0 0 -1"/>
+      <site name="legs" type="box" pos="0 0 -.14" size=".2 .2 .03"/>
+      <site name="m1" pos=".15 .15 .02"/>
+      <site name="m2" pos="-.15 .15 .02"/>
+      <site name="m3" pos="-.15 -.15 .02"/>
+      <site name="m4" pos=".15 -.15 .02"/>
+      <body name="gimbal" pos=".1 0 -.04">
+        <joint name="tilt" axis="0 1 0" range="-20 45" damping=".002" armature=".0001"/>
+        <geom name="lens" type="capsule" fromto="0 0 0 .04 0 0" size=".012" mass=".04"/>
+        <site name="lens" pos=".055 0 0" zaxis="1 0 0"/>
+        <camera name="lens" pos=".055 0 0" xyaxes="0 -1 0 0 0 1"/>
+      </body>
+      <body name="load" pos="0 0 -.04">
+        <joint name="cord" type="ball" range="0 60" damping=".0005"/>
+        <geom name="load" size=".015" pos="0 0 -.06" mass=".03"/>
+      </body>
+      <body name="gripper" pos="-.09 0 -.04">
+        <joint name="grip" type="slide" axis="1 0 0" range="-.03 .03" damping=".5"/>
+        <geom name="gripper" type="box" size=".01 .02 .01" mass=".03"/>
+        <site name="gripper"/>
+      </body>
+    </body>
+  </worldbody>
+  <actuator>
+    <motor name="m1" site="m1" gear="0 0 1 0 0 .016"/>
+    <motor name="m2" site="m2" gear="0 0 1 0 0 -.016"/>
+    <motor name="m3" site="m3" gear="0 0 1 0 0 .016"/>
+    <motor name="m4" site="m4" gear="0 0 1 0 0 -.016"/>
+    <position name="tilt" joint="tilt" kp=".05" ctrlrange="-1 1"/>
+    <motor name="grip" joint="grip" gear="2" ctrlrange="-1 1"/>
+  </actuator>
+  <sensor>
+    <accelerometer name="accelerometer" site="imu"/>
+    <gyro name="gyro" site="imu"/>
+    <velocimeter name="velocimeter" site="imu"/>
+    <magnetometer name="magnetometer" site="imu"/>
+    <framepos name="position" objtype="site" objname="imu"/>
+    <framepos name="position_seen" objtype="body" objname="drone" reftype="camera" refname="tower"/>
+    <framequat name="attitude" objtype="xbody" objname="drone"/>
+    <framequat name="attitude_seen" objtype="camera" objname="lens" reftype="site" refname="imu"/>
+    <framexaxis name="x_axis" objtype="site" objname="lens"/>
+    <frameyaxis name="y_axis" objtype="geom" objname="load"/>
+    <framezaxis name="z_axis" objtype="site" objname="imu" reftype="xbody" refname="gimbal"/>
+    <framelinvel name="velocity" objtype="body" objname="drone"/>
+    <framelinvel name="velocity_seen" objtype="geom" objname="load" reftype="site" refname="imu"/>
+    <frameangvel name="angular_velocity" objtype="xbody" objname="gimbal"/>
+    <framelinacc name="acceleration" objtype="site" objname="lens"/>
+    <frameangacc name="angular_acceleration" objtype="body" objname="drone"/>
+    <subtreecom name="center" body="drone"/>
+    <subtreelinvel name="center_velocity" body="drone"/>
+    <subtreeangmom name="angular_momentum" body="drone"/>
+    <jointpos name="tilt" joint="tilt"/>
+    <jointvel name="tilt_velocity" joint="tilt"/>
+    <jointpos name="grip" joint="grip"/>
+    <jointactuatorfrc name="grip_force" joint="grip"/>
+    <ballquat name="cord" joint="cord"/>
+    <ballangvel name="cord_velocity" joint="cord"/>
+    <actuatorpos name="length" actuator="grip"/>
+    <actuatorvel name="length_velocity" actuator="grip"/>
+    <actuatorfrc name="thrust" actuator="m1"/>
+    <jointlimitpos name="limit" joint="grip"/>
+    <jointlimitvel name="limit_velocity" joint="grip"/>
+    <jointlimitfrc name="limit_force" joint="grip"/>
+    <force name="load_cell" site="gripper"/>
+    <torque name="load_cell_torque" site="gripper"/>
+    <touch name="touch" site="legs"/>
+    <insidesite name="in_room" site="room" objtype="body" objname="drone"/>
+    <rangefinder name="ahead" site="nose"/>
+    <rangefinder name="below" site="belly" data="dist dir point normal"/>
+    <distance name="to_wall" geom1="hull" geom2="wall" cutoff="10"/>
+    <normal name="wall_direction" geom1="hull" geom2="wall" cutoff="10"/>
+    <fromto name="wall_points" geom1="foot_1" geom2="wall" cutoff="10"/>
+    <contact name="landing" geom1="floor" subtree2="drone" reduce="netforce" data="found force torque"/>
+    <clock name="clock"/>
+    <e_potential name="potential"/>
+    <e_kinetic name="kinetic"/>
+    <gyro name="slow_gyro" site="imu" nsample="4" interval="0.009765625" delay="0.013671875"/>
+    <accelerometer name="late_accelerometer" site="imu" nsample="8" delay="0.009765625"/>
+    <velocimeter name="smooth_velocity" site="imu" nsample="8" interval="0.01953125" delay="0.029296875" interp="linear"/>
+  </sensor>
+</mujoco>
