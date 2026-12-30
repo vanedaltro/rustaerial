@@ -239,14 +239,19 @@ pub struct Mount<T> {
     pub body: usize,
     /// The pose in the body.
     pub frame: Frame<T>,
+    /// The attitude of that pose once more. The rotation matrix does not tell which of the
+    /// two quaternions for it was meant.
+    pub attitude: Quat<T>,
 }
 
 impl<T: Real> Mount<T> {
     /// The place in a model that has all bodies.
     pub(crate) fn compiled(model: &Model<T>, spec: &MountSpec) -> Self {
+        let attitude = spec.attitude.normalized().cast();
         Self {
             body: model.numbers[spec.body.0],
-            frame: Frame::new(spec.attitude.normalized().cast(), spec.position.cast()),
+            frame: Frame::new(attitude, spec.position.cast()),
+            attitude,
         }
     }
 }

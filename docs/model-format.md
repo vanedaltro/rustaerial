@@ -32,6 +32,8 @@ The aerial block refers to MuJoCo elements by name. It never repeats a position 
 | `wing`, `drag`, `aerodynamics` | a `body` | Forces on that body |
 | `surface` | a `joint` | The joint angle is the deflection |
 | `battery` | a `body` | The body that carries it |
+| `barometer` and other sensors | a `site` | Where it measures, and along which axes |
+| `sensor_errors` | a sensor of either half | Its readings differ from the truth |
 | `tank` | a `body` | Its mass changes that body |
 
 When a rotor replaces an actuator, the control value keeps its meaning. If the MuJoCo motor takes newtons, so does the rotor: it finds the speed that would give this thrust in still air. A policy can therefore move between the two simulators. `command="speed"` (in rad/s) or `command="throttle"` (from 0 to 1, needs an electric motor) choose another meaning.
@@ -55,6 +57,8 @@ If `replicate` or `attach` copies what an element refers to, the element is copi
 |---|---|---|
 | `default` | Shared values, also by class, as in MuJoCo | `add-model-format` |
 | `rotor`, `motor`, `battery`, `drag` | Electric propulsion and simple drag | `add-rotor-propulsion` |
+| `place`, `barometer`, `airspeed`, `gps_position`, `gps_velocity`, `optical_flow`, `rotor_speed`, `battery_voltage`, `battery_current`, `battery_charge` | Sensors that MuJoCo does not have, and where on Earth they are | `add-sensors` |
+| `sensor_errors` | How any sensor errs, and when it measures | `add-sensors` |
 | `atmosphere`, `wind` | Air and its movement | `add-flight-core`, `add-atmosphere-and-wind` |
 | `aerodynamics` with `axis`, `function`, `table` | JSBSim aerodynamics | `add-jsbsim-models` |
 | `flight_control`, `autopilot`, `system` | JSBSim control systems | `add-flight-control` |
@@ -78,6 +82,11 @@ JSBSim's elements keep their names and structure, so they can be pasted in. In a
 | `table`, inside `rotor` | `name` (`C_THRUST` or `C_POWER`), `file` | `speed` |
 | `battery` | `cells`, `capacity` | `name`, `class`, `body`, `resistance` |
 | `drag` | `body`, `area` (three numbers), `cd` | `name`, `class` |
+| `place` | `latitude`, `longitude` | `altitude`, `heading`, `year` |
+| `barometer`, `airspeed`, `gps_position`, `gps_velocity`, `optical_flow` | `site` | `name` |
+| `rotor_speed` | `rotor` | `name` |
+| `battery_voltage`, `battery_current`, `battery_charge` | `battery` | `name` |
+| `sensor_errors` | `sensor` | `class`, `part`, `scale`, `misalignment`, `bias`, `bias_deviation`, `noise` or `noise_density`, `instability`, `drift`, `range`, `resolution`, `rate`, `delay` |
 
 `spin` is `cw` or `ccw`, seen from where the thrust points to. `command` is `thrust`, `speed` or `throttle`. `ct` is thrust / (density · n² · diameter⁴) and `cp` is power / (density · n³ · diameter⁵), where n is in turns per second. They are used at every advance ratio. A table gives them over the advance ratio instead.
 
@@ -122,6 +131,69 @@ An APC file has tables for many speeds. `speed` chooses one, and the nearest is 
 
 It is an error if `speed` is missing in such a file, or is outside of its speeds. No data of propeller makers is part of this repository.
 
+## Sensors
+
+MuJoCo's sensors stand in its element `sensor`, and [most of them are read](mjcf-support.md). The block adds those that it does not have:
+
+| Element | Numbers | What it shows |
+|---|---|---|
+| `barometer` | 1 | The pressure of the still air by the standard atmosphere, in Pa |
+| `airspeed` | 1 | The speed of the air against the x axis of its site, in m/s |
+| `gps_position` | 3 | Where it is in the world, in m. `Place::location` turns that into latitude, longitude and altitude |
+| `gps_velocity` | 3 | Its velocity along the axes of the world, in m/s |
+| `optical_flow` | 2 | How fast the surface in front of it moves past, in rad/s along x and y of its site. The ray goes along z |
+| `rotor_speed` | 1 | In rad/s |
+| `battery_voltage`, `battery_current`, `battery_charge` | 1 | In V, A and C. The charge is what was taken from the battery |
+
+```xml
+<place latitude="47.4 deg" longitude="8.55 deg" altitude="430 m" year="2026.5"/>
+<barometer name="baro" site="imu"/>
+<rotor_speed name="front_left" rotor="front_left"/>
+```
+
+Their readings come behind those of all MuJoCo sensors, in the order of the block, so that those of MuJoCo stay where they are. A sensor is copied with its site, rotor or battery.
+
+`place` says where on Earth the origin of the world is. `heading` is the direction of the x axis, clockwise from north; without it, x points to the east and y to the north. With a `year` from 2025 to 2030, such as `2026.5`, a `magnetometer` shows the field of the World Magnetic Model there, in tesla. Without a `year` it shows `magnetic` of MuJoCo's `option`, in the unit of that. Only the `place` of the main file counts.
+
+### Errors of sensors
+
+Without `sensor_errors` a sensor shows the truth, as in MuJoCo. One element changes one sensor of either half, with all its copies:
+
+```xml
+<default>
+  <default class="imu"><sensor_errors part="bmi270" rate="400 Hz" delay="5 ms"/></default>
+</default>
+<sensor_errors sensor="accel" class="imu" range="-8 8 g"/>
+<sensor_errors sensor="gyro" class="imu"/>
+<sensor_errors sensor="baro" noise="2 Pa" bias_deviation="0.5 hPa" rate="50 Hz"/>
+```
+
+| Attribute | Meaning |
+|---|---|
+| `scale`, `misalignment`, `bias` | Always the same: a factor, a rotation vector, and what is added |
+| `bias_deviation` | The standard deviation of what is added besides. It is chosen anew for each copy and each start |
+| `noise` or `noise_density` | White noise: the standard deviation of a reading at any rate, or the coefficient *N* of IEEE Std 952, which is the Allan deviation at 1 s and gives *N* · √rate. **The density of a data sheet is √2 times as large,** see below |
+| `instability` | The bias instability *B* of a gyroscope or accelerometer. The lowest point of its Allan deviation is 0.664 *B* |
+| `drift` | A random walk of the bias. After *t* seconds its standard deviation is this times √*t* |
+| `range` | The smallest and the largest reading |
+| `resolution` | The distance between two readings |
+| `rate` | How often it measures. Without it, once in each step |
+| `delay` | The time from the measurement to its arrival. A long delay at a high rate [takes time](benchmarks.md#with-sensors) in every step, so a sensor that has one should have a `rate` |
+
+One number counts for x, y and z, or there are three. Directions and attitudes have errors as angles, and neither `scale` nor `range`. `rate` and `delay` replace `interval` and `delay` of the MuJoCo sensor, which count too if `nsample` is there. A `rate` faster than the steps gives a warning.
+
+`part` takes the errors of a common inertial sensor from its data sheet, and attributes beside it or nearer to the sensor replace single values. A `part` replaces the errors of all weaker defaults, but not their `rate` and `delay`.
+
+| `part` | Data sheet | Tables |
+|---|---|---|
+| `bmi088` | Bosch Sensortec BST-BMI088-DS000-19, revision 1.9, January 2024 | 4, 5 |
+| `bmi270` | Bosch Sensortec BST-BMI270-DS000-08, revision 1.6, March 2026 | 2, 3 |
+| `icm42688p` | TDK InvenSense DS-000347, revision 1.6, 20 June 2021. A later revision exists that we have not read | 2, 1 |
+
+Data sheets of small sensors state a density *S* for which the noise in a bandwidth *W* has the standard deviation *S* · √*W*. A sensor has half of its rate as bandwidth, so `noise_density` is *S* / √2: for the 160 ug/√Hz of a sheet, write `113 ug/sqrt(Hz)`. `part` does this already.
+
+All are **typical** values, not the largest that the maker allows, for the widest range. The typical offset is taken as `bias_deviation`. The sheets give no bias instability and no drift, so these are zero: for long flights without GPS, measure them. Scale and misalignment differ for each part and are left out. The values, and how they become SI units, are in [`parts.rs`](../crates/rustaerial-format/src/aerial/parts.rs).
+
 ## Contacts
 
 Shapes, friction, softness, pairs, exclusions, limits of joints and the settings of the solver stand where MuJoCo has them, and mean the same. So the block says nothing about them. [MuJoCo XML and URDF support](mjcf-support.md) lists what is read.
@@ -154,6 +226,21 @@ Numbers are SI. Another unit stands behind the number, as in `diameter="10 inch"
 | Resistance | `Ohm`, `mOhm` |
 | Current | `A`, `mA` |
 | Charge | `C`, `Ah`, `mAh` |
+| Angle | `rad`, `deg`, `mrad` |
+| Rate of a sensor | `Hz`, `kHz` |
+
+Errors of sensors can also have these, according to what the sensor measures. A noise density has `/sqrt(Hz)` behind its unit and a `drift` has `/sqrt(s)`, as in `160 ug/sqrt(Hz)`:
+
+| Sensor measures | Units |
+|---|---|
+| Acceleration | `m/s2`, `g`, `mg`, `ug`, where 1 g is 9.80665 m/s² |
+| Rate of turn | `rad/s`, `deg/s`, `mdeg/s`, `deg/h`, `rpm` |
+| Angular acceleration | `rad/s2`, `deg/s2` |
+| Velocity | `m/s`, `cm/s`, `mm/s`, `km/h` |
+| Magnetic field | `T`, `mT`, `uT`, `nT`, `G`, `mG` |
+| Pressure | `Pa`, `hPa`, `kPa`, `mbar` |
+| Force and torque | `N`, `mN`, `kN`; `N*m`, `mN*m` |
+| Angular momentum, energy, voltage | `kg*m2/s`; `J`; `V`, `mV` |
 
 So the capacity of a battery is `1.5 Ah`: without the unit it would be 1.5 C. JSBSim parts keep JSBSim's `unit` attribute.
 

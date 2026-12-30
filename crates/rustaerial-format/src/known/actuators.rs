@@ -11,7 +11,7 @@ pub(super) static OPTION: Known = Known::new(
     "option",
     Status::Used,
     &[
-        used("timestep gravity wind density viscosity integrator actuatorgroupdisable"),
+        used("timestep gravity wind magnetic density viscosity integrator actuatorgroupdisable"),
         used("cone impratio fricmix solmix o_margin o_solref o_solimp o_friction"),
         used("iterations tolerance ls_iterations ls_tolerance ccd_iterations ccd_tolerance"),
         attributes(Status::NotPlanned, "solver").unless("Newton"),
@@ -19,7 +19,6 @@ pub(super) static OPTION: Known = Known::new(
         quiet("it only matters with `noslip_iterations`", "noslip_tolerance"),
         quiet("it only changes how fast MuJoCo is", "jacobian"),
         quiet("only shapes of type `sdf` use it, which have a warning", SDF),
-        quiet("only sensors use it, which give their own warning", "magnetic"),
         quiet(reason::MUJOCO, "sleep_tolerance"),
     ],
 )
@@ -31,12 +30,11 @@ static FLAG: Known = Known::new(
     &[
         used("gravity spring damper clampctrl actuation eulerdamp"),
         used("constraint contact limit frictionloss warmstart filterparent refsafe multiccd"),
-        used("override"),
+        used("override sensor"),
         quiet("equality constraints give their own warning", "equality"),
         quiet("it only changes how fast MuJoCo is", "midphase island"),
         attributes(Status::NotPlanned, "nativeccd").unless("enable"),
         attributes(Status::NotPlanned, "diagexact ipc speculative primalnoslip").unless("disable"),
-        quiet("sensors give their own warning", "sensor"),
         quiet(reason::MUJOCO, "autoreset energy fwdinv invdiscrete sleep"),
     ],
 )

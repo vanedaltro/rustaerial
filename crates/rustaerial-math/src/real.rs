@@ -66,6 +66,12 @@ pub trait Real:
     /// e to this power.
     #[must_use]
     fn exp(self) -> Self;
+    /// The natural logarithm, NaN below zero.
+    #[must_use]
+    fn ln(self) -> Self;
+    /// The largest whole number that is not above this.
+    #[must_use]
+    fn floor(self) -> Self;
     /// This number to any power.
     #[must_use]
     fn powf(self, exponent: Self) -> Self;
@@ -116,6 +122,14 @@ macro_rules! real {
             #[inline]
             fn exp(self) -> Self {
                 $type::exp(self)
+            }
+            #[inline]
+            fn ln(self) -> Self {
+                $type::ln(self)
+            }
+            #[inline]
+            fn floor(self) -> Self {
+                $type::floor(self)
             }
             #[inline]
             fn powf(self, exponent: Self) -> Self {

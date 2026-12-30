@@ -34,7 +34,8 @@ use rustaerial_math::Real;
 use rustaerial_model::{Model, State};
 
 use crate::Workspace;
-use cost::{Block, Row};
+pub(crate) use cost::relative_velocity;
+use cost::{Block, End, Row};
 use weights::Weights;
 
 /// How the search for the forces of contacts, joint limits and friction loss ended.
@@ -59,6 +60,16 @@ impl<T: Real> Workspace<T> {
     pub fn solver(&self) -> SolverReport {
         self.constraints.report
     }
+}
+
+/// What an end of the range of a joint does.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct LimitMotion<T> {
+    /// How far the joint is from it, minus the margin.
+    pub position: T,
+    /// How fast this changes.
+    pub velocity: T,
+    pub force: T,
 }
 
 /// Memory for the constraints of one copy, and their result. Empty if the model has none.
@@ -110,6 +121,27 @@ impl<T: Real> Constraints<T> {
             memory: newton::Memory::none(),
             report: SolverReport::IDLE,
         }
+    }
+
+    /// What the first end of the range of this joint does that acts now, if one does.
+    pub fn limit(
+        &self,
+        model: &Model<T>,
+        state: &State<T>,
+        number: usize,
+    ) -> Option<LimitMotion<T>> {
+        let limited = model.limits().iter().find(|limited| limited.joint == number)?;
+        let joint = &model.joints()[number];
+        let ends = cost::ends(joint, &limited.limit, state);
+        let end = ends.into_iter().flatten().find(End::is_active)?;
+        let is_own = |row: &&Row<T>| row.velocity == joint.velocity && row.most.is_none();
+        let force = self.rows.iter().find(is_own).map_or(T::ZERO, |row| {
+            let accelerations = &self.accelerations[row.velocity..][..row.count];
+            let along = accelerations.iter().zip(row.along);
+            let error = along.fold(row.offset, |sum, (&a, along)| sum + a * along);
+            row.respond(error).force
+        });
+        Some(LimitMotion { position: end.error, velocity: end.speed(joint, state), force })
     }
 
     /// Whether any constraint acted in the last calculation.

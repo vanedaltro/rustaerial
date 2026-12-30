@@ -4,7 +4,7 @@ use rustaerial_math::{MINIMUM, Real};
 
 use super::{
     ConstraintOptions, ContactParameters, FrictionLoss, HeightFieldSpec, Limit, PairSpec,
-    ShapeSpec, Softness, Solid, most_contacts_between,
+    ShapeSpec, Softness, Solid, Visibility, most_contacts_between,
 };
 use crate::builder::{fits, fits_and_not_negative, is_attitude};
 use crate::{JointKind, Range};
@@ -49,10 +49,23 @@ pub(crate) fn check_shape<T: Real>(
     if !is_attitude(shape.attitude) {
         return Err("attitude must be finite and not zero");
     }
-    let sizes = match shape.solid {
-        Solid::Plane if is_moving => {
-            return Err("a plane is only possible on a body that cannot move");
-        }
+    if is_moving && shape.solid == Solid::Plane {
+        return Err("a plane is only possible on a body that cannot move");
+    }
+    check_solid::<T>(shape.solid, meshes, fields)?;
+    if let Visibility::Within(lengths) = shape.visibility
+        && !fits_and_not_negative::<T>(&lengths)
+    {
+        return Err("the part that rays see must be finite and not negative");
+    }
+    check_friction::<T>(&shape.friction)?;
+    check_softness::<T>(&shape.softness)?;
+    check_distances::<T>(shape.margin, shape.gap)
+}
+
+/// Checks the size of a shape or zone.
+pub(crate) fn check_solid<T: Real>(solid: Solid, meshes: usize, fields: usize) -> Check {
+    let sizes = match solid {
         Solid::HeightField(field) if field >= fields => {
             return Err("there is no such height field");
         }
@@ -69,9 +82,7 @@ pub(crate) fn check_shape<T: Real>(
     if !fits::<T>(&sizes) || sizes.iter().any(|&size| T::from_f64(size) <= T::ZERO) {
         return Err("sizes must be finite and above zero");
     }
-    check_friction::<T>(&shape.friction)?;
-    check_softness::<T>(&shape.softness)?;
-    check_distances::<T>(shape.margin, shape.gap)
+    Ok(())
 }
 
 /// Checks an explicit pair without its name.

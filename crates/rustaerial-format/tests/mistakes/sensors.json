@@ -1,0 +1,14 @@
+{
+ "Sensors without a target or with a wrong one": "XML Error: Schema violation: unrecognized element Element 'gyr', line 12",
+ "Sensors at frames": "XML Error: Schema violation: attributes 'reftype', 'refname' must be specified together Element 'framepos', line 6",
+ "Times and limits of sensors": "XML Error: invalid keyword: 'Linear' Element 'gyro', line 10",
+ "A sensor that must remember too much (accepted by MuJoCo)": null,
+ "Contacts and distances": "XML Error: Schema violation: at most one of 'geom1', 'body1', 'subtree1', 'site' can be specified Element 'contact', line 2",
+ "A height field has no distance": "Error: height fields are not supported in geom distance sensors Element name '', id 0, line 2",
+ "More contacts than a sensor can show (accepted by MuJoCo)": null,
+ "Copies at different places": "Error: unrecognized name 'a' of sensorized object Element name '', id 0, line 2",
+ "What sensors do not simulate": null,
+ "Meshes that rays see without their hollows": null,
+ "Sensors of the aerial block (accepted by MuJoCo)": null,
+ "Errors of sensors (accepted by MuJoCo)": null
+}

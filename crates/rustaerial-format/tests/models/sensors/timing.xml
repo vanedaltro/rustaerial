@@ -1,0 +1,19 @@
+<!-- When sensors measure, and when their readings arrive. -->
+<mujoco model="timing">
+  <option timestep="0.01"/>
+  <worldbody>
+    <body name="ball"><joint name="fall" type="slide" axis="0 0 1"/><geom size=".1"/><site name="s"/></body>
+  </worldbody>
+  <sensor>
+    <jointpos name="plain" joint="fall"/>
+    <jointpos name="slow" joint="fall" nsample="1" interval=".035"/>
+    <jointpos name="shifted" joint="fall" nsample="1" interval=".04 -.015"/>
+    <jointpos name="late" joint="fall" nsample="8" delay=".03"/>
+    <jointvel name="linear" joint="fall" nsample="8" interval=".04" delay=".055" interp="linear"/>
+    <jointvel name="cubic" joint="fall" nsample="16" interval=".02" delay=".05" interp="cubic"/>
+    <jointvel name="held" joint="fall" nsample="8" interval=".04" delay=".055" interp="zoh"/>
+    <clock name="clock" nsample="4" delay=".02"/>
+    <jointpos name="no_history" joint="fall" interval=".05"/>
+  </sensor>
+  <keyframe><key qpos="1" qvel="2"/></keyframe>
+</mujoco>

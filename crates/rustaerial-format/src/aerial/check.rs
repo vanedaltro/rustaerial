@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 
 use super::table::{AERIAL, DEFAULT, Entry, Field, LATER, Need, Sign, VERSION, Value};
-use super::units::{self, Problem, short};
+use super::units::{self, Problem, Quantity, short};
 use crate::document::{Attribute, Element, Node};
 use crate::report::{Message, Report};
 
@@ -140,15 +140,18 @@ fn check_attributes(
     }
 }
 
-fn check_value(field: &Field, attribute: &Attribute) -> Result<(), Problem> {
+pub(super) fn check_value(field: &Field, attribute: &Attribute) -> Result<(), Problem> {
     let value = attribute.value.as_str();
     match field.value {
         // Names are looked up when the block is read.
-        Value::Version | Value::Name | Value::Class | Value::Battery | Value::Reference(_) => {
-            Ok(())
-        }
         Value::File if value.trim().is_empty() => Err(Problem::new("must name a file")),
-        Value::File => Ok(()),
+        Value::File
+        | Value::Version
+        | Value::Name
+        | Value::Class
+        | Value::Battery
+        | Value::Rotor
+        | Value::Reference(_) => Ok(()),
         Value::Word(words) if words.contains(&value) => Ok(()),
         Value::Word(words) => {
             let all: Vec<_> = words.iter().map(|word| format!("'{word}'")).collect();
@@ -156,7 +159,12 @@ fn check_value(field: &Field, attribute: &Attribute) -> Result<(), Problem> {
             Err(Problem { text, word: Some((value.to_owned(), words.to_vec())) })
         }
         Value::Whole(..) => whole(field, value).map(|_| ()),
-        Value::Numbers(..) => numbers(field, value).map(|_| ()),
+        Value::Numbers(..) | Value::Vector(..) => numbers(field, value).map(|_| ()),
+        // Which unit is right depends on the sensor.
+        Value::Measured(per, counts, sign) => {
+            units::parse_measured(value, per, counts).and_then(|found| signed(found, sign))?;
+            Ok(())
+        }
     }
 }
 
@@ -171,10 +179,25 @@ pub(super) fn whole(field: &Field, value: &str) -> Result<u32, Problem> {
 
 /// The numbers that an attribute gives, in SI units.
 pub(super) fn numbers(field: &Field, value: &str) -> Result<Vec<f64>, Problem> {
-    let Value::Numbers(quantity, count, sign) = field.value else {
-        return Err(Problem::new("is not a number"));
+    let (quantity, counts, sign): (_, &[usize], _) = match field.value {
+        Value::Numbers(quantity, count, sign) => (quantity, &[count], sign),
+        Value::Vector(quantity, sign) => (quantity, &[1, 3], sign),
+        _ => return Err(Problem::new("is not a number")),
     };
-    let numbers = units::parse(value, quantity, count)?;
+    signed(units::parse(value, quantity, counts)?, sign)
+}
+
+/// The numbers that an attribute gives for a sensor that measures `quantity`.
+pub(super) fn measured(
+    field: &Field,
+    value: &str,
+    quantity: Quantity,
+) -> Result<Vec<f64>, Problem> {
+    let Value::Measured(per, counts, sign) = field.value else { return numbers(field, value) };
+    signed(units::parse_per(value, quantity, per, counts)?, sign)
+}
+
+fn signed(numbers: Vec<f64>, sign: Sign) -> Result<Vec<f64>, Problem> {
     match sign {
         Sign::Positive if numbers.iter().any(|number| *number <= 0.0) => {
             Err(Problem::new("must be greater than 0"))

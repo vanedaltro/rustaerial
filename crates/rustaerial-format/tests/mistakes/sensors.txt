@@ -1,0 +1,225 @@
+# Sensors without a target or with a wrong one
+<mujoco><worldbody><body name="b"><freejoint name="fly"/><geom name="g" size=".1"/><site name="imu"/>
+<body><joint name="hinge"/><geom size=".1"/></body></body></worldbody>
+<actuator><motor name="lift" joint="hinge"/></actuator><sensor>
+<gyro/>
+<accelerometer site="imo"/>
+<jointpos joint="fly"/>
+<ballquat joint="hinge"/>
+<jointlimitpos joint="hinge"/>
+<actuatorfrc actuator="lyft"/>
+<subtreecom body="c"/>
+<gyro site=""/>
+<gyr site="imu"/>
+<gyro site="imu" sites="imu"/>
+</sensor></mujoco>
+> main.xml:4:1: error: <gyro>: attribute 'site' is missing
+> main.xml:5:16: error: <accelerometer>: there is no site 'imo'; did you mean 'imu'?
+> main.xml:6:1: error: <jointpos>: a sensor of this kind (joint position) needs a hinge or slide joint
+> main.xml:7:1: error: <ballquat>: a sensor of this kind (ball attitude) needs a ball joint
+> main.xml:8:1: error: <jointlimitpos>: a sensor of this kind (distance to a joint limit) needs a joint with limits
+> main.xml:9:14: error: <actuatorfrc>: there is no actuator 'lyft'; did you mean 'lift'?
+> main.xml:10:13: error: <subtreecom>: there is no body 'c'
+> main.xml:11:1: error: <gyro>: attribute 'site' is missing
+> main.xml:12:1: error: <gyr>: this element is unknown inside <sensor>; did you mean 'gyro'?
+> main.xml:13:18: error: <gyro>: unknown attribute 'sites'; did you mean 'site'?
+# Sensors at frames
+<mujoco><worldbody><body name="b"><freejoint/><geom name="g" size=".1"/><site name="imu"/></body></worldbody><sensor>
+<framepos objname="b"/>
+<framepos objtype="body"/>
+<framepos objtype="joint" objname="b"/>
+<framepos objtype="bodi" objname="b"/>
+<framepos objtype="body" objname="b" reftype="site"/>
+<framepos objtype="body" objname="b" refname="imu"/>
+<framelinacc objtype="body" objname="b" reftype="site" refname="imu"/>
+<framequat objtype="site" objname="imu" cutoff="1"/>
+</sensor></mujoco>
+> main.xml:2:1: error: <framepos>: attribute 'objtype' is missing
+> main.xml:3:1: error: <framepos>: attribute 'objname' is missing
+> main.xml:4:11: error: <framepos>: attribute 'objtype' must be 'body' or 'xbody' or 'geom' or 'site' or 'camera'
+> main.xml:5:11: error: <framepos>: attribute 'objtype' must be 'body' or 'xbody' or 'geom' or 'site' or 'camera'; did you mean 'body'?
+> main.xml:6:1: error: <framepos>: attribute 'refname' is missing
+> main.xml:7:1: error: <framepos>: attribute 'reftype' is missing
+> main.xml:8:1: error: <framelinacc>: a sensor of this kind (frame acceleration) has no reference
+> main.xml:8:41: error: <framelinacc>: unknown attribute 'reftype'
+> main.xml:8:56: error: <framelinacc>: unknown attribute 'refname'
+> main.xml:9:41: error: <framequat>: a direction or attitude cannot have a 'cutoff'
+# Times and limits of sensors
+<mujoco><worldbody><body><freejoint/><geom size=".1"/><site name="s"/></body></worldbody><sensor>
+<gyro site="s" cutoff="-1"/>
+<gyro site="s" noise="-1"/>
+<gyro site="s" interval="-1"/>
+<gyro site="s" interval="0.01 0.001"/>
+<gyro site="s" interval="0.01 -0.01"/>
+<gyro site="s" delay="0.1"/>
+<gyro site="s" nsample="-1"/>
+<gyro site="s" nsample="16777217"/>
+<gyro site="s" nsample="1" interp="Linear"/>
+<gyro name="a" site="s"/>
+<clock name="a"/>
+</sensor></mujoco>
+> main.xml:2:16: error: <gyro>: 'cutoff' must not be negative
+> main.xml:3:16: error: <gyro>: 'noise' must not be negative
+> main.xml:4:16: error: <gyro>: the period, the first number of 'interval', must not be negative
+> main.xml:5:16: error: <gyro>: the phase, the second number of 'interval', must be above minus the period, and at most 0
+> main.xml:5:16: warning: <gyro>: without 'nsample', 'interval' has no effect, as in MuJoCo: the sensor measures in every step
+> main.xml:6:16: error: <gyro>: the phase, the second number of 'interval', must be above minus the period, and at most 0
+> main.xml:6:16: warning: <gyro>: without 'nsample', 'interval' has no effect, as in MuJoCo: the sensor measures in every step
+> main.xml:7:16: error: <gyro>: a 'delay' also needs 'nsample', the number of readings that it keeps
+> main.xml:8:16: error: <gyro>: 'nsample' must be from 0 to 16777216
+> main.xml:9:16: error: <gyro>: 'nsample' must be from 0 to 16777216
+> main.xml:10:28: error: <gyro>: attribute 'interp' must be 'zoh' or 'linear' or 'cubic'; did you mean 'linear'?
+> main.xml:12:8: error: <clock>: the name 'a' is already that of the sensor at main.xml:11:1
+# A sensor that must remember too much (accepted by MuJoCo)
+<mujoco><worldbody><site name="s"/></worldbody><sensor>
+<gyro site="s" nsample="16777216" delay="1000"/>
+<clock nsample="1" interval="1e9"/>
+<gyro site="s" delay="-0.1"/>
+</sensor></mujoco>
+> main.xml:3:1: error: <clock>: period and delay must be from 0 to 2,097,152 steps
+> main.xml:4:16: error: <gyro>: 'delay' must not be negative
+# Contacts and distances
+<mujoco><worldbody><geom name="g" size=".1"/><geom name="h" size=".1" pos="1 0 0"/><body name="b"><geom size=".1"/><site name="s"/></body></worldbody><sensor>
+<contact geom1="g" body1="b"/>
+<contact num="0"/>
+<contact data="found forces"/>
+<contact data="force found"/>
+<contact reduce="netforce" data="linvel"/>
+<contact reduce="max"/>
+<distance geom1="g"/>
+<distance geom1="g" geom2="g"/>
+<distance geom1="g" body1="b" geom2="h"/>
+<rangefinder/>
+<rangefinder site="s" camera="c"/>
+<rangefinder site="s" data="normal dist"/>
+<insidesite site="s" objname="b"/>
+<touch site="t"/>
+</sensor></mujoco>
+> main.xml:2:20: error: <contact>: only one of 'geom1' and 'body1' can be given
+> main.xml:3:10: error: <contact>: 'num' must be from 1 to 65535
+> main.xml:4:10: error: <contact>: attribute 'data' must be some of 'found', 'force', 'torque', 'dist', 'pos', 'normal', 'tangent', 'linvel', 'angvel'; did you mean 'force'?
+> main.xml:5:10: error: <contact>: attribute 'data' must have its words once and in this order: 'found', 'force', 'torque', 'dist', 'pos', 'normal', 'tangent', 'linvel', 'angvel'
+> main.xml:6:10: error: <contact>: 'reduce' as 'netforce' has no 'linvel' and no 'angvel'
+> main.xml:7:10: error: <contact>: attribute 'reduce' must be 'none' or 'mindist' or 'maxforce' or 'netforce'
+> main.xml:8:1: error: <distance>: one of the attributes 'geom2', 'body2', 'site2' is missing
+> main.xml:9:1: error: <distance>: a thing has no distance to itself
+> main.xml:10:21: error: <distance>: only one of 'geom1' and 'body1' can be given
+> main.xml:11:1: error: <rangefinder>: one of the attributes 'site', 'camera' is missing
+> main.xml:12:23: error: <rangefinder>: only one of 'site' and 'camera' can be given
+> main.xml:13:23: error: <rangefinder>: attribute 'data' must have its words once and in this order: 'dist', 'dir', 'origin', 'point', 'normal', 'depth'
+> main.xml:14:1: error: <insidesite>: attribute 'objtype' is missing
+> main.xml:15:8: error: <touch>: there is no site 't'
+# A height field has no distance
+<mujoco><asset><hfield name="f" nrow="2" ncol="2" size="1 1 1 1"/></asset><worldbody><geom name="t" type="hfield" hfield="f"/><body name="b"><geom size=".1"/></body></worldbody><sensor>
+<distance geom1="t" body2="b"/>
+</sensor></mujoco>
+> main.xml:2:1: error: <distance>: a height field has no distance
+# More contacts than a sensor can show (accepted by MuJoCo)
+<mujoco><sensor><contact num="65536"/></sensor></mujoco>
+> main.xml:1:26: error: <contact>: 'num' must be from 1 to 65535
+# Copies at different places
+<mujoco><worldbody><replicate count="2" sep="_"><body><geom size=".1"/><site name="a"/></body></replicate><replicate count="2" sep="-"><body><geom size=".1"/><site name="b"/></body></replicate></worldbody><sensor>
+<framepos objtype="site" objname="a" reftype="site" refname="b"/>
+</sensor></mujoco>
+> main.xml:2:1: error: <framepos>: 'objname' and 'refname' are the names of copies that <replicate> makes at different places; use the full names of two copies
+# What sensors do not simulate
+<mujoco><asset><mesh name="m" vertex="0 0 0 1 0 0 0 1 0 0 0 1"/></asset><worldbody><site name="w"/><geom name="solid" size=".1"/><geom name="signed" type="sdf" mesh="m"/><camera name="c" resolution="4 3"/>
+<body name="b"><freejoint/><geom size=".1"/><site name="s"/><camera name="t" mode="track"/></body>
+<replicate count="2"><body><geom size=".1"/></body></replicate></worldbody><sensor>
+<rangefinder camera="c"/>
+<camprojection site="s" camera="c"/>
+<framepos objtype="camera" objname="t"/>
+<insidesite site="s" objtype="body" objname="b" enclosed="true"/>
+<gyro site="s" noise="0.1"/>
+<gyro site="s" interval="0.1"/>
+<contact cutoff="1" geom1="solid"/>
+<distance geom1="signed" geom2="solid"/>
+<clock/>
+<gyro site="s" user="1 2"/>
+</sensor></mujoco>
+> main.xml:1:130: warning: <geom>: shapes of this type are not supported. This one has no effect
+> main.xml:4:14: warning: <rangefinder>: range finders with a ray for each pixel of a camera are not supported, so this sensor is left out; the readings of those after it begin earlier than in MuJoCo
+> main.xml:5:1: warning: <camprojection>: this element is not supported and has no effect
+> main.xml:6:28: warning: <framepos>: sensors at cameras that follow something are not supported, so this sensor is left out; the readings of those after it begin earlier than in MuJoCo
+> main.xml:7:49: warning: <insidesite>: how far something is inside a site ('enclosed') is not supported, so this sensor is left out; the readings of those after it begin earlier than in MuJoCo
+> main.xml:8:16: warning: <gyro>: MuJoCo only stores 'noise', and it has no effect here either; the element <sensor_errors> of the aerial block adds noise to a sensor
+> main.xml:9:16: warning: <gyro>: without 'nsample', 'interval' has no effect, as in MuJoCo: the sensor measures in every step
+> main.xml:10:10: warning: <contact>: 'cutoff' has no effect on contacts, as in MuJoCo
+> main.xml:11:11: warning: <distance>: the geom 'signed' has no effect, see its own warning, so this sensor is left out
+> main.xml:12:1: warning: <clock>: MuJoCo repeats a sensor of the whole model with every copy that <replicate> or <attach> makes; here it is there once, so the readings after it begin earlier
+# Meshes that rays see without their hollows
+<mujoco><asset><mesh name="hollow" vertex="-1 -1 0  1 -1 0  1 1 0  -1 1 0  0 0 -.2  0 0 -1" face="0 1 4  1 2 4  2 3 4  3 0 4  1 0 5  2 1 5  3 2 5  0 3 5"/></asset>
+<worldbody><geom type="mesh" mesh="hollow" contype="0" conaffinity="0"/><body><geom size=".1"/><site name="s"/></body></worldbody>
+<sensor><rangefinder site="s"/></sensor></mujoco>
+> main.xml:2:30: warning: <geom>: the rays of sensors see this mesh without its hollows, as contacts do; several convex shapes describe it better
+# Sensors of the aerial block (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[<aerial version="1">
+<place latitude="91 deg" longitude="8"/>
+<battery name="pack" cells="4" capacity="1"/>
+<rotor name="r" actuator="m" spin="cw" diameter="1" ct=".1" cp=".1"/>
+<barometer/>
+<barometer site="t"/>
+<barometer name="gyro" site="s"/>
+<airspeed name="pitot" sites="s"/>
+<rotor_speed rotor="q"/>
+<battery_voltage battery="pak"/>
+<gps site="s"/>
+</aerial>]]></text></custom>
+<worldbody><body><freejoint/><geom size=".1"/><site name="s"/></body></worldbody>
+<actuator><motor name="m" site="s" gear="0 0 1"/></actuator><sensor><gyro name="gyro" site="s"/></sensor></mujoco>
+> main.xml:2:8: error: <place>: 'latitude' must be from -90 to 90 deg
+> main.xml:2:26: error: <place>: 'longitude' must be from -360 to 360 deg
+> main.xml:5:1: error: <barometer>: attribute 'site' is missing
+> main.xml:6:12: error: <barometer>: there is no site 't'
+> main.xml:7:12: error: <barometer>: the name 'gyro' is already that of the sensor at main.xml:14:69
+> main.xml:8:1: error: <airspeed>: attribute 'site' is missing
+> main.xml:8:24: error: <airspeed>: unknown attribute 'sites'; did you mean 'site'?
+> main.xml:9:14: error: <rotor_speed>: there is no rotor 'q'
+> main.xml:10:18: error: <battery_voltage>: there is no battery 'pak'; did you mean 'pack'?
+> main.xml:11:1: error: <gps>: this element is unknown inside <aerial>
+# Errors of sensors (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[<aerial version="1">
+<default><default class="d"><sensor_errors noise="1 C"/></default></default>
+<barometer name="baro" site="s"/>
+<sensor_errors sensor="gyros" noise="1"/>
+<sensor_errors noise="1"/>
+<sensor_errors sensor="gyro" part="bmi89"/>
+<sensor_errors sensor="baro" part="bmi088"/>
+<sensor_errors sensor="accel" noise="1 deg/s" noise_density="1 mg" bias="1 2" bias_deviation="-1"/>
+<sensor_errors sensor="accel" scale="1"/>
+<sensor_errors sensor="hinge" noise="1 2 3" misalignment="1 deg" bias="1 m" range="1 -1" drift="1 deg/sqrt(s)"/>
+<sensor_errors sensor="quat" scale="2" range="0 1" noise="1 deg" bias="1 m"/>
+<sensor_errors sensor="mag" noise="1 uT"/>
+<sensor_errors sensor="slide" class="d" bias="3 mm" rate="0" delay="-1"/>
+<sensor_errors sensor="clock" rate="1e-9" delay="1e9" noise="1 parsec"/>
+<sensor_errors sensor="com" rate="1 kHz" noise="1e13" drift="1 m"/>
+</aerial>]]></text></custom>
+<worldbody><body name="b"><freejoint/><geom size=".1"/><site name="s"/><body><joint name="hinge"/><joint name="slide" type="slide"/><geom size=".1"/></body></body></worldbody>
+<sensor><gyro name="gyro" site="s"/><accelerometer name="accel" site="s"/><jointpos name="hinge" joint="hinge"/><jointpos name="slide" joint="slide"/><magnetometer name="mag" site="s"/><framequat name="quat" objtype="body" objname="b"/><clock name="clock"/><subtreecom name="com" body="b"/></sensor></mujoco>
+> main.xml:2:44: error: <sensor_errors>: attribute 'noise' has the unit 'C', but a length is in m, cm, mm, inch, in, ft; did you mean 'cm'?
+> main.xml:4:16: error: <sensor_errors>: there is no sensor 'gyros'; did you mean 'gyro'?
+> main.xml:5:1: error: <sensor_errors>: attribute 'sensor' is missing
+> main.xml:6:30: error: <sensor_errors>: attribute 'part' must be 'bmi088' or 'bmi270' or 'icm42688p'
+> main.xml:7:30: error: <sensor_errors>: only an accelerometer or a gyroscope can be such a 'part'
+> main.xml:8:31: error: <sensor_errors>: attribute 'noise' has the unit 'deg/s', but an acceleration is in m/s2, g, mg, ug
+> main.xml:8:47: error: <sensor_errors>: attribute 'noise_density' needs a unit with '/sqrt(Hz)' at its end, not 'mg'
+> main.xml:8:47: error: <sensor_errors>: a sensor has either 'noise' or 'noise_density'
+> main.xml:8:68: error: <sensor_errors>: attribute 'bias' needs one number or 3 numbers
+> main.xml:8:79: error: <sensor_errors>: attribute 'bias_deviation' must not be negative
+> main.xml:9:16: error: <sensor_errors>: the sensor has its errors already from the element at main.xml:8:1
+> main.xml:10:31: error: <sensor_errors>: this sensor has no axes, so 'noise' needs one number
+> main.xml:10:45: error: <sensor_errors>: this sensor has no axes that could be misaligned
+> main.xml:10:66: error: <sensor_errors>: attribute 'bias' has the unit 'm', but an angle is in rad, deg, mrad
+> main.xml:10:77: error: <sensor_errors>: 'range' needs two numbers, the smaller one first
+> main.xml:11:30: error: <sensor_errors>: a direction or attitude has no scale
+> main.xml:11:40: error: <sensor_errors>: a direction or attitude has no range
+> main.xml:11:66: error: <sensor_errors>: attribute 'bias' has the unit 'm', but an angle is in rad, deg, mrad
+> main.xml:12:29: error: <sensor_errors>: attribute 'noise' must have no unit: without a <place> that has a 'year', a magnetometer shows 'magnetic' of the MuJoCo option in the unit of that
+> main.xml:13:53: error: <sensor_errors>: attribute 'rate' must be greater than 0
+> main.xml:13:62: error: <sensor_errors>: attribute 'delay' must not be negative
+> main.xml:14:31: error: <sensor_errors>: 'rate' asks for more than 2,097,152 steps
+> main.xml:14:43: error: <sensor_errors>: 'delay' asks for more than 2,097,152 steps
+> main.xml:14:55: error: <sensor_errors>: attribute 'noise' has the unit 'parsec', which no sensor has here
+> main.xml:15:29: warning: <sensor_errors>: a sensor measures at most once in each step, which is 500 Hz here
+> main.xml:15:42: error: <sensor_errors>: attribute 'noise' must be at most 1e12
+> main.xml:15:55: error: <sensor_errors>: attribute 'drift' needs a unit with '/sqrt(s)' at its end, not 'm'

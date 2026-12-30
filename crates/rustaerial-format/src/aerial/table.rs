@@ -3,7 +3,8 @@
 //! The reader follows this table, and [`schema`](super::schema) writes it as an
 //! XML schema, so the two cannot disagree.
 
-use super::units::Quantity;
+use super::parts;
+use super::units::{Per, Quantity};
 use crate::names::Kind;
 
 /// The version of the format that is read. A file can also have a second number,
@@ -56,6 +57,8 @@ pub(super) enum Value {
     Class,
     /// The name of a battery of the block.
     Battery,
+    /// The name of a rotor of the block.
+    Rotor,
     /// The name of an element of the MuJoCo part.
     Reference(Kind),
     /// The path of a file.
@@ -66,11 +69,17 @@ pub(super) enum Value {
     Whole(u32, u32),
     /// This many numbers with one unit.
     Numbers(Quantity, usize, Sign),
+    /// The same for x, y and z, or one number for all of them.
+    Vector(Quantity, Sign),
+    /// Numbers whose unit is that of a sensor, or follows from it. How many there can be
+    /// stands in the list, the most last.
+    Measured(Per, &'static [usize], Sign),
 }
 
 /// Which numbers are allowed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Sign {
+    Any,
     Positive,
     NotNegative,
 }
@@ -118,12 +127,28 @@ const CLASS: Field =
 
 pub(super) static AERIAL: Entry = Entry {
     name: "aerial",
-    about: "What flies: rotors, batteries and drag of the bodies in a MuJoCo model",
+    about: "What flies: rotors, batteries, drag and more sensors for a MuJoCo model",
     is_single: true,
     fields: &[Field::new("version", Value::Version, "The version of this format, 1")
         .own()
         .needed(Need::Here)],
-    children: &[&DEFAULT, &BATTERY, &ROTOR, &DRAG],
+    children: &[
+        &DEFAULT,
+        &PLACE,
+        &BATTERY,
+        &ROTOR,
+        &DRAG,
+        &BAROMETER,
+        &AIRSPEED,
+        &GPS_POSITION,
+        &GPS_VELOCITY,
+        &OPTICAL_FLOW,
+        &ROTOR_SPEED,
+        &BATTERY_VOLTAGE,
+        &BATTERY_CURRENT,
+        &BATTERY_CHARGE,
+        &SENSOR_ERRORS,
+    ],
 };
 
 pub(super) static DEFAULT: Entry = Entry {
@@ -132,7 +157,42 @@ pub(super) static DEFAULT: Entry = Entry {
             with the attributes of the outer one",
     is_single: false,
     fields: &[Field::new("class", Value::Name, "The name of the class; not for the outermost")],
-    children: &[&DEFAULT, &BATTERY, &ROTOR, &DRAG],
+    children: &[&DEFAULT, &BATTERY, &ROTOR, &DRAG, &SENSOR_ERRORS],
+};
+
+static PLACE: Entry = Entry {
+    name: "place",
+    about: "Where on Earth the origin of the world is, for barometers, magnetometers and \
+            satellite receivers",
+    is_single: true,
+    fields: &[
+        Field::number("latitude", Quantity::Angle, Sign::Any, "Above zero in the north")
+            .needed(Need::Here),
+        Field::number("longitude", Quantity::Angle, Sign::Any, "Above zero in the east")
+            .needed(Need::Here),
+        Field::number(
+            "altitude",
+            Quantity::Length,
+            Sign::Any,
+            "The altitude of the origin above sea level; 0 if left out",
+        ),
+        Field::number(
+            "heading",
+            Quantity::Angle,
+            Sign::Any,
+            "Where the x axis of the world points to on a compass that knows true north; 90 deg, \
+             which is east, if left out",
+        ),
+        Field::number(
+            "year",
+            Quantity::Ratio,
+            Sign::Any,
+            "The date as a year with a fraction, from 2025 to 2030. With it, magnetometers show \
+             the magnetic field of the Earth in tesla, and otherwise 'magnetic' of the MuJoCo \
+             option",
+        ),
+    ],
+    children: &[],
 };
 
 static BATTERY: Entry = Entry {
@@ -306,6 +366,160 @@ static DRAG: Entry = Entry {
     ],
     children: &[],
 };
+
+/// A sensor that MuJoCo does not have, which measures at a site.
+const fn sensor_at_site(name: &'static str, about: &'static str) -> Entry {
+    const FIELDS: &[Field] = &[
+        NAME,
+        Field::new(SITE, Value::Reference(Kind::Site), "Where it is").own().needed(Need::Here),
+    ];
+    Entry { name, about, is_single: false, fields: FIELDS, children: &[] }
+}
+
+const fn sensor_of_battery(name: &'static str, about: &'static str) -> Entry {
+    const FIELDS: &[Field] =
+        &[NAME, Field::new("battery", Value::Battery, "The battery").own().needed(Need::Here)];
+    Entry { name, about, is_single: false, fields: FIELDS, children: &[] }
+}
+
+pub(super) const SITE: &str = "site";
+
+static BAROMETER: Entry = sensor_at_site(
+    "barometer",
+    "A sensor for the pressure of the still air, in Pa. It follows the standard atmosphere",
+);
+static AIRSPEED: Entry = sensor_at_site(
+    "airspeed",
+    "A sensor for the speed of the air against the x axis of its site, in m/s",
+);
+static GPS_POSITION: Entry = sensor_at_site(
+    "gps_position",
+    "A satellite receiver that gives its position in the world, in m",
+);
+static GPS_VELOCITY: Entry = sensor_at_site(
+    "gps_velocity",
+    "A satellite receiver that gives its velocity along the axes of the world, in m/s",
+);
+static OPTICAL_FLOW: Entry = sensor_at_site(
+    "optical_flow",
+    "A sensor for how fast the surface in front of it moves past, in rad/s along x and y of its \
+     site. It looks along the z axis",
+);
+static BATTERY_VOLTAGE: Entry =
+    sensor_of_battery("battery_voltage", "A sensor for the voltage of a battery, in V");
+static BATTERY_CURRENT: Entry =
+    sensor_of_battery("battery_current", "A sensor for the current out of a battery, in A");
+static BATTERY_CHARGE: Entry = sensor_of_battery(
+    "battery_charge",
+    "A sensor for the charge that was taken from a battery, in C",
+);
+static ROTOR_SPEED: Entry = Entry {
+    name: "rotor_speed",
+    about: "A sensor for how fast a rotor turns, in rad/s",
+    is_single: false,
+    fields: &[NAME, Field::new("rotor", Value::Rotor, "The rotor").own().needed(Need::Here)],
+    children: &[],
+};
+
+/// One number, or one for each of x, y and z.
+const AXES: &[usize] = &[1, 3];
+
+static SENSOR_ERRORS: Entry = Entry {
+    name: "sensor_errors",
+    about: "How the readings of a sensor differ from the truth, and when they arrive. Numbers \
+            have the unit of the readings. Three of them are for x, y and z, and one is for all",
+    is_single: false,
+    fields: &[
+        CLASS,
+        Field::new(
+            "sensor",
+            Value::Reference(Kind::Sensor),
+            "The sensor, one of MuJoCo or of this block",
+        )
+        .own()
+        .needed(Need::Here),
+        Field::new(
+            PART,
+            Value::Word(&parts::NAMES),
+            "An inertial sensor whose typical values from its data sheet are used. Attributes \
+             beside it replace single values",
+        ),
+        Field::new("scale", Value::Vector(Quantity::Ratio, Sign::Any), "A factor; 1 if left out"),
+        Field::new(
+            "misalignment",
+            Value::Vector(Quantity::Angle, Sign::Any),
+            "How the sensor is turned against its place: a rotation vector",
+        ),
+        measured("bias", Per::One, AXES, Sign::Any, "What is always added"),
+        measured(
+            "bias_deviation",
+            Per::One,
+            AXES,
+            Sign::NotNegative,
+            "The standard deviation of what is added besides, chosen anew at every start",
+        ),
+        measured(
+            NOISE,
+            Per::One,
+            AXES,
+            Sign::NotNegative,
+            "The standard deviation of white noise, whatever the rate",
+        ),
+        measured(
+            NOISE_DENSITY,
+            Per::RootHertz,
+            AXES,
+            Sign::NotNegative,
+            "White noise, instead of 'noise', by its Allan deviation at 1 s. At a rate R its \
+             standard deviation is this times the root of R. The density of a data sheet has to \
+             be divided by the root of 2",
+        ),
+        measured(
+            "instability",
+            Per::One,
+            AXES,
+            Sign::NotNegative,
+            "The bias instability. The lowest point of the Allan deviation is 0.664 times this",
+        ),
+        measured(
+            "drift",
+            Per::RootSecond,
+            AXES,
+            Sign::NotNegative,
+            "The random walk of the bias. After t seconds its standard deviation is this times \
+             the root of t",
+        ),
+        measured("range", Per::One, &[2], Sign::Any, "The smallest and the largest reading"),
+        measured("resolution", Per::One, &[1], Sign::NotNegative, "The step between two readings"),
+        Field::number(
+            "rate",
+            Quantity::Frequency,
+            Sign::Positive,
+            "How often it measures; in every step if left out",
+        ),
+        Field::number(
+            "delay",
+            Quantity::Time,
+            Sign::NotNegative,
+            "How long after the measurement a reading arrives",
+        ),
+    ],
+    children: &[],
+};
+
+const fn measured(
+    name: &'static str,
+    per: Per,
+    counts: &'static [usize],
+    sign: Sign,
+    about: &'static str,
+) -> Field {
+    Field::new(name, Value::Measured(per, counts, sign), about)
+}
+
+pub(super) const PART: &str = "part";
+pub(super) const NOISE: &str = "noise";
+pub(super) const NOISE_DENSITY: &str = "noise_density";
 
 /// Elements that `docs/model-format.md` promises, with the change that brings
 /// each. Until then they are mistakes, because the model would not fly as written.

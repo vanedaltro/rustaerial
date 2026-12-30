@@ -152,6 +152,8 @@ pub struct SessionInfo {
     pub rotors: usize,
     /// How many batteries there are.
     pub batteries: usize,
+    /// How many sensors there are.
+    pub sensors: usize,
     /// The mass of all bodies together in kg, as the model has it.
     pub mass: f64,
     /// The keyframes to start from, by the names that [`LoadRequest::keyframe`]
@@ -324,6 +326,7 @@ impl Session {
             actuators: model.actuators().len(),
             rotors: model.rotors().len(),
             batteries: model.batteries().len(),
+            sensors: model.sensors().len(),
             mass: model.bodies().iter().map(|body| body.mass.mass).sum(),
             keyframes: self.keyframes.iter().enumerate().map(keyframe_name).collect(),
             timestep: self.builder.options.timestep,
@@ -472,7 +475,10 @@ impl Session {
                     let mut numbers = Vec::with_capacity(4);
                     let read = |number| numbers.push(number);
                     entry.source.read_copy(model, &view, motions.as_ref(), read);
-                    Data::from_numbers(&numbers)
+                    match entry.source {
+                        Source::State { slots, .. } => slots.data(&numbers),
+                        _ => Data::from_numbers(&numbers),
+                    }
                 }
             }
         };
@@ -551,6 +557,12 @@ impl Session {
         let has_masses = start.states.iter().chain(&states).any(StateChange::is_of_mass);
         // Units can follow from parameters.
         let values = builder.as_mut().map(|builder| Values::new(builder, &model));
+        if let Some(values) = &values {
+            // How much the sensors before it remember moves the bias of a sensor.
+            for change in &mut start.states {
+                change.slots = values.slots(change.selected).unwrap_or(change.slots);
+            }
+        }
         if let (Some(values), Some(recording)) = (&values, &self.recording) {
             recording.check_units(values)?;
         }

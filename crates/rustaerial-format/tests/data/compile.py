@@ -39,6 +39,7 @@ KINDS = {
     "material": (mujoco.mjtObj.mjOBJ_MATERIAL, "nmat"),
     "texture": (mujoco.mjtObj.mjOBJ_TEXTURE, "ntex"),
     "actuator": (mujoco.mjtObj.mjOBJ_ACTUATOR, "nu"),
+    "sensor": (mujoco.mjtObj.mjOBJ_SENSOR, "nsensor"),
     "key": (mujoco.mjtObj.mjOBJ_KEY, "nkey"),
 }
 
@@ -59,12 +60,30 @@ ARRAYS = """
     actuator_ctrllimited actuator_ctrlrange actuator_forcelimited actuator_forcerange
     actuator_actlimited actuator_actrange actuator_actadr actuator_actnum actuator_actearly
     actuator_damping actuator_armature
+    sensor_dim sensor_adr sensor_cutoff sensor_interval sensor_delay
     key_time key_qpos key_qvel key_act key_ctrl
 """.split()
 
 OPTIONS = """
-    timestep gravity wind density viscosity integrator disableflags disableactuator
+    timestep gravity wind magnetic density viscosity integrator disableflags disableactuator
 """.split()
+
+
+# After how many steps the readings of all sensors are stored.
+READINGS = [1, 40]
+
+
+def readings(model):
+    """What the sensors show in flight, beginning with the first keyframe."""
+    data = mujoco.MjData(model)
+    if model.nkey:
+        mujoco.mj_resetDataKeyframe(model, data, 0)
+    values = {}
+    for step in range(1, READINGS[-1] + 1):
+        mujoco.mj_step(model, data)
+        if step in READINGS:
+            values[f"readings_{step}"] = data.sensordata.tolist()
+    return values
 
 
 def compiled(model):
@@ -80,6 +99,8 @@ def compiled(model):
         array = np.asarray(getattr(model, name))
         if array.size:
             values[name] = array.astype(float if array.dtype.kind == "f" else int).tolist()
+    if model.nsensor:
+        values |= readings(model)
     return values
 
 

@@ -5,7 +5,7 @@ The table says which change reads what. The same table in code, with every attri
 | MJCF | Read in | Notes |
 |---|---|---|
 | `compiler`, `size`, `statistic`, `include` | `add-model-format` | Of `size` only `nconmax` counts, the most contacts at one moment. Memory is computed |
-| `option` | `add-model-format` | `timestep`, `gravity`, `wind`, `density`, `viscosity`, `integrator`. With `add-contact` also those for contact and the solver |
+| `option` | `add-model-format` | `timestep`, `gravity`, `wind`, `density`, `viscosity`, `integrator`. With `add-contact` also those for contact and the solver, with `add-sensors` also `magnetic` |
 | `default`, `frame`, `replicate`, `attach` | `add-model-format` | |
 | `asset`: `mesh`, `texture`, `material`, `model` | `add-model-format` | Meshes are loaded here, drawn by `add-viewer`, collide with `add-contact` |
 | `asset`: `hfield` | `add-contact` | Terrain, from `elevation` or MuJoCo's binary files |
@@ -15,12 +15,12 @@ The table says which change reads what. The same table in code, with every attri
 | `actuator`: `pid`, `dcmotor`, `orientation` | `add-aerial-manipulation` | |
 | `actuator`: `adhesion` | `add-aerial-manipulation` | Suction grippers |
 | `actuator`: `cylinder`, `muscle`, `plugin` | Not planned | |
-| `sensor`: `accelerometer`, `velocimeter`, `gyro`, `magnetometer`, `camprojection`, `rangefinder`, `insidesite`, `clock` | `add-sensors` | At a site |
+| `sensor`: `accelerometer`, `velocimeter`, `gyro`, `magnetometer`, `rangefinder`, `insidesite`, `clock` | `add-sensors` | At a site |
 | `sensor`: `jointpos`, `jointvel`, `jointactuatorfrc`, `ballquat`, `ballangvel`, `actuatorpos`, `actuatorvel`, `actuatorfrc` | `add-sensors` | Of joints and actuators |
 | `sensor`: `framepos`, `framequat`, `framexaxis`, `frameyaxis`, `framezaxis`, `framelinvel`, `frameangvel`, `framelinacc`, `frameangacc`, `subtreecom`, `subtreelinvel`, `subtreeangmom`, `e_potential`, `e_kinetic` | `add-sensors` | Of bodies and the whole model |
-| `sensor`: `touch`, `force`, `torque`, `contact`, `tactile`, `distance`, `normal`, `fromto`, `jointlimitpos`, `jointlimitvel`, `jointlimitfrc` | `add-sensors` | Of contacts and limits |
+| `sensor`: `touch`, `force`, `torque`, `contact`, `distance`, `normal`, `fromto`, `jointlimitpos`, `jointlimitvel`, `jointlimitfrc` | `add-sensors` | Of contacts and limits |
 | `sensor`: `tendonpos`, `tendonvel`, `tendonactuatorfrc`, `tendonlimitpos`, `tendonlimitvel`, `tendonlimitfrc` | `add-aerial-manipulation` | |
-| `sensor`: `user`, `plugin` | Not planned | |
+| `sensor`: `camprojection`, `tactile`, `user`, `plugin` | Not planned | |
 | `keyframe` | `add-model-format` | Starting states |
 | `custom` | `add-model-format` | Carries the aerial block |
 | `contact` | `add-contact` | `pair`, `exclude`. The values of `geom` and `joint` for contacts, limits and friction loss too |
@@ -48,6 +48,12 @@ What is not read yet, not simulated yet or not planned gives a warning that name
 | `nativeccd`, `diagexact`, `ipc`, `speculative`, `primalnoslip` | `flag` | Not planned |
 | `builtin`, and meshes made by a plugin | `mesh` | Not planned |
 | `maxhullvert` | `mesh` | Not planned. Contact takes the whole hull, as does the mass with `inertia` as `convex` |
+| `noise` | sensors | Not planned. MuJoCo only stores it too. [`sensor_errors`](model-format.md#errors-of-sensors) adds noise |
+| `interval` without `nsample` | sensors | As in MuJoCo, the sensor then measures in every step |
+| `cutoff` | `contact` in `sensor` | As in MuJoCo |
+| `camera` | `rangefinder` | Not planned. The sensor is left out |
+| `enclosed` | `insidesite` | Not planned. The sensor is left out |
+| Cameras that follow something | `framepos` and others | Not planned. The sensor is left out |
 | `tendon`, `body` | actuators | `add-aerial-manipulation` |
 | `cranksite`, `delay` | actuators | Not planned |
 | Types of `general`: `dcmotor`, `pid`, `so3` | actuators | `add-aerial-manipulation` |
@@ -70,7 +76,12 @@ More things to know:
 - Where shapes are deep in rough terrain, the points can differ, because there are several ways out.
 - If more than 50 points of a shape touch terrain, those stay that are the farthest apart.
 - `nconmax` is a limit here: if there are more contacts, the deepest stay, with a warning after the run. MuJoCo 4.2.0 reads it but keeps all contacts. If an old file has a number that is too small, remove it, or use `--set contact/most=none`.
+- The solver never makes more than 10,000 iterations, also if `iterations` asks for more.
 - A contact that is only to be noticed, and not to push, is no setting of the file: see [Contacts](model-format.md#contacts).
+
+- Sensors stand in the order of MuJoCo's `sensordata`, also those that `replicate` and `attach` copy. Two things differ. A sensor that is left out has no place, so the readings behind it begin earlier. And MuJoCo repeats a sensor of the whole model, such as `clock` or `e_kinetic`, with every copy that these elements make; here each attached model brings it once. Both give a warning.
+- `<flag sensor="disable"/>` leaves all sensors out. MuJoCo keeps their places and shows zeros.
+- Rays of `rangefinder` see a mesh without its hollows, as contacts do. MuJoCo sees its triangles. A mesh that is not convex gives a warning if there are such sensors.
 
 An actuator without effect keeps its place, so that control values have the same order as in MuJoCo.
 
@@ -88,6 +99,7 @@ An actuator without effect keeps its place, so that control values have the same
 - More than 500 levels of elements, counted with all includes, more than a million elements after copying, more than 1000 attached models or 50 levels of them, more than 16,777,216 numbers in all keyframes, and files above 1 GiB.
 - More than 8,388,608 pairs of shapes to look at: the shapes that can move, times all shapes, without those whose collision type and affinity are both 0. Free bodies with one shape each reach this at about 2,900. MuJoCo needs no list of the pairs.
 - More than 33,554,432 heights in all height fields together, and heights that differ by more than 32 bits can hold.
+- A negative `delay` of a sensor, `num` above 65535 for `contact`, more than 1,048,576 numbers of all sensors together, and more than 16,777,216 that they must remember for their delays.
 - Names with more than 100,000,000 letters together after copying, more than 10,000,000 defaults that act on all elements together, and more than 2000 XML namespaces in a file. The last counts the word `xmlns`.
 
 If `replicate` or `attach` copies only one of `site` and `refsite` of an actuator, the actuator is left out with a warning. MuJoCo leaves it out or refuses the file, depending on the order. The same holds for a `refsite` of an attached model that is outside of the attached part.

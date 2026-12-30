@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use super::table::{AERIAL, DEFAULT, Entry, Field, Need, VERSION, Value};
-use super::units::Quantity;
+use super::units::{Per, Quantity};
 use crate::document::{Document, NodeId};
 use crate::report::Place;
 
@@ -128,9 +128,12 @@ impl Schema {
                 self.add(value, "xs:maxInclusive", &[("value", &most.to_string())]);
                 return;
             }
-            Value::Name | Value::Class | Value::Battery | Value::Reference(_) | Value::File => {
-                "xs:string".to_owned()
-            }
+            Value::Name
+            | Value::Class
+            | Value::Battery
+            | Value::Rotor
+            | Value::Reference(_)
+            | Value::File => "xs:string".to_owned(),
             Value::Version => self.pattern("version", format!(r"0*{VERSION}(\.[0-9]+)?")),
             Value::Numbers(quantity, count, _) => {
                 if let Some((unit, _)) = quantity.units().first() {
@@ -138,7 +141,25 @@ impl Schema {
                 }
                 let name = quantity.name().replace(' ', "_");
                 let name = if count == 1 { name } else { format!("{name}_{count}") };
-                self.pattern(&name, pattern(quantity, count))
+                self.pattern(&name, pattern(&[quantity], Per::One, &[count]))
+            }
+            Value::Vector(quantity, _) => {
+                if let Some((unit, _)) = quantity.units().first() {
+                    about = format!("{about}. In {unit} if there is no unit behind it");
+                }
+                let name = format!("{}_or_3", quantity.name().replace(' ', "_"));
+                self.pattern(&name, pattern(&[quantity], Per::One, &[1, 3]))
+            }
+            Value::Measured(per, counts, _) => {
+                let unit = match per {
+                    Per::One => "reading",
+                    Per::RootHertz => "reading_per_root_hertz",
+                    Per::RootSecond => "reading_per_root_second",
+                };
+                let counts: Vec<_> = counts.to_vec();
+                let name = counts.iter().map(usize::to_string).collect::<Vec<_>>().join("_or_");
+                let name = format!("{unit}_{name}");
+                self.pattern(&name, pattern(&Quantity::MEASURED, per, &counts))
             }
         };
         self.set(attribute, "type", &simple);
@@ -177,12 +198,34 @@ fn type_name(entry: &Entry, in_defaults: bool) -> String {
 }
 
 /// What [`units::parse`](super::units::parse) accepts, except that numbers which
-/// are too large match as well.
-fn pattern(quantity: Quantity, count: usize) -> String {
+/// are too large match as well. The unit can be that of any of the quantities.
+fn pattern(quantities: &[Quantity], per: Per, counts: &[usize]) -> String {
     let number = r"[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?";
-    let more = if count > 1 { format!(r"(\s+{number}){{{}}}", count - 1) } else { String::new() };
-    let units: Vec<_> = quantity.units().iter().map(|(unit, _)| unit.replace('*', r"\*")).collect();
-    let unit =
-        if units.is_empty() { String::new() } else { format!(r"(\s+({}))?", units.join("|")) };
+    let more = |count: usize| format!(r"(\s+{number}){{{}}}", count - 1);
+    let more = match counts {
+        [] | [1] => String::new(),
+        [1, count] => format!("({})?", more(*count)),
+        [count, ..] => more(*count),
+    };
+    let escaped = |text: &str| {
+        text.chars().fold(String::new(), |all, c| {
+            let is_special = matches!(c, '*' | '(' | ')');
+            if is_special { format!(r"{all}\{c}") } else { format!("{all}{c}") }
+        })
+    };
+    let mut units: Vec<_> = quantities
+        .iter()
+        .flat_map(|quantity| quantity.units())
+        .map(|(unit, _)| escaped(unit))
+        .collect();
+    // Several can have the same unit.
+    let mut seen = std::collections::HashSet::new();
+    units.retain(|unit| seen.insert(unit.clone()));
+    let units = units.join("|");
+    let unit = match escaped(per.ending()) {
+        _ if units.is_empty() => String::new(),
+        ending if ending.is_empty() => format!(r"(\s+({units}))?"),
+        ending => format!(r"(\s+({units}){ending})?"),
+    };
     format!(r"\s*{number}{more}{unit}\s*")
 }

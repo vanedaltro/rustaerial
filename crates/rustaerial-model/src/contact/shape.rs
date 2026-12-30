@@ -133,6 +133,32 @@ pub struct ShapeSpec {
     /// How much farther away a contact is already found, without a force. Those of the
     /// two shapes add up.
     pub gap: f64,
+    /// Whether the rays of sensors hit it. They also hit shapes that can touch nothing.
+    pub visibility: Visibility<f64>,
+}
+
+/// What the rays of sensors see of a shape.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Visibility<T> {
+    /// All of it.
+    #[default]
+    Full,
+    /// Nothing. MuJoCo's rays pass through everything whose colour has an opacity of zero.
+    Hidden,
+    /// Of a plane, only what is up to this far from its middle along its x and y. Zero is
+    /// without end. MuJoCo's planes push everywhere, but rays hit them only where they are
+    /// drawn. Other shapes are seen as a whole.
+    Within([T; 2]),
+}
+
+impl Visibility<f64> {
+    fn cast<T: Real>(self) -> Visibility<T> {
+        match self {
+            Self::Full => Visibility::Full,
+            Self::Hidden => Visibility::Hidden,
+            Self::Within(lengths) => Visibility::Within(lengths.map(T::from_f64)),
+        }
+    }
 }
 
 impl Default for ShapeSpec {
@@ -151,6 +177,7 @@ impl Default for ShapeSpec {
             softness: Softness::default(),
             margin: 0.0,
             gap: 0.0,
+            visibility: Visibility::Full,
         }
     }
 }
@@ -205,6 +232,8 @@ pub struct Shape<T> {
     /// The radius of the sphere around its position that has all of it inside. Zero for
     /// a plane.
     pub radius: T,
+    /// What the rays of sensors see of it.
+    pub visibility: Visibility<T>,
 }
 
 pub(crate) fn compile_shape<T: Real>(
@@ -252,6 +281,7 @@ pub(crate) fn compile_shape<T: Real>(
         box_center: center.cast(),
         box_half_lengths: half_lengths.cast(),
         radius: T::from_f64(radius),
+        visibility: spec.visibility.cast(),
     }
 }
 

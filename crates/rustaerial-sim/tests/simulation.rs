@@ -4,11 +4,12 @@ mod common;
 
 use std::sync::Arc;
 
-use common::{INTEGRATORS, drone, gusts, scatter, start};
-use rustaerial_math::{Real, Vec3};
+use common::{INTEGRATORS, drone, drone_without_noise, gusts, scatter, start};
+use rustaerial_math::{Quat, Real, Vec3};
 use rustaerial_model::{
-    BatchState, ForceStage, Forces, Integrator, Model, ModelBuilder, Quantity, StageInput,
-    StageKind, Stages, State, StateError,
+    BatchState, BodyHandle, ForceStage, Forces, Integrator, Model, ModelBuilder, MountSpec,
+    Quantity, SensorErrors, SensorFault, SensorKind, SensorSpec, SensorTargetSpec, SensorTiming,
+    StageInput, StageKind, Stages, State, StateError,
 };
 use rustaerial_sim::{Backend, Failure, Simulation, SimulationError, Snapshot};
 
@@ -66,7 +67,7 @@ fn a_thousand_copies_do_not_depend_on_the_number_of_threads_in_32_bit() {
 
 fn copies_equal_single_runs<T: Real>() {
     for integrator in INTEGRATORS {
-        let model = drone::<T>(integrator);
+        let model = drone_without_noise::<T>(integrator);
         let mut many = Simulation::new(Arc::clone(&model), 1000).unwrap().with_threads(4).unwrap();
         scatter(&model, many.states_mut());
         many.step(20).unwrap();
@@ -203,8 +204,9 @@ fn the_stages_of_the_model_are_added() {
     let model = drone::<f64>(Integrator::Euler);
     let mut stages = Stages::new();
     stages.add(StageKind::Air, rustaerial_flight::SimpleFluid::new(&model).unwrap());
-    stages.add(StageKind::Air, rustaerial_flight::AreaDrag::new(&model).unwrap());
+    stages.add(StageKind::Aerodynamics, rustaerial_flight::AreaDrag::new(&model).unwrap());
     stages.add(StageKind::Propulsion, rustaerial_flight::Propulsion::new(&model).unwrap());
+    stages.add(StageKind::Air, rustaerial_flight::Surroundings::new(&model).unwrap());
     let mut expected = start(&model, 0);
     let mut workspace = rustaerial_dynamics::Workspace::new(&model);
     for _ in 0..10 {
@@ -314,4 +316,90 @@ fn the_number_of_threads_can_change_between_steps() {
         simulation.states().clone()
     };
     assert_eq!(run([1, 1, 1]), run([3, 1, 4]));
+}
+
+/// A resting body with a noisy sensor.
+fn noisy() -> Simulation<f64> {
+    let mut builder = ModelBuilder::new();
+    let site =
+        MountSpec { body: BodyHandle::WORLD, position: Vec3::ZERO, attitude: Quat::IDENTITY };
+    let errors = SensorErrors { bias_deviation: Vec3::splat(0.1), ..SensorErrors::default() };
+    builder.add_sensor(SensorSpec {
+        name: "imu".into(),
+        kind: SensorKind::Accelerometer,
+        target: SensorTargetSpec::Site { site, reference: None },
+        errors,
+        timing: SensorTiming { delay: 0.01, ..SensorTiming::default() },
+    });
+    Simulation::new(Arc::new(builder.build().unwrap()), 3).unwrap()
+}
+
+#[test]
+fn a_reset_starts_a_sensor_anew() {
+    let mut simulation = noisy();
+    let sensor = simulation.model().sensors()[0].clone();
+    simulation.step(10).unwrap();
+    let shown = |simulation: &Simulation<f64>, copy| {
+        let copy = simulation.states().copy(copy).unwrap();
+        (copy.sensor_values().iter().collect::<Vec<_>>(), copy.sensor_status(&sensor).samples)
+    };
+    let before = [shown(&simulation, 0), shown(&simulation, 1)];
+    assert_eq!(before[0].1, 5);
+    simulation.reset(1).unwrap();
+    assert_eq!(shown(&simulation, 1), (vec![0.0; 3], 0));
+    simulation.step(5).unwrap();
+    // Nothing of before arrives.
+    assert_eq!(shown(&simulation, 1), (vec![0.0; 3], 0));
+    simulation.step(5).unwrap();
+    let after = shown(&simulation, 1);
+    assert_eq!(after.1, 5);
+    // It has another bias now, and the other copy kept its own.
+    assert_ne!(after.0, before[1].0);
+    assert_eq!(shown(&simulation, 0), (before[0].0.clone(), 15));
+
+    let truth = simulation.true_sensor_values(1).unwrap();
+    assert_eq!(truth, [0.0, 0.0, 9.81]);
+    let missing = StateError::NoSuchCopy { copy: 3, copies: 3 };
+    assert_eq!(simulation.true_sensor_values(3), Err(missing));
+}
+
+#[test]
+fn a_sensor_fails_in_one_copy_during_the_flight() {
+    let mut simulation = noisy();
+    simulation.step(20).unwrap();
+    let mut copy = simulation.states_mut().copy_mut(1).unwrap();
+    copy.set_sensor_fault(0, SensorFault::Dropped).unwrap();
+    assert_eq!(copy.as_ref().sensor_fault(0), Some(SensorFault::Dropped));
+    let missing = StateError::NoSuchSensor { sensor: 1, sensors: 1 };
+    assert_eq!(copy.set_sensor_fault(1, SensorFault::None), Err(missing));
+    assert_eq!(copy.as_ref().sensor_fault(1), None);
+    simulation.step(20).unwrap();
+    let sensor = &simulation.model().sensors()[0];
+    let samples =
+        [0, 1, 2].map(|copy| simulation.states().copy(copy).unwrap().sensor_status(sensor).samples);
+    assert_eq!(samples, [35, 15, 35]);
+}
+
+/// What the stages of the model tell its sensors, and what the drive has in its state.
+#[test]
+fn sensors_show_the_air_the_earth_and_the_drive() {
+    let model = drone::<f64>(Integrator::Euler);
+    let mut simulation = Simulation::new(Arc::clone(&model), 1).unwrap();
+    scatter(&model, simulation.states_mut());
+    let start = state_of(simulation.states(), 0);
+    let shown = simulation.true_sensor_values(0).unwrap().to_vec();
+    let of = |kind: SensorKind| {
+        let sensor = model.sensors().iter().find(|sensor| sensor.kind == kind).unwrap();
+        &shown[sensor.values.clone()]
+    };
+    // At 400 m, less at most 2 m. By table I of the U.S. Standard Atmosphere 1976 it is
+    // 966.11 mbar there, and a metre is worth 11.5 Pa.
+    assert!((of(SensorKind::Barometer)[0] - 96_611.0).abs() < 25.0);
+    let field = of(SensorKind::Magnetometer).iter().map(|part| part * part).sum::<f64>().sqrt();
+    // Central Europe has 48 uT.
+    assert!((4.7e-5..4.9e-5).contains(&field), "{field}");
+    assert_eq!(of(SensorKind::RotorSpeed), [start.rotors[1].speed]);
+    assert_eq!(of(SensorKind::BatteryVoltage), [start.batteries[0].voltage]);
+    assert_eq!(of(SensorKind::BatteryCurrent), [start.batteries[0].current]);
+    assert_eq!(of(SensorKind::BatteryCharge), [start.batteries[0].charge_used]);
 }

@@ -2,19 +2,21 @@
 //! description.
 
 pub(crate) mod fields;
+mod sensors;
 mod states;
 mod units;
 
 use std::collections::HashMap;
 
 use rustaerial::Model;
-use rustaerial::model::{BodyHandle, JointKind, ModelBuilder, Quantity};
+use rustaerial::model::{BodyHandle, JointKind, ModelBuilder, Quantity, SensorMemory};
 use serde::Serialize;
 
 use crate::SessionError;
 use crate::data::Data;
 use crate::names::{is_chosen, nearest, segment};
 use fields::{ElementPaths, Labels, Owner, WXYZ, XYZ, fields};
+use sensors::{ErrorUnits, parts};
 pub(crate) use states::{Check, Motions, for_copies};
 use units::{ForceUnits, UNKNOWN};
 
@@ -83,6 +85,8 @@ pub(crate) enum Source {
     Motion { body: usize, part: MotionPart },
     /// The share of the charge that is left in a battery.
     ChargeLeft(usize),
+    /// How long ago the reading of a sensor was measured.
+    SensorAge(usize),
 }
 
 /// Some numbers of a quantity, one after the other.
@@ -138,9 +142,8 @@ impl Values {
         for number in 0..model.actuators().len() {
             list.actuator(model, number);
         }
-        for number in 0..model.rotors().len() {
-            let path = format!("rotor/{}", segment(model.rotor_name(number), number));
-            list.rotor(number, &path);
+        for (number, path) in paths.rotors.iter().enumerate() {
+            list.rotor(number, path);
         }
         for number in 0..model.batteries().len() {
             list.battery(number);
@@ -154,6 +157,9 @@ impl Values {
         for number in 0..list.builder.pairs_mut().len() {
             let path = format!("pair/{}", segment(&list.builder.pairs_mut()[number].name, number));
             list.parameters(Owner::Pair(number), &format!("{path}/"));
+        }
+        for number in 0..model.sensors().len() {
+            list.sensor(model, number);
         }
         // These come last: whether they exist depends on parameters, and the numbers of
         // the others must stay.
@@ -225,6 +231,14 @@ impl Values {
         if chosen.is_empty() { Err(self.unknown(pattern)) } else { Ok(chosen) }
     }
 
+    /// Where a value is in the state now, if it is there.
+    pub fn slots(&self, selected: Selected) -> Option<Slots> {
+        match self.entry(selected).source {
+            Source::State { slots, .. } => Some(slots),
+            _ => None,
+        }
+    }
+
     /// What a parameter is in this description.
     pub fn read_parameter(
         &self,
@@ -277,6 +291,12 @@ fn element_paths(
     paths.actuators = actuators
         .map(|(number, spec)| format!("actuator/{}", segment(&spec.name, number)))
         .collect();
+    let rotors = builder.rotors().iter().enumerate();
+    paths.rotors =
+        rotors.map(|(number, spec)| format!("rotor/{}", segment(&spec.name, number))).collect();
+    let sensors = builder.sensors().iter().enumerate();
+    paths.sensors =
+        sensors.map(|(number, spec)| format!("sensor/{}", segment(&spec.name, number))).collect();
     let shapes = builder.shapes().iter().enumerate();
     paths.shapes =
         shapes.map(|(number, spec)| format!("shape/{}", segment(&spec.name, number))).collect();
@@ -458,9 +478,7 @@ impl List<'_> {
             } else {
                 let source = Source::Motion { body: number, part };
                 self.read_only(path, ValueKind::Derived, unit, source, description);
-                if let Some(entry) = self.entries.last_mut() {
-                    entry.info.components = shape.0;
-                }
+                self.name_components(shape.0);
             }
         }
         let forces = |offset| (Quantity::BodyForces, 6 * number + offset);
@@ -574,10 +592,8 @@ impl List<'_> {
                     let source = state(Quantity::WarmStart, first, *count);
                     let path = format!("{path}/{name}");
                     self.read_only(path, ValueKind::State, unit, source, description);
-                    if let Some(entry) = self.entries.last_mut()
-                        && *count == 3
-                    {
-                        entry.info.components = XYZ;
+                    if *count == 3 {
+                        self.name_components(XYZ);
                     }
                     first += count;
                 }
@@ -695,5 +711,91 @@ impl List<'_> {
             "Share of its charge that is left, from 0 to 1",
         );
         self.parameters(Owner::Battery(number), &format!("{path}/"));
+    }
+
+    fn sensor(&mut self, model: &Model<f64>, number: usize) {
+        let sensor = &model.sensors()[number];
+        let path = self.paths.sensors[number].clone();
+        let name = |name: &str| format!("{path}/{name}");
+        let spec = &self.builder.sensors()[number];
+        let (parts, units) = (parts(self.builder, spec), ErrorUnits::new(self.builder, spec));
+        let slots = |quantity, first, count| Source::State {
+            slots: Slots { quantity, first, count, check: Check::Finite },
+            parameter: None,
+        };
+        let state = ValueKind::State;
+        for part in &parts {
+            let first = sensor.values.start + part.first;
+            let source = slots(Quantity::SensorValues, first, part.count());
+            let description = sensors::description(sensor.kind);
+            self.read_only(name(&part.name), state, part.unit, source, description);
+            self.name_components(part.components);
+        }
+        // The errors of an attitude are three small turns.
+        let errors = if sensor.error_count() == sensor.values.len() {
+            parts
+        } else {
+            let (name, unit) = ("value".to_owned(), units.error);
+            vec![sensors::Part { name, unit, components: units.components, first: 0 }]
+        };
+        for part in &errors {
+            let what = match part.name.as_str() {
+                "value" => name("present_bias"),
+                part => name(&format!("{part}_present_bias")),
+            };
+            let unit = if units.error == "rad" { "rad" } else { part.unit };
+            let place = (Quantity::SensorMemory, sensor.bias().start + part.first);
+            let shape = Shape(part.components, Check::Finite, part.count());
+            let description = "Its bias now, with what drift and the start added; the first step \
+                               adds the random part";
+            self.state(what, state, unit, place, shape, description);
+        }
+        let faults = |offset| (Quantity::SensorFaults, 4 * number + offset);
+        self.state(
+            name("fault"),
+            ValueKind::Input,
+            "",
+            faults(0),
+            Shape(&[], Check::Fault, 1),
+            "What is wrong with it: none, frozen, dropped (nothing new arrives) or biased",
+        );
+        self.state(
+            name("fault_bias"),
+            ValueKind::Input,
+            units.error,
+            faults(1),
+            Shape(units.components, Check::Finite, units.components.len().max(1)),
+            "What is added to its measurements while its fault is biased",
+        );
+        self.read_only(
+            name("samples"),
+            state,
+            "1",
+            slots(Quantity::SensorMemory, sensor.memory.start + SensorMemory::SAMPLES, 1),
+            "How many readings have arrived; when it changes, there is a new one",
+        );
+        self.read_only(
+            name("age"),
+            ValueKind::Derived,
+            "s",
+            Source::SensorAge(number),
+            "How long ago its reading was measured",
+        );
+        self.read_only(
+            name("memory"),
+            state,
+            UNKNOWN,
+            slots(Quantity::SensorMemory, sensor.memory.start, sensor.memory.len()),
+            "All that it remembers, such as readings on their way; its length depends on the \
+             settings",
+        );
+        self.parameters(Owner::Sensor(number), &format!("{path}/"));
+    }
+
+    /// Gives names to the numbers of the value that was added last.
+    fn name_components(&mut self, components: Labels) {
+        if let Some(entry) = self.entries.last_mut() {
+            entry.info.components = components;
+        }
     }
 }

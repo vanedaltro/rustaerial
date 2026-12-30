@@ -7,9 +7,11 @@
   "site_names": ["s1", "s2", "s3", "s4", "imu"],
   "light_names": [""],
   "actuator_names": ["m1", "m2", "m3", "m4"],
+  "sensor_names": ["accel", "gyro"],
   "opt_timestep": 0.002,
   "opt_gravity": [0.0, 0.0, -9.81],
   "opt_wind": [0.0, 0.0, 0.0],
+  "opt_magnetic": [0.0, -0.5, 0.0],
   "opt_density": 0.0,
   "opt_viscosity": 0.0,
   "opt_integrator": 1,
@@ -79,7 +81,14 @@
   "actuator_actnum": [0, 0, 0, 0],
   "actuator_actearly": [0, 0, 0, 0],
   "actuator_damping": [0.0, 0.0, 0.0, 0.0],
-  "actuator_armature": [0.0, 0.0, 0.0, 0.0]
+  "actuator_armature": [0.0, 0.0, 0.0, 0.0],
+  "sensor_dim": [3, 3],
+  "sensor_adr": [0, 3],
+  "sensor_cutoff": [0.0, 0.0],
+  "sensor_interval": [[0.0, 0.0], [0.0, 0.0]],
+  "sensor_delay": [0.0, 0.0],
+  "readings_1": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+  "readings_40": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 },
 "tricopter.xml": {
   "name": "tri <copter> & \"\u00e9\"",
@@ -87,9 +96,11 @@
   "joint_names": ["free", "tilt"],
   "site_names": ["left", "right", "tail"],
   "actuator_names": ["left ]]>", "right"],
+  "sensor_names": ["gyro", "accelerometer", "compass"],
   "opt_timestep": 0.002,
   "opt_gravity": [0.0, 0.0, -9.81],
   "opt_wind": [0.0, 0.0, 0.0],
+  "opt_magnetic": [0.0, -0.5, 0.0],
   "opt_density": 0.0,
   "opt_viscosity": 0.0,
   "opt_integrator": 0,
@@ -141,6 +152,13 @@
   "actuator_actnum": [0, 0],
   "actuator_actearly": [0, 0],
   "actuator_damping": [0.0, 0.0],
-  "actuator_armature": [0.0, 0.0]
+  "actuator_armature": [0.0, 0.0],
+  "sensor_dim": [3, 3, 3],
+  "sensor_adr": [0, 3, 6],
+  "sensor_cutoff": [0.0, 0.0, 0.0],
+  "sensor_interval": [[0.0, 0.0], [0.0, 0.0], [0.0, 0.0]],
+  "sensor_delay": [0.0, 0.0, 0.0],
+  "readings_1": [0.0, 0.0, 0.0, -3.552713678800504e-17, 0.0, 1.9776772811989454e-15, 0.0, -0.5, 0.0],
+  "readings_40": [1.7438876190726042e-52, -1.3855583347321963e-16, 1.276891553128737e-34, -3.552713678800504e-17, 1.0527632173627663e-32, 1.9776772811989454e-15, 0.0, -0.5, 2.7711166694643926e-18]
 }
 }

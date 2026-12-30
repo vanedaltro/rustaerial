@@ -1,11 +1,12 @@
-//! Reads aerial blocks: their rotors, batteries and drag areas.
+//! Reads aerial blocks: their rotors, batteries and drag areas. [`sensors`](super::sensors)
+//! reads the rest.
 //!
 //! Elements refer to parts of the MuJoCo model by name. When `replicate` or
 //! `attach` made several copies of such a part, the element is copied with it, as
 //! MuJoCo does with actuators.
 
 use std::cell::Cell;
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
 use rustaerial_math::Vec3;
@@ -39,23 +40,14 @@ const GEAR_TOLERANCE: f64 = 0.05;
 /// Reads the blocks, each with the number of its source. They are checked
 /// already, so wrong values are only skipped.
 pub(super) fn read<'a>(context: &mut Context<'a, '_>, blocks: &[(usize, Element<'a>)]) {
-    let (mut names, mut replaced) = (HashMap::new(), HashMap::new());
-    let (mut tables, handles) = (Tables::default(), context.body_handles());
-    for &(source, block) in blocks {
-        let classes = Classes::inside(block, context.report);
-        let document = context.sources[source].document;
-        let mut reader = Reader {
-            context: &mut *context,
-            source,
-            classes,
-            batteries: HashMap::new(),
-            insides: HashMap::new(),
-            written: if source > 0 { names_in(document) } else { HashSet::new() },
-            names: &mut names,
-            replaced: &mut replaced,
-            tables: &mut tables,
-            handles: &handles,
-        };
+    let mut shared = Shared { handles: context.body_handles(), ..Shared::default() };
+    let mut classes: Vec<_> =
+        blocks.iter().map(|(_, block)| Classes::inside(*block, context.report)).collect();
+    for ((source, block), classes) in blocks.iter().zip(&mut classes) {
+        let mut reader = Reader::new(context, *source, classes, &mut shared);
+        for element in block.children_named("place") {
+            reader.place(element);
+        }
         // Rotors refer to batteries, which can stand anywhere.
         for element in block.children_named("battery") {
             reader.battery(element);
@@ -66,15 +58,39 @@ pub(super) fn read<'a>(context: &mut Context<'a, '_>, blocks: &[(usize, Element<
         for element in block.children_named("drag") {
             reader.drag(element);
         }
+        reader.sensors(*block);
+    }
+    // The main file can name sensors of others, so all must be there.
+    for ((source, block), classes) in blocks.iter().zip(&mut classes) {
+        let mut reader = Reader::new(context, *source, classes, &mut shared);
+        for element in block.children_named("sensor_errors") {
+            reader.sensor_errors(element);
+        }
     }
 }
 
-struct Reader<'x, 'a, 'c> {
-    context: &'x mut Context<'a, 'c>,
-    source: usize,
-    classes: Classes<'a>,
+/// What the blocks of all files have together.
+#[derive(Default)]
+struct Shared {
+    /// Which full names are taken, by the kind of element.
+    names: HashMap<(&'static str, String), Place>,
+    /// The rotors that replace actuators, by the number of the actuator.
+    replaced: HashMap<usize, Place>,
+    /// The elements that give errors to sensors, by the number of the sensor.
+    with_errors: HashMap<usize, Place>,
+    tables: Tables,
+    /// Of all bodies, by their numbers.
+    handles: Vec<BodyHandle>,
+}
+
+pub(super) struct Reader<'x, 'a, 'c> {
+    pub(super) context: &'x mut Context<'a, 'c>,
+    pub(super) source: usize,
+    classes: &'x mut Classes<'a>,
     /// By the names in the block.
     batteries: HashMap<&'a str, Copies<'a>>,
+    /// The copies of each rotor.
+    rotors: HashMap<&'a str, Vec<(Rc<Affixes>, usize)>>,
     /// What is inside of rotors and their defaults that were read so far.
     insides: HashMap<NodeId, Inside<'a>>,
     /// The names in the file of an attached model, of which maybe only a part is
@@ -84,9 +100,37 @@ struct Reader<'x, 'a, 'c> {
     names: &'x mut HashMap<(&'static str, String), Place>,
     /// The rotors that replace actuators, by the number of the actuator.
     replaced: &'x mut HashMap<usize, Place>,
+    /// The elements that give errors to sensors, by the number of the sensor.
+    pub(super) with_errors: &'x mut HashMap<usize, Place>,
     tables: &'x mut Tables,
     /// Of all bodies, by their numbers.
-    handles: &'x [BodyHandle],
+    pub(super) handles: &'x [BodyHandle],
+}
+
+impl<'x, 'a, 'c> Reader<'x, 'a, 'c> {
+    fn new(
+        context: &'x mut Context<'a, 'c>,
+        source: usize,
+        classes: &'x mut Classes<'a>,
+        shared: &'x mut Shared,
+    ) -> Self {
+        let document = context.sources[source].document;
+        let Shared { names, replaced, with_errors, tables, handles } = shared;
+        Self {
+            context,
+            source,
+            classes,
+            batteries: HashMap::new(),
+            rotors: HashMap::new(),
+            insides: HashMap::new(),
+            written: names_in(document),
+            names,
+            replaced,
+            with_errors,
+            tables,
+            handles,
+        }
+    }
 }
 
 /// The compiled copies of a battery.
@@ -94,8 +138,8 @@ struct Reader<'x, 'a, 'c> {
 struct Copies<'a> {
     /// What to add when a vehicle needs its own. Only for a battery without a body.
     original: Option<(Element<'a>, BatterySpec, Origin)>,
-    /// By prefix and suffix.
-    made: HashMap<(String, String), usize>,
+    /// By prefix and suffix. Sorted, so that sensors have the same order every time.
+    made: BTreeMap<(String, String), usize>,
     /// The lengths of these suffixes.
     suffixes: BTreeSet<usize>,
 }
@@ -116,13 +160,13 @@ struct Inside<'a> {
 }
 
 /// An element with its defaults.
-struct Item<'a> {
-    entry: &'static Entry,
+pub(super) struct Item<'a> {
+    pub(super) entry: &'static Entry,
     /// The weakest default first, the element itself last.
-    layers: Vec<Element<'a>>,
+    pub(super) layers: Vec<Element<'a>>,
     /// Whether a value is missing or wrong. That is reported once, but every
     /// element that uses the same default has the problem.
-    is_broken: Cell<bool>,
+    pub(super) is_broken: Cell<bool>,
 }
 
 impl<'a> Item<'a> {
@@ -145,7 +189,7 @@ impl<'a> Item<'a> {
         found.ok()
     }
 
-    fn number(&self, name: &str) -> Option<f64> {
+    pub(super) fn number(&self, name: &str) -> Option<f64> {
         self.numbers(name)?.first().copied()
     }
 
@@ -168,7 +212,7 @@ impl<'a> Item<'a> {
 
 impl<'a> Reader<'_, 'a, '_> {
     /// An element of the block with its defaults.
-    fn item(&mut self, element: Element<'a>) -> Option<Item<'a>> {
+    pub(super) fn item(&mut self, element: Element<'a>) -> Option<Item<'a>> {
         let entry = AERIAL.children.iter().find(|entry| entry.name == element.name())?;
         let layers = self.classes.layers(element, ClassId::MAIN, self.context.report);
         let layers = self.context.limited(layers, element);
@@ -179,7 +223,7 @@ impl<'a> Reader<'_, 'a, '_> {
 
     /// Where a part of the builder comes from. `errors` is how many there were before
     /// it was read.
-    fn origin(&self, element: Element<'_>, errors: usize, item: &Item<'_>) -> Origin {
+    pub(super) fn origin(&self, element: Element<'_>, errors: usize, item: &Item<'_>) -> Origin {
         let mut origin = Origin::new(element, errors, self.context.report);
         origin.has_errors |= item.is_broken.get();
         origin
@@ -300,7 +344,10 @@ impl<'a> Reader<'_, 'a, '_> {
             }
             let origin = self.origin(element, errors, &item);
             self.context.origins.rotors.push(origin);
-            self.context.builder.add_rotor(rotor);
+            let number = self.context.builder.add_rotor(rotor);
+            if let Some(name) = element.value("name").filter(|name| !name.is_empty()) {
+                self.rotors.entry(name).or_default().push((affixes, number));
+            }
         }
     }
 
@@ -523,7 +570,7 @@ impl<'a> Reader<'_, 'a, '_> {
     }
 
     /// The compiled parts that an attribute means: one, or all copies of it.
-    fn targets(
+    pub(super) fn targets(
         &mut self,
         element: Element<'_>,
         item: &Item<'_>,
@@ -537,8 +584,10 @@ impl<'a> Reader<'_, 'a, '_> {
         // Full names, such as that of one copy, are valid too.
         let full = if copies.is_empty() { &[name.to_owned()] } else { copies };
         // Only a part of the other model may be attached. As with its actuators,
-        // what belongs to the rest is left out.
-        if copies.is_empty() && self.written.contains(&(kind, name)) {
+        // what belongs to the rest is left out. Sensors can also be missing in the main
+        // file, if there is a warning or if a flag turns them off.
+        let can_be_missing = self.source > 0 || kind == Kind::Sensor;
+        if copies.is_empty() && can_be_missing && self.written.contains(&(kind, name)) {
             return Vec::new();
         }
         let find = |name: &String| names.find(kind, name, element, attribute, report);
@@ -584,6 +633,41 @@ impl<'a> Reader<'_, 'a, '_> {
             self.context.report.error_at(element, "battery", text);
         }
         None
+    }
+
+    /// The copies of the rotor that a sensor names.
+    pub(super) fn rotor_copies(&mut self, element: Element<'a>) -> Vec<(Rc<Affixes>, usize)> {
+        let name = element.value("rotor").unwrap_or_default();
+        if let Some(copies) = self.rotors.get(name) {
+            return copies.clone();
+        }
+        // It can belong to a part that is not attached, or have a mistake.
+        if !self.written.contains(&(Kind::Rotor, name)) {
+            let names = self.rotors.keys().copied();
+            let text = format!("there is no rotor '{name}'");
+            self.context.report.unknown(element, "rotor", name, names, text);
+        }
+        Vec::new()
+    }
+
+    /// The copies of the battery that a sensor names.
+    pub(super) fn battery_copies(&mut self, element: Element<'a>) -> Vec<(Rc<Affixes>, usize)> {
+        let name = element.value("battery").unwrap_or_default();
+        let Some(copies) = self.batteries.get(name) else {
+            let names = self.batteries.keys().copied();
+            let text = format!("there is no battery '{name}'");
+            self.context.report.unknown(element, "battery", name, names, text);
+            return Vec::new();
+        };
+        if copies.made.is_empty() && copies.original.is_some() {
+            let text = "no rotor uses this battery here, so there is nothing to measure";
+            self.context.report.warn_at(element, "battery", text);
+        }
+        let affixes = |(prefix, suffix): &(String, String)| {
+            let (prefix, suffix) = (prefix.clone(), suffix.clone());
+            Rc::new(Affixes { prefix, suffix, ..Affixes::default() })
+        };
+        copies.made.iter().map(|(key, index)| (affixes(key), *index)).collect()
     }
 
     /// The full name of a copy, which no other of its kind may have.
@@ -637,8 +721,12 @@ fn names_in(document: &Document) -> HashSet<(Kind, &str)> {
         "body" => Some(Kind::Body),
         "site" => Some(Kind::Site),
         "joint" | "freejoint" => Some(Kind::Joint),
-        _ if element.holder()?.name() == "actuator" => Some(Kind::Actuator),
-        _ => None,
+        "rotor" => Some(Kind::Rotor),
+        _ => match element.holder()?.name() {
+            "actuator" => Some(Kind::Actuator),
+            "sensor" => Some(Kind::Sensor),
+            _ => super::sensors::is_sensor(element).then_some(Kind::Sensor),
+        },
     };
     document
         .elements()

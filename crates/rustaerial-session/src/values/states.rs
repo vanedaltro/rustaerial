@@ -5,7 +5,8 @@ use rustaerial::math::Quat;
 use rustaerial::model::{BatchState, CopyMut, CopyRef, Quantity};
 use rustaerial::{Model, State};
 
-use super::fields::{ATTITUDE_COMPONENT, attitude};
+use super::fields::{ATTITUDE_COMPONENT, attitude, choose, word};
+use super::sensors::FAULTS;
 use super::{MotionPart, Slots, Source};
 use crate::data::Data;
 
@@ -21,6 +22,8 @@ pub(crate) enum Check {
     /// What a body can have. [`Slots::write`] does not check it, because it depends
     /// on the other numbers of the mass.
     Mass,
+    /// A word for what is wrong with a sensor.
+    Fault,
 }
 
 impl Slots {
@@ -31,10 +34,24 @@ impl Slots {
         numbers.filter_map(|index| lane.get(index)).for_each(with);
     }
 
+    /// What these numbers of the state mean.
+    pub fn data(&self, numbers: &[f64]) -> Data {
+        match (self.check, numbers) {
+            (Check::Fault, [number]) => word(FAULTS, number),
+            _ => Data::from_numbers(numbers),
+        }
+    }
+
     /// The numbers to write for this data, or what is wrong with it.
     pub fn accept(&self, component: Option<usize>, data: &Data) -> Result<Vec<f64>, String> {
         if component.is_some() && self.check == Check::Attitude {
             return Err(ATTITUDE_COMPONENT.into());
+        }
+        if self.check == Check::Fault {
+            // What a person types as `none` is already nothing.
+            let none = Data::Text("none".into());
+            let word = if *data == Data::Nothing { &none } else { data };
+            return Ok(vec![choose(FAULTS, word)?]);
         }
         let count = if component.is_some() { 1 } else { self.count };
         let numbers = data.exactly(count)?;
@@ -137,6 +154,13 @@ impl Source {
                     (model.batteries().get(number), copy.battery(number))
                 {
                     with(battery.charge_left(&state));
+                }
+            }
+            Self::SensorAge(number) => {
+                if let Some(sensor) = model.sensors().get(number) {
+                    // Without a reading, the zeros that it shows are as old as the copy.
+                    let age = copy.sensor_status(sensor).age.map_or(copy.steps(), u64::from);
+                    with(age as f64 * model.options().timestep);
                 }
             }
             Self::Parameter(..) | Self::Seed | Self::Copy => {}

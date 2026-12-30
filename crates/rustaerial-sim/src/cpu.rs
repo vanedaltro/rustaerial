@@ -6,8 +6,8 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 
 use rayon_core::{ThreadPool, ThreadPoolBuilder};
-use rustaerial_dynamics::{Contact, Workspace, forward, settle_rotors, step};
-use rustaerial_flight::{AreaDrag, Propulsion, SimpleFluid};
+use rustaerial_dynamics::{Contact, Workspace, forward, measure, settle_rotors, step};
+use rustaerial_flight::{AreaDrag, Propulsion, SimpleFluid, Surroundings};
 use rustaerial_math::Real;
 use rustaerial_model::{BlocksMut, CopyMut, CopyRef, Model, StageKind, Stages, State, StateError};
 
@@ -66,6 +66,14 @@ impl<T: Real> CpuBackend<T> {
         Ok(workspace.contacts())
     }
 
+    /// What the sensors would show in this state without errors.
+    pub(crate) fn true_sensor_values(&mut self, copy: &CopyRef<'_, T>) -> Result<&[T], StateError> {
+        let Physics { model, stages } = &self.physics;
+        let [Part { state, workspace }, ..] = &mut self.parts[..] else { return Ok(&[]) };
+        copy.load(state);
+        measure(model, stages, state, workspace)
+    }
+
     pub(crate) fn threads(&self) -> usize {
         self.team.as_ref().map_or(1, |team| team.pool.current_num_threads())
     }
@@ -112,10 +120,13 @@ fn with_model_stages<T: Real>(model: &Model<T>, mut stages: Stages<T>) -> Stages
         stages.add(StageKind::Air, fluid);
     }
     if let Some(drag) = AreaDrag::new(model) {
-        stages.add(StageKind::Air, drag);
+        stages.add(StageKind::Aerodynamics, drag);
     }
     if let Some(propulsion) = Propulsion::new(model) {
         stages.add(StageKind::Propulsion, propulsion);
+    }
+    if let Some(surroundings) = Surroundings::new(model) {
+        stages.add(StageKind::Air, surroundings);
     }
     stages
 }

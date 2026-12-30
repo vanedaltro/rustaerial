@@ -11,7 +11,7 @@ use std::rc::Rc;
 use rustaerial_model::{ActuatorSpec, BodyHandle, Dynamics, JointKind, Range, TargetSpec};
 
 use super::joints::first_of_polynomial;
-use super::{Context, Origin, Scope, Source};
+use super::{Context, JointPlace, Origin, Scope, Source};
 use crate::document::Element;
 use crate::known::{MUJOCO, Status};
 use crate::names::{Affixes, Kind, Named, Names};
@@ -438,13 +438,7 @@ struct Item<'a> {
 
 pub(super) fn compile(context: &mut Context<'_, '_>) {
     let handles = context.body_handles();
-    let joints: Vec<(BodyHandle, usize, JointKind)> = context
-        .builder
-        .bodies()
-        .flat_map(|(handle, body)| {
-            body.joints.iter().enumerate().map(move |(joint, spec)| (handle, joint, spec.kind))
-        })
-        .collect();
+    let joints = context.joints();
     let items = items(context);
     for item in items {
         add(context, &item, &handles, &joints);
@@ -577,7 +571,7 @@ fn add<'a>(
     context: &mut Context<'a, '_>,
     item: &Item<'a>,
     handles: &[BodyHandle],
-    joints: &[(BodyHandle, usize, JointKind)],
+    joints: &[JointPlace],
 ) {
     let Item { element, scope, target, reference } = item;
     let errors = context.report.errors();
@@ -676,7 +670,7 @@ fn warn_unsupported(element: Element<'_>, attribute: &str, name: &str, report: &
 struct Place<'j> {
     target: Option<usize>,
     reference: Option<usize>,
-    joints: &'j [(BodyHandle, usize, JointKind)],
+    joints: &'j [JointPlace],
     handles: &'j [BodyHandle],
 }
 

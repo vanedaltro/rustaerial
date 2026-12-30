@@ -8,7 +8,9 @@
 use std::ops::Range;
 
 use rustaerial_math::{Real, Vec3};
-use rustaerial_model::{BodyMotion, Cone, ContactMode, Dimensions, JointKind, Model, State};
+use rustaerial_model::{
+    BodyMotion, Cone, ContactMode, Dimensions, Joint, JointKind, Limit, Model, State,
+};
 
 use super::jacobian::{Column, add_columns};
 use super::softness::{Reaction, least_regularization, max};
@@ -199,6 +201,55 @@ pub(super) fn add_friction_losses<T: Real>(
     }
 }
 
+/// An end of the range of a joint.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct End<T> {
+    /// The distance to it, minus the margin. It pushes if this is below zero.
+    pub error: T,
+    /// How much each of the `count` velocities of the joint changes that distance.
+    along: [T; 3],
+    count: usize,
+}
+
+impl<T: Real> End<T> {
+    /// Whether it acts. Values that are not a number count too, so that the step fails.
+    pub fn is_active(&self) -> bool {
+        let is_away = self.error >= T::ZERO;
+        !is_away
+    }
+
+    /// How fast the distance changes with the velocities of the state.
+    pub fn speed(&self, joint: &Joint<T>, state: &State<T>) -> T {
+        let velocities = &state.velocities[joint.velocity..][..self.count];
+        velocities.iter().zip(self.along).fold(T::ZERO, |sum, (&v, along)| sum + v * along)
+    }
+}
+
+/// The ends of the range of a joint, the lower one first. A ball joint has only one.
+pub(super) fn ends<T: Real>(
+    joint: &Joint<T>,
+    limit: &Limit<T>,
+    state: &State<T>,
+) -> [Option<End<T>>; 2] {
+    let end = |distance: T, along: [T; 3], count| {
+        Some(End { error: distance - limit.margin, along, count })
+    };
+    let (zero, one) = (T::ZERO, T::ONE);
+    if joint.kind == JointKind::Ball {
+        let turn = attitude(&state.positions, joint.position).rotation_vector();
+        let angle = turn.norm();
+        // Without a turn there is no direction, and also no limit.
+        let axis = if angle > zero { turn * (one / angle) } else { Vec3::ZERO };
+        let most = max(limit.range.lower, limit.range.upper);
+        return [end(most - angle, (-axis).to_array(), 3), None];
+    }
+    let position = state.positions[joint.position];
+    [
+        end(position - limit.range.lower, [one, zero, zero], 1),
+        end(limit.range.upper - position, [-one, zero, zero], 1),
+    ]
+}
+
 pub(super) fn add_limits<T: Real>(
     model: &Model<T>,
     state: &State<T>,
@@ -208,16 +259,10 @@ pub(super) fn add_limits<T: Real>(
     for limited in model.limits() {
         let joint = &model.joints()[limited.joint];
         let limit = &limited.limit;
-        let mut add = |distance: T, along: [T; 3], count: usize| {
-            let error = distance - limit.margin;
-            // Values that are not a number go on, so that the step fails.
-            if error >= T::ZERO {
-                return;
-            }
+        for end in ends(joint, limit, state).into_iter().flatten().filter(End::is_active) {
+            let End { error, along, count } = end;
             let reaction = Reaction::new(model, &limit.softness, error);
-            let velocities = &state.velocities[joint.velocity..][..count];
-            let speed =
-                velocities.iter().zip(along).fold(T::ZERO, |sum, (&v, along)| sum + v * along);
+            let speed = end.speed(joint, state);
             let weight = weights.velocities[joint.velocity];
             rows.push(Row {
                 velocity: joint.velocity,
@@ -227,19 +272,6 @@ pub(super) fn add_limits<T: Real>(
                 stiffness: T::ONE / reaction.regularization(weight),
                 most: None,
             });
-        };
-        let (zero, one) = (T::ZERO, T::ONE);
-        if joint.kind == JointKind::Ball {
-            let turn = attitude(&state.positions, joint.position).rotation_vector();
-            let angle = turn.norm();
-            // Without a turn there is no direction, and also no limit.
-            let axis = if angle > zero { turn * (one / angle) } else { Vec3::ZERO };
-            let most = max(limit.range.lower, limit.range.upper);
-            add(most - angle, (-axis).to_array(), 3);
-        } else {
-            let position = state.positions[joint.position];
-            add(position - limit.range.lower, [one, zero, zero], 1);
-            add(limit.range.upper - position, [-one, zero, zero], 1);
         }
     }
 }
@@ -328,7 +360,7 @@ pub(super) fn add_contacts<T: Real>(
 
 /// The velocity of the second body of a contact against the first, in the axes of the
 /// contact: along them, and then about them.
-pub(super) fn relative_velocity<T: Real>(contact: &Contact<T>, bodies: &[BodyMotion<T>]) -> [T; 6] {
+pub(crate) fn relative_velocity<T: Real>(contact: &Contact<T>, bodies: &[BodyMotion<T>]) -> [T; 6] {
     let [first, second] = contact.bodies.map(|body| {
         let BodyMotion { pose, velocity } = &bodies[body];
         let point = pose.point_to_child(contact.position);

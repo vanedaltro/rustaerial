@@ -2,7 +2,7 @@ use rustaerial_math::{Mat3, Real, SpatialMatrix};
 use rustaerial_model::{ForceStage, Forces, Model, StageInput};
 
 /// Drag by areas along the axes of a body, for
-/// [`StageKind::Air`](rustaerial_model::StageKind::Air).
+/// [`StageKind::Aerodynamics`](rustaerial_model::StageKind::Aerodynamics).
 ///
 /// With the velocity `v` of the centre of mass through the air, the force there is
 ///

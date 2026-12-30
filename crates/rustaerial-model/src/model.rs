@@ -3,10 +3,11 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use rustaerial_math::{Quat, Real, SpatialMotion, Vec3};
 
+use crate::state::Sizes;
 use crate::{
     Actuator, Battery, ConstraintOptions, ContactMode, ContactParameters, ConvexPart, CurvePoint,
-    Drag, HeightField, JointFrictionLoss, JointLimit, MassProperties, MeshFace, Range, Rotor,
-    Shape, ShapePair,
+    Drag, HeightField, JointFrictionLoss, JointLimit, MassProperties, MeshFace, Place, Range,
+    Rotor, Sensor, Shape, ShapePair,
 };
 
 /// How a step is made.
@@ -49,6 +50,11 @@ pub struct Options<T> {
     /// because in MuJoCo no `density` only means no simple fluid models: drones fly
     /// in such files. The default is that of the standard atmosphere at sea level.
     pub air_density: T,
+    /// The magnetic field in world axes, for a model without a [`Place`] that has a year.
+    /// Its unit is that of the readings; MuJoCo's default is `0 -0.5 0`.
+    pub magnetic_field: Vec3<T>,
+    /// Where on Earth the model is, and when.
+    pub place: Option<Place>,
     /// Whether [`Integrator::Euler`] treats joint damping as implicit. MuJoCo's
     /// `eulerdamp`.
     pub implicit_damping: bool,
@@ -70,6 +76,8 @@ impl<T: Real> Default for Options<T> {
             density: T::ZERO,
             viscosity: T::ZERO,
             air_density: T::from_f64(1.225),
+            magnetic_field: Vec3::new(T::ZERO, T::from_f64(-0.5), T::ZERO),
+            place: None,
             implicit_damping: true,
             actuation: true,
             constraints: ConstraintOptions::default(),
@@ -250,6 +258,10 @@ pub struct Model<T> {
     pub(crate) heights: Vec<T>,
     pub(crate) limits: Vec<JointLimit<T>>,
     pub(crate) friction_losses: Vec<JointFrictionLoss<T>>,
+    pub(crate) zones: Vec<Shape<T>>,
+    pub(crate) sensors: Vec<Sensor<T>>,
+    pub(crate) sensor_value_count: usize,
+    pub(crate) sensor_memory: Vec<T>,
     pub(crate) reference_positions: Vec<T>,
     pub(crate) spring_positions: Vec<T>,
     pub(crate) velocities: usize,
@@ -262,8 +274,11 @@ pub struct Model<T> {
     pub(crate) rotor_names: Vec<String>,
     pub(crate) battery_names: Vec<String>,
     pub(crate) shape_names: Vec<String>,
+    pub(crate) sensor_names: Vec<String>,
     /// The number of each body, by the order in which it was added.
     pub(crate) numbers: Vec<usize>,
+    /// How many numbers a state has of each quantity.
+    pub(crate) state_sizes: Sizes,
     pub(crate) id: Id,
 }
 
@@ -450,6 +465,43 @@ impl<T: Real> Model<T> {
         &self.friction_losses
     }
 
+    /// The number after that of the last body that hangs on this one, directly or not.
+    pub(crate) fn end_of_subtree(&self, body: usize) -> usize {
+        // They come right after it, each after its parent.
+        let after = self.bodies.iter().enumerate().skip(body + 1);
+        after.take_while(|(_, other)| other.parent >= body).last().map_or(body, |(last, _)| last)
+            + 1
+    }
+
+    /// The volumes that sensors watch.
+    #[must_use]
+    pub fn zones(&self) -> &[Shape<T>] {
+        &self.zones
+    }
+
+    /// All sensors, in the order in which they were added. That is also the order of
+    /// their readings.
+    #[inline]
+    #[must_use]
+    pub fn sensors(&self) -> &[Sensor<T>] {
+        &self.sensors
+    }
+
+    /// How many numbers all sensors give, MuJoCo's `nsensordata`.
+    #[inline]
+    #[must_use]
+    pub fn sensor_value_count(&self) -> usize {
+        self.sensor_value_count
+    }
+
+    /// What a new state remembers of its sensors:
+    /// [`Quantity::SensorMemory`](crate::Quantity::SensorMemory).
+    #[inline]
+    #[must_use]
+    pub fn sensor_memory(&self) -> &[T] {
+        &self.sensor_memory
+    }
+
     /// Whether anything in the model can need a constraint force. If not, a step has no
     /// use for the solver, and states have no memory for it.
     #[inline]
@@ -557,6 +609,18 @@ impl<T: Real> Model<T> {
     #[must_use]
     pub fn shape_named(&self, name: &str) -> Option<usize> {
         find(&self.shape_names, name)
+    }
+
+    /// The name of a sensor, empty if it has none.
+    #[must_use]
+    pub fn sensor_name(&self, sensor: usize) -> &str {
+        self.sensor_names.get(sensor).map_or("", String::as_str)
+    }
+
+    /// The number of the sensor with this name.
+    #[must_use]
+    pub fn sensor_named(&self, name: &str) -> Option<usize> {
+        find(&self.sensor_names, name)
     }
 
     /// The number of the body with this name.

@@ -33,12 +33,10 @@ rustaerial check examples/quadrotor.xml
 ```
 
 ```text
-examples/quadrotor.xml:44:5: warning: <accelerometer>: this element is not supported yet ...
-examples/quadrotor.xml:45:5: warning: <gyro>: this element is not supported yet ...
-examples/quadrotor.xml is valid, with 2 warnings: 1 body, 1 joint, 4 actuators, 4 rotors, 1 battery
+examples/quadrotor.xml is valid: 1 body, 1 joint, 4 actuators, 4 rotors, 1 battery, 3 sensors
 ```
 
-The warnings say what is in the file and has no effect yet.
+If a file has something without an effect, a warning says where.
 
 What does it need to hover?
 
@@ -47,8 +45,7 @@ rustaerial inspect examples/quadrotor.xml
 ```
 
 ```text
-...
-quadrotor: 1 body, 1 joint, 4 actuators, 4 rotors, 1 battery
+quadrotor: 1 body, 1 joint, 4 actuators, 4 rotors, 1 battery, 3 sensors
   mass       1.2 kg
   step       0.002 s
   to hover   --set "actuator/*/control=2.943" --settle-rotors
@@ -66,16 +63,18 @@ rustaerial run examples/quadrotor.xml --seconds 5 --set "actuator/*/control=2.94
 ```
 
 ```text
-...
 State after 5 s:
   body/chassis/position          ... 1  ... m
 ...
   battery/pack/charge_left       0.993424
+  sensor/accel/value             ... m/s2
+  sensor/gyro/value              ... rad/s
+  sensor/baro/value              101313 ... Pa
 
 Flew 5 s in 2500 steps with 1 copy and 1 thread. It took ... s, ... times real time.
 ```
 
-The drone began at a height of 1 m, the third number of its position, and still is there. The battery has 99.3 % of its charge left.
+The drone began at a height of 1 m, the third number of its position, and still is there. The battery has 99.3 % of its charge left. The accelerometer and the gyroscope show small numbers besides the 9.81 m/s² of hovering, because the example gives them the errors of a common part.
 
 `--set` changes any value, by its path. The `*` stands for all names, here those of the four motors. The quotes keep your terminal from reading it as names of files. `--settle-rotors` starts with rotors that already turn; without it, the drone sinks until they do.
 
@@ -88,7 +87,6 @@ rustaerial run examples/quadrotor.xml --seconds 2 --set "actuator/*/control=2.94
 ```
 
 ```text
-...
 State after 2 s:
   body/chassis/position          0 0 0.0199782 ... m
 ...
@@ -146,6 +144,23 @@ Recorded 101 rows with 7 columns to flight.csv
 ```
 
 Any spreadsheet opens `flight.csv`. With a name that ends with `.parquet`, the file is smaller and faster to read, for example in Python. An existing file is only replaced with `--overwrite`.
+
+## Read a sensor
+
+A sensor is a value like any other. This records what the gyroscope shows, with a fixed offset of 0.1 rad/s about x and without its other errors:
+
+```sh
+rustaerial run examples/quadrotor.xml --seconds 1 --set "actuator/*/control=2.943" --settle-rotors --set "sensor/gyro/bias=0.1 0 0" --set "sensor/gyro/bias_deviation=0 0 0" --set "sensor/gyro/noise_density=0 0 0" --record gyro.csv --value sensor/gyro/value
+```
+
+```text
+...
+  sensor/gyro/value              0.100135 0 0 ... rad/s
+...
+Recorded 101 rows with 5 columns to gyro.csv
+```
+
+The offset is not quite 0.1, because the sensor tells only steps of 0.001065 rad/s apart, its `resolution`. `rustaerial inspect examples/quadrotor.xml gyro` lists all of its settings. One of them is `fault`: with `--set sensor/gyro/fault=dropped` nothing new arrives.
 
 ## When something is wrong
 

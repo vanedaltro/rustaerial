@@ -8,7 +8,7 @@ use rustaerial_math::{Quat, SymMat3, Vec3};
 use rustaerial_model::{Integrator, JointKind};
 use serde_json::Value;
 
-use crate::{actuators, shapes};
+use crate::{actuators, sensors, shapes};
 
 /// The specification asks for 1e-9 relative. Both programs do a few dozen
 /// operations with 1e-16 each. Masses are compared with themselves, and inertias
@@ -88,6 +88,13 @@ impl Expected<'_> {
         self.close_for(what, expected, ours, &sizes);
     }
 
+    /// The same, but values below one can differ by the tolerance itself.
+    pub fn close_near(&mut self, tolerance: f64, what: &str, expected: &[f64], ours: &[f64]) {
+        let size = |value: &f64| value.abs().max(1.0) * tolerance / TOLERANCE;
+        let sizes: Vec<_> = expected.iter().map(size).collect();
+        self.close_for(what, expected, ours, &sizes);
+    }
+
     /// The same, with differences relative to these sizes.
     fn close_for(&mut self, what: &str, expected: &[f64], ours: &[f64], sizes: &[f64]) {
         let is_close =
@@ -135,6 +142,7 @@ fn compare(loaded: &Loaded, expected: &mut Expected<'_>) {
     sites(loaded, expected);
     shapes::compare(loaded, expected);
     actuators::compare(loaded, expected);
+    sensors::compare(loaded, expected);
 }
 
 fn options(loaded: &Loaded, expected: &mut Expected<'_>) {
@@ -147,6 +155,7 @@ fn options(loaded: &Loaded, expected: &mut Expected<'_>) {
     expected.same("opt_timestep", [options.timestep]);
     expected.same("opt_gravity", options.gravity.to_array());
     expected.same("opt_wind", options.wind.to_array());
+    expected.same("opt_magnetic", options.magnetic_field.to_array());
     expected.same("opt_density", [options.density]);
     expected.same("opt_viscosity", [options.viscosity]);
     expected.same("opt_integrator", [integrator]);

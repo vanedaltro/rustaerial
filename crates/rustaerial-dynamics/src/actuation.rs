@@ -9,13 +9,13 @@
 
 use rustaerial_math::{Mat3, Quat, Real, SpatialForce, SpatialInertia, SymMat3, Vec3};
 use rustaerial_model::{
-    Actuator, BodyMotion, Coupling, Dynamics, Forces, Joint, JointKind, Model, Options, State,
-    Target,
+    Actuator, BodyMotion, Coupling, Dynamics, Forces, Joint, JointKind, JointLoad, Model, Options,
+    State, Target,
 };
 
 use crate::Workspace;
 use crate::kinematics::{attitude, vector};
-use crate::tree::{self, Axis, Response};
+use crate::tree::{self, Axis, Link, Response};
 
 /// Memory for the actuators. Empty if the model has none.
 #[derive(Clone, Debug)]
@@ -210,7 +210,7 @@ impl<T: Real> Drive<T> {
 pub(crate) fn apply<T: Real>(model: &Model<T>, state: &State<T>, workspace: &mut Workspace<T>) {
     let Workspace { bodies, links, axes, forces, actuation, .. } = workspace;
     let has_actuation = model.options().actuation;
-    let has_limits = model.joints().iter().any(|joint| joint.actuator_force_range.is_some());
+    let has_limits = has_limits(model);
     if has_limits {
         actuation.pushes.fill(SpatialForce::ZERO);
         actuation.efforts.fill(T::ZERO);
@@ -228,12 +228,7 @@ pub(crate) fn apply<T: Real>(model: &Model<T>, state: &State<T>, workspace: &mut
             drive.push(actuator, input);
             add_force(&drive, forces);
             if has_limits {
-                for (body, push) in drive.on_bodies {
-                    actuation.pushes[body] += push * drive.force;
-                }
-                for (effort, moment) in on_velocities(&drive, &mut actuation.efforts) {
-                    *effort += moment * drive.force;
-                }
+                add_efforts(&drive, &mut actuation.pushes, &mut actuation.efforts);
             }
         }
         actuation.drives[number] = drive;
@@ -445,11 +440,14 @@ pub(crate) fn turn_balls<T: Real>(model: &Model<T>, workspace: &mut Workspace<T>
         added[at..at + 3].copy_from_slice(&values.to_array());
         *turn = vectors;
         turn_axes(&mut axes[at..at + 3], vectors);
-        let loads = &mut forces.joints_mut()[at..at + 3];
-        let force = Vec3::new(loads[0].force, loads[1].force, loads[2].force);
-        for (load, force) in loads.iter_mut().zip(vectors.transpose_mul(force).to_array()) {
-            load.force = force;
-        }
+        turn_loads(&mut forces.joints_mut()[at..at + 3], vectors);
+    }
+}
+
+fn turn_loads<T: Real>(loads: &mut [JointLoad<T>], turn: Mat3<T>) {
+    let force = Vec3::new(loads[0].force, loads[1].force, loads[2].force);
+    for (load, force) in loads.iter_mut().zip(turn.transpose_mul(force).to_array()) {
+        load.force = force;
     }
 }
 
@@ -461,12 +459,51 @@ fn turn_axes<T: Real>(axes: &mut [Axis<T>], turn: Mat3<T>) {
     }
 }
 
-/// Turns the accelerations back.
+/// Turns the accelerations back, and also the axes and forces, which sensors still need.
 pub(crate) fn turn_balls_back<T: Real>(model: &Model<T>, workspace: &mut Workspace<T>) {
-    let Workspace { accelerations, actuation, .. } = workspace;
+    let Workspace { axes, forces, accelerations, actuation, .. } = workspace;
     for (at, turn) in turned_balls(model, &actuation.across).zip(&actuation.turns) {
         let turned = *turn * vector(accelerations, at);
         accelerations[at..at + 3].copy_from_slice(&turned.to_array());
+        turn_axes(&mut axes[at..at + 3], turn.transpose());
+        turn_loads(&mut forces.joints_mut()[at..at + 3], turn.transpose());
+    }
+}
+
+/// The force of all actuators along each velocity, MuJoCo's `qfrc_actuator`. For the state
+/// of the last call of [`apply`].
+pub(crate) fn efforts<'w, T: Real>(
+    model: &Model<T>,
+    bodies: &[BodyMotion<T>],
+    links: &[Link<T>],
+    axes: &[Axis<T>],
+    actuation: &'w mut Actuation<T>,
+) -> &'w [T] {
+    let Actuation { drives, pushes, efforts, .. } = actuation;
+    if has_limits(model) {
+        // They are known already, together with the limits.
+        return efforts;
+    }
+    pushes.fill(SpatialForce::ZERO);
+    efforts.fill(T::ZERO);
+    let drives = model.actuators().iter().zip(drives);
+    for (_, drive) in drives.filter(|(actuator, _)| !actuator.commands_rotor) {
+        add_efforts(drive, pushes, efforts);
+    }
+    tree::project(model, bodies, links, axes, pushes, efforts);
+    efforts
+}
+
+fn has_limits<T: Real>(model: &Model<T>) -> bool {
+    model.joints().iter().any(|joint| joint.actuator_force_range.is_some())
+}
+
+fn add_efforts<T: Real>(drive: &Drive<T>, pushes: &mut [SpatialForce<T>], efforts: &mut [T]) {
+    for (body, push) in drive.on_bodies {
+        pushes[body] += push * drive.force;
+    }
+    for (effort, moment) in on_velocities(drive, efforts) {
+        *effort += moment * drive.force;
     }
 }
 

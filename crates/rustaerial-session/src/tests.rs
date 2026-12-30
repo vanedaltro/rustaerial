@@ -39,6 +39,9 @@ fn every_number_of_the_state_has_a_name() {
         batteries: _,
         warm_start: _,
         record: _,
+        sensor_values: _,
+        sensor_memory: _,
+        sensor_faults: _,
     } = State::new(&model);
     for path in ["simulation/steps", "simulation/seed", "simulation/copy"] {
         session.read(path, 0).unwrap();
@@ -56,8 +59,20 @@ fn every_number_of_the_state_has_a_name() {
                 _ => 0,
             };
             for (index, number) in copy.quantity_mut(quantity).iter_mut().enumerate() {
+                // The kind of a fault is a word, and only sensors with axes use more than one
+                // number of its bias.
+                let is_of_fault = quantity == Quantity::SensorFaults;
+                if is_of_fault && index % 4 == 0 {
+                    *number = 2.0;
+                    continue;
+                }
+                let has_axes = |sensor: usize| {
+                    use rustaerial::model::SensorForm::{Distances, Numbers};
+                    !matches!(model.sensors()[sensor].kind.info().form, Numbers | Distances)
+                };
                 *number = next;
-                if index >= of_world {
+                let is_unused = is_of_fault && index % 4 > 1 && !has_axes(index / 4);
+                if index >= of_world && !is_unused {
                     expected.insert(next.to_bits(), (quantity, index));
                 }
                 next += 1.0;
@@ -70,6 +85,9 @@ fn every_number_of_the_state_has_a_name() {
         }
     }
     assert!(expected.is_empty(), "without a name: {:?}", expected.values());
+    let faults = session.read_all("sensor/*/fault", 1).unwrap();
+    assert_eq!(faults.len(), model.sensors().len());
+    assert!(faults.iter().all(|fault| fault.data == Data::Text("dropped".into())));
 }
 
 #[test]
@@ -82,7 +100,7 @@ fn every_part_of_a_description_has_parameters() {
         .filter(|line| line.starts_with("    ") && !line.starts_with("     "))
         .filter_map(|line| line.trim().split_once(':').map(|(name, _)| name))
         .collect();
-    // The last three have no numbers of their own that could change.
+    // Exclusions, meshes and height fields have no numbers of their own that could change.
     let known = [
         "options",
         "bodies",
@@ -95,6 +113,7 @@ fn every_part_of_a_description_has_parameters() {
         "exclusions",
         "meshes",
         "height_fields",
+        "sensors",
     ];
     assert_eq!(parts, known, "a new part needs a place in `Owner` and `Values::new`");
     // The function `fields` is complete, because it takes each part apart without
@@ -122,6 +141,7 @@ fn every_part_of_a_description_has_parameters() {
         |owner| matches!(owner, Owner::Drag(_)),
         |owner| matches!(owner, Owner::Shape(_)),
         |owner| matches!(owner, Owner::Pair(_)),
+        |owner| matches!(owner, Owner::Sensor(_)),
     ] {
         assert!(has(&session, wanted) > 0);
     }
@@ -130,7 +150,7 @@ fn every_part_of_a_description_has_parameters() {
 }
 
 /// One or two of each list of words.
-const OTHER_WORDS: [&str; 14] = [
+const OTHER_WORDS: [&str; 18] = [
     "euler",
     "rk4",
     "cw",
@@ -145,6 +165,10 @@ const OTHER_WORDS: [&str; 14] = [
     "geometric",
     "series",
     "average",
+    "hold",
+    "linear",
+    "frozen",
+    "biased",
 ];
 
 /// Another content of the same kind that makes sense.
@@ -153,7 +177,10 @@ fn others(data: &Data) -> Vec<Data> {
     match data {
         Data::Flag(flag) => vec![Data::Flag(!flag)],
         Data::Integer(number) => vec![Data::Integer(number + 1)],
-        Data::Number(number) => vec![Data::Number(changed(number))],
+        // The second is for dates, and for times that must not be above zero.
+        Data::Number(number) => {
+            vec![Data::Number(changed(number)), Data::Number(number - 1e-4)]
+        }
         Data::Vector(numbers) => vec![Data::Vector(numbers.iter().map(changed).collect())],
         Data::Table(_) => vec![Data::Number(0.1)],
         // One of them fits, and is not the present one.
@@ -226,6 +253,8 @@ fn every_state_and_input_changes_for_one_copy_and_for_all() {
             let old = read(&session, 0);
             let new = if path.ends_with("effectiveness") {
                 Data::Number(0.5)
+            } else if path.ends_with("/fault") {
+                Data::Text("frozen".into())
             } else {
                 others(&old).remove(0)
             };

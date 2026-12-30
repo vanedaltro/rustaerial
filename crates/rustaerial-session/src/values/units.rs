@@ -67,7 +67,7 @@ impl ForceUnits {
 
 /// Whether the actuator turns its target instead of pushing it. `None` if it does
 /// both, or nothing.
-fn is_turning(builder: &ModelBuilder, spec: &ActuatorSpec) -> Option<bool> {
+pub(super) fn is_turning(builder: &ModelBuilder, spec: &ActuatorSpec) -> Option<bool> {
     match &spec.target {
         TargetSpec::Nothing => None,
         TargetSpec::Joint { body, joint, .. } => {

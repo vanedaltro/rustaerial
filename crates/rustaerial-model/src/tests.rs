@@ -67,6 +67,7 @@ fn tree() -> ModelBuilder {
 fn model<T: Real>() -> Model<T> {
     let mut builder = tree();
     crate::propulsion::tests::add_parts(&mut builder);
+    crate::sensor::tests::add_sensors(&mut builder);
     builder.build().unwrap()
 }
 
@@ -411,6 +412,13 @@ impl Numbers {
             let Vec3 { x, y, z } = self.vec3();
             *rotor = RotorState { speed: x, effectiveness: y, steps_outside: z };
         }
+        let State { sensor_values, sensor_memory, sensor_faults, .. } = &mut state;
+        for value in sensor_values.iter_mut().chain(sensor_memory) {
+            *value = self.next();
+        }
+        for fault in sensor_faults {
+            *fault = SensorFault::Biased(self.vec3());
+        }
         for battery in &mut state.batteries {
             let Vec3 { x, y, z } = self.vec3();
             *battery =
@@ -455,6 +463,10 @@ fn copies_equal_single_states<T: Real>() {
             }
             assert!((0..2).all(|rotor| view.rotor(rotor) == Some(state.rotors[rotor])));
             assert_eq!(view.battery(0), Some(state.batteries[0]));
+            assert!(view.sensor_values().iter().eq(state.sensor_values.iter().copied()));
+            assert!(
+                (0..2).all(|sensor| view.sensor_fault(sensor) == Some(state.sensor_faults[sensor]))
+            );
 
             // The documented formula, which a shader uses.
             for (e, value) in state.positions.iter().enumerate() {
@@ -501,6 +513,32 @@ fn threads_change_different_blocks() {
         assert_eq!(batch.copy(copy).unwrap().velocities().get(13), Some(as_f64(copy)));
     }
     assert!(batch.copy(1001).is_none());
+}
+
+#[test]
+fn a_quantity_of_all_copies_becomes_a_table() {
+    let model = model::<f64>();
+    // The last block is not full.
+    let mut batch = BatchState::new(&model, 21).unwrap();
+    let size = batch.size(Quantity::SensorValues);
+    assert!(size > 1);
+    let mut state = State::new(&model);
+    for copy in 0..21 {
+        state.sensor_values = (0..size).map(|index| as_f64(100 * copy + index)).collect();
+        batch.store(copy, &state).unwrap();
+    }
+    let mut table = vec![-1.0; 21 * size];
+    batch.write_table(Quantity::SensorValues, &mut table).unwrap();
+    for (copy, row) in table.chunks_exact(size).enumerate() {
+        let expected: Vec<_> = (0..size).map(|index| as_f64(100 * copy + index)).collect();
+        assert_eq!(row, expected);
+    }
+    let error = batch.write_table(Quantity::SensorValues, &mut table[1..]).unwrap_err();
+    let (expected, found) = (21 * size, 21 * size - 1);
+    assert_eq!(error, StateError::WrongSize { quantity: Quantity::SensorValues, expected, found });
+    // A model without sensors has an empty table.
+    let empty = BatchState::<f64>::new(&ModelBuilder::new().build().unwrap(), 3).unwrap();
+    empty.write_table(Quantity::SensorValues, &mut []).unwrap();
 }
 
 #[test]

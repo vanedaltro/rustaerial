@@ -7,11 +7,13 @@ use std::sync::Arc;
 
 use rustaerial_math::{Quat, Random, Real, SpatialForce, Vec3};
 use rustaerial_model::{
-    ActuatorSpec, BatchState, BatterySpec, BodyHandle, BodySpec, CoefficientSpec, ContactMode,
-    ConvexMesh, DragSpec, Dynamics, EllipsoidSpec, ForceStage, Forces, HeightFieldSpec, Integrator,
-    JointKind, JointSpec, Limit, MassProperties, Model, ModelBuilder, Motor, MountSpec, Range,
-    RotorCommand, RotorDrive, RotorSpec, ShapeSpec, Solid, Spin, StageInput, StageKind, Stages,
-    State, TargetSpec,
+    ActuatorSpec, BatchState, BatterySpec, BodyHandle, BodySpec, CoefficientSpec, ContactFields,
+    ContactMode, ContactReading, ContactReduction, ConvexMesh, DragSpec, Dynamics, EllipsoidSpec,
+    ForceStage, Forces, HeightFieldSpec, Integrator, Interpolation, JointKind, JointSpec, Limit,
+    MassProperties, Model, ModelBuilder, Motor, MountSpec, Place, Range, RayFields, RotorCommand,
+    RotorDrive, RotorSpec, SensorErrors, SensorFault, SensorKind, SensorObjectSpec, SensorSpec,
+    SensorTargetSpec, SensorTiming, ShapeSpec, Solid, Spin, StageInput, StageKind, Stages, State,
+    TargetSpec, ZoneSpec,
 };
 
 pub const INTEGRATORS: [Integrator; 3] =
@@ -21,6 +23,24 @@ pub const INTEGRATORS: [Integrator; 3] =
 /// actuators.
 pub fn drone<T: Real>(integrator: Integrator) -> Arc<Model<T>> {
     Arc::new(drone_builder(integrator).build().unwrap())
+}
+
+/// The same drone with sensors whose errors are not random. The random ones differ between
+/// copies by intention.
+pub fn drone_without_noise<T: Real>(integrator: Integrator) -> Arc<Model<T>> {
+    let mut builder = drone_builder(integrator);
+    for sensor in builder.sensors_mut() {
+        let SensorErrors { scale, misalignment, bias, range, resolution, .. } = sensor.errors;
+        sensor.errors = SensorErrors {
+            scale,
+            misalignment,
+            bias,
+            range,
+            resolution,
+            ..SensorErrors::default()
+        };
+    }
+    Arc::new(builder.build().unwrap())
 }
 
 /// The same drone in a room that is so narrow that it hits the walls and itself. Its arm
@@ -49,6 +69,8 @@ pub fn drone_in_room<T: Real>(integrator: Integrator, contact: ContactMode) -> A
         joint.limit = Some(Limit::new(Range { lower, upper: 0.3 }));
         joint.friction_loss.force = 0.01;
     }
+    let all: Vec<_> = [BodyHandle::WORLD].into_iter().chain(bodies.iter().copied()).collect();
+    add_sensors_of_shapes(&mut builder, &all);
     Arc::new(builder.build().unwrap())
 }
 
@@ -156,6 +178,8 @@ fn drone_builder(integrator: Integrator) -> ModelBuilder {
     }
     add_actuators(&mut builder, &bodies);
     add_rotors(&mut builder, &bodies);
+    add_sensors(&mut builder, &bodies);
+    add_true_sensors(&mut builder, &bodies);
     builder
 }
 
@@ -248,6 +272,171 @@ fn add_rotors(builder: &mut ModelBuilder, bodies: &[BodyHandle]) {
     builder.add_drag(DragSpec { body: bodies[3], area, coefficient: 1.1 });
 }
 
+/// One sensor of every kind that needs no shapes and limits, without errors.
+fn add_true_sensors(builder: &mut ModelBuilder, bodies: &[BodyHandle]) {
+    builder.options.place = Some(Place {
+        latitude: 0.8,
+        longitude: 0.2,
+        altitude: 400.0,
+        year: Some(2027.0),
+        ..Place::default()
+    });
+    let mount = |body: usize| MountSpec {
+        body: bodies[body],
+        position: Vec3::new(0.02, 0.03, -0.01),
+        attitude: Quat::new(0.9, 0.1, -0.2, 0.1),
+    };
+    let joint = |body: usize| SensorTargetSpec::Joint { body: bodies[body], joint: 0 };
+    let site = SensorTargetSpec::Site { site: mount(4), reference: None };
+    let frame = SensorTargetSpec::Site { site: mount(4), reference: Some(mount(2)) };
+    for (target, kinds) in [
+        (
+            site,
+            &[
+                SensorKind::Velocimeter,
+                SensorKind::Magnetometer,
+                SensorKind::Barometer,
+                SensorKind::Airspeed,
+                SensorKind::GpsPosition,
+                SensorKind::GpsVelocity,
+                SensorKind::RangeFinder,
+                SensorKind::OpticalFlow,
+                SensorKind::FrameAcceleration,
+                SensorKind::FrameAngularAcceleration,
+                SensorKind::Force,
+                SensorKind::Torque,
+            ][..],
+        ),
+        (
+            frame,
+            &[
+                SensorKind::FramePosition,
+                SensorKind::FrameAttitude,
+                SensorKind::FrameZAxis,
+                SensorKind::FrameVelocity,
+                SensorKind::FrameAngularVelocity,
+            ],
+        ),
+        (
+            SensorTargetSpec::Body(bodies[2]),
+            &[
+                SensorKind::SubtreeCenter,
+                SensorKind::SubtreeVelocity,
+                SensorKind::SubtreeAngularMomentum,
+            ],
+        ),
+        (
+            joint(3),
+            &[SensorKind::JointPosition, SensorKind::JointVelocity, SensorKind::JointActuatorForce],
+        ),
+        (joint(2), &[SensorKind::BallAttitude, SensorKind::BallAngularVelocity]),
+        (
+            SensorTargetSpec::Actuator(1),
+            &[SensorKind::ActuatorLength, SensorKind::ActuatorVelocity, SensorKind::ActuatorForce],
+        ),
+        (SensorTargetSpec::Rotor(1), &[SensorKind::RotorSpeed]),
+        (
+            SensorTargetSpec::Battery(0),
+            &[SensorKind::BatteryVoltage, SensorKind::BatteryCurrent, SensorKind::BatteryCharge],
+        ),
+        (
+            SensorTargetSpec::Model,
+            &[SensorKind::Clock, SensorKind::PotentialEnergy, SensorKind::KineticEnergy],
+        ),
+    ] {
+        for &kind in kinds {
+            add_true_sensor(builder, kind, target);
+        }
+    }
+}
+
+/// One of every kind that needs shapes and limits.
+fn add_sensors_of_shapes(builder: &mut ModelBuilder, bodies: &[BodyHandle]) {
+    let place = MountSpec { body: bodies[4], position: Vec3::ZERO, attitude: Quat::IDENTITY };
+    let zone = ZoneSpec { place, solid: Solid::Sphere { radius: 0.2 } };
+    let limited = SensorTargetSpec::Joint { body: bodies[3], joint: 0 };
+    let first = SensorObjectSpec::Subtree(bodies[2]);
+    let between = SensorTargetSpec::Between {
+        first,
+        second: SensorObjectSpec::Body(BodyHandle::WORLD),
+        reach: 1.0,
+    };
+    let fields =
+        ContactFields { found: true, force: true, velocity: true, ..ContactFields::default() };
+    let reading = |reduction| ContactReading { fields, count: 2, reduction };
+    let touching = SensorTargetSpec::Contact { first, second: SensorObjectSpec::Anything };
+    let wall = MountSpec { body: bodies[1], ..place };
+    let rays = RayFields { distance: true, normal: true, ..RayFields::default() };
+    for (kind, target) in [
+        (SensorKind::JointLimitPosition, limited),
+        (SensorKind::JointLimitVelocity, limited),
+        (SensorKind::JointLimitForce, limited),
+        (SensorKind::Touch, SensorTargetSpec::Zone(zone)),
+        (SensorKind::InsideZone, SensorTargetSpec::SiteInZone { site: wall, zone }),
+        (SensorKind::Contact(reading(ContactReduction::Strongest)), touching),
+        (SensorKind::Contact(reading(ContactReduction::First)), touching),
+        (SensorKind::Distance, between),
+        (SensorKind::DistanceDirection, between),
+        (SensorKind::DistancePoints, between),
+        (SensorKind::RangeFinderData(rays), SensorTargetSpec::Site { site: wall, reference: None }),
+    ] {
+        add_true_sensor(builder, kind, target);
+    }
+}
+
+fn add_true_sensor(builder: &mut ModelBuilder, kind: SensorKind, target: SensorTargetSpec) {
+    builder.add_sensor(SensorSpec {
+        name: String::new(),
+        kind,
+        target,
+        errors: SensorErrors::default(),
+        timing: SensorTiming::default(),
+    });
+}
+
+/// Accelerometers and gyroscopes with every kind of error, rates and delays.
+fn add_sensors(builder: &mut ModelBuilder, bodies: &[BodyHandle]) {
+    let errors = SensorErrors {
+        scale: Vec3::new(1.01, 0.99, 1.02),
+        misalignment: Vec3::new(0.01, -0.02, 0.03),
+        bias: Vec3::new(0.1, 0.2, -0.1),
+        bias_deviation: Vec3::splat(0.05),
+        noise: Vec3::splat(0.001),
+        noise_density: Vec3::splat(0.002),
+        instability: Vec3::splat(0.01),
+        drift: Vec3::splat(0.001),
+        range: Some(Range { lower: -30.0, upper: 30.0 }),
+        resolution: 0.001,
+    };
+    let slow = SensorTiming {
+        period: 0.0125,
+        phase: -0.003,
+        delay: 0.03,
+        interpolation: Interpolation::Cubic,
+        history: None,
+    };
+    for (body, errors, timing) in [
+        (1, errors, SensorTiming::default()),
+        (4, errors, slow),
+        (3, SensorErrors::default(), SensorTiming { delay: 0.006, ..SensorTiming::default() }),
+    ] {
+        for kind in [SensorKind::Accelerometer, SensorKind::Gyroscope] {
+            let site = MountSpec {
+                body: bodies[body],
+                position: Vec3::new(0.02, 0.03, -0.01),
+                attitude: Quat::new(0.9, 0.1, -0.2, 0.1),
+            };
+            builder.add_sensor(SensorSpec {
+                name: String::new(),
+                kind,
+                target: SensorTargetSpec::Site { site, reference: None },
+                errors,
+                timing,
+            });
+        }
+    }
+}
+
 /// Gives every copy its own start, applied forces and masses.
 pub fn scatter<T: Real>(model: &Model<T>, states: &mut BatchState<T>) {
     for copy in 0..states.copies() {
@@ -277,6 +466,15 @@ pub fn start<T: Real>(model: &Model<T>, copy: usize) -> State<T> {
     for rotor in &mut state.rotors {
         rotor.speed = T::from_f64(300.0) + next(400.0);
         rotor.effectiveness = T::ONE - next(1.0).abs();
+    }
+    let faults = [
+        SensorFault::None,
+        SensorFault::Frozen,
+        SensorFault::Dropped,
+        SensorFault::Biased(Vec3::splat(T::ONE)),
+    ];
+    for (sensor, fault) in state.sensor_faults.iter_mut().enumerate() {
+        *fault = faults[(copy + sensor) % 7 % 4];
     }
     state.batteries[0].charge_used = T::from_f64(1500.0) + next(2900.0);
     state

@@ -19,6 +19,9 @@ const INTEGRATORS: [(&str, Integrator); 5] = [
     ("discrete", Integrator::ImplicitFast),
 ];
 
+/// The values of a `flag`.
+const SWITCH: [(&str, bool); 2] = [("enable", true), ("disable", false)];
+
 pub(super) fn compile(context: &mut Context<'_, '_>) {
     let main = context.sources[0].document.root();
     let sizes = Layers::new(main.children_named("size").collect());
@@ -31,6 +34,10 @@ pub(super) fn compile(context: &mut Context<'_, '_>) {
         usize::try_from(capacity).ok().filter(|&most| most > 0).map(|most| most.min(1 << 20));
     context.builder.options.constraints.contact_capacity = capacity;
     let elements: Vec<_> = main.children_named("option").collect();
+    let flags = elements.iter().flat_map(|option| option.children_named("flag"));
+    let flags = Layers::new(flags.collect());
+    // What shapes there are depends on it, so it is needed before all other flags.
+    context.has_sensors = flags.word("sensor", &SWITCH, context.report).unwrap_or(true);
     let Some(&last) = elements.last() else { return };
     for &element in &elements {
         disabled_groups(context, element);
@@ -56,6 +63,7 @@ pub(super) fn compile(context: &mut Context<'_, '_>) {
         |name, standard| layers.numbers(name, report).map_or(standard, Vec3::from_array);
     let gravity = vector("gravity", standard.gravity);
     let wind = vector("wind", standard.wind);
+    let magnetic_field = vector("magnetic", standard.magnetic_field);
     let integrator = layers.word("integrator", &INTEGRATORS, report).unwrap_or(standard.integrator);
     let constraints =
         ConstraintOptions { contact_capacity: capacity, ..constraints(&layers, report) };
@@ -66,6 +74,7 @@ pub(super) fn compile(context: &mut Context<'_, '_>) {
         gravity,
         integrator,
         wind,
+        magnetic_field,
         density,
         viscosity,
         air_density,
@@ -149,11 +158,10 @@ fn disabled_groups(context: &mut Context<'_, '_>, element: Element<'_>) {
 /// and for the way in which Euler's method treats damping. Of the rest, it gets a model
 /// without these parts.
 pub(super) fn apply_flags(context: &mut Context<'_, '_>) {
-    const WORDS: [(&str, bool); 2] = [("enable", true), ("disable", false)];
     let main = context.sources[0].document.root();
     let flags = main.children_named("option").flat_map(|option| option.children_named("flag"));
     let layers = Layers::new(flags.collect());
-    let mut has = |name| layers.word(name, &WORDS, context.report).unwrap_or(true);
+    let mut has = |name| layers.word(name, &SWITCH, context.report).unwrap_or(true);
     let (gravity, spring, damper) = (has("gravity"), has("spring"), has("damper"));
     let (clamps, actuation, implicit) = (has("clampctrl"), has("actuation"), has("eulerdamp"));
 

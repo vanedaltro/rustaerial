@@ -20,6 +20,7 @@ mod softness;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use check::check_solid;
 pub(crate) use check::{check_exclusion, check_field, check_options, check_pair, check_shape};
 pub(crate) use check::{check_friction_loss, check_limit};
 pub use choose::{ShapePair, most_contacts_between};
@@ -33,7 +34,7 @@ pub use options::{
 pub use record::ConstraintRecord;
 pub(crate) use record::RECORD_SIZE;
 pub(crate) use shape::compile_shape;
-pub use shape::{Form, PairSpec, Shape, ShapeSpec, Solid};
+pub use shape::{Form, PairSpec, Shape, ShapeSpec, Solid, Visibility};
 pub use softness::{
     ContactParameters, Dimensions, FrictionLoss, JointFrictionLoss, JointLimit, Limit, Softness,
 };

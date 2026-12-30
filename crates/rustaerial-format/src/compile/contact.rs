@@ -1,10 +1,13 @@
 //! What can touch: `contact` with its pairs and exclusions, and the shapes that the
 //! engine needs for them. The checks are those of MuJoCo 4.2.0, see THIRD-PARTY.md.
 
-use rustaerial_model::scene::ShapeKind;
+use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
+
+use rustaerial_model::scene::{Mesh, Shape, ShapeKind};
 use rustaerial_model::{
     BodyHandle, ContactParameters, ConvexMesh, Dimensions, FrictionLoss, PairSpec, ShapeSpec,
-    Softness, Solid, most_contacts_between,
+    Softness, Solid, Visibility, most_contacts_between,
 };
 
 use super::{Context, Origin, Scope};
@@ -133,10 +136,10 @@ pub(super) fn check_default(layers: &Layers<'_>, report: &mut Report) {
 pub(super) fn compile(context: &mut Context<'_, '_>) {
     let handles = context.body_handles();
     let pairs = pairs(context);
-    let shapes = add_shapes(context, &handles, &pairs);
+    add_shapes(context, &handles, &pairs);
     for Pair { name, shapes: [a, b], parameters, origin } in pairs {
         // One without a number has a mistake.
-        if let (Some(a), Some(b)) = (shapes[a], shapes[b]) {
+        if let (Some(a), Some(b)) = (context.solids.shapes[a], context.solids.shapes[b]) {
             context.origins.pairs.push(origin);
             context.builder.add_pair(PairSpec { name, shapes: [a, b], parameters });
         }
@@ -144,59 +147,115 @@ pub(super) fn compile(context: &mut Context<'_, '_>) {
     exclusions(context, &handles);
 }
 
-/// Adds the shapes that can touch something to the builder. Returns their numbers there.
-fn add_shapes(
+/// What the builder has of the scene already.
+#[derive(Default)]
+pub(crate) struct Solids {
+    /// The numbers in the builder, by those in the scene.
+    pub shapes: Vec<Option<usize>>,
+    fields: HashMap<usize, usize>,
+    /// Or what is wrong with the vertices.
+    meshes: HashMap<usize, Result<usize, &'static str>>,
+    /// Whether rays see all shapes.
+    has_rays: bool,
+    /// The meshes that rays see as another shape.
+    hollow: HashSet<usize>,
+}
+
+/// The volume of a shape or site. The error completes the sentence "its vertices ...".
+pub(super) fn solid(
     context: &mut Context<'_, '_>,
-    handles: &[BodyHandle],
-    pairs: &[Pair],
-) -> Vec<Option<usize>> {
+    kind: &ShapeKind,
+) -> Result<Solid, &'static str> {
+    let Context { scene, builder, solids, .. } = context;
+    Ok(match *kind {
+        ShapeKind::Plane { .. } => Solid::Plane,
+        ShapeKind::HeightField { field } => {
+            let add = || builder.add_height_field(scene.height_fields[field].grid.clone());
+            Solid::HeightField(*solids.fields.entry(field).or_insert_with(add))
+        }
+        ShapeKind::Sphere { radius } => Solid::Sphere { radius },
+        ShapeKind::Capsule { radius, half_length } => Solid::Capsule { radius, half_length },
+        ShapeKind::Cylinder { radius, half_length } => Solid::Cylinder { radius, half_length },
+        ShapeKind::Ellipsoid { semi_axes } => Solid::Ellipsoid { semi_axes },
+        ShapeKind::Box { half_lengths } => Solid::Box { half_lengths },
+        ShapeKind::Mesh { mesh } => {
+            let add = || {
+                let convex = ConvexMesh::new(&scene.meshes[mesh].vertices)?;
+                if solids.has_rays && has_hollows(&scene.meshes[mesh], &convex) {
+                    solids.hollow.insert(mesh);
+                }
+                Ok(builder.add_convex_mesh(convex))
+            };
+            Solid::Mesh((*solids.meshes.entry(mesh).or_insert_with(add))?)
+        }
+    })
+}
+
+/// Whether sensors need shapes that can touch nothing: for rays, and by their names.
+fn watched_by_sensors(context: &Context<'_, '_>) -> (bool, bool) {
+    let (mut by_rays, mut by_name) = (false, false);
+    if !context.has_sensors {
+        return (by_rays, by_name);
+    }
+    for element in context.sources.iter().flat_map(|source| source.document.elements()) {
+        let is_sensor = || element.holder().is_some_and(|holder| holder.name() == "sensor");
+        match element.name() {
+            "optical_flow" => by_rays = true,
+            "rangefinder" => by_rays |= is_sensor(),
+            "distance" | "normal" | "fromto" | "contact" => by_name |= is_sensor(),
+            _ => {}
+        }
+    }
+    (by_rays, by_name)
+}
+
+/// Adds the shapes that can touch something, or that sensors need, to the builder.
+fn add_shapes(context: &mut Context<'_, '_>, handles: &[BodyHandle], pairs: &[Pair]) {
     let mut is_paired = vec![false; context.scene.shapes.len()];
     for shape in pairs.iter().flat_map(|pair| pair.shapes) {
         is_paired[shape] = true;
     }
-    let mut fields = vec![None; context.scene.height_fields.len()];
-    let mut meshes = vec![None; context.scene.meshes.len()];
-    let mut numbers = vec![None; is_paired.len()];
+    let (by_rays, by_name) = watched_by_sensors(context);
+    context.solids.has_rays = by_rays;
+    context.solids.shapes = vec![None; is_paired.len()];
     let candidates = std::mem::take(&mut context.candidates);
     for (index, Candidate { element, surface, origin }) in candidates.into_iter().enumerate() {
-        let shape = &context.scene.shapes[index];
-        if shape.collision_type == 0 && shape.collision_affinity == 0 && !is_paired[index] {
+        let shape = context.scene.shapes[index].clone();
+        let touches =
+            shape.collision_type != 0 || shape.collision_affinity != 0 || is_paired[index];
+        let visibility = visibility(context, &shape);
+        let is_seen = by_rays && visibility != Visibility::Hidden;
+        if !touches && !is_seen && !by_name {
             continue;
         }
-        let solid = match shape.kind {
-            ShapeKind::Plane { .. } => Solid::Plane,
-            ShapeKind::HeightField { field } => {
-                let grid = &context.scene.height_fields[field].grid;
-                let add = || context.builder.add_height_field(grid.clone());
-                Solid::HeightField(*fields[field].get_or_insert_with(add))
+        let solid = match solid(context, &shape.kind) {
+            Ok(solid) => solid,
+            Err(problem) if touches => {
+                let text = format!(
+                    "nothing can touch this mesh: its vertices {problem}. Use another shape such \
+                     as a thin box, or set 'contype' and 'conaffinity' to 0"
+                );
+                context.report.error_at(element, "mesh", text);
+                continue;
             }
-            ShapeKind::Sphere { radius } => Solid::Sphere { radius },
-            ShapeKind::Capsule { radius, half_length } => Solid::Capsule { radius, half_length },
-            ShapeKind::Cylinder { radius, half_length } => Solid::Cylinder { radius, half_length },
-            ShapeKind::Ellipsoid { semi_axes } => Solid::Ellipsoid { semi_axes },
-            ShapeKind::Box { half_lengths } => Solid::Box { half_lengths },
-            ShapeKind::Mesh { mesh } => {
-                let convex = meshes[mesh].get_or_insert_with(|| {
-                    let convex = ConvexMesh::new(&context.scene.meshes[mesh].vertices)?;
-                    Ok::<_, &str>(context.builder.add_convex_mesh(convex))
-                });
-                match *convex {
-                    Ok(number) => Solid::Mesh(number),
-                    Err(problem) => {
-                        let text = format!(
-                            "nothing can touch this mesh: its vertices {problem}. Use another \
-                             shape such as a thin box, or set 'contype' and 'conaffinity' to 0"
-                        );
-                        context.report.error_at(element, "mesh", text);
-                        continue;
-                    }
-                }
+            Err(problem) => {
+                let text = format!("sensors cannot notice this mesh: its vertices {problem}");
+                context.report.warn_at(element, "mesh", text);
+                continue;
             }
         };
+        if let ShapeKind::Mesh { mesh } = shape.kind
+            && is_seen
+            && context.solids.hollow.contains(&mesh)
+        {
+            let text = "the rays of sensors see this mesh without its hollows, as contacts do; \
+                        several convex shapes describe it better";
+            context.report.warn_at(element, "mesh", text);
+        }
         let Surface { dimensions, priority, friction, softness, margin, gap } = surface;
         context.origins.shapes.push(origin);
-        numbers[index] = Some(context.builder.add_shape(ShapeSpec {
-            name: shape.name.clone(),
+        context.solids.shapes[index] = Some(context.builder.add_shape(ShapeSpec {
+            name: shape.name,
             body: handles[shape.body],
             position: shape.position,
             attitude: shape.attitude,
@@ -209,9 +268,36 @@ fn add_shapes(
             softness,
             margin,
             gap,
+            visibility,
         }));
     }
-    numbers
+}
+
+/// What rays see of a shape. If it has a material, MuJoCo asks only for the opacity of
+/// that.
+fn visibility(context: &Context<'_, '_>, shape: &Shape) -> Visibility<f64> {
+    let material = shape.material.and_then(|material| context.scene.materials.get(material));
+    let [.., opacity] = material.map_or(shape.color, |material| material.color);
+    match shape.kind {
+        _ if opacity == 0.0 => Visibility::Hidden,
+        ShapeKind::Plane { shown } if shown != [0.0; 2] => Visibility::Within(shown),
+        _ => Visibility::Full,
+    }
+}
+
+/// Whether a corner of the convex shape around a mesh lies clearly in front of one of the
+/// triangles of the mesh.
+fn has_hollows(mesh: &Mesh, convex: &ConvexMesh) -> bool {
+    let corners = convex.vertices();
+    let size = corners.iter().map(|corner| corner.norm()).fold(0.0, f64::max);
+    let at = |index: u32| mesh.vertices.get(index as usize).map(|vertex| vertex.cast::<f64>());
+    mesh.triangles.iter().any(|[a, b, c]| {
+        let (Some(a), Some(b), Some(c)) = (at(*a), at(*b), at(*c)) else { return false };
+        let across = (b - a).cross(c - a);
+        let normal = across * (1.0 / across.norm());
+        // One without an area has no normal, and this is never true.
+        corners.iter().any(|corner| (*corner - a).dot(normal) > 1e-3 * size)
+    })
 }
 
 struct Pair {
@@ -323,20 +409,25 @@ fn found<'a>(
 }
 
 /// Something that a name in a file can mean.
-struct Meant {
-    named: Named,
+pub(super) struct Meant {
+    pub named: Named,
     /// Whether that is its full name, and not one that its copies share.
-    is_full: bool,
+    pub is_full: bool,
 }
 
 impl Meant {
+    /// Something by its full name. What names it is no copy.
+    pub(super) fn full(index: usize, place: crate::report::Place) -> Self {
+        Self { named: Named { index, affixes: Rc::default(), place }, is_full: true }
+    }
+
     fn affixes(&self) -> &crate::names::Affixes {
         &self.named.affixes
     }
 }
 
 /// Whether an element that names both is copied for these two.
-fn belong_together(a: &Meant, b: &Meant, source: usize) -> bool {
+pub(super) fn belong_together(a: &Meant, b: &Meant, source: usize) -> bool {
     let (one, other) = (a.affixes(), b.affixes());
     a.is_full
         || b.is_full
@@ -357,16 +448,15 @@ fn meant(
 ) -> Vec<Meant> {
     let name = element.value(attribute).unwrap_or_default();
     if kind == Kind::Body && name == "world" {
-        let affixes = Scope::new(source).affixes;
-        let named = Named { index: 0, affixes, place: element.place().clone() };
-        return vec![Meant { named, is_full: true }];
+        return vec![Meant::full(0, element.place().clone())];
     }
     let names = &context.names;
     let copies = names.copies(kind, source, name).iter();
     let copies: Vec<_> = copies.filter_map(|copy| names.get(kind, copy)).cloned().collect();
     if copies.is_empty() && source == 0 {
-        let named = names.find(kind, name, element, attribute, context.report).cloned();
-        return named.map(|named| Meant { named, is_full: true }).into_iter().collect();
+        let named = names.find(kind, name, element, attribute, context.report);
+        let full = named.map(|named| Meant::full(named.index, named.place.clone()));
+        return full.into_iter().collect();
     }
     copies.into_iter().map(|named| Meant { named, is_full: false }).collect()
 }

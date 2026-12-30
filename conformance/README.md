@@ -143,13 +143,16 @@ Some tests need many small examples instead of a motion. Their data and the scri
 | Script | Content |
 |---|---|
 | `crates/rustaerial-dynamics/tests/data/pairs.py` | Whether and where 10,440 pairs of shapes touch, from MuJoCo |
+| `crates/rustaerial-dynamics/tests/data/sensors.py` | Readings of accelerometers and gyroscopes with every integrator, and when readings with rates and delays arrive, from MuJoCo |
 | `crates/rustaerial-dynamics/tests/data/trees.py` | Accelerations and steps of 60 random joint trees, from MuJoCo |
+| `crates/rustaerial-dynamics/tests/data/truth.py` | What all sensors show that MuJoCo has: on two vehicles with contacts, limits and actuators, 149 rays at all shapes, and 30 pairs of shapes at three distances |
 | `crates/rustaerial-flight/tests/data/fluid.py` | Fluid forces on 160 random bodies, from MuJoCo |
 | `crates/rustaerial-flight/tests/data/atmosphere.py` | The standard atmosphere, from JSBSim |
 | `crates/rustaerial-format/tests/data/schema.py` | The elements and attributes that MuJoCo knows |
 | `crates/rustaerial-format/tests/data/saved.py` | Our portable files after MuJoCo loaded and saved them, to see that the aerial block survives. It also lets MuJoCo fly `examples/quadrotor.xml` |
 | `crates/rustaerial-format/tests/data/compile.py` | What MuJoCo compiles from our test models, and how it refuses wrong files |
 | `crates/rustaerial-format/tests/data/contact.py` | Which shapes can touch and with which values, the forces of contacts, joint limits and friction loss, where joints come to rest, and how bodies slide, roll, land and lie on each other, from MuJoCo |
+| `crates/rustaerial-format/tests/data/flight.py` | What 47 sensors show during a flight of a quadcopter with a gimbal, a load and a gripper, from take-off to landing, from MuJoCo. Plain motors take the place of rotors there |
 | `crates/rustaerial-format/tests/data/meshes.py` | The mesh files of our test models that are not text |
 
 Each takes `--write` or `--check`, and CI checks them all.

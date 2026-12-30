@@ -37,6 +37,11 @@ const ROUNDING: f64 = 32.0;
 /// can be lost in the rounding of that of a heavy one, and still find its place.
 const IDLE_ITERATIONS: usize = 4;
 
+/// There are never more iterations than this, whatever the options say. Problems that need
+/// more than a few hundred have extreme sizes or masses, and some come nearer to their end so
+/// slowly that a step would take hours.
+const MOST_ITERATIONS: usize = 10_000;
+
 #[derive(Clone, Debug)]
 pub(super) struct Memory<T: Real> {
     couplings: Couplings,
@@ -158,6 +163,7 @@ pub(super) fn solve<T: Real>(model: &Model<T>, state: &State<T>, workspace: &mut
         cost = search.evaluate();
     }
 
+    let most = options.iterations.min(MOST_ITERATIONS);
     *report = SolverReport { iterations: 0, has_converged: false };
     // The search ends when a direction promises almost nothing and the forces fit. If the
     // second one in a row promises nothing, the rest is rounding: constraints that are much
@@ -170,7 +176,7 @@ pub(super) fn solve<T: Real>(model: &Model<T>, state: &State<T>, workspace: &mut
             report.has_converged = true;
             break;
         }
-        if report.iterations == options.iterations {
+        if report.iterations == most {
             break;
         }
         report.iterations += 1;

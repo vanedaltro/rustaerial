@@ -1,0 +1,52 @@
+<!-- Sensors are copied with what they measure, and stand where MuJoCo puts them. -->
+<mujoco model="copies">
+  <asset><model name="arm" file="parts/arm.xml"/></asset>
+  <worldbody>
+    <body name="hull" pos="0 0 1">
+      <freejoint/>
+      <geom name="hull" size=".1"/>
+      <site name="center"/>
+      <replicate count="3" euler="0 0 120" sep="_">
+        <body name="leg" pos=".2 0 0">
+          <joint name="knee" axis="0 1 0"/>
+          <geom name="leg" type="capsule" fromto="0 0 0 .1 0 -.1" size=".01"/>
+          <site name="foot" pos=".1 0 -.1"/>
+          <replicate count="2" offset="0 .05 0" sep="-">
+            <body name="toe" pos=".1 0 -.1">
+              <joint name="toe" axis="0 1 0"/>
+              <geom name="toe" size=".01"/>
+              <site name="nail" pos=".01 0 0"/>
+            </body>
+          </replicate>
+        </body>
+      </replicate>
+      <frame pos="0 0 .2"><attach model="arm" body="shoulder" prefix="a_"/></frame>
+      <body name="mast" pos="0 0 .4">
+        <geom size=".01"/>
+        <attach model="arm" body="hand" prefix="b_"/>
+      </body>
+    </body>
+  </worldbody>
+  <actuator>
+    <motor name="knee" joint="knee"/>
+    <motor name="last" joint="toe-1_2"/>
+  </actuator>
+  <sensor>
+    <gyro name="center" site="center"/>
+    <framepos name="foot" objtype="site" objname="foot" reftype="site" refname="center"/>
+    <framepos objtype="xbody" objname="hull" reftype="site" refname="nail"/>
+    <jointvel name="toe" joint="toe"/>
+    <actuatorfrc name="knee" actuator="knee"/>
+    <framepos name="both" objtype="site" objname="nail" reftype="xbody" refname="leg"/>
+    <jointpos name="one" joint="knee_1"/>
+    <subtreecom name="all" body="world"/>
+    <distance name="gap" geom1="toe" geom2="hull" cutoff="1"/>
+    <framepos name="of_arm" objtype="site" objname="a_tip" reftype="site" refname="b_tip"/>
+    <touch name="sole" site="foot"/>
+  </sensor>
+  <!-- Every joint has another position and velocity, so that no two readings are the same. -->
+  <keyframe>
+    <key qpos="0 0 1 1 .1 0 -.1  .1 .2 .3 .4 .5 .6 .7 .8 .9  -.2 .25 .35"
+      qvel=".1 .2 .3 .4 .5 .6  1 -2 3 -4 5 -6 7 -8 9  .5 -.7 .9" ctrl=".01 .02 .03 .04 .05 .06"/>
+  </keyframe>
+</mujoco>

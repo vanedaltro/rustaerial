@@ -114,7 +114,7 @@ cargo bench -p rustaerial-sim --bench stepping -- "free body"
 python crates/rustaerial-sim/benches/quadrotor_references.py
 ```
 
-- **Ours** is `examples/quadrotor.xml` with its aerial block: a free body with four rotors, four motors, a battery and a drag area, at 2 ms. It has no sensors, because we have none yet, and no floor. Each motor carries a quarter of the weight, and the rotors turn from the start.
+- **Ours** is `examples/quadrotor.xml` with its aerial block: a free body with four rotors, four motors, a battery and a drag area, at 2 ms. It has no sensors, because we had none yet, and no floor. Each motor carries a quarter of the weight, and the rotors turn from the start.
 - The file asks for Runge-Kutta 4, which calculates all forces four times in a step. Euler does it once.
 - These three programs ran in turns, four times. The tables have the median of the four medians, the smallest and largest of them, and the least time of all.
 - The machine was busy with other programs, as before: its load average was about 12, for 8 cores.
@@ -156,6 +156,93 @@ python crates/rustaerial-sim/benches/quadrotor_references.py
 | free body | 1024 | 64 | 8 | 53 | 44 to 60 | 38 | 18.9 |
 | free body | 16384 | 64 | 1 | 134 | 134 to 138 | 131 | 7.4 |
 | free body | 16384 | 64 | 8 | 36 | 31 to 40 | 28 | 28.2 |
+
+### With sensors
+
+Measured at change `add-sensors` on 30 December 2026, on the same machine and system:
+
+```sh
+cargo bench -p rustaerial-sim --bench stepping -- "quadrotor, Euler" IMU
+```
+
+- The drone of above, with an accelerometer and a gyroscope that measure in every step. The **exact** ones have no errors. The **noisy** ones have noise, a bias at the start, bias instability and a delay of 4 ms.
+- The three models took turns in every round. The program ran four times, and the columns are those of the table above.
+- The machine was busy (load average 9 to 11) and slower than when the table above was made: the drone without sensors took 766 ns instead of 452, and so did the version from before this change. So compare these lines only with each other.
+
+| Model | Copies | Bits | Threads | Median ns | Range | Least | Million steps/s |
+|---|---|---|---|---|---|---|---|
+| quadrotor, Euler | 1 | 64 | 1 | 766 | 764 to 766 | 759 | 1.3 |
+| quadrotor, Euler | 64 | 64 | 1 | 808 | 807 to 841 | 776 | 1.2 |
+| quadrotor, Euler | 64 | 64 | 8 | 375 | 363 to 388 | 342 | 2.7 |
+| quadrotor, Euler | 1024 | 64 | 1 | 799 | 788 to 806 | 740 | 1.3 |
+| quadrotor, Euler | 1024 | 64 | 8 | 184 | 181 to 194 | 170 | 5.4 |
+| quadrotor, Euler | 16384 | 64 | 1 | 770 | 764 to 776 | 746 | 1.3 |
+| quadrotor, Euler | 16384 | 64 | 8 | 146 | 143 to 149 | 134 | 6.8 |
+| quadrotor and exact IMU, Euler | 1 | 64 | 1 | 1031 | 1028 to 1033 | 1021 | 1.0 |
+| quadrotor and exact IMU, Euler | 64 | 64 | 1 | 1084 | 1072 to 1092 | 1020 | 0.9 |
+| quadrotor and exact IMU, Euler | 64 | 64 | 8 | 454 | 447 to 458 | 413 | 2.2 |
+| quadrotor and exact IMU, Euler | 1024 | 64 | 1 | 1086 | 1082 to 1091 | 1021 | 0.9 |
+| quadrotor and exact IMU, Euler | 1024 | 64 | 8 | 230 | 226 to 261 | 208 | 4.3 |
+| quadrotor and exact IMU, Euler | 16384 | 64 | 1 | 1036 | 1032 to 1047 | 1012 | 1.0 |
+| quadrotor and exact IMU, Euler | 16384 | 64 | 8 | 198 | 197 to 202 | 185 | 5.0 |
+| quadrotor and noisy IMU, Euler | 1 | 64 | 1 | 2080 | 2071 to 2107 | 2059 | 0.5 |
+| quadrotor and noisy IMU, Euler | 64 | 64 | 1 | 2160 | 2152 to 2183 | 2121 | 0.5 |
+| quadrotor and noisy IMU, Euler | 64 | 64 | 8 | 710 | 697 to 777 | 654 | 1.4 |
+| quadrotor and noisy IMU, Euler | 1024 | 64 | 1 | 2182 | 2154 to 2204 | 2004 | 0.5 |
+| quadrotor and noisy IMU, Euler | 1024 | 64 | 8 | 390 | 388 to 414 | 363 | 2.6 |
+| quadrotor and noisy IMU, Euler | 16384 | 64 | 1 | 1998 | 1984 to 2035 | 1965 | 0.5 |
+| quadrotor and noisy IMU, Euler | 16384 | 64 | 8 | 360 | 355 to 365 | 331 | 2.8 |
+| quadrotor, Euler | 1 | 32 | 1 | 691 | 687 to 711 | 684 | 1.4 |
+| quadrotor, Euler | 64 | 32 | 1 | 727 | 725 to 729 | 695 | 1.4 |
+| quadrotor, Euler | 64 | 32 | 8 | 368 | 357 to 379 | 343 | 2.7 |
+| quadrotor, Euler | 1024 | 32 | 1 | 718 | 699 to 724 | 650 | 1.4 |
+| quadrotor, Euler | 1024 | 32 | 8 | 166 | 165 to 171 | 148 | 6.0 |
+| quadrotor, Euler | 16384 | 32 | 1 | 688 | 678 to 695 | 663 | 1.5 |
+| quadrotor, Euler | 16384 | 32 | 8 | 135 | 134 to 137 | 117 | 7.4 |
+| quadrotor and exact IMU, Euler | 1 | 32 | 1 | 928 | 927 to 930 | 906 | 1.1 |
+| quadrotor and exact IMU, Euler | 64 | 32 | 1 | 938 | 916 to 957 | 877 | 1.1 |
+| quadrotor and exact IMU, Euler | 64 | 32 | 8 | 430 | 425 to 444 | 407 | 2.3 |
+| quadrotor and exact IMU, Euler | 1024 | 32 | 1 | 982 | 939 to 983 | 906 | 1.0 |
+| quadrotor and exact IMU, Euler | 1024 | 32 | 8 | 214 | 211 to 226 | 196 | 4.7 |
+| quadrotor and exact IMU, Euler | 16384 | 32 | 1 | 934 | 930 to 937 | 913 | 1.1 |
+| quadrotor and exact IMU, Euler | 16384 | 32 | 8 | 184 | 179 to 189 | 160 | 5.4 |
+| quadrotor and noisy IMU, Euler | 1 | 32 | 1 | 1931 | 1931 to 1936 | 1919 | 0.5 |
+| quadrotor and noisy IMU, Euler | 64 | 32 | 1 | 2006 | 1971 to 2010 | 1868 | 0.5 |
+| quadrotor and noisy IMU, Euler | 64 | 32 | 8 | 657 | 643 to 699 | 614 | 1.5 |
+| quadrotor and noisy IMU, Euler | 1024 | 32 | 1 | 2022 | 2021 to 2027 | 1858 | 0.5 |
+| quadrotor and noisy IMU, Euler | 1024 | 32 | 8 | 362 | 358 to 370 | 328 | 2.8 |
+| quadrotor and noisy IMU, Euler | 16384 | 32 | 1 | 1860 | 1846 to 1864 | 1829 | 0.5 |
+| quadrotor and noisy IMU, Euler | 16384 | 32 | 8 | 326 | 324 to 341 | 300 | 3.1 |
+
+- **Exact sensors** add 265 ns to a step of one copy, or 35 %.
+- **Noisy sensors** add 1.3 us, so a step takes 2.7 times as long. Most of this are 36 random numbers with a normal distribution, 24 of them for the bias instability. With 8 threads and 16,384 copies it is 2.5 times. A sensor with a lower `rate` needs them less often.
+
+**Long delays cost time in every step,** also in those that measure nothing: all readings on their way are checked, and those of a batch are copied into and out of its blocks. Median ns per step of `examples/quadrotor.xml` with 64-bit numbers, one thread, and an accelerometer and a gyroscope without errors, measured on 30 December 2026 while the machine was busy (load average 20):
+
+| Delay | Rate | Readings kept for each sensor | 1 copy | 64 copies |
+|---|---|---|---|---|
+| none | 500 Hz | 0 | 2408 | 2413 |
+| 20 ms | 500 Hz | 10 | 2402 | 2463 |
+| 200 ms | 500 Hz | 100 | 2489 | 3120 |
+| 200 ms | 100 Hz | 21 | 2234 | 2406 |
+| 2 s | 500 Hz | 1000 | 4142 | 12873 |
+
+```sh
+rustaerial bench model.xml --copies 64 --threads 1 --rounds 9 --set "actuator/*/control=2.943" --settle-rotors
+```
+
+A `rate` that is no higher than that of the real sensor avoids most of it.
+
+**A model without sensors became a little slower too.** The version before this change and this one ran in turns, four times, each being the first one twice:
+
+| Model | Bits | Threads | Change of the medians | Change of the least times |
+|---|---|---|---|---|
+| free body | 64 | 1 | +4 to +5 % | +2 to +7 % |
+| free body | 32 | 1 | +2 to +5 % | +3 to +5 % |
+| quadrotor, Euler | 64 | 1 | +1 to +4 % | +2 to +3 % |
+| quadrotor, Euler | 32 | 1 | -1 to 0 % | -3 to +1 % |
+
+That is about 10 ns for each step of a free body. No code of a sensor runs then, but a copy has three more arrays, which are empty, and the compiler arranges the rest differently.
 
 ### The same drone in MuJoCo
 
@@ -206,7 +293,7 @@ JSBSim has no batches. Eight programs at the same time made 0.83 to 0.99 million
 | Target | So far |
 |---|---|
 | The JSBSim F450 model, one core: 5 times JSBSim | Not measurable yet. Our own quadcopter takes 441 ns with Euler and 1059 ns with Runge-Kutta 4, against 4819 ns of the F450 (least times): 10.9 and 4.6 times as fast, but without controller, sensors and gear |
-| A quadcopter with rotors and sensors but no contact, all cores: 5 million environment steps per second | 9.0 million steps of 2 ms with Euler, 3.9 million with Runge-Kutta 4 (medians, 16,384 copies, 64 bit), both without sensors. An environment step of several physics steps divides this |
+| A quadcopter with rotors and sensors but no contact, all cores: 5 million environment steps per second | 9.0 million steps of 2 ms with Euler, 3.9 million with Runge-Kutta 4 (medians, 16,384 copies, 64 bit), both without sensors. **Missed with noisy sensors**: on a slower day they allowed 2.8 million steps with Euler in 64 bit and 3.1 million in 32 bit, exact ones 5.0 and 5.4 million, and none 6.8 and 7.4 million. An environment step of several physics steps divides this |
 | A quadcopter costs little more than a free body (the first goal of `add-rotor-propulsion`) | **Missed**, and replaced by the target above. With Euler it takes 3.7 times as long: 441 ns against 120 ns. The four rotors, their motors, the battery and the drag area cost about 320 ns |
 
 What else this shows:

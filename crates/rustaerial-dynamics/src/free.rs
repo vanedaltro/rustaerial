@@ -15,6 +15,7 @@ use crate::forward::Implicit;
 use crate::kinematics::vector;
 
 /// The accelerations of a model that is one free body.
+#[inline]
 pub(crate) fn solve<T: Real>(
     model: &Model<T>,
     state: &State<T>,

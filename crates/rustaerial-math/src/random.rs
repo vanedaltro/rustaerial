@@ -32,6 +32,17 @@ impl Random {
         }
     }
 
+    /// Goes on with this block of four 32-bit numbers, counted from 0. Whoever needs few
+    /// numbers for each of many things can so give each its own block, and none depends on
+    /// how many numbers the others take. Only the lower 24 bits count.
+    #[inline]
+    #[must_use]
+    pub fn at_block(mut self, block: u32) -> Self {
+        self.counter[0] = self.counter[0] & 0xff00_0000 | block & 0x00ff_ffff;
+        self.used = self.block.len();
+        self
+    }
+
     /// The next 32 random bits.
     #[inline]
     pub fn bits(&mut self) -> u32 {
@@ -57,6 +68,22 @@ impl Random {
         // Cut to the digits of `T`, because rounding could give 1.
         let digits = 2.0 / T::EPSILON.to_f64();
         T::from_f64((value * digits).floor() / digits)
+    }
+
+    /// The next two numbers with a normal distribution, of mean 0 and standard deviation
+    /// 1. They are independent, and none is larger than 6.8.
+    ///
+    /// G. E. P. Box, M. E. Muller, "A note on the generation of random normal deviates",
+    /// *Annals of Mathematical Statistics* 29(2), 1958. It takes 64 bits and has no
+    /// branches, which suits a GPU. The last digits depend on the logarithm and the sine
+    /// of the machine.
+    #[inline]
+    pub fn normals<T: Real>(&mut self) -> [T; 2] {
+        // Half a step above the bits, because there is no logarithm of zero.
+        let mut uniform = || T::from_f64((f64::from(self.bits()) + 0.5) / 4294967296.0);
+        let radius = (T::from_f64(-2.0) * uniform().ln()).sqrt();
+        let (sin, cos) = (T::TWO * T::PI * uniform()).sin_cos();
+        [radius * cos, radius * sin]
     }
 }
 
@@ -149,6 +176,61 @@ mod tests {
         let count = f64::from(count);
         assert!((sum / count - 0.5).abs() < 3.7e-3, "{}", sum / count);
         assert!((squares / count - 1.0 / 3.0).abs() < 3.8e-3, "{}", squares / count);
+    }
+
+    #[test]
+    fn a_block_can_be_chosen() {
+        let stream = Random::new(7, 1, 2, 3);
+        let mut one_by_one = stream.clone();
+        let first: Vec<u32> = (0..12).map(|_| one_by_one.bits()).collect();
+        // Also from the middle of another block.
+        let mut chosen = one_by_one.at_block(2);
+        assert_eq!([chosen.bits(), chosen.bits()], first[8..10]);
+        assert_eq!(stream.clone().at_block(0).bits(), first[0]);
+        // The stream stays, whatever the number.
+        assert_eq!(stream.at_block(u32::MAX).counter[0], 0x03ff_ffff);
+    }
+
+    fn normal<T: Real>() {
+        let mut random = Random::new(6, 0, 0, 0);
+        let count = 100_000_u32;
+        // The powers of both numbers of each pair, and their product.
+        let (mut powers, mut product) = ([0.0; 4], 0.0);
+        for _ in 0..count {
+            let [a, b] = random.normals::<T>().map(Real::to_f64);
+            for value in [a, b] {
+                let mut power = 1.0;
+                for sum in &mut powers {
+                    power *= value;
+                    *sum += power;
+                }
+            }
+            product += a * b;
+        }
+        let count = f64::from(count);
+        // The moments are 0, 1, 0 and 3. The standard error of the mean of x^k is
+        // sqrt((m_2k - m_k^2) / 2n), with m_2, m_4, m_6 and m_8 = 1, 3, 15 and 105. Four of
+        // them.
+        for ((power, moment), square) in
+            powers.into_iter().zip([0.0, 1.0, 0.0, 3.0]).zip([1.0, 3.0, 15.0, 105.0])
+        {
+            let error: f64 = ((square - moment * moment) / (2.0 * count)).sqrt();
+            assert!((power / (2.0 * count) - moment).abs() < 4.0 * error, "{powers:?}");
+        }
+        assert!((product / count).abs() < 4.0 / count.sqrt(), "{product}");
+    }
+
+    #[test]
+    fn normal_numbers_have_the_moments_of_the_distribution() {
+        normal::<f32>();
+        normal::<f64>();
+        // The smallest and the largest bits give finite numbers too.
+        for bits in [0, u32::MAX] {
+            let ends = Random { key: [0; 2], counter: [0; 4], block: [bits; 4], used: 0 };
+            let [a, b] = ends.clone().normals::<f32>();
+            assert!(a.is_finite() && b.is_finite());
+            assert!(ends.clone().normals::<f64>()[0].abs() < 6.8);
+        }
     }
 
     #[test]

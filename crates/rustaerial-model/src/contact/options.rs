@@ -94,7 +94,7 @@ pub struct ConstraintOptions<T> {
     /// Whether the solver starts from the result of the step before. MuJoCo's
     /// `warmstart`.
     pub warm_start: bool,
-    /// The most iterations of the solver.
+    /// The most iterations of the solver, of which there are never more than 10,000.
     pub iterations: usize,
     /// How exact the accelerations must be for the solver to stop: about half the mean
     /// square of the errors that are left. Each velocity counts relative to its own

@@ -39,7 +39,7 @@ fn the_example_loads() {
     let loaded = rustaerial_format::load_file(path).unwrap();
     assert_eq!(loaded.model.body_named("chassis"), Some(1));
     assert_eq!(loaded.scene.sites.len(), 5);
-    assert!(Loader::new().strict().load_file(path).is_err());
+    assert!(Loader::new().strict().load_file(path).is_ok());
 }
 
 /// The model can be built again with changes, and for other numbers.

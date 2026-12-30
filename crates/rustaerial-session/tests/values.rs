@@ -16,7 +16,14 @@ fn every_value_of_the_example_has_path_unit_and_description() {
         assert!(!info.description.is_empty(), "{}", info.path);
         let data = session.read(&info.path, 0).unwrap();
         // Only what is not a number, or belongs to a general actuator, has no unit.
-        let is_general = info.path.ends_with("/gain") || info.path.ends_with("/bias");
+        let is_general = info.path.ends_with("/gain")
+            || (info.path.starts_with("actuator/") && info.path.ends_with("/bias"))
+            || info.path == "earth/magnetic_field";
+        if info.path.ends_with("/memory") {
+            // Many numbers of different kinds.
+            assert!(info.unit.is_empty() && data.numbers().unwrap().len() > 1);
+            continue;
+        }
         let is_number = data.numbers().is_some() && !is_general;
         assert_eq!(!info.unit.is_empty(), is_number || data == Data::Nothing, "{info:?}");
         if let Some(numbers) = data.numbers() {

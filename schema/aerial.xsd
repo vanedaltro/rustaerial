@@ -7,13 +7,24 @@
   </xs:element>
   <xs:complexType name="aerial">
     <xs:annotation>
-      <xs:documentation>What flies: rotors, batteries and drag of the bodies in a MuJoCo model.</xs:documentation>
+      <xs:documentation>What flies: rotors, batteries, drag and more sensors for a MuJoCo model.</xs:documentation>
     </xs:annotation>
     <xs:choice minOccurs="0" maxOccurs="unbounded">
       <xs:element name="default" type="default"/>
+      <xs:element name="place" type="place"/>
       <xs:element name="battery" type="battery"/>
       <xs:element name="rotor" type="rotor"/>
       <xs:element name="drag" type="drag"/>
+      <xs:element name="barometer" type="barometer"/>
+      <xs:element name="airspeed" type="airspeed"/>
+      <xs:element name="gps_position" type="gps_position"/>
+      <xs:element name="gps_velocity" type="gps_velocity"/>
+      <xs:element name="optical_flow" type="optical_flow"/>
+      <xs:element name="rotor_speed" type="rotor_speed"/>
+      <xs:element name="battery_voltage" type="battery_voltage"/>
+      <xs:element name="battery_current" type="battery_current"/>
+      <xs:element name="battery_charge" type="battery_charge"/>
+      <xs:element name="sensor_errors" type="sensor_errors"/>
       <xs:element name="include" type="include"/>
     </xs:choice>
     <xs:attribute name="version" use="required" type="version">
@@ -32,6 +43,7 @@
       <xs:element name="battery" type="battery_default"/>
       <xs:element name="rotor" type="rotor_default"/>
       <xs:element name="drag" type="drag_default"/>
+      <xs:element name="sensor_errors" type="sensor_errors_default"/>
       <xs:element name="include" type="include"/>
     </xs:choice>
     <xs:attribute name="class" type="xs:string">
@@ -192,6 +204,113 @@
     <xs:attribute name="cd" type="number">
       <xs:annotation>
         <xs:documentation>The drag coefficient. It is needed here or in a default class.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+  <xs:complexType name="sensor_errors_default">
+    <xs:annotation>
+      <xs:documentation>How the readings of a sensor differ from the truth, and when they arrive. Numbers have the unit of the readings. Three of them are for x, y and z, and one is for all.</xs:documentation>
+    </xs:annotation>
+    <xs:attribute name="part">
+      <xs:annotation>
+        <xs:documentation>An inertial sensor whose typical values from its data sheet are used. Attributes beside it replace single values.</xs:documentation>
+      </xs:annotation>
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:enumeration value="bmi088"/>
+          <xs:enumeration value="bmi270"/>
+          <xs:enumeration value="icm42688p"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="scale" type="number_or_3">
+      <xs:annotation>
+        <xs:documentation>A factor; 1 if left out.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="misalignment" type="angle_or_3">
+      <xs:annotation>
+        <xs:documentation>How the sensor is turned against its place: a rotation vector. In rad if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="bias" type="reading_1_or_3">
+      <xs:annotation>
+        <xs:documentation>What is always added.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="bias_deviation" type="reading_1_or_3">
+      <xs:annotation>
+        <xs:documentation>The standard deviation of what is added besides, chosen anew at every start.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="noise" type="reading_1_or_3">
+      <xs:annotation>
+        <xs:documentation>The standard deviation of white noise, whatever the rate.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="noise_density" type="reading_per_root_hertz_1_or_3">
+      <xs:annotation>
+        <xs:documentation>White noise, instead of 'noise', by its Allan deviation at 1 s. At a rate R its standard deviation is this times the root of R. The density of a data sheet has to be divided by the root of 2.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="instability" type="reading_1_or_3">
+      <xs:annotation>
+        <xs:documentation>The bias instability. The lowest point of the Allan deviation is 0.664 times this.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="drift" type="reading_per_root_second_1_or_3">
+      <xs:annotation>
+        <xs:documentation>The random walk of the bias. After t seconds its standard deviation is this times the root of t.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="range" type="reading_2">
+      <xs:annotation>
+        <xs:documentation>The smallest and the largest reading.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="resolution" type="reading_1">
+      <xs:annotation>
+        <xs:documentation>The step between two readings.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="rate" type="rate">
+      <xs:annotation>
+        <xs:documentation>How often it measures; in every step if left out. In Hz if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="delay" type="time">
+      <xs:annotation>
+        <xs:documentation>How long after the measurement a reading arrives. In s if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+  <xs:complexType name="place">
+    <xs:annotation>
+      <xs:documentation>Where on Earth the origin of the world is, for barometers, magnetometers and satellite receivers.</xs:documentation>
+    </xs:annotation>
+    <xs:attribute name="latitude" use="required" type="angle">
+      <xs:annotation>
+        <xs:documentation>Above zero in the north. In rad if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="longitude" use="required" type="angle">
+      <xs:annotation>
+        <xs:documentation>Above zero in the east. In rad if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="altitude" type="length">
+      <xs:annotation>
+        <xs:documentation>The altitude of the origin above sea level; 0 if left out. In m if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="heading" type="angle">
+      <xs:annotation>
+        <xs:documentation>Where the x axis of the world points to on a compass that knows true north; 90 deg, which is east, if left out. In rad if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="year" type="number">
+      <xs:annotation>
+        <xs:documentation>The date as a year with a fraction, from 2025 to 2030. With it, magnetometers show the magnetic field of the Earth in tesla, and otherwise 'magnetic' of the MuJoCo option.</xs:documentation>
       </xs:annotation>
     </xs:attribute>
   </xs:complexType>
@@ -400,12 +519,244 @@
       </xs:annotation>
     </xs:attribute>
   </xs:complexType>
+  <xs:complexType name="barometer">
+    <xs:annotation>
+      <xs:documentation>A sensor for the pressure of the still air, in Pa. It follows the standard atmosphere.</xs:documentation>
+    </xs:annotation>
+    <xs:attribute name="name" type="xs:string">
+      <xs:annotation>
+        <xs:documentation>Its name, for others to refer to.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="site" use="required" type="xs:string">
+      <xs:annotation>
+        <xs:documentation>Where it is.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+  <xs:complexType name="airspeed">
+    <xs:annotation>
+      <xs:documentation>A sensor for the speed of the air against the x axis of its site, in m/s.</xs:documentation>
+    </xs:annotation>
+    <xs:attribute name="name" type="xs:string">
+      <xs:annotation>
+        <xs:documentation>Its name, for others to refer to.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="site" use="required" type="xs:string">
+      <xs:annotation>
+        <xs:documentation>Where it is.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+  <xs:complexType name="gps_position">
+    <xs:annotation>
+      <xs:documentation>A satellite receiver that gives its position in the world, in m.</xs:documentation>
+    </xs:annotation>
+    <xs:attribute name="name" type="xs:string">
+      <xs:annotation>
+        <xs:documentation>Its name, for others to refer to.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="site" use="required" type="xs:string">
+      <xs:annotation>
+        <xs:documentation>Where it is.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+  <xs:complexType name="gps_velocity">
+    <xs:annotation>
+      <xs:documentation>A satellite receiver that gives its velocity along the axes of the world, in m/s.</xs:documentation>
+    </xs:annotation>
+    <xs:attribute name="name" type="xs:string">
+      <xs:annotation>
+        <xs:documentation>Its name, for others to refer to.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="site" use="required" type="xs:string">
+      <xs:annotation>
+        <xs:documentation>Where it is.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+  <xs:complexType name="optical_flow">
+    <xs:annotation>
+      <xs:documentation>A sensor for how fast the surface in front of it moves past, in rad/s along x and y of its site. It looks along the z axis.</xs:documentation>
+    </xs:annotation>
+    <xs:attribute name="name" type="xs:string">
+      <xs:annotation>
+        <xs:documentation>Its name, for others to refer to.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="site" use="required" type="xs:string">
+      <xs:annotation>
+        <xs:documentation>Where it is.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+  <xs:complexType name="rotor_speed">
+    <xs:annotation>
+      <xs:documentation>A sensor for how fast a rotor turns, in rad/s.</xs:documentation>
+    </xs:annotation>
+    <xs:attribute name="name" type="xs:string">
+      <xs:annotation>
+        <xs:documentation>Its name, for others to refer to.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="rotor" use="required" type="xs:string">
+      <xs:annotation>
+        <xs:documentation>The rotor.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+  <xs:complexType name="battery_voltage">
+    <xs:annotation>
+      <xs:documentation>A sensor for the voltage of a battery, in V.</xs:documentation>
+    </xs:annotation>
+    <xs:attribute name="name" type="xs:string">
+      <xs:annotation>
+        <xs:documentation>Its name, for others to refer to.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="battery" use="required" type="xs:string">
+      <xs:annotation>
+        <xs:documentation>The battery.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+  <xs:complexType name="battery_current">
+    <xs:annotation>
+      <xs:documentation>A sensor for the current out of a battery, in A.</xs:documentation>
+    </xs:annotation>
+    <xs:attribute name="name" type="xs:string">
+      <xs:annotation>
+        <xs:documentation>Its name, for others to refer to.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="battery" use="required" type="xs:string">
+      <xs:annotation>
+        <xs:documentation>The battery.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+  <xs:complexType name="battery_charge">
+    <xs:annotation>
+      <xs:documentation>A sensor for the charge that was taken from a battery, in C.</xs:documentation>
+    </xs:annotation>
+    <xs:attribute name="name" type="xs:string">
+      <xs:annotation>
+        <xs:documentation>Its name, for others to refer to.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="battery" use="required" type="xs:string">
+      <xs:annotation>
+        <xs:documentation>The battery.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+  <xs:complexType name="sensor_errors">
+    <xs:annotation>
+      <xs:documentation>How the readings of a sensor differ from the truth, and when they arrive. Numbers have the unit of the readings. Three of them are for x, y and z, and one is for all.</xs:documentation>
+    </xs:annotation>
+    <xs:attribute name="class" type="xs:string">
+      <xs:annotation>
+        <xs:documentation>The default class whose attributes it takes over.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="sensor" use="required" type="xs:string">
+      <xs:annotation>
+        <xs:documentation>The sensor, one of MuJoCo or of this block.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="part">
+      <xs:annotation>
+        <xs:documentation>An inertial sensor whose typical values from its data sheet are used. Attributes beside it replace single values.</xs:documentation>
+      </xs:annotation>
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:enumeration value="bmi088"/>
+          <xs:enumeration value="bmi270"/>
+          <xs:enumeration value="icm42688p"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="scale" type="number_or_3">
+      <xs:annotation>
+        <xs:documentation>A factor; 1 if left out.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="misalignment" type="angle_or_3">
+      <xs:annotation>
+        <xs:documentation>How the sensor is turned against its place: a rotation vector. In rad if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="bias" type="reading_1_or_3">
+      <xs:annotation>
+        <xs:documentation>What is always added.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="bias_deviation" type="reading_1_or_3">
+      <xs:annotation>
+        <xs:documentation>The standard deviation of what is added besides, chosen anew at every start.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="noise" type="reading_1_or_3">
+      <xs:annotation>
+        <xs:documentation>The standard deviation of white noise, whatever the rate.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="noise_density" type="reading_per_root_hertz_1_or_3">
+      <xs:annotation>
+        <xs:documentation>White noise, instead of 'noise', by its Allan deviation at 1 s. At a rate R its standard deviation is this times the root of R. The density of a data sheet has to be divided by the root of 2.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="instability" type="reading_1_or_3">
+      <xs:annotation>
+        <xs:documentation>The bias instability. The lowest point of the Allan deviation is 0.664 times this.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="drift" type="reading_per_root_second_1_or_3">
+      <xs:annotation>
+        <xs:documentation>The random walk of the bias. After t seconds its standard deviation is this times the root of t.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="range" type="reading_2">
+      <xs:annotation>
+        <xs:documentation>The smallest and the largest reading.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="resolution" type="reading_1">
+      <xs:annotation>
+        <xs:documentation>The step between two readings.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="rate" type="rate">
+      <xs:annotation>
+        <xs:documentation>How often it measures; in every step if left out. In Hz if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="delay" type="time">
+      <xs:annotation>
+        <xs:documentation>How long after the measurement a reading arrives. In s if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
   <xs:complexType name="include">
     <xs:annotation>
       <xs:documentation>Its place is taken by what is inside the root element of a file.</xs:documentation>
     </xs:annotation>
     <xs:attribute name="file" type="xs:string" use="required"/>
   </xs:complexType>
+  <xs:simpleType name="angle">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="\s*[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?(\s+(rad|deg|mrad))?\s*"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="angle_or_3">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="\s*[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?((\s+[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?){2})?(\s+(rad|deg|mrad))?\s*"/>
+    </xs:restriction>
+  </xs:simpleType>
   <xs:simpleType name="area_3">
     <xs:restriction base="xs:string">
       <xs:pattern value="\s*[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?(\s+[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?){2}(\s+(m2|cm2|mm2|in2|ft2))?\s*"/>
@@ -434,6 +785,41 @@
   <xs:simpleType name="number">
     <xs:restriction base="xs:string">
       <xs:pattern value="\s*[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?\s*"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="number_or_3">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="\s*[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?((\s+[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?){2})?\s*"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="rate">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="\s*[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?(\s+(Hz|kHz))?\s*"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="reading_1">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="\s*[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?(\s+(m/s2|g|mg|ug|rad/s|deg/s|mdeg/s|deg/h|rpm|rad/s2|deg/s2|m/s|cm/s|mm/s|km/h|T|mT|uT|nT|G|mG|m|cm|mm|inch|in|ft|rad|deg|mrad|Pa|hPa|kPa|mbar|N|mN|kN|N\*m|mN\*m|kg\*m2/s|V|mV|A|mA|C|Ah|mAh|s|ms|J))?\s*"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="reading_1_or_3">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="\s*[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?((\s+[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?){2})?(\s+(m/s2|g|mg|ug|rad/s|deg/s|mdeg/s|deg/h|rpm|rad/s2|deg/s2|m/s|cm/s|mm/s|km/h|T|mT|uT|nT|G|mG|m|cm|mm|inch|in|ft|rad|deg|mrad|Pa|hPa|kPa|mbar|N|mN|kN|N\*m|mN\*m|kg\*m2/s|V|mV|A|mA|C|Ah|mAh|s|ms|J))?\s*"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="reading_2">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="\s*[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?(\s+[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?){1}(\s+(m/s2|g|mg|ug|rad/s|deg/s|mdeg/s|deg/h|rpm|rad/s2|deg/s2|m/s|cm/s|mm/s|km/h|T|mT|uT|nT|G|mG|m|cm|mm|inch|in|ft|rad|deg|mrad|Pa|hPa|kPa|mbar|N|mN|kN|N\*m|mN\*m|kg\*m2/s|V|mV|A|mA|C|Ah|mAh|s|ms|J))?\s*"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="reading_per_root_hertz_1_or_3">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="\s*[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?((\s+[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?){2})?(\s+(m/s2|g|mg|ug|rad/s|deg/s|mdeg/s|deg/h|rpm|rad/s2|deg/s2|m/s|cm/s|mm/s|km/h|T|mT|uT|nT|G|mG|m|cm|mm|inch|in|ft|rad|deg|mrad|Pa|hPa|kPa|mbar|N|mN|kN|N\*m|mN\*m|kg\*m2/s|V|mV|A|mA|C|Ah|mAh|s|ms|J)/sqrt\(Hz\))?\s*"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="reading_per_root_second_1_or_3">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="\s*[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?((\s+[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?){2})?(\s+(m/s2|g|mg|ug|rad/s|deg/s|mdeg/s|deg/h|rpm|rad/s2|deg/s2|m/s|cm/s|mm/s|km/h|T|mT|uT|nT|G|mG|m|cm|mm|inch|in|ft|rad|deg|mrad|Pa|hPa|kPa|mbar|N|mN|kN|N\*m|mN\*m|kg\*m2/s|V|mV|A|mA|C|Ah|mAh|s|ms|J)/sqrt\(s\))?\s*"/>
     </xs:restriction>
   </xs:simpleType>
   <xs:simpleType name="resistance">
