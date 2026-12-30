@@ -1,0 +1,3 @@
+# How generate.py runs mujoco.xml. The step and integrator are set in the XML.
+duration = 10.0
+sample_interval = 0.25

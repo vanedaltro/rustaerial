@@ -1,0 +1,806 @@
+//! The parameters of a model: every field of its description, with a name.
+//!
+//! Each function here takes a description apart without `..`. So a new field of the
+//! engine stops this file from compiling until it has a name too.
+
+use std::collections::HashMap;
+
+use rustaerial::math::{MINIMUM, Quat, Vec3};
+use rustaerial::model::{
+    ActuatorSpec, BatterySpec, BodyHandle, BodySpec, CoefficientSpec, DragSpec, Dynamics,
+    EllipsoidSpec, FluidCoefficients, Integrator, JointKind, JointSpec, MassProperties,
+    ModelBuilder, Motor, MountSpec, Options, Range, RotorCommand, RotorDrive, RotorSpec, Spin,
+    TargetSpec,
+};
+
+use super::When::{self, Always, AtStart, Never};
+use super::units::{ForceUnits, UNKNOWN};
+use crate::data::Data;
+
+/// The names of the components of a value.
+pub(crate) type Labels = &'static [&'static str];
+
+pub(crate) const XYZ: Labels = &["x", "y", "z"];
+pub(crate) const WXYZ: Labels = &["w", "x", "y", "z"];
+const RANGE: Labels = &["lower", "upper"];
+const GEAR: Labels = &["x", "y", "z", "turn_x", "turn_y", "turn_z"];
+const AFFINE: Labels = &["constant", "per_length", "per_velocity"];
+
+/// The part of a description that has parameters.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Owner {
+    Options,
+    Body(BodyHandle),
+    Joint(BodyHandle, usize),
+    Ellipsoid(BodyHandle, usize),
+    Actuator(usize),
+    Rotor(usize),
+    Battery(usize),
+    Drag(usize),
+}
+
+/// The paths of the elements that others refer to, without a `/` at the end.
+#[derive(Debug, Default)]
+pub(crate) struct ElementPaths {
+    pub bodies: HashMap<BodyHandle, String>,
+    /// By body, and the number among its joints.
+    pub joints: HashMap<(BodyHandle, usize), String>,
+    pub actuators: Vec<String>,
+    pub batteries: Vec<String>,
+}
+
+/// One parameter.
+pub(crate) struct Field<'a> {
+    pub name: &'static str,
+    pub unit: &'static str,
+    pub description: &'static str,
+    pub when: When,
+    pub place: Place<'a>,
+}
+
+/// Where a parameter is kept.
+pub(crate) enum Place<'a> {
+    Number(&'a mut f64),
+    Vector(&'a mut Vec3<f64>),
+    Attitude(&'a mut Quat<f64>),
+    List(&'a mut [f64], Labels),
+    Range(&'a mut Option<Range<f64>>),
+    Limit(&'a mut Option<f64>),
+    Flag(&'a mut bool),
+    Integrator(&'a mut Integrator),
+    Spin(&'a mut Spin),
+    Command(&'a mut RotorCommand),
+    Curve(&'a mut CoefficientSpec),
+    /// What makes the structure of the model.
+    Fixed(String),
+}
+
+/// Its length must stay one, so a single number makes no sense.
+pub(crate) const ATTITUDE_COMPONENT: &str =
+    "the four numbers of an attitude can only be changed together";
+
+const INTEGRATORS: &[(&str, Integrator)] = &[
+    ("euler", Integrator::Euler),
+    ("rk4", Integrator::RungeKutta4),
+    ("implicitfast", Integrator::ImplicitFast),
+];
+const SPINS: &[(&str, Spin)] = &[("cw", Spin::Clockwise), ("ccw", Spin::Counterclockwise)];
+const COMMANDS: &[(&str, RotorCommand)] = &[
+    ("thrust", RotorCommand::Thrust),
+    ("speed", RotorCommand::Speed),
+    ("throttle", RotorCommand::Throttle),
+];
+
+impl Place<'_> {
+    pub fn labels(&self) -> Labels {
+        match self {
+            Self::Vector(_) => XYZ,
+            Self::Attitude(_) => WXYZ,
+            Self::List(_, labels) => labels,
+            Self::Range(_) => RANGE,
+            _ => &[],
+        }
+    }
+
+    pub fn read(&self) -> Data {
+        match self {
+            Self::Number(value) => Data::Number(**value),
+            Self::Vector(value) => Data::from_numbers(&value.to_array()),
+            Self::Attitude(value) => Data::from_numbers(&value.to_array()),
+            Self::List(values, _) => Data::from_numbers(values),
+            Self::Range(None) | Self::Limit(None) => Data::Nothing,
+            Self::Range(Some(range)) => Data::from_numbers(&[range.lower, range.upper]),
+            Self::Limit(Some(limit)) => Data::Number(*limit),
+            Self::Flag(value) => Data::Flag(**value),
+            Self::Integrator(value) => word(INTEGRATORS, value),
+            Self::Spin(value) => word(SPINS, value),
+            Self::Command(value) => word(COMMANDS, value),
+            Self::Curve(CoefficientSpec::Constant(value)) => Data::Number(*value),
+            Self::Curve(CoefficientSpec::Table(points)) => Data::Table(points.clone()),
+            Self::Fixed(text) => Data::Text(text.clone()),
+        }
+    }
+
+    /// Changes it, or only one of its components. Whether the model still makes sense
+    /// is for its builder to say.
+    pub fn write(&mut self, component: Option<usize>, data: &Data) -> Result<(), String> {
+        if let Some(component) = component {
+            if matches!(self, Self::Attitude(_)) {
+                return Err(ATTITUDE_COMPONENT.into());
+            }
+            let mut numbers = self.read().numbers().ok_or("it is not set; give all its numbers")?;
+            let number = numbers.get_mut(component).ok_or("there is no such component")?;
+            *number = data.exactly(1)?[0];
+            return self.write(None, &Data::Vector(numbers));
+        }
+        match self {
+            Self::Number(value) => **value = data.exactly(1)?[0],
+            Self::Vector(value) => **value = vector(&data.exactly(3)?),
+            Self::Attitude(value) => **value = attitude(&data.exactly(4)?)?,
+            Self::List(values, _) => values.copy_from_slice(&data.exactly(values.len())?),
+            Self::Range(value) => {
+                **value = match data {
+                    Data::Nothing => None,
+                    _ => data.exactly(2).map(|n| Some(Range { lower: n[0], upper: n[1] }))?,
+                }
+            }
+            Self::Limit(value) => {
+                **value = match data {
+                    Data::Nothing => None,
+                    _ => Some(data.exactly(1)?[0]),
+                }
+            }
+            Self::Flag(value) => match data {
+                Data::Flag(flag) => **value = *flag,
+                _ => return Err("it is either true or false".into()),
+            },
+            Self::Integrator(value) => **value = choose(INTEGRATORS, data)?,
+            Self::Spin(value) => **value = choose(SPINS, data)?,
+            Self::Command(value) => **value = choose(COMMANDS, data)?,
+            Self::Curve(value) => {
+                **value = match data {
+                    Data::Table(points) => CoefficientSpec::Table(points.clone()),
+                    _ => CoefficientSpec::Constant(data.exactly(1)?[0]),
+                }
+            }
+            Self::Fixed(_) => return Err("only another model file can change it".into()),
+        }
+        Ok(())
+    }
+}
+
+fn word<T: PartialEq>(words: &[(&str, T)], value: &T) -> Data {
+    let found = words.iter().find(|(_, other)| other == value);
+    Data::Text(found.map_or_else(String::new, |(word, _)| (*word).to_owned()))
+}
+
+fn choose<T: Copy>(words: &[(&str, T)], data: &Data) -> Result<T, String> {
+    let found = words
+        .iter()
+        .find(|(word, _)| matches!(data, Data::Text(text) if text.eq_ignore_ascii_case(word)));
+    found.map(|(_, value)| *value).ok_or_else(|| {
+        let words: Vec<_> = words.iter().map(|(word, _)| *word).collect();
+        format!("it is one of {}", words.join(", "))
+    })
+}
+
+fn vector(numbers: &[f64]) -> Vec3<f64> {
+    Vec3::new(numbers[0], numbers[1], numbers[2])
+}
+
+/// Files can give any length, and so can users.
+pub(crate) fn attitude(numbers: &[f64]) -> Result<Quat<f64>, String> {
+    let attitude = Quat::new(numbers[0], numbers[1], numbers[2], numbers[3]);
+    let norm = attitude.norm();
+    if (norm - 1.0).abs() <= 4.0 * f64::EPSILON {
+        // Writing back what was read must not change any bit.
+        Ok(attitude)
+    } else if norm.is_finite() && norm > MINIMUM {
+        Ok(attitude.normalized())
+    } else {
+        Err("an attitude must not be zero or very large".into())
+    }
+}
+
+fn field<'a>(
+    name: &'static str,
+    unit: &'static str,
+    when: When,
+    place: Place<'a>,
+    description: &'static str,
+) -> Field<'a> {
+    Field { name, unit, description, when, place }
+}
+
+/// The parameters of one part, always in the same order. Empty if there is no such
+/// part.
+pub(crate) fn fields<'a>(
+    builder: &'a mut ModelBuilder,
+    owner: Owner,
+    paths: &ElementPaths,
+) -> Vec<Field<'a>> {
+    match owner {
+        Owner::Options => options(&mut builder.options),
+        Owner::Body(handle) => builder.body_mut(handle).map_or_default(body),
+        Owner::Joint(handle, number) => {
+            let body = builder.body_mut(handle);
+            body.and_then(|body| body.joints.get_mut(number)).map_or_default(joint)
+        }
+        Owner::Ellipsoid(handle, number) => {
+            let body = builder.body_mut(handle);
+            let shape = body.and_then(|body| body.ellipsoids.get_mut(number));
+            shape.map_or_default(ellipsoid)
+        }
+        Owner::Actuator(number) => {
+            let units = ForceUnits::of_actuator(builder, number);
+            let actuator = builder.actuators_mut().get_mut(number);
+            actuator.map_or_default(|spec| self::actuator(spec, &units, paths))
+        }
+        Owner::Rotor(number) => {
+            let rotor = builder.rotors_mut().get_mut(number);
+            rotor.map_or_default(|spec| self::rotor(spec, paths))
+        }
+        Owner::Battery(number) => builder.batteries_mut().get_mut(number).map_or_default(battery),
+        Owner::Drag(number) => {
+            let drag = builder.drags_mut().get_mut(number);
+            drag.map_or_default(|spec| self::drag(spec, paths))
+        }
+    }
+}
+
+/// Their names are complete paths, because they belong to no element.
+fn options(options: &mut Options<f64>) -> Vec<Field<'_>> {
+    let Options {
+        timestep,
+        gravity,
+        integrator,
+        wind,
+        density,
+        viscosity,
+        air_density,
+        implicit_damping,
+        actuation,
+    } = options;
+    vec![
+        field(
+            "simulation/timestep",
+            "s",
+            AtStart,
+            Place::Number(timestep),
+            "Length of a simulation step",
+        ),
+        field(
+            "simulation/gravity",
+            "m/s2",
+            Always,
+            Place::Vector(gravity),
+            "Acceleration of gravity, in world axes",
+        ),
+        field(
+            "simulation/integrator",
+            "",
+            AtStart,
+            Place::Integrator(integrator),
+            "How a step is made: euler, rk4 or implicitfast",
+        ),
+        field(
+            "simulation/implicit_damping",
+            "",
+            AtStart,
+            Place::Flag(implicit_damping),
+            "Whether the Euler integrator treats the damping of joints as implicit",
+        ),
+        field(
+            "simulation/actuation",
+            "",
+            Always,
+            Place::Flag(actuation),
+            "Whether actuators do anything",
+        ),
+        field("air/wind", "m/s", Always, Place::Vector(wind), "Velocity of the air, in world axes"),
+        field(
+            "air/density",
+            "kg/m3",
+            Always,
+            Place::Number(air_density),
+            "Density of the air for rotors and drag areas",
+        ),
+        field(
+            "air/fluid_density",
+            "kg/m3",
+            Always,
+            Place::Number(density),
+            "Density for MuJoCo's simple fluid forces; 0 turns them off",
+        ),
+        field(
+            "air/fluid_viscosity",
+            "Pa*s",
+            Always,
+            Place::Number(viscosity),
+            "Viscosity for MuJoCo's simple fluid forces; 0 turns it off",
+        ),
+    ]
+}
+
+/// The first of them, up to [`MASS_FIELDS`], are also in the state of each copy.
+fn body(spec: &mut BodySpec) -> Vec<Field<'_>> {
+    // Joints and ellipsoids have parameters of their own.
+    let BodySpec { name: _, position, attitude, mass, joints: _, ellipsoids: _ } = spec;
+    let MassProperties { mass, center, principal, attitude: inertia_attitude } = mass;
+    vec![
+        field(
+            "mass",
+            "kg",
+            Always,
+            Place::Number(mass),
+            "Mass of the body alone; changing it does not change the inertia",
+        ),
+        field("center_of_mass", "m", Always, Place::Vector(center), "Centre of mass, in body axes"),
+        field(
+            "inertia",
+            "kg*m2",
+            Always,
+            Place::Vector(principal),
+            "Moments of inertia about the principal axes through the centre of mass",
+        ),
+        field(
+            "inertia_attitude",
+            "1",
+            Always,
+            Place::Attitude(inertia_attitude),
+            "Attitude of the principal axes of inertia in the body, as a quaternion",
+        ),
+        field(
+            "offset",
+            "m",
+            AtStart,
+            Place::Vector(position),
+            "Place in the parent body while all joints are at their reference",
+        ),
+        field(
+            "offset_attitude",
+            "1",
+            AtStart,
+            Place::Attitude(attitude),
+            "Attitude in the parent body while all joints are at their reference, as a \
+             quaternion",
+        ),
+    ]
+}
+
+/// How many of the parameters of a body are in the state too.
+pub(crate) const MASS_FIELDS: usize = 4;
+
+fn joint(spec: &mut JointSpec) -> Vec<Field<'_>> {
+    let JointSpec {
+        name: _,
+        kind,
+        axis,
+        anchor,
+        damping,
+        stiffness,
+        spring_reference,
+        reference,
+        armature,
+        actuator_force_range,
+    } = spec;
+    let kind = *kind;
+    let (position, force, damping_unit, stiffness_unit, armature_unit) = match kind {
+        JointKind::Slide => ("m", "N", "N*s/m", "N/m", "kg"),
+        JointKind::Hinge | JointKind::Ball => ("rad", "N*m", "N*m*s/rad", "N*m/rad", "kg*m2"),
+        // The first three velocities are along axes, the others about them.
+        JointKind::Free => ("", "", "N*s/m or N*m*s/rad", "N/m or N*m/rad", "kg or kg*m2"),
+    };
+    let word = match kind {
+        JointKind::Free => "free",
+        JointKind::Ball => "ball",
+        JointKind::Hinge => "hinge",
+        JointKind::Slide => "slide",
+    };
+    let mut fields = vec![
+        field("kind", "", Never, Place::Fixed(word.into()), "What it allows"),
+        field(
+            "damping",
+            damping_unit,
+            Always,
+            Place::Number(damping),
+            "Force against each velocity, without that of actuators",
+        ),
+        field(
+            "stiffness",
+            stiffness_unit,
+            Always,
+            Place::Number(stiffness),
+            "Force of its spring for each displacement",
+        ),
+        field(
+            "armature",
+            armature_unit,
+            Always,
+            Place::Number(armature),
+            "Inertia added to each velocity, without that of actuators",
+        ),
+    ];
+    // The engine does not use the others for a free joint.
+    if kind != JointKind::Free {
+        fields.push(field(
+            "anchor",
+            "m",
+            AtStart,
+            Place::Vector(anchor),
+            "Point about which it turns, in body axes",
+        ));
+    }
+    if matches!(kind, JointKind::Hinge | JointKind::Slide) {
+        fields.extend([
+            field(
+                "axis",
+                "1",
+                AtStart,
+                Place::Vector(axis),
+                "Its direction in body axes, of any length",
+            ),
+            field(
+                "spring_reference",
+                position,
+                Always,
+                Place::Number(spring_reference),
+                "Position at which its spring rests",
+            ),
+            field(
+                "reference",
+                position,
+                AtStart,
+                Place::Number(reference),
+                "Its position while the body is as described",
+            ),
+            field(
+                "actuator_force_range",
+                force,
+                Always,
+                Place::Range(actuator_force_range),
+                "Limits of the sum of all actuator forces on it",
+            ),
+        ]);
+    }
+    fields
+}
+
+fn ellipsoid(spec: &mut EllipsoidSpec) -> Vec<Field<'_>> {
+    let EllipsoidSpec { position, attitude, semi_axes, coefficients } = spec;
+    let FluidCoefficients { blunt_drag, slender_drag, angular_drag, kutta_lift, magnus_lift } =
+        coefficients;
+    let coefficient =
+        |name, value, description| field(name, "1", Always, Place::Number(value), description);
+    vec![
+        field(
+            "position",
+            "m",
+            AtStart,
+            Place::Vector(position),
+            "Centre of a shape for MuJoCo's ellipsoid fluid model, in its body",
+        ),
+        field(
+            "attitude",
+            "1",
+            AtStart,
+            Place::Attitude(attitude),
+            "Attitude of the shape in its body, as a quaternion",
+        ),
+        field(
+            "semi_axes",
+            "m",
+            AtStart,
+            Place::Vector(semi_axes),
+            "Half the length of the shape along each of its axes",
+        ),
+        coefficient("blunt_drag", blunt_drag, "Drag coefficient of a blunt body"),
+        coefficient("slender_drag", slender_drag, "Drag coefficient of a slender body"),
+        coefficient("angular_drag", angular_drag, "Drag coefficient against turning"),
+        coefficient("kutta_lift", kutta_lift, "Lift coefficient at an angle to the flow"),
+        coefficient("magnus_lift", magnus_lift, "Lift coefficient of a turning body"),
+    ]
+}
+
+/// The builder made sure that there is such an element.
+fn found(path: Option<&String>) -> String {
+    path.cloned().unwrap_or_default()
+}
+
+/// The two parameters of a place in a body, and which body it is.
+fn mount<'a>(
+    spec: &'a mut MountSpec,
+    paths: &ElementPaths,
+    names: [&'static str; 3],
+) -> [Field<'a>; 3] {
+    let MountSpec { body, position, attitude } = spec;
+    let body = found(paths.bodies.get(body));
+    [
+        field(names[0], "", Never, Place::Fixed(body), "The body that the place is in"),
+        field(
+            names[1],
+            "m",
+            AtStart,
+            Place::Vector(position),
+            "The place, in the axes of its body",
+        ),
+        field(
+            names[2],
+            "1",
+            AtStart,
+            Place::Attitude(attitude),
+            "Attitude of the place in its body, as a quaternion",
+        ),
+    ]
+}
+
+#[allow(clippy::too_many_lines, reason = "it is only a list")]
+fn actuator<'a>(
+    spec: &'a mut ActuatorSpec,
+    units: &ForceUnits,
+    paths: &ElementPaths,
+) -> Vec<Field<'a>> {
+    let ActuatorSpec {
+        name: _,
+        target,
+        gear,
+        dynamics,
+        gain,
+        bias,
+        control_range,
+        force_range,
+        activation_range,
+        acts_early,
+        damping,
+        armature,
+        is_enabled,
+    } = spec;
+    let mut fields = vec![
+        field("enabled", "", Always, Place::Flag(is_enabled), "Whether it does anything"),
+        field(
+            "control_range",
+            units.control,
+            Always,
+            Place::Range(control_range),
+            "Limits of its control value",
+        ),
+        field("force_range", units.force, Always, Place::Range(force_range), "Limits of its force"),
+        field(
+            "gear",
+            "1",
+            Always,
+            Place::List(gear, GEAR),
+            "Scales the force for each direction of the target; a hinge or slide joint uses \
+             only x, a ball joint x, y and z",
+        ),
+        field(
+            "gain",
+            UNKNOWN,
+            Always,
+            Place::List(gain, AFFINE),
+            "Force for each unit of input: constant, per length and per velocity",
+        ),
+        field(
+            "bias",
+            UNKNOWN,
+            Always,
+            Place::List(bias, AFFINE),
+            "Force without input: constant, per length and per velocity",
+        ),
+    ];
+    let (word, time) = match dynamics {
+        Dynamics::None => ("none", None),
+        Dynamics::Integrator => ("integrator", None),
+        Dynamics::Filter(time) => ("filter", Some(time)),
+        Dynamics::ExactFilter(time) => ("exact_filter", Some(time)),
+    };
+    if word != "none" {
+        fields.push(field(
+            "activation_range",
+            units.input,
+            Always,
+            Place::Range(activation_range),
+            "Limits of its activation",
+        ));
+        fields.push(field(
+            "acts_early",
+            "",
+            Always,
+            Place::Flag(acts_early),
+            "Whether the force uses the activation at the end of the step",
+        ));
+    }
+    let description = "How the control value becomes the input of the force";
+    fields.push(field("dynamics", "", Never, Place::Fixed(word.into()), description));
+    if let Some(time) = time {
+        let description = "Time constant with which the activation follows the control value";
+        fields.push(field("time_constant", "s", Always, Place::Number(time), description));
+    }
+    let description = "What it acts on";
+    match target {
+        TargetSpec::Nothing => {
+            let nothing = Place::Fixed("nothing".into());
+            fields.push(field("target", "", Never, nothing, description));
+        }
+        TargetSpec::Joint { body, joint, in_parent } => {
+            let path = Place::Fixed(found(paths.joints.get(&(*body, *joint))));
+            fields.extend([
+                field("target", "", Never, path, description),
+                field(
+                    "in_parent",
+                    "",
+                    AtStart,
+                    Place::Flag(in_parent),
+                    "Whether the gear of a ball or free joint is in the axes of the parent",
+                ),
+                field(
+                    "damping",
+                    units.damping,
+                    Always,
+                    Place::Number(damping),
+                    "Damping of the motor itself, before the gear",
+                ),
+                field(
+                    "armature",
+                    units.armature,
+                    Always,
+                    Place::Number(armature),
+                    "Inertia of the motor itself, before the gear",
+                ),
+            ]);
+        }
+        TargetSpec::Site { site, reference } => {
+            fields.extend(mount(site, paths, ["target", "site_position", "site_attitude"]));
+            if let Some(reference) = reference {
+                let names = ["reference", "reference_position", "reference_attitude"];
+                fields.extend(mount(reference, paths, names));
+            }
+        }
+    }
+    fields
+}
+
+#[allow(clippy::too_many_lines, reason = "it is only a list")]
+fn rotor<'a>(spec: &'a mut RotorSpec, paths: &ElementPaths) -> Vec<Field<'a>> {
+    let RotorSpec {
+        name: _,
+        actuator,
+        place,
+        spin,
+        command,
+        diameter,
+        inertia,
+        thrust,
+        power,
+        drive,
+    } = spec;
+    let actuator = Place::Fixed(found(paths.actuators.get(*actuator)));
+    let mut fields = vec![
+        field(
+            "actuator",
+            "",
+            Never,
+            actuator,
+            "The actuator whose control value commands it; it also has the place, unless the \
+             rotor has its own",
+        ),
+        field("spin", "", AtStart, Place::Spin(spin), "Which way it turns: cw or ccw"),
+        field(
+            "command",
+            "",
+            AtStart,
+            Place::Command(command),
+            "What the control value means: thrust, speed or throttle",
+        ),
+        field("diameter", "m", AtStart, Place::Number(diameter), "Diameter of the propeller"),
+        field(
+            "inertia",
+            "kg*m2",
+            Always,
+            Place::Number(inertia),
+            "Moment of inertia of all that turns, about its axis",
+        ),
+        field(
+            "thrust_coefficient",
+            "1",
+            Always,
+            Place::Curve(thrust),
+            "Thrust / (density * turns per second^2 * diameter^4), as a number or a table \
+             over the advance ratio",
+        ),
+        field(
+            "power_coefficient",
+            "1",
+            Always,
+            Place::Curve(power),
+            "Power / (density * turns per second^3 * diameter^5), as a number or a table \
+             over the advance ratio",
+        ),
+    ];
+    if let Some(place) = place {
+        fields.extend(mount(place, paths, ["body", "position", "attitude"]));
+    }
+    match drive {
+        RotorDrive::Lag(time) => fields.push(field(
+            "time_constant",
+            "s",
+            Always,
+            Place::Number(time),
+            "Time constant with which the speed follows the command",
+        )),
+        RotorDrive::Motor { motor, battery } => {
+            let battery = found(paths.batteries.get(*battery));
+            let Motor { speed_constant, resistance, no_load_current, current_limit } = motor;
+            fields.extend([
+                field("battery", "", Never, Place::Fixed(battery), "What feeds its motor"),
+                field(
+                    "motor_speed_constant",
+                    "rad/s/V",
+                    Always,
+                    Place::Number(speed_constant),
+                    "Speed of the motor for each volt without load",
+                ),
+                field(
+                    "motor_resistance",
+                    "Ohm",
+                    Always,
+                    Place::Number(resistance),
+                    "Resistance of the windings of the motor",
+                ),
+                field(
+                    "motor_no_load_current",
+                    "A",
+                    Always,
+                    Place::Number(no_load_current),
+                    "Current that the motor needs to turn without load",
+                ),
+                field(
+                    "motor_current_limit",
+                    "A",
+                    Always,
+                    Place::Limit(current_limit),
+                    "Largest current through the windings of the motor",
+                ),
+            ]);
+        }
+    }
+    fields
+}
+
+fn battery(spec: &mut BatterySpec) -> Vec<Field<'_>> {
+    let BatterySpec { name: _, full_voltage, empty_voltage, capacity, resistance } = spec;
+    vec![
+        field(
+            "full_voltage",
+            "V",
+            Always,
+            Place::Number(full_voltage),
+            "Voltage without current when it is full",
+        ),
+        field(
+            "empty_voltage",
+            "V",
+            Always,
+            Place::Number(empty_voltage),
+            "Voltage without current right before it is empty",
+        ),
+        field("capacity", "C", Always, Place::Number(capacity), "How much charge it holds"),
+        field("resistance", "Ohm", Always, Place::Number(resistance), "Its internal resistance"),
+    ]
+}
+
+fn drag<'a>(spec: &'a mut DragSpec, paths: &ElementPaths) -> Vec<Field<'a>> {
+    let DragSpec { body, area, coefficient } = spec;
+    let body = Place::Fixed(found(paths.bodies.get(body)));
+    vec![
+        field("body", "", Never, body, "The body that the air holds back"),
+        field(
+            "area",
+            "m2",
+            Always,
+            Place::Vector(area),
+            "Area that air along each axis of the body meets",
+        ),
+        field("coefficient", "1", Always, Place::Number(coefficient), "Drag coefficient"),
+    ]
+}

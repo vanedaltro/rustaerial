@@ -1,0 +1,68 @@
+description = "A free body with an offset centre of mass is thrown and tumbles for 10 s"
+features = ["free-fall", "free-rotation", "integrator-rk4"]
+
+[subject]
+kind = "engine"
+signals = [
+    "body.x", "body.y", "body.z", "body.vx", "body.vy", "body.vz", "body.attitude",
+    "body.wx", "body.wy", "body.wz",
+]
+
+# Both programs calculate the same steps, so only rounding differs. README.md
+# explains the estimate: 2 * 5000 steps * 8.9e-16 * 320 (the largest number) *
+# growth, which `generate.py --growth free-flight` shows.
+# All are far closer than the 1e-6 that ROADMAP.md asks for in release 0.1.
+
+[[reference]]
+program = "mujoco"
+file = "reference-mujoco.csv"
+
+[reference.tolerance."body.x"]
+absolute = 2.8e-8
+relative = 0.0
+reason = "Rounding with growth 10"
+
+[reference.tolerance."body.y"]
+absolute = 2.8e-8
+relative = 0.0
+reason = "Rounding with growth 10"
+
+[reference.tolerance."body.z"]
+absolute = 2.8e-8
+relative = 0.0
+reason = "Rounding with growth 10"
+
+[reference.tolerance."body.vx"]
+absolute = 2.8e-9
+relative = 0.0
+reason = "Rounding with growth 1"
+
+[reference.tolerance."body.vy"]
+absolute = 2.8e-9
+relative = 0.0
+reason = "Rounding with growth 1"
+
+[reference.tolerance."body.vz"]
+absolute = 2.8e-9
+relative = 0.0
+reason = "Rounding with growth 1"
+
+[reference.tolerance."body.attitude"]
+absolute = 2.9e-8
+relative = 0.0
+reason = "Rounding with growth 10.2"
+
+[reference.tolerance."body.wx"]
+absolute = 1.3e-8
+relative = 0.0
+reason = "Rounding with growth 4.45"
+
+[reference.tolerance."body.wy"]
+absolute = 3.8e-8
+relative = 0.0
+reason = "Rounding with growth 13.2"
+
+[reference.tolerance."body.wz"]
+absolute = 4.7e-9
+relative = 0.0
+reason = "Rounding with growth 1.67"

@@ -12,12 +12,26 @@ license = "MIT"
 repository = "https://github.com/vanedaltro/rustaerial"
 
 [workspace.dependencies]
+# Without colours, so the output is the same in every terminal.
+clap = { version = "4.6", default-features = false, features = [
+    "derive",
+    "error-context",
+    "help",
+    "std",
+    "suggestions",
+    "usage",
+] }
+# Without its default features it brings no Arrow and no compression.
+parquet = { version = "60.3", default-features = false }
 rayon-core = "1.13"
 roxmltree = "0.21"
+rustaerial = { path = "crates/rustaerial", version = "0.0.0" }
 rustaerial-dynamics = { path = "crates/rustaerial-dynamics", version = "0.0.0" }
 rustaerial-flight = { path = "crates/rustaerial-flight", version = "0.0.0" }
+rustaerial-format = { path = "crates/rustaerial-format", version = "0.0.0" }
 rustaerial-math = { path = "crates/rustaerial-math", version = "0.0.0" }
 rustaerial-model = { path = "crates/rustaerial-model", version = "0.0.0" }
+rustaerial-session = { path = "crates/rustaerial-session", version = "0.0.0" }
 rustaerial-sim = { path = "crates/rustaerial-sim", version = "0.0.0" }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"

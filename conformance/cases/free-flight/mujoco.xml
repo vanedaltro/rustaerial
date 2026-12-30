@@ -1,0 +1,15 @@
+<!-- A free body moves in every way for 10 s: it is thrown, falls and tumbles. Its
+     centre of mass is not at its origin and its principal axes are turned, so that
+     translation and rotation depend on each other. -->
+<mujoco model="free-flight">
+  <option gravity="0 0 -9.81" timestep="0.002" integrator="RK4"/>
+  <worldbody>
+    <body name="body" pos="1 -2 300">
+      <freejoint/>
+      <inertial pos="0.05 -0.03 0.08" quat="0.9 0.1 -0.3 0.2" mass="1.2" diaginertia="0.01 0.014 0.02"/>
+    </body>
+  </worldbody>
+  <keyframe>
+    <key qpos="1 -2 300 0.8 0.2 -0.4 0.1" qvel="4 -3 20 0.9 -1.4 0.6"/>
+  </keyframe>
+</mujoco>

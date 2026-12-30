@@ -1,0 +1,24 @@
+[package]
+name = "rustaerial-session"
+description = "The operations that all interfaces of rustaerial share"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+parquet.workspace = true
+rustaerial.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+tempfile.workspace = true
+
+[lints]
+workspace = true
+
+[[bench]]
+name = "session"
+harness = false

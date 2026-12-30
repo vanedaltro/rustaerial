@@ -1,0 +1,159 @@
+//! Reads and changes the numbers in the states of copies.
+
+use rustaerial::dynamics::{Workspace, motion};
+use rustaerial::math::Quat;
+use rustaerial::model::{BatchState, CopyMut, CopyRef, Quantity};
+use rustaerial::{Model, State};
+
+use super::fields::{ATTITUDE_COMPONENT, attitude};
+use super::{MotionPart, Slots, Source};
+use crate::data::Data;
+
+/// What the numbers of a state must be, besides finite.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Check {
+    Finite,
+    NotNegative,
+    /// From 0 to 1.
+    Share,
+    /// Four numbers that get length one.
+    Attitude,
+    /// What a body can have. [`Slots::write`] does not check it, because it depends
+    /// on the other numbers of the mass.
+    Mass,
+}
+
+impl Slots {
+    /// Calls `with` for each number.
+    pub fn read(&self, copy: &CopyRef<'_, f64>, with: impl FnMut(f64)) {
+        let lane = copy.quantity(self.quantity);
+        let numbers = self.first..self.first + self.count;
+        numbers.filter_map(|index| lane.get(index)).for_each(with);
+    }
+
+    /// The numbers to write for this data, or what is wrong with it.
+    pub fn accept(&self, component: Option<usize>, data: &Data) -> Result<Vec<f64>, String> {
+        if component.is_some() && self.check == Check::Attitude {
+            return Err(ATTITUDE_COMPONENT.into());
+        }
+        let count = if component.is_some() { 1 } else { self.count };
+        let numbers = data.exactly(count)?;
+        let fits = |fits: fn(&f64) -> bool| numbers.iter().all(fits);
+        match self.check {
+            Check::Attitude => return Ok(attitude(&numbers)?.to_array().to_vec()),
+            Check::NotNegative if !fits(|number| *number >= 0.0) => {
+                return Err("it must not be negative".into());
+            }
+            Check::Share if !fits(|number| (0.0..=1.0).contains(number)) => {
+                return Err("it must be from 0 to 1".into());
+            }
+            _ => {}
+        }
+        Ok(numbers)
+    }
+
+    /// Writes accepted numbers into a copy.
+    pub fn write(&self, copy: &mut CopyMut<'_, f64>, component: Option<usize>, numbers: &[f64]) {
+        let first = self.first + component.unwrap_or(0);
+        let lane = copy.quantity_mut(self.quantity);
+        for (index, number) in numbers.iter().enumerate() {
+            if let Some(slot) = lane.get_mut(first + index) {
+                *slot = *number;
+            }
+        }
+        // The rounding of the old value does not belong to the new one.
+        let carry = match self.quantity {
+            Quantity::Time => copy.quantity_mut(Quantity::TimeCarry).get_mut(0),
+            Quantity::Batteries => copy.quantity_mut(Quantity::Batteries).get_mut(self.first + 1),
+            _ => None,
+        };
+        if let Some(carry) = carry {
+            *carry = 0.0;
+        }
+    }
+}
+
+/// Finds out how bodies move that are not free. Keeps its memory, because a
+/// recording asks for each row.
+#[derive(Debug)]
+pub(crate) struct Motions {
+    state: State<f64>,
+    workspace: Workspace<f64>,
+}
+
+impl Motions {
+    pub fn new(model: &Model<f64>) -> Self {
+        Self { state: State::new(model), workspace: Workspace::new(model) }
+    }
+
+    /// Goes to a copy. [`read`](Self::read) then tells about it.
+    pub fn look_at(&mut self, model: &Model<f64>, copy: &CopyRef<'_, f64>) {
+        copy.load(&mut self.state);
+        // Cannot fail, because the state came from this model.
+        let _ = motion(model, &self.state, &mut self.workspace);
+    }
+
+    pub fn read(&self, body: usize, part: MotionPart, with: impl FnMut(f64)) {
+        let Some(body) = self.workspace.bodies().get(body) else { return };
+        let rotation = body.pose.rotation;
+        match part {
+            MotionPart::Position => body.pose.position.to_array().into_iter().for_each(with),
+            MotionPart::Attitude => {
+                Quat::from_matrix(rotation).to_array().into_iter().for_each(with);
+            }
+            // The engine keeps it in the axes of the body.
+            MotionPart::Velocity => {
+                (rotation * body.velocity.linear).to_array().into_iter().for_each(with);
+            }
+            MotionPart::AngularVelocity => {
+                body.velocity.angular.to_array().into_iter().for_each(with);
+            }
+        }
+    }
+}
+
+impl Source {
+    /// The numbers of a value that a copy has, or none if it is a parameter.
+    /// `motions` must look at this copy if the value is of the kind
+    /// [`Motion`](Source::Motion).
+    pub fn read_copy(
+        &self,
+        model: &Model<f64>,
+        copy: &CopyRef<'_, f64>,
+        motions: Option<&Motions>,
+        mut with: impl FnMut(f64),
+    ) {
+        #[allow(clippy::cast_precision_loss, reason = "2^53 steps take centuries")]
+        match *self {
+            Self::State { slots, .. } => slots.read(copy, with),
+            Self::Steps => with(copy.steps() as f64),
+            Self::Motion { body, part } => {
+                if let Some(motions) = motions {
+                    motions.read(body, part, with);
+                }
+            }
+            Self::ChargeLeft(number) => {
+                if let (Some(battery), Some(state)) =
+                    (model.batteries().get(number), copy.battery(number))
+                {
+                    with(battery.charge_left(&state));
+                }
+            }
+            Self::Parameter(..) | Self::Seed | Self::Copy => {}
+        }
+    }
+}
+
+/// Every copy, or only one.
+pub(crate) fn for_copies(
+    states: &mut BatchState<f64>,
+    copy: Option<usize>,
+    mut work: impl FnMut(&mut CopyMut<'_, f64>),
+) {
+    let copies = copy.map_or(0..states.copies(), |copy| copy..copy + 1);
+    for copy in copies {
+        if let Some(mut copy) = states.copy_mut(copy) {
+            work(&mut copy);
+        }
+    }
+}

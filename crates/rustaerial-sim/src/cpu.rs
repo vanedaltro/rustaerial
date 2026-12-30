@@ -57,11 +57,15 @@ impl<T: Real> CpuBackend<T> {
         }
     }
 
+    pub(crate) fn threads(&self) -> usize {
+        self.team.as_ref().map_or(1, |team| team.pool.current_num_threads())
+    }
+
     pub(crate) fn set_threads(&mut self, threads: usize) -> Result<(), SimulationError> {
         self.team = if threads <= 1 { None } else { Some(Team::new(threads)?) };
         // With more parts than threads, a thread that is done early finds more
         // work. The pool has an upper limit for threads.
-        let parts = self.team.as_ref().map_or(1, |team| 4 * team.pool.current_num_threads());
+        let parts = if self.team.is_some() { 4 * self.threads() } else { 1 };
         self.parts = vec![Part::new(&self.physics.model); parts];
         Ok(())
     }
@@ -69,10 +73,9 @@ impl<T: Real> CpuBackend<T> {
 
 impl<T: Real> Debug for CpuBackend<T> {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-        let threads = self.team.as_ref().map_or(1, |team| team.pool.current_num_threads());
         f.debug_struct("CpuBackend")
             .field("stages", &self.physics.stages)
-            .field("threads", &threads)
+            .field("threads", &self.threads())
             .finish_non_exhaustive()
     }
 }

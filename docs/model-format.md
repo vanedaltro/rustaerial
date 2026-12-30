@@ -13,9 +13,9 @@ MuJoCo refuses a file with elements it does not know, including elements in anot
 | **Portable** (default) | In `<custom><text name="rustaerial">`, as CDATA | Yes |
 | **Plain** | Directly under `<mujoco>` | No |
 
-Both mean the same. `Document::converted` changes one into the other, `Loader::convert_file` does it with all models that a file attaches, and `rustaerial convert` will do so on the command line (`add-command-line`). The plain form is easier to edit, because editors can check and colour it. A third option keeps the block in its own file, which opens in MuJoCo too: `<text name="rustaerial" data="file:quad.aerial.xml"/>`. The path is seen from the main file, or else from the file that names it. `<aerial>` is the root of that file. Alone it is not a model, because it only refers to bodies and never describes them.
+Both mean the same. `Document::converted` changes one into the other, `Loader::convert_file` does it with all models that a file attaches, and so does `rustaerial convert` on the command line. The plain form is easier to edit, because editors can check and colour it. A third option keeps the block in its own file, which opens in MuJoCo too: `<text name="rustaerial" data="file:quad.aerial.xml"/>`. The path is seen from the main file, or else from the file that names it. `<aerial>` is the root of that file. Alone it is not a model, because it only refers to bodies and never describes them.
 
-Checked with MuJoCo 4.2.0: [`examples/quadrotor.xml`](../examples/quadrotor.xml) loads, and still has its aerial block after MuJoCo saves it again. With a quarter of its weight as the control value of each motor, its height changes by less than 1 mm in 5 seconds, in MuJoCo and here. Tests check both; `cargo run -p rustaerial-format --example hover` shows it here.
+Checked with MuJoCo 4.2.0: [`examples/quadrotor.xml`](../examples/quadrotor.xml) loads, and still has its aerial block after MuJoCo saves it again. With a quarter of its weight as the control value of each motor, its height changes by less than 1 mm in 5 seconds, in MuJoCo and here. Tests check both, and the [first tutorial](tutorial.md) shows it here.
 
 A model has one block. MuJoCo reads only CDATA in a text, so the block must be in `<![CDATA[...]]>` or, with `<` as `&lt;`, in the attribute `data`. Mistakes are always shown with their line in the real file.
 

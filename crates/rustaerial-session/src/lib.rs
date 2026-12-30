@@ -1,0 +1,97 @@
+//! The operations that every interface of rustaerial shares: the command line, the
+//! terminal app, the desktop app and the MCP server.
+//!
+//! A [`Session`] holds one model with one or many copies. Everything goes in and out
+//! as plain data, which can be sent as JSON:
+//!
+//! ```
+//! use rustaerial_session::{Change, Data, Length, LoadRequest, Session, Speed};
+//!
+//! # fn main() -> Result<(), rustaerial_session::SessionError> {
+//! # let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/quadrotor.xml");
+//! // `path` is that of `examples/quadrotor.xml`.
+//! let mut session = Session::load(&LoadRequest {
+//!     changes: vec![
+//!         Change::new("body/chassis/mass", 1.5),
+//!         Change::new("actuator/*/control", 1.5 * 9.81 / 4.0),
+//!     ],
+//!     settle_rotors: true,
+//!     ..LoadRequest::file(path)
+//! })?;
+//!
+//! let summary = session.run(Length::Seconds(2.0), Speed::Fast)?;
+//! assert_eq!(summary.steps, 1000);
+//! let Data::Number(height) = session.read("body/chassis/position/z", 0)? else { panic!() };
+//! assert!((height - 1.0).abs() < 1e-3);
+//!
+//! // Everything has a name, a unit and a description.
+//! for value in session.search("battery") {
+//!     println!("{} [{}]: {}", value.path, value.unit, value.description);
+//! }
+//! # Ok(())
+//! # }
+//! ```
+//!
+//! # Names of values
+//!
+//! A path has the kind of the element, its name and the value:
+//! `rotor/front_left/speed`. Two elements of different kinds can have the same name.
+//! An element without a name has its number instead, as in `joint/@0`; this is its
+//! place in the compiled model. In a name, `/`, `%`, `*`, a leading `@` and control
+//! characters are written as in web addresses, so a rotor `a/b` is `rotor/a%2Fb`.
+//!
+//! A component has its own path, such as `body/chassis/position/x`. Where several
+//! values can be chosen, the beginning of a path chooses all below it, and `*` stands
+//! for any letters within one part: `rotor/*/speed`.
+//!
+//! # What a change does
+//!
+//! [`ValueInfo::change`] tells when a value can be changed.
+//!
+//! - **Parameters** belong to the model and count for all copies. The model is built
+//!   again from its description, so everything that follows from a parameter fits it:
+//!   for example the speed that a rotor needs for a thrust. The state stays as it is.
+//!   A changed parameter stays changed after a reset. Only a new load brings back
+//!   what the file says, and the file itself is never changed.
+//! - **Mass, centre of mass and inertia** are parameters too, but each copy has its
+//!   own. Changing them for one copy changes only that one. The mass and the inertia
+//!   are separate: who doubles the mass of a body usually wants to change its
+//!   inertia too. As a mass changes, velocities stay as they are.
+//! - **States and inputs** can differ between copies. Changed before the first step,
+//!   they belong to the start, and a reset comes back to them. Changed later, they
+//!   last until the reset.
+//! - What the file calculated while it was read stays, for example a damping that it
+//!   gives relative to the inertia.
+//!
+//! All changes of one call happen together or, if one is wrong, not at all.
+//!
+//! # Same results
+//!
+//! A run gives the same result to the last bit for any number of threads, at any
+//! speed, with and without a recording, and also if it is interrupted and continued.
+
+mod bench;
+mod convert;
+mod data;
+mod error;
+mod hover;
+mod machine;
+mod names;
+mod record;
+mod run;
+mod session;
+#[cfg(test)]
+mod tests;
+mod threads;
+mod time;
+mod values;
+
+pub use bench::{BenchReport, BenchRequest, BenchResult, Build, bench};
+pub use convert::{ConvertRequest, ConvertSummary, ConvertTarget, ModelForm, convert};
+pub use data::Data;
+pub use error::{Problem, SessionError};
+pub use machine::Machine;
+pub use record::{DEFAULT_RECORDING, RecordFormat, RecordRate, RecordRequest, RecordingSummary};
+pub use run::{CopyFailure, Length, RunEnd, RunSummary, Speed};
+pub use session::{Change, LoadRequest, ModelSource, Reading, Session, SessionInfo};
+pub use values::{ValueInfo, ValueKind, When};

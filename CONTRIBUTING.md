@@ -35,6 +35,17 @@ Crates come from crates.io. The only exception is rustscape, as a git dependency
 
 The minimum supported Rust version is the latest stable release minus two. It is set once, in `Cargo.toml`.
 
+## Commands and the tutorial
+
+What a person can do is an operation of `rustaerial-session`, with plain data in and out. `rustaerial-cli` only reads arguments and prints results, so that other interfaces can offer the same.
+
+A test runs every command of [docs/tutorial.md](docs/tutorial.md) and compares the output that the page shows, in which `...` stands for anything. It also runs the examples in the help. Two tests are too slow for `cargo xtask check`, and CI runs them:
+
+```sh
+cargo test -p rustaerial-cli --test tutorial -- --ignored   # installs the program
+cargo test -p rustaerial-session --test runs -- --ignored   # 10 s in real time
+```
+
 ## Fuzzing
 
 The normal tests load 5000 damaged models. After a change of a reader, try more:

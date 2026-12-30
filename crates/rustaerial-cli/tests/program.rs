@@ -1,0 +1,484 @@
+//! What the program prints, writes and returns.
+
+mod common;
+
+use std::fs;
+use std::io::Read;
+use std::path::Path;
+use std::process::Stdio;
+use std::time::{Duration, Instant};
+
+use common::{EXAMPLE, HOVER, Outcome, finish, folder, program, run, words};
+use rustaerial_session::{Change, Length, LoadRequest, RecordRate, RecordRequest, Session, Speed};
+use serde_json::{Value, json};
+
+/// The arguments of `run` for the example, with these behind them.
+fn fly(folder: &Path, arguments: &[&str]) -> Outcome {
+    run(folder, &[&["run", EXAMPLE, "--json"], &HOVER[..], arguments].concat())
+}
+
+fn final_value(answer: &Value, path: &str) -> Value {
+    let state = answer["final_state"].as_array().unwrap();
+    let value = state.iter().find(|value| value["path"] == path);
+    value.unwrap_or_else(|| panic!("{path} is not in {answer}"))["data"].clone()
+}
+
+#[test]
+fn a_first_flight_reports_its_end_and_writes_a_recording() {
+    let folder = folder();
+    let record = ["--seconds", "5", "--record", "flight.csv"];
+    let outcome = run(folder.path(), &[&["run", EXAMPLE], &HOVER[..], &record].concat());
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    let Outcome { out, err, .. } = &outcome;
+    for part in [
+        "State after 5 s:\n",
+        "\n  body/chassis/position ",
+        "with 1 copy and 1 thread.",
+        "\nRecorded 501 rows with 26 columns to flight.csv\n",
+    ] {
+        assert!(out.contains(part), "{part}: {out}");
+    }
+    assert!(err.contains("examples/quadrotor.xml:28:7: warning: <geom>"), "{err}");
+
+    let text = fs::read_to_string(folder.path().join("flight.csv")).unwrap();
+    let rows: Vec<Vec<&str>> = text.lines().map(|line| line.split(',').collect()).collect();
+    assert_eq!((rows.len(), rows[501][0]), (502, "5.0"));
+
+    // The same for programs. The last row of the recording is the final state.
+    let answer = fly(folder.path(), &[]).json();
+    let position = final_value(&answer, "body/chassis/position");
+    let height = rows[0].iter().position(|name| *name == "body/chassis/position/z [m]").unwrap();
+    assert_eq!(position[2].as_f64().unwrap(), rows[501][height].parse::<f64>().unwrap());
+    assert!((position[2].as_f64().unwrap() - 1.0).abs() < 1e-3, "{position}");
+    assert_eq!((&answer["summary"]["steps"], &answer["recording"]), (&json!(2500), &Value::Null));
+}
+
+const WRONG: &str = "<mujoco>\n<worldbody>\n<body nam=\"a\"/></worldbody></mujoco>";
+
+#[test]
+fn a_script_gets_the_place_of_each_mistake() {
+    let folder = folder();
+    fs::write(folder.path().join("wrong.xml"), WRONG).unwrap();
+    for command in [&["check"][..], &["run"], &["inspect"], &["bench"]] {
+        let outcome = run(folder.path(), &[command, &["wrong.xml", "--json"]].concat());
+        assert_eq!(outcome.code, 3, "{outcome:?}");
+        let error = &outcome.json()["error"];
+        assert_eq!(error["kind"], "model");
+        let problem = &error["problems"][0];
+        assert_eq!((&problem["file"], &problem["line"]), (&json!("wrong.xml"), &json!(3)));
+        assert_eq!((&problem["element"], &problem["suggestion"]), (&json!("body"), &json!("name")));
+        assert!(problem["message"].as_str().unwrap().contains("'nam'"), "{problem}");
+    }
+    // The same for people.
+    let outcome = run(folder.path(), &["check", "wrong.xml"]);
+    assert_eq!((outcome.code, &*outcome.out), (3, ""));
+    let expected = "wrong.xml:3:7: error: <body>: unknown attribute 'nam'; did you mean 'name'?\n";
+    assert!(outcome.err.starts_with(expected), "{}", outcome.err);
+}
+
+#[test]
+fn every_kind_of_end_has_its_exit_code() {
+    let folder = folder();
+    fs::write(folder.path().join("there.csv"), "mine").unwrap();
+    let fails = ["--set", "body/chassis/velocity/x=1e200", "--steps", "5"];
+    for (arguments, code, kind) in [
+        (&["check", EXAMPLE][..], 0, None),
+        (&["check", EXAMPLE, "--strict"], 3, Some("model")),
+        (&["check", "missing.xml"], 3, Some("model")),
+        (&["check"], 2, Some("usage")),
+        (&["fly", EXAMPLE], 2, Some("usage")),
+        (&["run", EXAMPLE, "--no-such-option"], 2, Some("usage")),
+        (&["run", EXAMPLE, "--set", "body/chassis/mas=1"], 2, Some("usage")),
+        (&["run", EXAMPLE, "--set", "body/chassis/mass=-1"], 2, Some("usage")),
+        (&["run", EXAMPLE, "--set", "body/chassis/mass"], 2, Some("usage")),
+        (&["run", EXAMPLE, "--set", "7:body/chassis/mass=1"], 2, Some("usage")),
+        (&["run", EXAMPLE, "--seconds", "-1"], 2, Some("usage")),
+        (&["run", EXAMPLE, "--seconds", "nan"], 2, Some("usage")),
+        (&["run", EXAMPLE, "--timestep", "0"], 2, Some("usage")),
+        (&["run", EXAMPLE, "--copies", "0"], 2, Some("usage")),
+        (&["run", EXAMPLE, "--threads", "0"], 2, Some("usage")),
+        (&["run", EXAMPLE, "--speed", "0"], 2, Some("usage")),
+        (&["run", EXAMPLE, "--keyframe", "up"], 2, Some("usage")),
+        (&["run", EXAMPLE, "--rate", "50"], 2, Some("usage")),
+        (&["run", EXAMPLE, "--record", "a.csv", "--rate", "60"], 2, Some("usage")),
+        (&["run", EXAMPLE, "--record", "a.txt"], 2, Some("usage")),
+        (&["run", EXAMPLE, "--record", "there.csv"], 1, Some("other")),
+        (&["run", EXAMPLE, "--record", "no/such/folder.csv"], 1, Some("other")),
+        (&["bench", EXAMPLE, "--rounds", "0"], 2, Some("usage")),
+        (&[&["run", EXAMPLE][..], &fails].concat(), 4, None),
+        (&[&["run", EXAMPLE, "--copies", "2"][..], &fails].concat(), 4, None),
+    ] {
+        let outcome = run(folder.path(), arguments);
+        assert_eq!(outcome.code, code, "{arguments:?}: {outcome:?}");
+        // People see why.
+        assert_ne!(outcome.err, "");
+        let with_json = run(folder.path(), &[arguments, &["--json"]].concat());
+        assert_eq!(with_json.code, code, "{arguments:?}: {with_json:?}");
+        let answer = with_json.json();
+        assert_eq!(answer["error"]["kind"].as_str(), kind, "{arguments:?}: {answer}");
+        assert_eq!(answer["error"]["message"].is_string(), kind.is_some());
+    }
+    assert_eq!(fs::read_to_string(folder.path().join("there.csv")).unwrap(), "mine");
+    assert!(!folder.path().join("a.csv").exists() && !folder.path().join("a.txt").exists());
+}
+
+#[test]
+fn a_failed_simulation_says_which_copy_and_when() {
+    let folder = folder();
+    let one = ["--copies", "3", "--set", "1:body/chassis/velocity/x=1e200", "--steps", "50"];
+    let outcome = fly(folder.path(), &one);
+    assert_eq!(outcome.code, 4, "{outcome:?}");
+    let answer = outcome.json();
+    let summary = &answer["summary"];
+    assert_eq!((&summary["end"], &summary["steps"]), (&json!("completed"), &json!(50)));
+    assert_eq!(summary["failures"].as_array().unwrap().len(), 1);
+    assert_eq!(summary["failures"][0]["copy"], 1);
+
+    let outcome = run(folder.path(), &[&["run", EXAMPLE][..], &one].concat());
+    assert!(outcome.out.contains("\nCopy 1 failed at 0"), "{}", outcome.out);
+}
+
+#[test]
+fn a_changed_mass_is_used_and_the_file_stays() {
+    let folder = folder();
+    let file = folder.path().join(EXAMPLE);
+    let before = fs::read(&file).unwrap();
+    let record = |name| ["--seconds", "1", "--record", name];
+    let mass = ["--set", "body/chassis/mass=1.5"];
+    let changed = fly(folder.path(), &[&mass[..], &record("changed.csv")].concat());
+    assert_eq!(changed.code, 0, "{changed:?}");
+    assert_eq!(changed.json()["model"]["mass"], 1.5);
+    assert_eq!(fs::read(&file).unwrap(), before);
+
+    // It flies like a file that says so, and not like the original.
+    let text = String::from_utf8(before).unwrap();
+    fly(folder.path(), &record("original.csv"));
+    fs::write(&file, text.replace("mass=\"1.2\"", "mass=\"1.5\"")).unwrap();
+    fly(folder.path(), &record("edited.csv"));
+    let [changed, original, edited] = ["changed.csv", "original.csv", "edited.csv"]
+        .map(|name| fs::read(folder.path().join(name)).unwrap());
+    assert!(changed == edited && changed != original);
+}
+
+#[test]
+fn start_step_duration_and_seed_can_be_set() {
+    let folder = folder();
+    let answer = fly(
+        folder.path(),
+        &[
+            "--set",
+            "body/chassis/position=0 0 20",
+            "--set",
+            "body/chassis/velocity/x=2",
+            "--set",
+            "drag/@0/coefficient=0",
+            "--timestep",
+            "0.001",
+            "--seconds",
+            "0.5",
+            "--seed",
+            "18446744073709551615",
+        ],
+    );
+    let answer = answer.json();
+    let model = &answer["model"];
+    assert_eq!((&model["timestep"], &model["seed"]), (&json!(0.001), &json!(u64::MAX)));
+    assert_eq!((&model["steps"], &model["time"]), (&json!(500), &json!(0.5)));
+    // By hand: 0.5 s with 2 m/s and without drag.
+    let position = final_value(&answer, "body/chassis/position");
+    let [x, _, z] = [0, 1, 2].map(|axis: usize| position[axis].as_f64().unwrap());
+    assert!((x - 1.0).abs() < 1e-9 && (z - 20.0).abs() < 1e-9, "{position}");
+
+    let answer = fly(folder.path(), &["--steps", "7"]).json();
+    assert_eq!(answer["summary"]["steps"], 7);
+}
+
+/// The other interfaces will call the session in the same way.
+#[test]
+fn a_session_and_the_program_write_the_same_recording() {
+    let folder = folder();
+    for (name, copies, threads) in
+        [("one.csv", 1, "1"), ("many.csv", 20, "1"), ("many.parquet", 20, "3")]
+    {
+        let count = copies.to_string();
+        let run = ["--seconds", "0.5", "--copies", &count, "--threads", threads, "--record", name];
+        let different = ["--set", "0:body/chassis/velocity/x=1", "--set", "body/chassis/mass=1.3"];
+        let outcome = fly(folder.path(), &[&different[..], &run].concat());
+        assert_eq!(outcome.code, 0, "{outcome:?}");
+        assert_eq!(outcome.json()["summary"]["threads"].to_string(), threads);
+
+        let mut session = Session::load(&LoadRequest {
+            copies,
+            changes: vec![
+                Change::new("actuator/*/control", 2.943),
+                Change { copy: Some(0), ..Change::new("body/chassis/velocity/x", 1.0) },
+                Change::new("body/chassis/mass", 1.3),
+            ],
+            settle_rotors: true,
+            ..LoadRequest::file(folder.path().join(EXAMPLE))
+        })
+        .unwrap();
+        let path = folder.path().join(format!("session-{name}"));
+        let request = RecordRequest {
+            path: path.clone(),
+            format: None,
+            values: Vec::new(),
+            rate: RecordRate::Hertz(100.0),
+            copies: None,
+            overwrite: false,
+        };
+        session.start_recording(&request).unwrap();
+        session.run(Length::Seconds(0.5), Speed::Fast).unwrap();
+        session.finish_recording().unwrap();
+        let same = fs::read(path).unwrap() == fs::read(folder.path().join(name)).unwrap();
+        assert!(same, "{name}");
+    }
+}
+
+#[test]
+fn several_threads_are_used_when_they_gain_and_the_output_says_so() {
+    let folder = folder();
+    let cores = std::thread::available_parallelism().unwrap().get();
+    let threads = |arguments: &[&str]| {
+        let summary = &fly(folder.path(), arguments).json()["summary"];
+        usize::try_from(summary["threads"].as_u64().unwrap()).unwrap()
+    };
+    assert_eq!(threads(&["--steps", "10"]), 1);
+    assert_eq!(threads(&["--steps", "10", "--copies", "4096"]), cores);
+    assert_eq!(threads(&["--steps", "10", "--copies", "4096", "--threads", "2"]), 2);
+    let outcome = run(folder.path(), &["run", EXAMPLE, "--steps", "1", "--threads", "3"]);
+    assert!(outcome.out.contains(" with 1 copy and 3 threads."), "{}", outcome.out);
+}
+
+#[test]
+fn a_search_lists_values_with_units() {
+    let folder = folder();
+    let outcome = run(folder.path(), &["inspect", EXAMPLE, "battery"]);
+    let capacity = outcome.out.lines().find(|line| line.starts_with("battery/pack/capacity"));
+    let columns: Vec<_> = capacity.unwrap().split_whitespace().take(3).collect();
+    // 1.5 Ah.
+    assert_eq!(columns, ["battery/pack/capacity", "5400", "C"]);
+
+    let answer = run(folder.path(), &["inspect", EXAMPLE, "Battery", "--json"]).json();
+    let found = answer["values"].as_array().unwrap();
+    let all = run(folder.path(), &["inspect", EXAMPLE, "--all", "--json"]).json();
+    let all = all["values"].as_array().unwrap();
+    let of_battery = all.iter().filter(|v| v["path"].as_str().unwrap().starts_with("battery/"));
+    let mut count = 0;
+    for value in of_battery {
+        assert!(found.contains(value) && value["unit"] != "", "{value}");
+        count += 1;
+    }
+    assert!(count >= 8 && found.len() < all.len());
+
+    let outcome = run(folder.path(), &["inspect", EXAMPLE, "nothing", "like", "this"]);
+    assert_eq!((outcome.code, &*outcome.out), (0, "No value has all of: nothing like this\n"));
+}
+
+#[test]
+fn a_recording_replaces_only_what_it_may() {
+    let folder = folder();
+    let model = fs::read(folder.path().join(EXAMPLE)).unwrap();
+    let record = |name, more: &[&str]| {
+        fly(folder.path(), &[&["--steps", "5", "--record", name], more].concat())
+    };
+    assert_eq!(record("a.csv", &[]).code, 0);
+    fs::write(folder.path().join("a.csv"), "mine").unwrap();
+    let refused = record("a.csv", &[]);
+    assert!(refused.code == 1 && refused.err.contains("exists already"), "{refused:?}");
+    assert_eq!(fs::read_to_string(folder.path().join("a.csv")).unwrap(), "mine");
+    assert_eq!(record("a.csv", &["--overwrite"]).code, 0);
+    assert_ne!(fs::read_to_string(folder.path().join("a.csv")).unwrap(), "mine");
+
+    // Never the model, whatever its name is.
+    fs::write(folder.path().join("model.csv"), &model).unwrap();
+    let onto_itself = ["run", "model.csv", "--record", "model.csv", "--overwrite"];
+    assert_eq!(run(folder.path(), &onto_itself).code, 1);
+    assert_eq!(fs::read(folder.path().join("model.csv")).unwrap(), model);
+}
+
+#[test]
+fn a_refused_run_costs_no_file() {
+    let folder = folder();
+    let old = folder.path().join("old.csv");
+    fs::write(&old, "mine").unwrap();
+    for wrong in [
+        &["--seconds=-1"][..],
+        &["--seconds", "1e300"],
+        &["--speed", "0"],
+        &["--speed=-1"],
+        &["--rate", "60"],
+        &["--threads", "0"],
+        &["--copies", "0"],
+    ] {
+        let replacing = [&["--record", "old.csv", "--overwrite"], wrong].concat();
+        assert_eq!(fly(folder.path(), &replacing).code, 2, "{wrong:?}");
+        assert_eq!(fs::read_to_string(&old).unwrap(), "mine", "{wrong:?}");
+        let new = [&["--record", "new.csv"], wrong].concat();
+        assert_eq!(fly(folder.path(), &new).code, 2, "{wrong:?}");
+        assert!(!folder.path().join("new.csv").exists(), "{wrong:?}");
+    }
+}
+
+#[test]
+fn a_model_is_converted_there_and_back() {
+    let folder = folder();
+    let read = |name: &str| fs::read_to_string(folder.path().join(name)).unwrap();
+    let to = |arguments: &[&str]| run(folder.path(), &[&["convert"], arguments].concat());
+    let original = read(EXAMPLE);
+
+    let outcome = to(&[EXAMPLE, "--to", "plain", "--output", "plain.xml", "--json"]);
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    assert_eq!(outcome.json()["written"], json!(["plain.xml"]));
+    assert!(read("plain.xml").contains("\n  <aerial version=\"1\">"));
+    assert_eq!(read(EXAMPLE), original);
+
+    // Neither a file that exists nor the source, unless that was asked for.
+    fs::write(folder.path().join("mine.xml"), "mine").unwrap();
+    let refused = to(&["plain.xml", "--to", "portable", "--output", "mine.xml"]);
+    assert_eq!((refused.code, read("mine.xml").as_str()), (1, "mine"));
+    let plain = read("plain.xml");
+    for name in ["plain.xml", "./plain.xml", "examples/../plain.xml"] {
+        let refused = to(&["plain.xml", "--to", "portable", "--output", name, "--overwrite"]);
+        assert!(refused.code == 1 && refused.err.contains("convert in place"), "{refused:?}");
+    }
+    assert_eq!(read("plain.xml"), plain);
+    assert_eq!(to(&["plain.xml", "--to", "portable"]).code, 2);
+    let replaced = ["plain.xml", "--to", "portable", "--output", "mine.xml", "--overwrite"];
+    assert_eq!(to(&replaced).code, 0);
+
+    assert_eq!(to(&["plain.xml", "--to", "portable", "--in-place"]).code, 0);
+    let portable = read("plain.xml");
+    assert!(portable.contains("<text name=\"rustaerial\"><![CDATA["));
+    assert_eq!(read("mine.xml"), portable);
+    let again = to(&["plain.xml", "--to", "portable", "--in-place", "--json"]);
+    assert_eq!(again.json()["written"], json!([]));
+
+    // All of them fly the same.
+    for name in [EXAMPLE, "mine.xml"] {
+        let record = format!("{}.csv", name.len());
+        let flight =
+            run(folder.path(), &[&["run", name], &HOVER[..], &["--record", &record]].concat());
+        assert_eq!(flight.code, 0, "{flight:?}");
+    }
+    assert_eq!(read(&format!("{}.csv", EXAMPLE.len())), read("8.csv"));
+    // Nothing else is left behind.
+    let mut names: Vec<_> = fs::read_dir(folder.path())
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    assert_eq!(names, ["22.csv", "8.csv", "examples", "mine.xml", "plain.xml"]);
+}
+
+#[test]
+fn the_examples_in_the_help_work() {
+    let folder = folder();
+    let mut count = 0;
+    for command in ["check", "run", "convert", "inspect", "bench"] {
+        let help = run(folder.path(), &[command, "--help"]);
+        assert_eq!((help.code, &*help.err), (0, ""));
+        let (_, examples) = help.out.split_once("Examples:").unwrap();
+        let examples = examples.replace("\\\n", "");
+        for line in examples.lines().map(str::trim).filter(|line| line.starts_with("rustaerial ")) {
+            let mut words = words(line);
+            if command == "bench" {
+                // The usual number of rounds takes seconds.
+                words.extend(["--rounds", "1"].map(String::from));
+            }
+            let words: Vec<_> = words[1..].iter().map(String::as_str).collect();
+            let outcome = run(folder.path(), &words);
+            // The strict one is about warnings.
+            let code = if line.contains("--strict") { 3 } else { 0 };
+            assert_eq!(outcome.code, code, "{line}: {outcome:?}");
+            count += 1;
+        }
+    }
+    assert_eq!(count, 14);
+    let help = run(folder.path(), &["--help"]).out;
+    for (code, meaning) in [(0, "Success"), (2, "Wrong use"), (3, "The model"), (4, "The sim")] {
+        assert!(help.contains(&format!("\n  {code}  {meaning}")), "{help}");
+    }
+}
+
+#[test]
+fn a_benchmark_says_what_its_numbers_depend_on() {
+    let folder = folder();
+    let bench = ["bench", EXAMPLE, "--copies", "1,16", "--threads", "1,2", "--rounds", "2"];
+    let outcome = run(folder.path(), &bench);
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    assert!(outcome.out.contains("\n| 16 | 64 | 2 | 10 | "), "{}", outcome.out);
+
+    let outcome = run(folder.path(), &[&bench[..], &["--json"]].concat());
+    let answer = outcome.json();
+    let results = answer["results"].as_array().unwrap();
+    let combinations: Vec<_> =
+        results.iter().map(|line| (line["copies"].as_u64(), line["threads"].as_u64())).collect();
+    let expected = [(1, 1), (1, 2), (16, 1), (16, 2)];
+    assert_eq!(combinations, expected.map(|(copies, threads)| (Some(copies), Some(threads))));
+    for line in results {
+        let [least, lower, median, upper] = ["least", "lower_quarter", "median", "upper_quarter"]
+            .map(|name| line[name].as_f64().unwrap());
+        assert!(0.0 < least && least <= lower && lower <= median && median <= upper, "{line}");
+    }
+    assert_eq!((&answer["integrator"], &answer["timestep"]), (&json!("rk4"), &json!(0.002)));
+    assert!(answer["machine"]["cores"].as_u64().unwrap() > 0);
+    assert!(answer["machine"]["processor"].is_string() || cfg!(not(target_os = "macos")));
+    assert!(answer["build"]["compiler"].as_str().unwrap().starts_with("rustc "), "{answer}");
+    // Tests are usually built without full optimisation.
+    let is_optimized = answer["build"]["is_optimized"].as_bool().unwrap();
+    assert!(!is_optimized || cfg!(not(debug_assertions)));
+    assert_eq!(outcome.err.contains("without full optimisation"), !is_optimized);
+}
+
+#[test]
+fn a_reader_that_goes_away_is_no_error() {
+    let folder = folder();
+    let mut child = program(folder.path())
+        .args(["inspect", EXAMPLE, "--all", "--json"])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    // Before the program has loaded the model, so nothing can be written.
+    drop(child.stdout.take());
+    let mut err = String::new();
+    child.stderr.take().unwrap().read_to_string(&mut err).unwrap();
+    assert_eq!((child.wait().unwrap().code(), &*err), (Some(0), ""));
+}
+
+#[test]
+fn a_run_that_is_stopped_leaves_its_recording() {
+    let folder = folder();
+    let path = folder.path().join("flight.csv");
+    let endless = ["--speed", "1", "--seconds", "1000", "--record", "flight.csv"];
+    let mut child = program(folder.path())
+        .args([&["run", EXAMPLE][..], &endless].concat())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let started = Instant::now();
+    while fs::read_to_string(&path).unwrap_or_default().lines().count() < 20 {
+        assert!(started.elapsed() < Duration::from_secs(20), "nothing was recorded");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    child.kill().unwrap();
+    child.wait().unwrap();
+    let text = fs::read_to_string(&path).unwrap();
+    assert!(text.ends_with('\n'));
+    let columns = text.lines().next().unwrap().split(',').count();
+    assert!(text.lines().all(|line| line.split(',').count() == columns));
+}
+
+/// Colours and moving lines would be rubbish in a file or an old terminal.
+#[test]
+fn the_output_is_plain_text() {
+    let folder = folder();
+    for arguments in [&["--help"][..], &["run"], &["run", EXAMPLE], &["inspect", EXAMPLE]] {
+        let mut command = program(folder.path());
+        command.args(arguments).env("CLICOLOR_FORCE", "1").env("TERM", "xterm-256color");
+        let Outcome { out, err, .. } = finish(&mut command);
+        assert!(!(out + &err).contains(['\u{1b}', '\r']));
+    }
+}

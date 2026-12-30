@@ -70,6 +70,10 @@ jobs:
           sudo apt-get install -y libxml2-utils
           echo "REQUIRE_XMLLINT=1" >> "$GITHUB_ENV"
       - run: cargo xtask check
+      # What takes too long for the check: the installation as in docs/tutorial.md,
+      # and a flight of 10 s in real time.
+      - run: cargo test --locked -p rustaerial-cli --test tutorial -- --ignored
+      - run: cargo test --locked -p rustaerial-session --test runs -- --ignored
 
   msrv:
     name: minimum Rust version
@@ -119,6 +123,7 @@ jobs:
       - run: python crates/rustaerial-format/tests/data/meshes.py --check
       - run: python crates/rustaerial-format/tests/data/saved.py --check
       - run: python crates/rustaerial-format/tests/data/schema.py --check
+      - run: python crates/rustaerial-session/tests/data/arm.py --check
       # Public models at fixed commits. They stay outside of the repository.
       - run: |
           rustup toolchain install stable --profile minimal

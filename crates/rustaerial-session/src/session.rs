@@ -1,0 +1,814 @@
+use std::cell::RefCell;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use rustaerial::format::{Disk, Files};
+use rustaerial::model::scene::Keyframe;
+use rustaerial::model::{BatchState, ModelBuilder, Quantity, StateError};
+use rustaerial::{Loader, Model, Simulation, State};
+use serde::{Deserialize, Serialize};
+
+use crate::names::segment;
+use crate::record::Recording;
+use crate::threads;
+use crate::time::Clock;
+use crate::values::fields::Owner;
+use crate::values::{Motions, Selected, Slots, Source, Values, for_copies};
+use crate::{Data, Problem, SessionError, ValueInfo, When};
+
+/// Where a model comes from.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ModelSource {
+    /// A file.
+    File(PathBuf),
+    /// A text.
+    Text {
+        /// The model.
+        text: String,
+        /// Where it would be, for the files that it names. It can be empty.
+        path: String,
+    },
+}
+
+/// What to load, and how the copies start.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct LoadRequest {
+    /// The model.
+    pub model: ModelSource,
+    /// Whether warnings are errors.
+    #[serde(default)]
+    pub strict: bool,
+    /// How many copies there are, at least one.
+    #[serde(default = "one")]
+    pub copies: usize,
+    /// How many threads share the work. Without a number, a run uses as many as it
+    /// gains from. The results are the same.
+    #[serde(default)]
+    pub threads: Option<usize>,
+    /// What all random numbers depend on.
+    #[serde(default)]
+    pub seed: u64,
+    /// The keyframe of the file to start from: its name, or its number as `@0`.
+    #[serde(default)]
+    pub keyframe: Option<String>,
+    /// What is different from the file. Also how the copies start.
+    #[serde(default)]
+    pub changes: Vec<Change>,
+    /// Whether rotors begin with the speeds that fit their control values. Otherwise
+    /// they stand still. A speed among the changes counts more than this.
+    #[serde(default)]
+    pub settle_rotors: bool,
+}
+
+fn one() -> usize {
+    1
+}
+
+impl LoadRequest {
+    /// One copy of a model in a file, as the file describes it.
+    pub fn file(path: impl Into<PathBuf>) -> Self {
+        Self::of(ModelSource::File(path.into()))
+    }
+
+    /// One copy of a model in a text.
+    pub fn text(text: impl Into<String>) -> Self {
+        Self::of(ModelSource::Text { text: text.into(), path: String::new() })
+    }
+
+    fn of(model: ModelSource) -> Self {
+        Self {
+            model,
+            strict: false,
+            copies: 1,
+            threads: None,
+            seed: 0,
+            keyframe: None,
+            changes: Vec::new(),
+            settle_rotors: false,
+        }
+    }
+}
+
+/// A value that should become another.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Change {
+    /// The path of a value or component, or a pattern that chooses several.
+    pub path: String,
+    /// What it becomes.
+    pub to: Data,
+    /// The copy, or nothing for all of them.
+    #[serde(default)]
+    pub copy: Option<usize>,
+}
+
+impl Change {
+    /// A number for all copies.
+    pub fn new(path: impl Into<String>, to: f64) -> Self {
+        Self { path: path.into(), to: Data::Number(to), copy: None }
+    }
+
+    /// A change for all copies as a person types it: `path=value`. See
+    /// [`Data::from_text`] for the value.
+    ///
+    /// # Errors
+    ///
+    /// If there is no `=`.
+    pub fn from_text(text: &str) -> Result<Self, SessionError> {
+        // A name in the path can have a `=`, but no value has one.
+        let (path, value) = text.rsplit_once('=').ok_or_else(|| {
+            SessionError::Request(format!("'{text}' is not of the form path=value"))
+        })?;
+        Ok(Self { path: path.trim().into(), to: Data::from_text(value), copy: None })
+    }
+}
+
+/// A value with what it is now.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Reading {
+    /// What the value is.
+    #[serde(flatten)]
+    pub info: ValueInfo,
+    /// Its content.
+    pub data: Data,
+}
+
+/// What a session holds.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct SessionInfo {
+    /// The name of the model, empty if it has none.
+    pub model: String,
+    /// The path of its file, if it has one.
+    pub file: Option<PathBuf>,
+    /// How many bodies there are, without the world.
+    pub bodies: usize,
+    /// How many joints there are.
+    pub joints: usize,
+    /// How many actuators there are.
+    pub actuators: usize,
+    /// How many rotors there are.
+    pub rotors: usize,
+    /// How many batteries there are.
+    pub batteries: usize,
+    /// The mass of all bodies together in kg, as the model has it.
+    pub mass: f64,
+    /// The keyframes to start from, by the names that [`LoadRequest::keyframe`]
+    /// takes.
+    pub keyframes: Vec<String>,
+    /// The length of a step in seconds.
+    pub timestep: f64,
+    /// How many copies there are.
+    pub copies: usize,
+    /// What all random numbers depend on.
+    pub seed: u64,
+    /// How many steps were made since the start.
+    pub steps: u64,
+    /// The simulated time in seconds.
+    pub time: f64,
+}
+
+/// A model that is simulated.
+pub struct Session {
+    file: Option<PathBuf>,
+    /// Everything that was read from the disk, which a recording must not replace.
+    pub(crate) files_read: Vec<PathBuf>,
+    name: String,
+    warnings: Vec<Problem>,
+    keyframes: Vec<Keyframe>,
+    /// The present parameters.
+    pub(crate) builder: ModelBuilder,
+    pub(crate) values: Values,
+    pub(crate) simulation: Simulation<f64>,
+    start: Start,
+    /// Steps since the start, of the copies that did not fail.
+    pub(crate) steps: u64,
+    pub(crate) clock: Clock,
+    /// The number that was asked for.
+    pub(crate) threads: Option<usize>,
+    pub(crate) recording: Option<Recording>,
+}
+
+/// How the copies start, besides what the model says.
+#[derive(Clone, Debug, Default)]
+struct Start {
+    copies: usize,
+    seed: u64,
+    keyframe: Option<Keyframe>,
+    settle_rotors: bool,
+    states: Vec<StateChange>,
+}
+
+/// Numbers that go into the state of one copy or all.
+#[derive(Clone, Debug)]
+struct StateChange {
+    selected: Selected,
+    slots: Slots,
+    copy: Option<usize>,
+    numbers: Vec<f64>,
+}
+
+/// Remembers which files are read.
+pub(crate) struct Remembering<'f> {
+    files: &'f dyn Files,
+    read: RefCell<Vec<PathBuf>>,
+}
+
+impl<'f> Remembering<'f> {
+    pub fn new(files: &'f dyn Files) -> Self {
+        Self { files, read: RefCell::default() }
+    }
+
+    pub fn into_files(self) -> Vec<PathBuf> {
+        self.read.into_inner()
+    }
+}
+
+impl Files for Remembering<'_> {
+    fn read(&self, path: &str) -> io::Result<Vec<u8>> {
+        let content = self.files.read(path)?;
+        self.read.borrow_mut().push(path.into());
+        Ok(content)
+    }
+
+    fn exists(&self, path: &str) -> bool {
+        self.files.exists(path)
+    }
+}
+
+impl Session {
+    /// Loads a model from the disk and puts its copies at the start.
+    ///
+    /// # Errors
+    ///
+    /// [`SessionError::Model`] with everything that is wrong with the file, or what is
+    /// wrong with the rest of the request.
+    pub fn load(request: &LoadRequest) -> Result<Self, SessionError> {
+        Self::load_with(request, &Disk)
+    }
+
+    /// The same with files from somewhere else, for example only from one folder.
+    ///
+    /// # Errors
+    ///
+    /// As for [`load`](Self::load).
+    pub fn load_with(request: &LoadRequest, files: &dyn Files) -> Result<Self, SessionError> {
+        if request.copies == 0 {
+            return Err(SessionError::Request("at least one copy is needed".into()));
+        }
+        let files = Remembering::new(files);
+        let loader = Loader::new().with_files(&files);
+        let loader = if request.strict { loader.strict() } else { loader };
+        let (loaded, file) = match &request.model {
+            ModelSource::File(path) => (loader.load_file(path), Some(path.clone())),
+            ModelSource::Text { text, path } => (loader.load_text(text, path), None),
+        };
+        let problems = |report: &rustaerial::format::Report| {
+            report.messages().iter().map(Problem::from).collect::<Vec<_>>()
+        };
+        let loaded = loaded.map_err(|error| SessionError::Model(problems(&error.report)))?;
+        let mut builder = loaded.builder;
+        let keyframes = loaded.scene.keyframes;
+        let keyframe = match &request.keyframe {
+            Some(name) => Some(find_keyframe(&keyframes, name)?.clone()),
+            None => None,
+        };
+        let start = Start {
+            copies: request.copies,
+            seed: request.seed,
+            keyframe,
+            settle_rotors: request.settle_rotors,
+            states: Vec::new(),
+        };
+        let values = Values::new(&mut builder, &loaded.model);
+        let simulation = start.simulation(&Arc::new(loaded.model))?;
+        let mut session = Self {
+            file,
+            files_read: files.into_files(),
+            name: loaded.scene.name,
+            warnings: problems(&loaded.warnings),
+            keyframes,
+            clock: Clock::new(0.0, builder.options.timestep),
+            builder,
+            values,
+            simulation,
+            start,
+            steps: 0,
+            threads: None,
+            recording: None,
+        };
+        session.set_threads(request.threads)?;
+        session.change(&request.changes)?;
+        session.restart_clock();
+        Ok(session)
+    }
+
+    /// What has no effect in the model file.
+    #[must_use]
+    pub fn warnings(&self) -> &[Problem] {
+        &self.warnings
+    }
+
+    /// What the session holds now.
+    #[must_use]
+    pub fn info(&self) -> SessionInfo {
+        let model = self.simulation.model();
+        SessionInfo {
+            model: self.name.clone(),
+            file: self.file.clone(),
+            bodies: model.bodies().len() - 1,
+            joints: model.joints().len(),
+            actuators: model.actuators().len(),
+            rotors: model.rotors().len(),
+            batteries: model.batteries().len(),
+            mass: model.bodies().iter().map(|body| body.mass.mass).sum(),
+            keyframes: self.keyframes.iter().enumerate().map(keyframe_name).collect(),
+            timestep: self.builder.options.timestep,
+            copies: self.start.copies,
+            seed: self.start.seed,
+            steps: self.steps,
+            time: self.time(),
+        }
+    }
+
+    /// The simulated time in seconds.
+    #[must_use]
+    pub fn time(&self) -> f64 {
+        self.clock.time(self.steps)
+    }
+
+    /// The model as it is now, for programs that draw it.
+    #[must_use]
+    pub fn model(&self) -> &Arc<Model<f64>> {
+        self.simulation.model()
+    }
+
+    /// The states of all copies, for programs that draw them.
+    #[must_use]
+    pub fn states(&self) -> &BatchState<f64> {
+        self.simulation.states()
+    }
+
+    /// Chooses how many threads share the work from now on. Without a number, a run
+    /// uses as many as it gains from. The results are the same.
+    ///
+    /// # Errors
+    ///
+    /// For zero threads.
+    pub fn set_threads(&mut self, threads: Option<usize>) -> Result<(), SessionError> {
+        if threads == Some(0) {
+            return Err(SessionError::Request("at least one thread is needed".into()));
+        }
+        self.threads = threads;
+        Ok(())
+    }
+
+    /// All named values, in the order of the model.
+    pub fn values(&self) -> impl ExactSizeIterator<Item = &ValueInfo> {
+        self.values.entries().iter().map(|entry| &entry.info)
+    }
+
+    /// The values that have all words of `text` in their path, unit or description.
+    /// Capital letters do not matter. An empty text finds everything.
+    #[must_use]
+    pub fn search(&self, text: &str) -> Vec<&ValueInfo> {
+        let words: Vec<String> = text.split_whitespace().map(str::to_lowercase).collect();
+        self.values()
+            .filter(|info| {
+                let text = format!("{}\n{}\n{}", info.path, info.unit, info.description);
+                let text = text.to_lowercase();
+                words.iter().all(|word| text.contains(word))
+            })
+            .collect()
+    }
+
+    /// Reads a value, or one of its components, of a copy.
+    ///
+    /// # Errors
+    ///
+    /// When there is no such value or copy.
+    pub fn read(&self, path: &str, copy: usize) -> Result<Data, SessionError> {
+        let selected = self.values.find(path)?;
+        self.check_copy(copy)?;
+        self.read_selected(selected, copy, &mut None)
+    }
+
+    /// Reads all values that a pattern chooses, such as `rotor/*/speed` or
+    /// `body/chassis`. `*` chooses everything.
+    ///
+    /// # Errors
+    ///
+    /// When it chooses nothing, or there is no such copy.
+    pub fn read_all(&self, pattern: &str, copy: usize) -> Result<Vec<Reading>, SessionError> {
+        self.check_copy(copy)?;
+        // Looking at a copy once is enough for all values.
+        let mut motions = None;
+        let read = |selected: Selected| {
+            Ok(Reading {
+                info: self.values.entry(selected).info.clone(),
+                data: self.read_selected(selected, copy, &mut motions)?,
+            })
+        };
+        self.whole_values(pattern)?.into_iter().map(read).collect()
+    }
+
+    /// The values that a pattern chooses. Those of which it chooses all components are
+    /// one, and not one for each.
+    fn whole_values(&self, pattern: &str) -> Result<Vec<Selected>, SessionError> {
+        if let Ok(selected) = self.values.find(pattern) {
+            return Ok(vec![selected]);
+        }
+        let chosen = self.values.choose(pattern)?;
+        let mut values = Vec::new();
+        for same in chosen.chunk_by(|a, b| a.value == b.value) {
+            let whole = Selected { value: same[0].value, component: None };
+            if same.len() == self.values.entry(whole).info.components.len() {
+                values.push(whole);
+            } else {
+                values.extend(same);
+            }
+        }
+        Ok(values)
+    }
+
+    fn check_copy(&self, copy: usize) -> Result<(), SessionError> {
+        let copies = self.start.copies;
+        if copy < copies {
+            return Ok(());
+        }
+        let problem = format!("there is no copy {copy}: there are {copies}, counted from 0");
+        Err(SessionError::Request(problem))
+    }
+
+    /// `motions` is filled when it is needed, and then used again.
+    pub(crate) fn read_selected(
+        &self,
+        selected: Selected,
+        copy: usize,
+        motions: &mut Option<Motions>,
+    ) -> Result<Data, SessionError> {
+        let entry = self.values.entry(selected);
+        let data = match entry.source {
+            Source::Parameter(owner, field) => {
+                let data = self.values.read_parameter(&self.builder, owner, field);
+                data.unwrap_or(Data::Nothing)
+            }
+            Source::Seed => Data::Integer(self.start.seed),
+            Source::Copy => Data::Integer(copy as u64),
+            _ => {
+                let model = self.simulation.model();
+                let view = self.simulation.states().copy(copy);
+                let view = view.ok_or_else(|| SessionError::Engine("no such copy".into()))?;
+                if matches!(entry.source, Source::Motion { .. }) && motions.is_none() {
+                    let motions = motions.insert(Motions::new(model));
+                    motions.look_at(model, &view);
+                }
+                if entry.source == Source::Steps {
+                    Data::Integer(view.steps())
+                } else {
+                    let mut numbers = Vec::with_capacity(4);
+                    let read = |number| numbers.push(number);
+                    entry.source.read_copy(model, &view, motions.as_ref(), read);
+                    Data::from_numbers(&numbers)
+                }
+            }
+        };
+        let Some(component) = selected.component else { return Ok(data) };
+        // A limit that is not set has no components.
+        let number = data.numbers().and_then(|numbers| numbers.get(component).copied());
+        Ok(number.map_or(Data::Nothing, Data::Number))
+    }
+
+    /// Changes values, all of them or none. The crate documentation says what a
+    /// change does.
+    ///
+    /// # Errors
+    ///
+    /// When a value does not exist, cannot be changed now, or would get a content
+    /// that makes no sense. Also while a recording is open, if it has the start already,
+    /// or if one of its columns would get another unit. Nothing is changed then.
+    pub fn change(&mut self, changes: &[Change]) -> Result<(), SessionError> {
+        if changes.is_empty() {
+            return Ok(());
+        }
+        let is_at_start = self.steps == 0;
+        if is_at_start && self.recording.as_ref().is_some_and(Recording::has_rows) {
+            let problem = "the recording has the start already; finish it before a change";
+            return Err(SessionError::Request(problem.into()));
+        }
+        let mut start = self.start.clone();
+        let mut states = Vec::new();
+        // Copying the description takes time in large models, and only parameters
+        // need it.
+        let mut builder: Option<ModelBuilder> = None;
+        for change in changes {
+            for selected in self.whole_values(&change.path)? {
+                let path = self.values.path(selected);
+                self.check_change(selected, &path, change.copy)?;
+                let problem = |problem: String| SessionError::value(&path, problem);
+                let entry = self.values.entry(selected);
+                let mut write = |place: (Owner, usize)| {
+                    let builder = builder.get_or_insert_with(|| self.builder.clone());
+                    let to = &change.to;
+                    self.values.write_parameter(builder, place, selected.component, to)
+                };
+                match entry.source {
+                    Source::Seed => match change.to {
+                        Data::Integer(seed) => start.seed = seed,
+                        _ => return Err(problem("a whole number from 0 is needed".into())),
+                    },
+                    Source::Parameter(owner, field) => write((owner, field)).map_err(problem)?,
+                    Source::State { slots, parameter } => {
+                        let numbers =
+                            slots.accept(selected.component, &change.to).map_err(problem)?;
+                        let copy = change.copy;
+                        if copy.is_none() && (is_at_start || parameter.is_some()) {
+                            // What single copies had is no longer true.
+                            start.states.retain_mut(|old| !old.is_replaced(selected, &numbers));
+                            if let Some(place) = parameter {
+                                write(place).map_err(problem)?;
+                            }
+                        }
+                        // The parameters bring their own numbers to the start.
+                        if copy.is_some() || parameter.is_none() || !is_at_start {
+                            // At the start, later changes of this call must find it.
+                            let list = if is_at_start { &mut start.states } else { &mut states };
+                            list.push(StateChange { selected, slots, copy, numbers });
+                        }
+                    }
+                    _ => return Err(problem("it cannot be changed".into())),
+                }
+            }
+        }
+        let present = self.simulation.model();
+        let model = match &builder {
+            Some(builder) => Arc::new(build(builder)?),
+            None => Arc::clone(present),
+        };
+        let has_masses = start.states.iter().chain(&states).any(StateChange::is_of_mass);
+        // Units can follow from parameters.
+        let values = builder.as_mut().map(|builder| Values::new(builder, &model));
+        if let (Some(values), Some(recording)) = (&values, &self.recording) {
+            recording.check_units(values)?;
+        }
+        let description = builder.as_ref().unwrap_or(&self.builder);
+        let simulation = if is_at_start {
+            let simulation = start.simulation(&model)?;
+            check_masses(description, &model, simulation.states(), &start.states)?;
+            simulation
+        } else {
+            if builder.is_some() && has_masses {
+                // Otherwise the next reset could fail.
+                let simulation = start.simulation(&model)?;
+                check_masses(description, &model, simulation.states(), &start.states)?;
+            }
+            let mut copies = self.simulation.save();
+            write_states(&mut copies.states, &states);
+            check_masses(description, &model, &copies.states, &states)?;
+            let mut simulation = Simulation::new(Arc::clone(&model), copies.states.copies())?;
+            simulation.restore(&copies).map_err(|error| SessionError::Engine(error.to_string()))?;
+            simulation
+        };
+        self.simulation = self.with_same_threads(simulation)?;
+        self.start = start;
+        if let (Some(builder), Some(values)) = (builder, values) {
+            self.builder = builder;
+            self.values = values;
+        }
+        if is_at_start {
+            self.restart_clock();
+        }
+        Ok(())
+    }
+
+    /// A new simulation has one thread.
+    fn with_same_threads(
+        &self,
+        mut simulation: Simulation<f64>,
+    ) -> Result<Simulation<f64>, SessionError> {
+        let threads = self.simulation.threads();
+        if threads > 1 {
+            simulation.set_threads(threads)?;
+        }
+        Ok(simulation)
+    }
+
+    /// Whether this value can be changed at this moment.
+    fn check_change(
+        &self,
+        selected: Selected,
+        path: &str,
+        copy: Option<usize>,
+    ) -> Result<(), SessionError> {
+        let info = &self.values.entry(selected).info;
+        let refuse = |problem: &str| Err(SessionError::value(path, problem));
+        if let Some(copy) = copy {
+            self.check_copy(copy)?;
+            if !info.is_per_copy {
+                return refuse("it is the same for all copies, so it cannot change for one");
+            }
+        }
+        match (info.change, info.kind) {
+            (When::Never, crate::ValueKind::Parameter) => {
+                refuse("it belongs to the structure of the model; change the model file")
+            }
+            (When::Never, _) => refuse("it follows from the simulation and can only be read"),
+            (When::AtStart, _) if self.steps > 0 => {
+                refuse("it can only be changed before the first step; reset first")
+            }
+            // They decide when its rows are.
+            (When::AtStart, _) if self.recording.is_some() => {
+                refuse("it cannot be changed while a recording is open")
+            }
+            (When::AtStart | When::Always, _) => Ok(()),
+        }
+    }
+
+    /// Goes back to the start: the state after loading, with what was changed before
+    /// the first step. Parameters keep their present values. Copies that failed run
+    /// again.
+    ///
+    /// # Errors
+    ///
+    /// While a recording is open, because its times would go back.
+    pub fn reset(&mut self) -> Result<(), SessionError> {
+        if self.recording.is_some() {
+            return Err(SessionError::Request("finish the recording before a reset".into()));
+        }
+        let simulation = self.start.simulation(self.simulation.model())?;
+        self.simulation = self.with_same_threads(simulation)?;
+        self.restart_clock();
+        Ok(())
+    }
+
+    fn restart_clock(&mut self) {
+        let start = self.simulation.states().copy(0).map_or(0.0, |copy| copy.time());
+        self.steps = 0;
+        self.clock = Clock::new(start, self.builder.options.timestep);
+    }
+
+    /// Uses the number of threads that this many calls of so many steps gain from.
+    pub(crate) fn choose_threads(
+        &mut self,
+        steps: u64,
+        steps_per_call: u64,
+    ) -> Result<(), SessionError> {
+        let threads = self.threads.unwrap_or_else(|| {
+            threads::best(self.simulation.model(), self.start.copies, steps, steps_per_call)
+        });
+        if threads != self.simulation.threads() {
+            self.simulation.set_threads(threads)?;
+        }
+        Ok(())
+    }
+}
+
+impl Start {
+    /// The copies at the start.
+    fn simulation(&self, model: &Arc<Model<f64>>) -> Result<Simulation<f64>, SessionError> {
+        let engine = |error: StateError| SessionError::Engine(error.to_string());
+        let mut simulation = Simulation::new(Arc::clone(model), self.copies)?.with_seed(self.seed);
+        let states = simulation.states_mut();
+        if let Some(keyframe) = &self.keyframe {
+            let mut state = State::new(model);
+            state.set_time(keyframe.time);
+            state.positions.clone_from(&keyframe.positions);
+            state.velocities.clone_from(&keyframe.velocities);
+            state.controls.clone_from(&keyframe.controls);
+            state.activations.clone_from(&keyframe.activations);
+            for copy in 0..self.copies {
+                states.store(copy, &state).map_err(engine)?;
+            }
+        }
+        write_states(states, &self.states);
+        // A battery that is not full has another voltage before the first step too.
+        if self.states.iter().any(|change| change.slots.quantity == Quantity::Batteries) {
+            for_copies(states, None, |copy| {
+                for (number, battery) in model.batteries().iter().enumerate() {
+                    if let Some(mut state) = copy.as_ref().battery(number)
+                        && state.charge_used > 0.0
+                    {
+                        state.voltage = battery.open_voltage(&state);
+                        // There is such a battery.
+                        let _ = copy.set_battery(number, &state);
+                    }
+                }
+            });
+        }
+        if self.settle_rotors {
+            simulation.settle_rotors()?;
+            // A speed that was asked for counts more. Settling leaves the other numbers
+            // of a rotor alone, so writing them again does no harm.
+            let rotors = |change: &&StateChange| change.slots.quantity == Quantity::Rotors;
+            write_states(simulation.states_mut(), self.states.iter().filter(rotors));
+        }
+        Ok(simulation)
+    }
+}
+
+impl StateChange {
+    fn is_of_mass(&self) -> bool {
+        self.slots.quantity == Quantity::Masses
+    }
+
+    /// Whether a later change of all copies replaces this one. If it changes one
+    /// component of several here, this one takes it over and stays.
+    fn is_replaced(&mut self, later: Selected, numbers: &[f64]) -> bool {
+        if self.selected.value != later.value {
+            return false;
+        }
+        if let (None, Some(component), [number]) =
+            (self.selected.component, later.component, numbers)
+        {
+            if let Some(old) = self.numbers.get_mut(component) {
+                *old = *number;
+            }
+            return false;
+        }
+        later.component.is_none() || later.component == self.selected.component
+    }
+}
+
+fn write_states<'c>(
+    states: &mut BatchState<f64>,
+    changes: impl IntoIterator<Item = &'c StateChange>,
+) {
+    for change in changes {
+        for_copies(states, change.copy, |copy| {
+            change.slots.write(copy, change.selected.component, &change.numbers);
+        });
+    }
+}
+
+/// How many numbers of [`Quantity::Masses`] each body has.
+const MASS_NUMBERS: usize = 11;
+
+/// Checks the masses that these changes gave to copies. Their numbers depend on each
+/// other, so this comes after all changes.
+fn check_masses(
+    builder: &ModelBuilder,
+    model: &Model<f64>,
+    states: &BatchState<f64>,
+    changes: &[StateChange],
+) -> Result<(), SessionError> {
+    let masses = || changes.iter().filter(|change| change.is_of_mass());
+    for change in masses().filter(|change| change.copy.is_none()) {
+        let body = change.slots.first / MASS_NUMBERS;
+        let masses = (0..states.copies()).filter_map(|copy| states.copy(copy)?.mass(body));
+        for mass in masses {
+            let path = format!("body/{}", segment(model.body_name(body), body));
+            mass.check().map_err(|problem| SessionError::value(&path, problem.to_string()))?;
+        }
+    }
+    // The builder also knows that a body that moves needs mass.
+    let mut copies: Vec<usize> = masses().filter_map(|change| change.copy).collect();
+    copies.sort_unstable();
+    copies.dedup();
+    for copy in copies {
+        let mut builder = builder.clone();
+        let handles: Vec<_> = builder.bodies().map(|(handle, _)| handle).collect();
+        for handle in handles {
+            let number = model.body_number(handle);
+            let mass = number.and_then(|number| states.copy(copy)?.mass(number));
+            if let (Some(body), Some(mass)) = (builder.body_mut(handle), mass) {
+                body.mass = mass;
+            }
+        }
+        build(&builder)?;
+    }
+    Ok(())
+}
+
+fn build(builder: &ModelBuilder) -> Result<Model<f64>, SessionError> {
+    let problems = builder.problems::<f64>();
+    if problems.is_empty() {
+        return builder.build().map_err(|error| SessionError::Request(error.to_string()));
+    }
+    let problems: Vec<String> = problems.iter().map(ToString::to_string).collect();
+    Err(SessionError::Request(problems.join("\n")))
+}
+
+fn keyframe_name((number, keyframe): (usize, &Keyframe)) -> String {
+    if keyframe.name.is_empty() { format!("@{number}") } else { keyframe.name.clone() }
+}
+
+fn find_keyframe<'k>(keyframes: &'k [Keyframe], name: &str) -> Result<&'k Keyframe, SessionError> {
+    let number = name.strip_prefix('@').and_then(|number| number.parse::<usize>().ok());
+    let named = keyframes.iter().find(|keyframe| !name.is_empty() && keyframe.name == name);
+    named.or_else(|| keyframes.get(number?)).ok_or_else(|| {
+        let names: Vec<_> = keyframes.iter().enumerate().map(keyframe_name).collect();
+        let known = match names.len() {
+            0 => "the model has none".to_owned(),
+            _ => format!("the model has {}", names.join(", ")),
+        };
+        SessionError::Request(format!("there is no keyframe '{name}': {known}"))
+    })
+}
+
+/// Whether two paths lead to the same file.
+pub(crate) fn is_same_file(a: &Path, b: &Path) -> bool {
+    match (a.canonicalize(), b.canonicalize()) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => false,
+    }
+}
