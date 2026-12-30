@@ -1,0 +1,304 @@
+use std::ops::Range;
+
+use rustaerial_math::{Quat, Real, SpatialMotion, Vec3};
+
+use crate::MassProperties;
+
+/// How a step is made.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Integrator {
+    /// Semi-implicit Euler, as MuJoCo's `Euler`: first the velocity, then the
+    /// position with the new velocity. Joint damping is implicit.
+    #[default]
+    Euler,
+    /// The classical Runge-Kutta method of fourth order, as MuJoCo's `RK4`.
+    /// Attitudes use the extension of H. Munthe-Kaas to rotations, without which
+    /// they would only be of second order.
+    RungeKutta4,
+    /// Euler, but implicit in velocity for joint damping and for the derivatives
+    /// that force stages give, of which only the symmetric part counts. Coriolis
+    /// forces stay explicit. A free body with nothing jointed to it is an
+    /// exception: it uses the whole derivative, and that of its gyroscopic
+    /// forces. This is MuJoCo's `implicitfast`, not its `implicit`.
+    ImplicitFast,
+}
+
+/// Settings of the whole model. The defaults are MuJoCo's.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Options<T> {
+    /// The length of a step in seconds.
+    pub timestep: T,
+    /// The acceleration of gravity in world axes.
+    pub gravity: Vec3<T>,
+    /// How a step is made.
+    pub integrator: Integrator,
+    /// The velocity of the air in world axes.
+    pub wind: Vec3<T>,
+    /// The density of the air for the simple fluid models, in kg/m^3. Zero turns
+    /// it off.
+    pub density: T,
+    /// The viscosity of the air for the simple fluid models, in Pa s. Zero turns
+    /// it off.
+    pub viscosity: T,
+}
+
+impl<T: Real> Default for Options<T> {
+    fn default() -> Self {
+        Self {
+            timestep: T::from_f64(0.002),
+            gravity: Vec3::new(T::ZERO, T::ZERO, T::from_f64(-9.81)),
+            integrator: Integrator::default(),
+            wind: Vec3::ZERO,
+            density: T::ZERO,
+            viscosity: T::ZERO,
+        }
+    }
+}
+
+/// What a joint allows.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum JointKind {
+    /// Any motion. Only for bodies directly in the world.
+    Free,
+    /// Any rotation about the anchor.
+    Ball,
+    /// Rotation about the axis through the anchor.
+    #[default]
+    Hinge,
+    /// Translation along the axis.
+    Slide,
+}
+
+impl JointKind {
+    /// How many numbers its position has.
+    #[inline]
+    #[must_use]
+    pub const fn positions(self) -> usize {
+        match self {
+            Self::Free => 7,
+            Self::Ball => 4,
+            Self::Hinge | Self::Slide => 1,
+        }
+    }
+
+    /// How many numbers its velocity has.
+    #[inline]
+    #[must_use]
+    pub const fn velocities(self) -> usize {
+        match self {
+            Self::Free => 6,
+            Self::Ball => 3,
+            Self::Hinge | Self::Slide => 1,
+        }
+    }
+}
+
+/// A compiled body.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Body<T> {
+    /// The number of its parent, which is always smaller. The world is its own.
+    pub parent: usize,
+    /// Its position in the parent when all joints are at their reference.
+    pub position: Vec3<T>,
+    /// Its attitude in the parent then. Length one.
+    pub attitude: Quat<T>,
+    /// Its mass at the start. The mass now is in the [`State`](crate::State).
+    pub mass: MassProperties<T>,
+    /// Its joints in [`Model::joints`], in the order in which they act.
+    pub joints: Range<usize>,
+    /// Its part of the positions.
+    pub positions: Range<usize>,
+    /// Its part of the velocities.
+    pub velocities: Range<usize>,
+    /// Its ellipsoids in [`Model::ellipsoids`].
+    pub ellipsoids: Range<usize>,
+}
+
+/// A compiled joint between a body and its parent.
+///
+/// The joints of a body act one after the other. Axis and anchor are fixed in
+/// the body, so they move with the joints before this one.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Joint<T> {
+    /// What it allows.
+    pub kind: JointKind,
+    /// The body that it moves.
+    pub body: usize,
+    /// Its first position.
+    pub position: usize,
+    /// Its first velocity.
+    pub velocity: usize,
+    /// The direction, in body axes. Length one. Unused by free and ball joints.
+    pub axis: Vec3<T>,
+    /// The fixed point, in body coordinates. Zero for a free joint.
+    pub anchor: Vec3<T>,
+    /// Force per velocity, for each of its velocities.
+    pub damping: T,
+    /// Force per displacement from [`Model::spring_positions`].
+    pub stiffness: T,
+    /// Inertia added to each of its velocities, such as a motor's.
+    pub armature: T,
+}
+
+impl<T: Real> Joint<T> {
+    /// The motion, in body axes at the body origin, for a unit velocity of a
+    /// hinge or slide joint. Zero for the other kinds.
+    #[inline]
+    #[must_use]
+    pub fn subspace(&self) -> SpatialMotion<T> {
+        match self.kind {
+            JointKind::Hinge => SpatialMotion::new(self.axis, self.anchor.cross(self.axis)),
+            JointKind::Slide => SpatialMotion::new(Vec3::ZERO, self.axis),
+            JointKind::Free | JointKind::Ball => SpatialMotion::ZERO,
+        }
+    }
+}
+
+/// The coefficients of MuJoCo's ellipsoid fluid model. The defaults are
+/// MuJoCo's (`fluidcoef`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FluidCoefficients<T> {
+    /// Drag of a blunt body.
+    pub blunt_drag: T,
+    /// Drag of a slender body.
+    pub slender_drag: T,
+    /// Drag against turning.
+    pub angular_drag: T,
+    /// Lift of a surface at an angle to the flow.
+    pub kutta_lift: T,
+    /// Lift of a turning body.
+    pub magnus_lift: T,
+}
+
+impl<T: Real> Default for FluidCoefficients<T> {
+    fn default() -> Self {
+        let n = T::from_f64;
+        Self {
+            blunt_drag: n(0.5),
+            slender_drag: n(0.25),
+            angular_drag: n(1.5),
+            kutta_lift: n(1.0),
+            magnus_lift: n(1.0),
+        }
+    }
+}
+
+/// A shape for the ellipsoid fluid model. A body that has one does not use the
+/// inertia-box model.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Ellipsoid<T> {
+    /// The body that it is fixed to.
+    pub body: usize,
+    /// Its centre in the body.
+    pub position: Vec3<T>,
+    /// Turns its axes into body axes. Length one.
+    pub attitude: Quat<T>,
+    /// Half its length along each of its axes.
+    pub semi_axes: Vec3<T>,
+    /// The coefficients of the forces.
+    pub coefficients: FluidCoefficients<T>,
+}
+
+/// A compiled model: flat lists that refer to each other by number. It never
+/// changes. Made by [`ModelBuilder::build`](crate::ModelBuilder::build).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Model<T> {
+    pub(crate) options: Options<T>,
+    pub(crate) bodies: Vec<Body<T>>,
+    pub(crate) joints: Vec<Joint<T>>,
+    pub(crate) ellipsoids: Vec<Ellipsoid<T>>,
+    pub(crate) reference_positions: Vec<T>,
+    pub(crate) spring_positions: Vec<T>,
+    pub(crate) velocities: usize,
+    pub(crate) body_names: Vec<String>,
+    pub(crate) joint_names: Vec<String>,
+    /// The number of each body, by the order in which it was added.
+    pub(crate) numbers: Vec<usize>,
+}
+
+impl<T: Real> Model<T> {
+    /// The settings.
+    #[must_use]
+    pub fn options(&self) -> &Options<T> {
+        &self.options
+    }
+
+    /// All bodies. The first is the world, and parents come before children.
+    #[must_use]
+    pub fn bodies(&self) -> &[Body<T>] {
+        &self.bodies
+    }
+
+    /// All joints, in the order of their bodies.
+    #[must_use]
+    pub fn joints(&self) -> &[Joint<T>] {
+        &self.joints
+    }
+
+    /// All ellipsoids, in the order of their bodies.
+    #[must_use]
+    pub fn ellipsoids(&self) -> &[Ellipsoid<T>] {
+        &self.ellipsoids
+    }
+
+    /// How many numbers the positions of all joints are.
+    #[must_use]
+    pub fn position_count(&self) -> usize {
+        self.reference_positions.len()
+    }
+
+    /// How many numbers the velocities of all joints are.
+    #[must_use]
+    pub fn velocity_count(&self) -> usize {
+        self.velocities
+    }
+
+    /// The positions at which every body is as described, MuJoCo's `qpos0`. A
+    /// new state starts here.
+    #[must_use]
+    pub fn reference_positions(&self) -> &[T] {
+        &self.reference_positions
+    }
+
+    /// The positions at which joint springs are at rest, MuJoCo's
+    /// `qpos_spring`.
+    #[must_use]
+    pub fn spring_positions(&self) -> &[T] {
+        &self.spring_positions
+    }
+
+    /// The name of a body, empty if it has none.
+    #[must_use]
+    pub fn body_name(&self, body: usize) -> &str {
+        self.body_names.get(body).map_or("", String::as_str)
+    }
+
+    /// The name of a joint, empty if it has none.
+    #[must_use]
+    pub fn joint_name(&self, joint: usize) -> &str {
+        self.joint_names.get(joint).map_or("", String::as_str)
+    }
+
+    /// The number of the body with this name.
+    #[must_use]
+    pub fn body_named(&self, name: &str) -> Option<usize> {
+        find(&self.body_names, name)
+    }
+
+    /// The number of the joint with this name.
+    #[must_use]
+    pub fn joint_named(&self, name: &str) -> Option<usize> {
+        find(&self.joint_names, name)
+    }
+
+    /// The number of a body in this model. `None` for a handle of another
+    /// builder that had more bodies.
+    #[must_use]
+    pub fn body_number(&self, handle: crate::BodyHandle) -> Option<usize> {
+        self.numbers.get(handle.0).copied()
+    }
+}
+
+fn find(names: &[String], name: &str) -> Option<usize> {
+    names.iter().position(|other| !name.is_empty() && other == name)
+}

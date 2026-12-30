@@ -1,0 +1,15 @@
+# Written by generate.py. Do not edit.
+program = "mujoco"
+version = "4.2.0"
+script = "conformance/references/generate.py"
+integrator = "RK4"
+step = 0.002
+samples = 21
+
+[[input]]
+file = "mujoco.toml"
+sha256 = "a69fda0c8853158b521674dbb3057bac9fb4a971eb8d6f4ba90815c7eef12ef7"
+
+[[input]]
+file = "../tree-euler/mujoco.xml"
+sha256 = "a1f0f67f848da6d05a9a2f58d5f64b3ae2ef9de2f7217480de72135653c069fb"

@@ -1,0 +1,15 @@
+[package]
+name = "rustaerial-dynamics"
+description = "Bodies, joints and integration for rustaerial"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+rustaerial-math.workspace = true
+rustaerial-model.workspace = true
+
+[lints]
+workspace = true

@@ -2,7 +2,7 @@
 
 The features of JSBSim, where each lands here, and what we would do better. The list was taken from JSBSim's source at commit `bc0b8b57` (29 December 2026), because its reference manual still has empty pages, among them the one about configuration files.
 
-Nothing here works yet. A row becomes *done* only with a test that compares it with JSBSim itself.
+No row is done yet. The parts of `add-flight-core` work: bodies and joints, three integrators, the standard atmosphere, constant wind, and repeatable random numbers. Only the atmosphere has been compared with JSBSim itself, and a row becomes *done* only with such a test.
 
 ## Equations of motion
 
@@ -73,7 +73,7 @@ Nothing here works yet. A row becomes *done* only with a test that compares it w
 
 | JSBSim | Change | Improvement |
 |---|---|---|
-| Standard atmosphere 1976, with offsets, gradients and humidity | `add-flight-core`, offsets in `add-atmosphere-and-wind` | |
+| Standard atmosphere 1976, with offsets, gradients and humidity | `add-flight-core`, offsets in `add-atmosphere-and-wind` | The standard table is computed, and compared with JSBSim and the printed tables |
 | MSIS and Mars atmospheres | `add-planet-model` | |
 | Steady wind, 1-cosine gust, turbulence (standard, Culp, Milspec, Tustin), downburst | `add-atmosphere-and-wind` | Wind that varies over the vehicle and in space; wind from a file |
 
@@ -98,7 +98,7 @@ Nothing here works yet. A row becomes *done* only with a test that compares it w
 | Command line: all options, `--catalog`, real time, suspend | `add-command-line`, `add-scripts-and-outputs` | Terminal app and MCP |
 | C++, Python, MATLAB, Julia, Unreal | Rust and Python; a C interface is in the backlog | Batches |
 | Aeromatic, which drafts an aircraft from basic data | `add-vtol-aerodynamics` | Drafts from the CAD shape |
-| Reset and repeatable random seeds | `add-flight-core` | Per environment |
+| Reset and repeatable random seeds | `add-flight-core` | For each copy; the same numbers for any number of threads |
 
 ## What neither JSBSim nor MuJoCo offers in one place
 

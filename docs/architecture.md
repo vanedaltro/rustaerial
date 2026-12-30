@@ -45,7 +45,7 @@ Everything a person or an assistant can do goes through the session layer, so th
 | `rustaerial-cli` | Command line, terminal app, MCP server | session |
 | `rustaerial-studio` | Desktop app | session, render |
 | `rustaerial-python` | Python package | facade |
-| `rustaerial-conformance`, `xtask` | Comparisons with other simulators, checks (not published) | facade |
+| `rustaerial-conformance`, `xtask` | Comparisons with other simulators, checks (not published) | facade; the engine crates until it exists |
 
 Physics crates never depend on a file format or an interface.
 
@@ -58,7 +58,9 @@ Physics crates never depend on a file format or an interface.
 | Body dynamics | Joint coordinates, articulated-body algorithm | A drone with an arm needs it, and a free body is its simplest case. |
 | One physics, two fidelities | Flat local frame by default, rotating ellipsoidal Earth as an option | Learning needs speed and 32-bit floats; long flights need the Earth. |
 | Numbers | Code generic over 32 and 64 bit; 64 bit by default, 32 bit for batches | Accuracy where it is compared, speed where it is trained. |
-| Batches | Same model, many states, stored field by field | Fits processor vector units and GPUs. |
+| Batches | Same model, many states, stored field by field in blocks of 8 copies | Fits processor vector units and GPUs, and threads can work on different blocks. |
+| Threads | `rayon-core` | Starting threads for each call costs more than a step of a small batch. |
+| Random numbers | Philox4x32-10, from seed, copy, step and purpose | The result does not depend on the order of threads, and a GPU can compute it too. |
 | Contact | Soft convex contact with MuJoCo's parameters | MJCF files carry `solref` and `solimp`, which must keep their meaning. |
 | GPU | WebGPU compute through `wgpu`, with physics in WGSL, after a measured trial | Runs on Apple, NVIDIA and AMD, and the renderer already needs `wgpu`. The price is a second version of the physics, tested against the CPU. |
 | Desktop | GPUI and gpui-component; 3D drawn by our own wgpu renderer | GPUI has no 3D. The same renderer makes camera images without a window. |
@@ -79,7 +81,7 @@ One workspace can hold Termite and gpui-component: version resolution was checke
 - The same model, seed and backend give the same result, whatever the thread count.
 - Nothing is dropped silently: an element that is read but not simulated gives a warning, or an error in strict mode.
 - Compiled models are immutable and shareable; simulations are independent.
-- Stepping allocates no memory.
+- Stepping allocates no memory. With several threads, each thread allocates a few small pieces once.
 - No telemetry. Network ports open only when asked for, and on the local machine unless told otherwise.
 
 ## Independence and licences

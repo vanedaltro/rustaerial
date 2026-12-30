@@ -3,10 +3,13 @@
 //!
 //! `conformance/README.md` describes the files that are read here.
 
+mod attitude;
 mod case;
 mod compare;
+mod engine;
 mod expr;
 mod features;
+mod model;
 mod report;
 mod table;
 #[cfg(test)]
@@ -24,6 +27,10 @@ pub use report::Report;
 /// then does not pass.
 #[must_use]
 pub fn run(suite: &Path) -> Report {
+    run_with(suite, engine::run)
+}
+
+fn run_with(suite: &Path, engine: engine::Engine) -> Report {
     let mut problems = Vec::new();
     let features = features::load(suite).map_err(|problem| problems.push(problem)).ok();
     let known: Option<BTreeSet<&str>> =
@@ -35,7 +42,7 @@ pub fn run(suite: &Path) -> Report {
             for name in names {
                 let folder = suite.join("cases").join(&name);
                 if folder.is_dir() {
-                    cases.push(case::run(&folder, name, known.as_ref()));
+                    cases.push(case::run(&folder, name, known.as_ref(), engine));
                 } else {
                     problems.push(format!("cases/{name}: a case must be a folder"));
                 }

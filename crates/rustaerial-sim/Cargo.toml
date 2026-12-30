@@ -1,0 +1,22 @@
+[package]
+name = "rustaerial-sim"
+description = "Stepping, batches and backends for rustaerial"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+rayon-core.workspace = true
+rustaerial-dynamics.workspace = true
+rustaerial-flight.workspace = true
+rustaerial-math.workspace = true
+rustaerial-model.workspace = true
+
+[lints]
+workspace = true
+
+[[bench]]
+name = "stepping"
+harness = false

@@ -1,6 +1,6 @@
 # MuJoCo XML support
 
-Element names come from the schema that MuJoCo 4.2.0 prints. Nothing here works yet; the table is the plan.
+Element names come from the schema that MuJoCo 4.2.0 prints. No file can be read yet; the table is the plan. The engine itself already moves bodies with free, ball, hinge and slide joints, and is [compared with MuJoCo](../conformance/README.md) in doing so.
 
 | MJCF | Read in | Notes |
 |---|---|---|
@@ -23,7 +23,7 @@ Element names come from the schema that MuJoCo 4.2.0 prints. Nothing here works 
 | `equality`: `connect`, `weld`, `joint`, `tendon` | `add-aerial-manipulation` | |
 | `tendon` | `add-aerial-manipulation` | Slung loads |
 | `visual`, `asset`: `skin` | `add-viewer` | `skin` is ignored |
-| Fluid forces: inertia and ellipsoid models | `add-flight-core` | Off for a body that has aerial elements, so that drag is not counted twice |
+| Fluid forces: inertia and ellipsoid models | `add-flight-core` | The forces work and agree with MuJoCo. Later off for a body that has aerial elements, so that drag is not counted twice |
 | `deformable`, `flexcomp`, `composite` | Not planned | Soft bodies |
 | `extension` and plugins | Not planned | Compiled code for MuJoCo |
 

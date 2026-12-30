@@ -1,0 +1,257 @@
+{
+  "source": {
+    "program": "mujoco",
+    "version": "4.2.0",
+    "script": "conformance/references/generate.py",
+    "inputs": [
+      {
+        "file": "mujoco.toml",
+        "sha256": "a69fda0c8853158b521674dbb3057bac9fb4a971eb8d6f4ba90815c7eef12ef7"
+      },
+      {
+        "file": "../tree-euler/mujoco.xml",
+        "sha256": "a1f0f67f848da6d05a9a2f58d5f64b3ae2ef9de2f7217480de72135653c069fb"
+      }
+    ]
+  },
+  "options": {
+    "timestep": 0.002,
+    "gravity": [0.0, 0.0, -9.81],
+    "integrator": "RK4",
+    "wind": [0.0, 0.0, 0.0],
+    "density": 0.0,
+    "viscosity": 0.0
+  },
+  "bodies": [
+    {
+      "name": "base",
+      "parent": 0,
+      "position": [0.1, -0.2, 2.0],
+      "attitude": [0.9233805168766387, 0.10259783520851541, -0.3077935056255462, 0.20519567041703082],
+      "mass": 2.0,
+      "center": [0.02, -0.01, 0.03],
+      "principal_moments": [0.03, 0.04, 0.05],
+      "principal_attitude": [0.8295613557843402, 0.3110855084191276, 0.4147806778921701, -0.20739033894608505],
+      "joints": [
+        {
+          "name": "float",
+          "kind": "free",
+          "axis": [0.0, 0.0, 1.0],
+          "anchor": [0.0, 0.0, 0.0],
+          "damping": 0.9,
+          "stiffness": 60.0,
+          "spring_reference": 0.0,
+          "reference": 0.0,
+          "armature": 0.02
+        }
+      ],
+      "ellipsoids": []
+    },
+    {
+      "name": "arm",
+      "parent": 1,
+      "position": [0.2, 0.0, -0.05],
+      "attitude": [0.7035264706814485, 0.0, 0.7035264706814485, 0.10050378152592122],
+      "mass": 0.5,
+      "center": [0.1, 0.01, 0.0],
+      "principal_moments": [0.002, 0.004, 0.005],
+      "principal_attitude": [0.9704949588309457, 0.21566554640687682, 0.0, 0.10783277320343841],
+      "joints": [
+        {
+          "name": "shoulder",
+          "kind": "hinge",
+          "axis": [0.19518001458970663, 0.9759000729485331, 0.09759000729485331],
+          "anchor": [-0.03, 0.01, 0.02],
+          "damping": 0.05,
+          "stiffness": 3.0,
+          "spring_reference": -0.1,
+          "reference": 0.2,
+          "armature": 0.004
+        }
+      ],
+      "ellipsoids": []
+    },
+    {
+      "name": "slider",
+      "parent": 2,
+      "position": [0.25, 0.0, 0.0],
+      "attitude": [1.0, 0.0, 0.0, 0.0],
+      "mass": 0.3,
+      "center": [0.0, 0.02, 0.01],
+      "principal_moments": [0.001, 0.0015, 0.002],
+      "principal_attitude": [1.0, 0.0, 0.0, 0.0],
+      "joints": [
+        {
+          "name": "rail",
+          "kind": "slide",
+          "axis": [0.9759000729485331, 0.09759000729485331, -0.19518001458970663],
+          "anchor": [0.0, 0.0, 0.0],
+          "damping": 0.7,
+          "stiffness": 80.0,
+          "spring_reference": 0.05,
+          "reference": 0.02,
+          "armature": 0.05
+        }
+      ],
+      "ellipsoids": []
+    },
+    {
+      "name": "bob",
+      "parent": 3,
+      "position": [0.05, 0.02, 0.0],
+      "attitude": [1.0, 0.0, 0.0, 0.0],
+      "mass": 0.2,
+      "center": [0.0, 0.01, -0.08],
+      "principal_moments": [0.0012, 0.001, 0.0004],
+      "principal_attitude": [1.0, 0.0, 0.0, 0.0],
+      "joints": [
+        {
+          "name": "socket",
+          "kind": "ball",
+          "axis": [0.0, 0.0, 1.0],
+          "anchor": [0.0, 0.0, 0.04],
+          "damping": 0.01,
+          "stiffness": 0.4,
+          "spring_reference": 0.0,
+          "reference": 0.0,
+          "armature": 0.001
+        }
+      ],
+      "ellipsoids": []
+    },
+    {
+      "name": "plate",
+      "parent": 1,
+      "position": [-0.2, 0.05, 0.0],
+      "attitude": [0.9805806756909201, 0.19611613513818402, 0.0, 0.0],
+      "mass": 0.4,
+      "center": [0.0, 0.0, 0.02],
+      "principal_moments": [0.002, 0.001, 0.0025],
+      "principal_attitude": [1.0, 0.0, 0.0, 0.0],
+      "joints": [],
+      "ellipsoids": []
+    },
+    {
+      "name": "gimbal",
+      "parent": 5,
+      "position": [-0.05, 0.0, 0.05],
+      "attitude": [1.0, 0.0, 0.0, 0.0],
+      "mass": 0.25,
+      "center": [0.04, 0.0, 0.01],
+      "principal_moments": [0.0006, 0.0008, 0.0009],
+      "principal_attitude": [1.0, 0.0, 0.0, 0.0],
+      "joints": [
+        {
+          "name": "yaw",
+          "kind": "hinge",
+          "axis": [0.0, 0.0, 1.0],
+          "anchor": [0.01, 0.0, 0.0],
+          "damping": 0.01,
+          "stiffness": 0.5,
+          "spring_reference": 0.0,
+          "reference": 0.0,
+          "armature": 0.0
+        },
+        {
+          "name": "pitch",
+          "kind": "hinge",
+          "axis": [0.0, 0.9805806756909201, 0.19611613513818402],
+          "anchor": [0.0, 0.02, 0.0],
+          "damping": 0.02,
+          "stiffness": 0.6,
+          "spring_reference": 0.0,
+          "reference": 0.0,
+          "armature": 0.0
+        },
+        {
+          "name": "zoom",
+          "kind": "slide",
+          "axis": [1.0, 0.0, 0.0],
+          "anchor": [0.0, 0.0, 0.0],
+          "damping": 0.3,
+          "stiffness": 50.0,
+          "spring_reference": 0.0,
+          "reference": 0.0,
+          "armature": 0.0
+        }
+      ],
+      "ellipsoids": []
+    },
+    {
+      "name": "post",
+      "parent": 0,
+      "position": [1.0, 0.5, 1.0],
+      "attitude": [1.0, 0.0, 0.0, 0.0],
+      "mass": 0.8,
+      "center": [0.05, 0.0, -0.3],
+      "principal_moments": [0.02, 0.021, 0.002],
+      "principal_attitude": [1.0, 0.0, 0.0, 0.0],
+      "joints": [
+        {
+          "name": "swing",
+          "kind": "ball",
+          "axis": [0.0, 0.0, 1.0],
+          "anchor": [0.0, 0.0, 0.0],
+          "damping": 0.02,
+          "stiffness": 0.0,
+          "spring_reference": 0.0,
+          "reference": 0.0,
+          "armature": 0.0
+        }
+      ],
+      "ellipsoids": []
+    },
+    {
+      "name": "weight",
+      "parent": 7,
+      "position": [0.0, 0.0, -0.6],
+      "attitude": [1.0, 0.0, 0.0, 0.0],
+      "mass": 0.5,
+      "center": [0.03, 0.0, 0.0],
+      "principal_moments": [0.002, 0.003, 0.004],
+      "principal_attitude": [1.0, 0.0, 0.0, 0.0],
+      "joints": [
+        {
+          "name": "spring",
+          "kind": "slide",
+          "axis": [0.0, 0.0, 1.0],
+          "anchor": [0.0, 0.0, 0.0],
+          "damping": 0.4,
+          "stiffness": 120.0,
+          "spring_reference": 0.0,
+          "reference": 0.0,
+          "armature": 0.0
+        },
+        {
+          "name": "twist",
+          "kind": "hinge",
+          "axis": [0.0, 0.0, 1.0],
+          "anchor": [0.0, 0.0, 0.0],
+          "damping": 0.005,
+          "stiffness": 0.2,
+          "spring_reference": 0.0,
+          "reference": 0.0,
+          "armature": 0.0
+        }
+      ],
+      "ellipsoids": []
+    }
+  ],
+  "start": {
+    "positions": [0.15, -0.15, 2.05, 0.9535826651341416, 0.10037712264569912, -0.20075424529139824, 0.20075424529139824, 0.5, 0.03, 0.9597600899625163, 0.1999500187421909, -0.09997500937109545, 0.16995751593086228, 0.4, -0.3, 0.02, 0.9834976359705772, 0.1505353524444761, 0.10035690162965075, 0.0, -0.03, 0.5],
+    "velocities": [0.2, -0.1, 0.3, 0.5, -0.4, 0.6, 1.0, -0.2, 0.8, -0.6, 1.2, -0.5, 0.7, 0.1, 0.4, -0.3, 0.9, 0.2, -1.0],
+    "joint_forces": [1.5, -1.0, 2.0, 0.05, -0.08, 0.06, 0.4, -1.2, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    "body_forces": [
+      {
+        "body": 4,
+        "force": [0.3, -0.2, 0.5],
+        "torque": [0.01, 0.02, -0.015]
+      },
+      {
+        "body": 8,
+        "force": [1.0, 0.5, -0.4],
+        "torque": [0.0, 0.05, 0.03]
+      }
+    ]
+  }
+}

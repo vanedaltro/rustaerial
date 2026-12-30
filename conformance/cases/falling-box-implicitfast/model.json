@@ -1,0 +1,57 @@
+{
+  "source": {
+    "program": "mujoco",
+    "version": "4.2.0",
+    "script": "conformance/references/generate.py",
+    "inputs": [
+      {
+        "file": "mujoco.toml",
+        "sha256": "55dcdc336e0c8427b9785fd83b5dbe669c90634d6cf5172d8a5d4ae567aead79"
+      },
+      {
+        "file": "../falling-box/mujoco.xml",
+        "sha256": "40b077d2f69af3113062c46d701d0dc29435675a7f0cc36e754ea48077af45a5"
+      }
+    ]
+  },
+  "options": {
+    "timestep": 0.002,
+    "gravity": [0.0, 0.0, -9.81],
+    "integrator": "implicitfast",
+    "wind": [1.5, -0.5, 0.2],
+    "density": 1.225,
+    "viscosity": 1.8e-05
+  },
+  "bodies": [
+    {
+      "name": "box",
+      "parent": 0,
+      "position": [0.0, 0.0, 0.0],
+      "attitude": [1.0, 0.0, 0.0, 0.0],
+      "mass": 0.2,
+      "center": [0.01, 0.02, -0.01],
+      "principal_moments": [0.0009, 0.0013, 0.0017],
+      "principal_attitude": [0.9233805168766387, 0.20519567041703082, 0.10259783520851541, -0.3077935056255462],
+      "joints": [
+        {
+          "name": "",
+          "kind": "free",
+          "axis": [0.0, 0.0, 1.0],
+          "anchor": [0.0, 0.0, 0.0],
+          "damping": 0.0,
+          "stiffness": 0.0,
+          "spring_reference": 0.0,
+          "reference": 0.0,
+          "armature": 0.0
+        }
+      ],
+      "ellipsoids": []
+    }
+  ],
+  "start": {
+    "positions": [0.0, 0.0, 0.0, 0.9233805168766387, 0.3077935056255462, -0.20519567041703082, 0.10259783520851541],
+    "velocities": [1.0, 0.5, 0.0, 0.4, -0.6, 0.5],
+    "joint_forces": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    "body_forces": []
+  }
+}

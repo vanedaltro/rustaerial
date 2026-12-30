@@ -9,8 +9,9 @@
 ## 2. Forces
 
 - [ ] 2.1 Implement the mass matrix, contact Jacobians and the Newton solver with elliptic and pyramidal cones, and verify optimality conditions on random problems
-- [ ] 2.2 Verify resting, sliding, rolling and first impact against MuJoCo
-- [ ] 2.3 Implement contact limits, reports and the "touch means crash" mode, and verify each
+- [ ] 2.2 Implement joint limits and friction loss, and verify against MuJoCo
+- [ ] 2.3 Verify resting, sliding, rolling and first impact against MuJoCo
+- [ ] 2.4 Implement contact limits, reports and the "touch means crash" mode, and verify each
 
 ## 3. Speed
 

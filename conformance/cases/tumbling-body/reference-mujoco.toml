@@ -1,0 +1,15 @@
+# Written by generate.py. Do not edit.
+program = "mujoco"
+version = "4.2.0"
+script = "conformance/references/generate.py"
+integrator = "RK4"
+step = 0.001
+samples = 41
+
+[[input]]
+file = "mujoco.toml"
+sha256 = "9a3217dee6a1eb5bb905217723705c77575c3f73f59f615c1d3e04442b52cc33"
+
+[[input]]
+file = "mujoco.xml"
+sha256 = "f4d65864164998b4a932c10b4acaee93ddead2e88d4289541c38e8d54e81cd80"

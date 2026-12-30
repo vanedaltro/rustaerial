@@ -1,0 +1,19 @@
+<!-- A free body and one on a ball joint that turn by 3.6 and 5 rad in each
+     step, more than half a turn. RK4 is not accurate then, but it must do the same
+     as MuJoCo, which takes the shortest way to each attitude within a step. -->
+<mujoco model="fast-spin">
+  <option gravity="0 0 0" timestep="0.01" integrator="RK4"/>
+  <worldbody>
+    <body name="body">
+      <freejoint/>
+      <inertial pos="0 0 0" mass="1" diaginertia="0.02 0.025 0.03"/>
+    </body>
+    <body name="top" pos="1 0 0">
+      <joint name="pivot" type="ball"/>
+      <inertial pos="0 0 0" mass="1" diaginertia="0.02 0.025 0.03"/>
+    </body>
+  </worldbody>
+  <keyframe>
+    <key qpos="0 0 0 0.8 0 0.6 0 1 0 0 0" qvel="0 0 0 20 10 500 360 15 -10"/>
+  </keyframe>
+</mujoco>

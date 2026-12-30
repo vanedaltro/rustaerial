@@ -1,0 +1,67 @@
+description = "A free body of ellipsoids with spin in wind, with steps that are implicit in all of its forces"
+features = ["mjcf-fluid-forces", "integrator-implicitfast"]
+
+[subject]
+kind = "engine"
+signals = [
+    "hull.x", "hull.y", "hull.z", "hull.attitude", "hull.vx", "hull.vy", "hull.vz",
+    "hull.wx", "hull.wy", "hull.wz",
+]
+
+# Both programs calculate the same steps, so only rounding differs. README.md
+# explains the estimate: 2 * 1000 steps * 8.9e-16 * 8.59 (the largest number) *
+# growth, which `generate.py --growth lone-glider-implicitfast` shows.
+
+[[reference]]
+program = "mujoco"
+file = "reference-mujoco.csv"
+
+[reference.tolerance."hull.x"]
+absolute = 3e-11
+relative = 0.0
+reason = "Rounding with growth 1.97"
+
+[reference.tolerance."hull.y"]
+absolute = 1.5e-11
+relative = 0.0
+reason = "Rounding with growth 1"
+
+[reference.tolerance."hull.z"]
+absolute = 1.5e-11
+relative = 0.0
+reason = "Rounding with growth 1"
+
+[reference.tolerance."hull.attitude"]
+absolute = 4.8e-11
+relative = 0.0
+reason = "Rounding with growth 3.16"
+
+[reference.tolerance."hull.vx"]
+absolute = 4.7e-11
+relative = 0.0
+reason = "Rounding with growth 3.1"
+
+[reference.tolerance."hull.vy"]
+absolute = 3.5e-11
+relative = 0.0
+reason = "Rounding with growth 2.3"
+
+[reference.tolerance."hull.vz"]
+absolute = 3.6e-11
+relative = 0.0
+reason = "Rounding with growth 2.35"
+
+[reference.tolerance."hull.wx"]
+absolute = 9.6e-11
+relative = 0.0
+reason = "Rounding with growth 6.31"
+
+[reference.tolerance."hull.wy"]
+absolute = 2.1e-10
+relative = 0.0
+reason = "Rounding with growth 14"
+
+[reference.tolerance."hull.wz"]
+absolute = 2.5e-11
+relative = 0.0
+reason = "Rounding with growth 1.66"

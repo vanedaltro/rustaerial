@@ -1,0 +1,15 @@
+# Written by generate.py. Do not edit.
+program = "mujoco"
+version = "4.2.0"
+script = "conformance/references/generate.py"
+integrator = "implicitfast"
+step = 0.002
+samples = 21
+
+[[input]]
+file = "mujoco.toml"
+sha256 = "0501aba7a77027bfae5bac9cd55ade16f9ecdacdc5318829fdb058d747061820"
+
+[[input]]
+file = "../ellipsoids-in-wind/mujoco.xml"
+sha256 = "6cb2fa2ec49a784a10fb272ee1650cd4b2b45fc711e47dcaeb7de8f9b63be93e"

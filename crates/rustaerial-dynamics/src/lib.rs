@@ -1,0 +1,49 @@
+//! Bodies, joints and integration of rustaerial.
+//!
+//! Moves one copy of a model. Contact comes later. The crate knows only the
+//! [`Stages`](rustaerial_model::Stages), not what forces they are.
+//!
+//! - [`step()`] moves a state on by one timestep, with the integrator of the
+//!   model.
+//! - [`forward()`] computes the accelerations of a state.
+//! - [`step_accelerations`] computes those that a step with implicit damping
+//!   uses.
+//! - A [`Workspace`] holds the memory for all of them. Each thread has its own.
+//!
+//! The method is the articulated-body algorithm of Roy Featherstone, *Rigid Body
+//! Dynamics Algorithms*, Springer 2008 ("RBDA"), chapter 7. Its cost grows
+//! linearly with the number of bodies. A model with a single free body takes a
+//! shorter path.
+//!
+//! # Changing mass
+//!
+//! The mass, centre and inertia in [`State::masses`](rustaerial_model::State)
+//! can change between steps, without any call to this crate. This means:
+//!
+//! - Velocities belong to the joints and the body origin, not to the centre of
+//!   mass. Changing the mass changes no velocity.
+//! - When a payload is released, it leaves with the velocity that it had as a
+//!   part of the body. What remains and what left then have the momentum of the
+//!   whole before, so no force acts. The centre of mass of what remains is
+//!   another point of the body. If the body turns, that point has another
+//!   velocity, although nothing was accelerated.
+//! - Mass that is thrown out, such as the exhaust of a rocket, takes extra
+//!   momentum with it. A force stage has to add that as thrust.
+//! - During a step the mass is constant. The forces from mass that shifts inside
+//!   the body, such as fuel, are not included.
+//!
+//! A body that can move needs mass, its own or that of a body fixed to it.
+//! [`ModelBuilder`](rustaerial_model::ModelBuilder) checks that. If the mass is
+//! later set to zero in the state, the accelerations are not finite.
+
+mod forward;
+mod free;
+mod kinematics;
+mod step;
+mod tree;
+
+pub use forward::{Workspace, forward, step_accelerations};
+pub use step::step;
+
+#[cfg(test)]
+mod tests;

@@ -1,0 +1,135 @@
+description = "A tree with free, ball, hinge and slide joints, springs, damping and loads, with Euler steps"
+features = ["joint-trees", "applied-forces", "integrator-euler"]
+
+[subject]
+kind = "engine"
+signals = [
+    "base.x", "base.y", "base.z", "base.attitude", "shoulder.position",
+    "shoulder.velocity", "rail.position", "rail.velocity", "bob.attitude", "bob.x",
+    "bob.vz", "bob.wy", "yaw.position", "pitch.position", "zoom.position",
+    "gimbal.attitude", "post.attitude", "spring.position", "twist.position", "weight.x",
+    "weight.vy", "weight.wz", "energy",
+]
+
+# Both programs calculate the same steps, so only rounding differs. README.md
+# explains the estimate: 2 * 1000 steps * 8.9e-16 * 7.21 (the largest number) *
+# growth, which `generate.py --growth tree-euler` shows.
+
+[[reference]]
+program = "mujoco"
+file = "reference-mujoco.csv"
+
+[reference.tolerance."base.x"]
+absolute = 1.3e-11
+relative = 0.0
+reason = "Rounding with growth 1"
+
+[reference.tolerance."base.y"]
+absolute = 1.3e-11
+relative = 0.0
+reason = "Rounding with growth 1"
+
+[reference.tolerance."base.z"]
+absolute = 1.3e-11
+relative = 0.0
+reason = "Rounding with growth 1"
+
+[reference.tolerance."base.attitude"]
+absolute = 1.3e-11
+relative = 0.0
+reason = "Rounding with growth 1"
+
+[reference.tolerance."shoulder.position"]
+absolute = 1.5e-11
+relative = 0.0
+reason = "Rounding with growth 1.17"
+
+[reference.tolerance."shoulder.velocity"]
+absolute = 2.1e-10
+relative = 0.0
+reason = "Rounding with growth 15.8"
+
+[reference.tolerance."rail.position"]
+absolute = 1.3e-11
+relative = 0.0
+reason = "Rounding with growth 1"
+
+[reference.tolerance."rail.velocity"]
+absolute = 1.6e-10
+relative = 0.0
+reason = "Rounding with growth 12"
+
+[reference.tolerance."bob.attitude"]
+absolute = 6.7e-11
+relative = 0.0
+reason = "Rounding with growth 5.19"
+
+[reference.tolerance."bob.x"]
+absolute = 1.7e-11
+relative = 0.0
+reason = "Rounding with growth 1.27"
+
+[reference.tolerance."bob.vz"]
+absolute = 9.9e-11
+relative = 0.0
+reason = "Rounding with growth 7.72"
+
+[reference.tolerance."bob.wy"]
+absolute = 6.9e-10
+relative = 0.0
+reason = "Rounding with growth 53.8"
+
+[reference.tolerance."yaw.position"]
+absolute = 2.9e-11
+relative = 0.0
+reason = "Rounding with growth 2.19"
+
+[reference.tolerance."pitch.position"]
+absolute = 3.6e-11
+relative = 0.0
+reason = "Rounding with growth 2.79"
+
+[reference.tolerance."zoom.position"]
+absolute = 1.3e-11
+relative = 0.0
+reason = "Rounding with growth 1"
+
+[reference.tolerance."gimbal.attitude"]
+absolute = 4.2e-11
+relative = 0.0
+reason = "Rounding with growth 3.25"
+
+[reference.tolerance."post.attitude"]
+absolute = 1.1e-10
+relative = 0.0
+reason = "Rounding with growth 7.94"
+
+[reference.tolerance."spring.position"]
+absolute = 1.3e-11
+relative = 0.0
+reason = "Rounding with growth 1"
+
+[reference.tolerance."twist.position"]
+absolute = 1.3e-11
+relative = 0.0
+reason = "Rounding with growth 1"
+
+[reference.tolerance."weight.x"]
+absolute = 8.0e-12
+relative = 0.0
+reason = "Rounding with growth 0.617"
+
+[reference.tolerance."weight.vy"]
+absolute = 5.7e-11
+relative = 0.0
+reason = "Rounding with growth 4.45"
+
+[reference.tolerance."weight.wz"]
+absolute = 9.9e-11
+relative = 0.0
+reason = "Rounding with growth 7.7"
+
+[reference.tolerance."energy"]
+absolute = 5.0e-10
+relative = 0.0
+reason = "Rounding with growth 38.8"

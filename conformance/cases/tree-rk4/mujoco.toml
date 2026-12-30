@@ -1,0 +1,19 @@
+# How generate.py runs the model, which all three tree cases share.
+model = "../tree-euler/mujoco.xml"
+integrator = "RK4"
+duration = 2.0
+sample_interval = 0.1
+
+# Constant loads. On a body: at the centre of mass, in world axes.
+[body_forces.bob]
+force = [0.3, -0.2, 0.5]
+torque = [0.01, 0.02, -0.015]
+
+[body_forces.weight]
+force = [1.0, 0.5, -0.4]
+torque = [0.0, 0.05, 0.03]
+
+[joint_forces]
+float = [1.5, -1.0, 2.0, 0.05, -0.08, 0.06]
+shoulder = [0.4]
+rail = [-1.2]

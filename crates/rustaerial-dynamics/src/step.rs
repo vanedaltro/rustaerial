@@ -1,0 +1,248 @@
+use rustaerial_math::{Quat, Real, Vec3};
+use rustaerial_model::{Integrator, Joint, JointKind, Model, Quantity, Stages, State, StateError};
+
+use crate::Workspace;
+use crate::forward::{Implicit, evaluate, is_free_body};
+use crate::kinematics::{attitude, vector};
+
+/// What a step keeps besides the accelerations.
+#[derive(Clone, Debug)]
+pub(crate) struct Memory<T> {
+    /// The state at the start of the step.
+    positions: Vec<T>,
+    velocities: Vec<T>,
+    /// The rates at which the positions change, in the places of the velocities.
+    rates: Vec<T>,
+    mean_rates: Vec<T>,
+    mean_accelerations: Vec<T>,
+}
+
+impl<T: Real> Memory<T> {
+    pub fn new(model: &Model<T>) -> Self {
+        let zeros = vec![T::ZERO; model.velocity_count()];
+        Self {
+            positions: vec![T::ZERO; model.position_count()],
+            velocities: zeros.clone(),
+            rates: zeros.clone(),
+            mean_rates: zeros.clone(),
+            mean_accelerations: zeros,
+        }
+    }
+
+    pub fn position_count(&self) -> usize {
+        self.positions.len()
+    }
+}
+
+/// Makes one step with the integrator and timestep of the model.
+///
+/// The applied forces and the masses in the state stay the same during the step.
+/// Allocates nothing, unless `workspace` was made for a model of another size.
+/// Afterwards `workspace` holds what was last calculated within the step, not
+/// the motion of the new state.
+///
+/// # Errors
+///
+/// - [`StateError::WrongSize`] if the state is of another model.
+/// - [`StateError::NotFinite`] if the step gives infinite or NaN values. It names
+///   the quantity of the state that already had some, or else the first that
+///   got them.
+///
+/// The state is then as before the call.
+pub fn step<T: Real>(
+    model: &Model<T>,
+    stages: &Stages<T>,
+    state: &mut State<T>,
+    workspace: &mut Workspace<T>,
+) -> Result<(), StateError> {
+    workspace.fit(model, state)?;
+    workspace.memory.positions.copy_from_slice(&state.positions);
+    workspace.memory.velocities.copy_from_slice(&state.velocities);
+    let start = state.time;
+    match model.options().integrator {
+        Integrator::Euler | Integrator::ImplicitFast => euler(model, stages, state, workspace),
+        Integrator::RungeKutta4 => runge_kutta(model, stages, state, workspace),
+    }
+    state.time = start;
+    if state.is_finite() {
+        state.advance(model.options().timestep);
+        return Ok(());
+    }
+    let is_finite = state.velocities.iter().all(|value| value.is_finite());
+    let result = if is_finite { Quantity::Positions } else { Quantity::Velocities };
+    state.positions.copy_from_slice(&workspace.memory.positions);
+    state.velocities.copy_from_slice(&workspace.memory.velocities);
+    Err(StateError::NotFinite { quantity: state.not_finite().unwrap_or(result) })
+}
+
+/// First the velocities, then the positions with the new velocities. This makes
+/// Euler's method keep the energy of an oscillation on average, as in MuJoCo.
+fn euler<T: Real>(
+    model: &Model<T>,
+    stages: &Stages<T>,
+    state: &mut State<T>,
+    workspace: &mut Workspace<T>,
+) {
+    let time = model.options().timestep;
+    evaluate(model, stages, state, workspace, Implicit::of_step(model), is_free_body(model));
+    let Workspace { accelerations, memory, .. } = workspace;
+    add(&memory.velocities, accelerations, time, &mut state.velocities);
+    move_positions(model, &memory.positions, &state.velocities, time, &mut state.positions);
+}
+
+/// The classical method: E. Hairer, S. P. Nørsett, G. Wanner, *Solving Ordinary
+/// Differential Equations I*, Springer 1993, section II.1.
+fn runge_kutta<T: Real>(
+    model: &Model<T>,
+    stages: &Stages<T>,
+    state: &mut State<T>,
+    workspace: &mut Workspace<T>,
+) {
+    let (step, start) = (model.options().timestep, state.time);
+    let (outer, inner) = (T::from_f64(1.0 / 6.0), T::from_f64(1.0 / 3.0));
+    // Rates of another copy could be infinite, and zero times that is NaN.
+    workspace.memory.rates.fill(T::ZERO);
+    workspace.memory.mean_rates.fill(T::ZERO);
+    workspace.memory.mean_accelerations.fill(T::ZERO);
+    for (part, weight) in [(T::ZERO, outer), (T::HALF, inner), (T::HALF, inner), (T::ONE, outer)] {
+        let time = part * step;
+        // The start of the first is the state itself.
+        if part > T::ZERO {
+            let Workspace { accelerations, memory, .. } = &*workspace;
+            add(&memory.velocities, accelerations, time, &mut state.velocities);
+            move_positions(model, &memory.positions, &memory.rates, time, &mut state.positions);
+            state.time = start + time;
+        }
+        evaluate(model, stages, state, workspace, Implicit::NONE, is_free_body(model));
+        let Workspace { accelerations, memory, .. } = &mut *workspace;
+        set_rates(model, &state.velocities, time, &mut memory.rates);
+        for (mean, rate) in memory.mean_rates.iter_mut().zip(&memory.rates) {
+            *mean += weight * *rate;
+        }
+        for (mean, acceleration) in memory.mean_accelerations.iter_mut().zip(accelerations) {
+            *mean += weight * *acceleration;
+        }
+    }
+    let memory = &workspace.memory;
+    add(&memory.velocities, &memory.mean_accelerations, step, &mut state.velocities);
+    move_positions(model, &memory.positions, &memory.mean_rates, step, &mut state.positions);
+}
+
+/// `to = from + rates * time`
+fn add<T: Real>(from: &[T], rates: &[T], time: T, to: &mut [T]) {
+    for ((to, from), rate) in to.iter_mut().zip(from).zip(rates) {
+        *to = *from + *rate * time;
+    }
+}
+
+/// Where the first of the three angular velocities of a joint is, if it has an
+/// attitude.
+fn turning<T>(joint: &Joint<T>) -> Option<usize> {
+    match joint.kind {
+        JointKind::Free => Some(3),
+        JointKind::Ball => Some(0),
+        JointKind::Hinge | JointKind::Slide => None,
+    }
+}
+
+/// The positions after moving for `time` with constant `rates`. An attitude
+/// turns about an axis that is fixed in the body, which is exact for a constant
+/// angular velocity.
+fn move_positions<T: Real>(model: &Model<T>, from: &[T], rates: &[T], time: T, to: &mut [T]) {
+    for joint in model.joints() {
+        let turning = turning(joint);
+        // An attitude comes last and has as many numbers before it as the angular
+        // velocity.
+        let straight = turning.unwrap_or(1);
+        let (at, rate) = (joint.position, joint.velocity);
+        add(&from[at..][..straight], &rates[rate..], time, &mut to[at..]);
+        if turning.is_some() {
+            let (at, rate) = (at + straight, rate + straight);
+            let turned = attitude(from, at).integrated(vector(rates, rate), time);
+            to[at..at + 4].copy_from_slice(&turned.to_array());
+        }
+    }
+}
+
+/// Replaces the rates of one stage by those of the next, which moved for `time`
+/// with the former.
+///
+/// These are the velocities, except for attitudes. A stage describes an attitude
+/// by the shortest rotation vector `u` since the start of the step, and its rate
+/// of change is not the angular velocity `w` but
+///
+/// ```text
+/// w + u x w / 2 + c u x (u x w),   c = (1 - (|u|/2) / tan(|u|/2)) / |u|^2
+/// ```
+///
+/// H. Munthe-Kaas, "High order Runge-Kutta methods on manifolds", *Applied
+/// Numerical Mathematics* 29(1), 1999. The average of the angular velocities
+/// themselves would only be of second order.
+fn set_rates<T: Real>(model: &Model<T>, velocities: &[T], time: T, rates: &mut [T]) {
+    for joint in model.joints() {
+        let velocity = joint.velocity;
+        let Some(straight) = turning(joint) else {
+            rates[velocity] = velocities[velocity];
+            continue;
+        };
+        rates[velocity..][..straight].copy_from_slice(&velocities[velocity..][..straight]);
+        let at = velocity + straight;
+        let mut turn = vector(rates, at) * time;
+        if turn.dot(turn) > T::PI * T::PI {
+            // Longer vectors describe the same attitude, but the formula grows
+            // without limit towards a full turn. MuJoCo takes the shortest too.
+            turn = Quat::from_rotation_vector(turn).rotation_vector();
+        }
+        let rate = rate_of_rotation_vector(turn, vector(velocities, at));
+        rates[at..at + 3].copy_from_slice(&rate.to_array());
+    }
+}
+
+fn rate_of_rotation_vector<T: Real>(turn: Vec3<T>, angular: Vec3<T>) -> Vec3<T> {
+    let n = T::from_f64;
+    let square = turn.dot(turn);
+    let factor = if square < n(1e-4) {
+        // The formula would divide zero by zero. The next term of this series is
+        // below 1e-12.
+        n(1.0 / 12.0) + square * n(1.0 / 720.0)
+    } else {
+        let half = square.sqrt() * T::HALF;
+        let (sin, cos) = half.sin_cos();
+        (T::ONE - half * cos / sin) / square
+    };
+    let once = turn.cross(angular);
+    angular + once * T::HALF + turn.cross(once) * factor
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The definition: while the rotation vector changes with this rate, the
+    /// attitude turns with the angular velocity.
+    #[test]
+    fn the_rate_of_a_rotation_vector_gives_the_angular_velocity() {
+        let axis = Vec3::new(0.6, -0.48, 0.64);
+        let angular = Vec3::new(-0.7, 1.1, 0.4);
+        // Around the change of formula at 0.01, and up to a large turn.
+        for angle in [0.0, 1e-5, 0.00999, 0.01001, 0.3, 3.0] {
+            let turn = axis * angle;
+            let rate = rate_of_rotation_vector(turn, angular);
+            // Central difference: the error is about time^2 = 1e-10, and that of
+            // rounding 1e-16 / time = 1e-11.
+            let time = 1e-5;
+            let at = |time: f64| Quat::from_rotation_vector(turn + rate * time);
+            let turned = (at(-time).conjugate() * at(time)).rotation_vector();
+            let error = (turned * (0.5 / time) - angular).norm();
+            assert!(error < 1e-9, "{angle}: {error:e}");
+        }
+    }
+
+    #[test]
+    fn both_formulas_meet_in_32_bit() {
+        let angular = Vec3::new(-0.7_f32, 1.1, 0.4);
+        let at = |angle: f32| rate_of_rotation_vector(Vec3::new(0.0, angle, 0.0), angular);
+        // The rates differ by the change of angle, 2e-6, and by rounding.
+        assert!((at(0.009999) - at(0.010001)).norm() < 3e-6);
+    }
+}

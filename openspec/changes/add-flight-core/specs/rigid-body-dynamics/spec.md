@@ -7,7 +7,7 @@ Moves bodies and joints under applied forces.
 ## ADDED Requirements
 
 ### Requirement: Joint trees
-The system SHALL simulate trees of rigid bodies joined by free, ball, hinge and slide joints, with damping, stiffness, armature, friction loss and reference positions.
+The system SHALL simulate trees of rigid bodies joined by free, ball, hinge and slide joints, with damping, stiffness, armature and reference positions.
 
 #### Scenario: Free tumbling body
 - **WHEN** a body with three different moments of inertia spins freely for 10 s at a step of 1 ms with RK4

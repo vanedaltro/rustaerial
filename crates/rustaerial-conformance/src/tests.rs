@@ -2,11 +2,14 @@
 
 use std::fs;
 use std::path::Path;
+use std::sync::Arc;
 
+use rustaerial_model::{BodyMotion, Model, State};
 use serde_json::Value;
 use tempfile::TempDir;
 
-use crate::run;
+use crate::engine::Moment;
+use crate::{Report, run, run_with};
 
 const FEATURES: &str = r#"
 [[feature]]
@@ -62,7 +65,10 @@ fn suite() -> TempDir {
 /// Runs a suite and returns whether it passes, with the JSON, the Markdown and
 /// the terminal text.
 fn results(suite: &Path) -> (bool, Value, String, String) {
-    let report = run(suite);
+    written(&run(suite), suite)
+}
+
+fn written(report: &Report, suite: &Path) -> (bool, Value, String, String) {
     let output = suite.join("deep").join("output");
     report.write(&output).unwrap();
     let json = serde_json::from_slice(&fs::read(output.join("report.json")).unwrap()).unwrap();
@@ -173,7 +179,7 @@ fn bad_case_files_are_errors() {
         (changed("A body falls", " "), "the description is empty"),
         (changed(r#"["fall"]"#, "[]"), "names no feature"),
         (changed(r#"["fall"]"#, r#"["fly"]"#), "feature `fly` is not in features.toml"),
-        (changed("closed-form", "engine"), "unknown variant `engine`"),
+        (changed("closed-form", "guess"), "unknown variant `guess`"),
         (changed("[subject]", "[subject]\nextra = 1"), "unknown field `extra`"),
         (changed("g = 10.0", "g = nan"), "parameter `g` is not a finite number"),
         (changed("g = 10.0", "g = 10.0, t = 1"), "parameter `t` has a fixed meaning"),
@@ -340,4 +346,148 @@ fn the_project_feature_list_is_valid() {
     let suite = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformance");
     let features = crate::features::load(&suite).unwrap();
     assert!(features.iter().any(|feature| feature.id == "free-fall"));
+}
+
+const MODEL: &str = r#"{
+  "source": {},
+  "options": { "timestep": 0.5, "gravity": [0, 0, -10], "integrator": "RK4",
+               "wind": [0, 0, 0], "density": 0, "viscosity": 0 },
+  "bodies": [{
+    "name": "ball", "parent": 0, "position": [0, 0, 0], "attitude": [1, 0, 0, 0],
+    "mass": 1, "center": [0, 0, 0], "principal_moments": [1, 1, 1],
+    "principal_attitude": [1, 0, 0, 0], "ellipsoids": [],
+    "joints": [{
+      "name": "", "kind": "free", "axis": [0, 0, 1], "anchor": [0, 0, 0], "damping": 0,
+      "stiffness": 0, "spring_reference": 0, "reference": 0, "armature": 0
+    }]
+  }],
+  "start": { "positions": [0, 0, 0, 1, 0, 0, 0], "velocities": [0, 0, 0, 0, 0, 0],
+             "joint_forces": [0, 0, 0, 0, 0, 0], "body_forces": [] }
+}"#;
+
+const ENGINE_CASE: &str = r#"
+description = "A ball falls"
+features = ["fall"]
+[subject]
+kind = "engine"
+signals = ["ball.z", "ball.attitude"]
+[[reference]]
+program = "mujoco"
+file = "reference-mujoco.csv"
+[reference.tolerance."ball.z"]
+absolute = 0.25
+relative = 0.0
+reason = "test"
+[reference.tolerance."ball.attitude"]
+absolute = 0.0
+relative = 0.0
+reason = "test"
+"#;
+
+/// The attitude has the other sign, which means the same.
+const ENGINE_DATA: &str = "time,ball.z,ball.attitude.w,ball.attitude.x,ball.attitude.y,\
+                           ball.attitude.z\n0,0,-1,0,0,0\n1,-5,-1,0,0,0\n2,-20,-1,0,0,0\n";
+
+fn engine_suite(case: &str, model: &str) -> TempDir {
+    let suite = suite();
+    write_case(suite.path(), "ball", case, ORIGIN, ENGINE_DATA);
+    fs::write(suite.path().join("cases/ball/model.json"), model).unwrap();
+    suite
+}
+
+/// Knows only how a body falls from rest.
+fn falling(
+    model: &Arc<Model<f64>>,
+    start: &State<f64>,
+    steps: &[u64],
+) -> Result<Vec<Moment>, String> {
+    if steps != [0, 2, 4] {
+        return Err(format!("asked for the steps {steps:?}"));
+    }
+    let moment = |time: f64| {
+        let mut body = BodyMotion::default();
+        body.pose.position = model.options().gravity * (time * time / 2.0);
+        Moment { state: start.clone(), bodies: vec![BodyMotion::default(), body] }
+    };
+    Ok([0.0, 1.0, 2.0].map(moment).to_vec())
+}
+
+#[test]
+fn a_passing_engine_case_verifies_its_features() {
+    let suite = engine_suite(ENGINE_CASE, MODEL);
+    let (passed, json, markdown, text) = written(&run_with(suite.path(), falling), suite.path());
+    assert!(passed, "{text}");
+    assert_eq!(json["cases"][0]["subject"], "engine");
+    // `ball.z` and one angle for the four columns, three times.
+    assert_eq!(json["cases"][0]["references"][0]["compared"], 6);
+    assert!(markdown.contains("Compares our engine with the references."), "{markdown}");
+    // The closed form beside it takes nothing away.
+    assert!(markdown.contains("| Falling | verified | ball, fall |"), "{markdown}");
+    assert!(markdown.contains("| Gravity | unverified |  |"), "{markdown}");
+}
+
+#[test]
+fn a_failing_engine_case_verifies_nothing() {
+    let suite = engine_suite(ENGINE_CASE, &MODEL.replace("-10", "-12"));
+    let (passed, json, _, text) = written(&run_with(suite.path(), falling), suite.path());
+    assert!(!passed);
+    assert_eq!(json["cases"][0]["outcome"], "failed");
+    assert_eq!(json["features"][0]["status"], "unverified");
+    assert!(text.contains("ball.z at t = 1 s: ours -6, reference -5"), "{text}");
+}
+
+#[test]
+fn an_engine_that_cannot_run_is_an_error() {
+    let suite = engine_suite(ENGINE_CASE, MODEL);
+    let report = run_with(suite.path(), |_, _, _| Err("copy 0 failed".to_owned()));
+    let (passed, json, _, text) = written(&report, suite.path());
+    assert!(!passed);
+    assert_eq!(json["features"][0]["status"], "unverified");
+    assert!(text.contains("error: ball: mujoco: copy 0 failed"), "{text}");
+}
+
+#[test]
+fn bad_engine_cases_are_errors() {
+    let model = |from: &str, to: &str| {
+        assert!(MODEL.contains(from), "{from}");
+        (ENGINE_CASE.to_owned(), MODEL.replacen(from, to, 1))
+    };
+    let case = |from: &str, to: &str| {
+        assert!(ENGINE_CASE.contains(from), "{from}");
+        (ENGINE_CASE.replacen(from, to, 1), MODEL.to_owned())
+    };
+    for ((case, model), message) in [
+        (model("\"source\": {},", ""), "model.json: missing field `source`"),
+        (model("\"mass\": 1", "\"mass\": 1, \"color\": 1"), "unknown field `color`"),
+        (model("RK4", "implicit"), "unknown variant `implicit`"),
+        (model("\"mass\": 1", "\"mass\": -1"), "ball"),
+        (model("\"parent\": 0", "\"parent\": 1"), "body `ball`: parent 1 is not listed before"),
+        (model("[0, 0, 0, 1, 0, 0, 0]", "[0]"), "1 positions, but the model has 7"),
+        (
+            model(
+                "\"body_forces\": []",
+                "\"body_forces\": [{\"body\": 2, \"force\": [0, 0, 0], \"torque\": [0, 0, 0]}]",
+            ),
+            "there is no body 2",
+        ),
+        (model("\"timestep\": 0.5", "\"timestep\": 0.3"), "t = 1 s is not a whole number of 0.3 s"),
+        (case("[\"ball.z\", \"ball.attitude\"]", "[]"), "the subject has no signals"),
+        (case("\"ball.z\", ", "\"ball.z\", \"ball.z\", "), "signal `ball.z` appears twice"),
+        (case("\"ball.z\", ", "\"box.z\", "), "the model has no body `box`"),
+        (case("\"ball.z\", ", ""), "`ball.z` is in reference-mujoco.csv but not in the subject"),
+        (
+            case("absolute = 0.0\nrelative = 0.0", "absolute = 0.0\nrelative = 0.1"),
+            "tolerance of `ball.attitude` for `mujoco` must be absolute",
+        ),
+    ] {
+        let suite = engine_suite(&case, &model);
+        let (passed, json, _, text) = written(&run_with(suite.path(), falling), suite.path());
+        assert!(!passed, "passed instead of: {message}");
+        assert_eq!(json["cases"][0]["outcome"], "error", "{message}");
+        assert!(text.contains(message), "{text} lacks {message}");
+    }
+    let suite = engine_suite(ENGINE_CASE, MODEL);
+    fs::remove_file(suite.path().join("cases/ball/model.json")).unwrap();
+    let (_, _, _, text) = written(&run_with(suite.path(), falling), suite.path());
+    assert!(text.contains("error: ball: model.json: "), "{text}");
 }

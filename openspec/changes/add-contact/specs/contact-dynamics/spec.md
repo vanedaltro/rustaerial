@@ -31,6 +31,17 @@ Contact types, affinities, explicit pairs and exclusions SHALL select which shap
 - **WHEN** two bodies overlap and are excluded
 - **THEN** no force acts between them
 
+### Requirement: Joint limits and friction loss
+Joints SHALL respect their limits and friction loss, with the softness given in the file.
+
+#### Scenario: Hinge at its limit
+- **WHEN** a loaded hinge swings into its limit and comes to rest
+- **THEN** its angle agrees with MuJoCo within 1e-4 rad
+
+#### Scenario: Friction holds a joint
+- **WHEN** the torque on a hinge is smaller than its friction loss
+- **THEN** the hinge creeps no faster than in MuJoCo
+
 ### Requirement: Contact reports
 Contacts SHALL be readable with bodies, position, normal and force.
 

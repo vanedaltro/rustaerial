@@ -1,0 +1,54 @@
+description = "A pendulum of two links swings for 10 s without damping"
+features = ["joint-trees", "integrator-rk4"]
+
+[subject]
+kind = "engine"
+signals = [
+    "shoulder.position", "elbow.position", "shoulder.velocity", "elbow.velocity",
+    "lower.x", "lower.z", "energy",
+]
+
+# Both programs calculate the same steps, so only rounding differs. README.md
+# explains the estimate: 2 * 5000 steps * 8.9e-16 * 7.09 (the largest number) *
+# growth, which `generate.py --growth double-pendulum` shows.
+# The motion is not chaotic: a small change of the start grows in proportion to
+# the time (3 times after 10 s, 23 times after 80 s), not exponentially.
+
+[[reference]]
+program = "mujoco"
+file = "reference-mujoco.csv"
+
+[reference.tolerance."shoulder.position"]
+absolute = 2.6e-10
+relative = 0.0
+reason = "Rounding with growth 4"
+
+[reference.tolerance."elbow.position"]
+absolute = 9.3e-10
+relative = 0.0
+reason = "Rounding with growth 14.7"
+
+[reference.tolerance."shoulder.velocity"]
+absolute = 2.2e-9
+relative = 0.0
+reason = "Rounding with growth 33.6"
+
+[reference.tolerance."elbow.velocity"]
+absolute = 8.8e-9
+relative = 0.0
+reason = "Rounding with growth 139"
+
+[reference.tolerance."lower.x"]
+absolute = 1.2e-10
+relative = 0.0
+reason = "Rounding with growth 1.83"
+
+[reference.tolerance."lower.z"]
+absolute = 5.1e-11
+relative = 0.0
+reason = "Rounding with growth 0.794"
+
+[reference.tolerance."energy"]
+absolute = 2.1e-10
+relative = 0.0
+reason = "Rounding with growth 3.28"

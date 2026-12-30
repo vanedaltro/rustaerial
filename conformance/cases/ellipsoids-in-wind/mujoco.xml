@@ -1,0 +1,30 @@
+<!-- A glider of ellipsoids in wind: a hull with two shapes, and a flap on a
+     hinge. The shapes are turned and moved in their bodies, and the
+     coefficients of one differ from the defaults. The tail has no fluid shape,
+     so it uses the box model beside them. -->
+<mujoco model="ellipsoids-in-wind">
+  <option gravity="0 0 -9.81" timestep="0.002" integrator="RK4"
+          density="1.225" viscosity="0.000018" wind="-4 1.5 0.5"/>
+  <compiler angle="radian"/>
+  <worldbody>
+    <body name="hull">
+      <freejoint/>
+      <inertial pos="0.01 0 -0.01" mass="0.5" diaginertia="0.012 0.008 0.018"/>
+      <geom type="ellipsoid" size="0.25 0.05 0.04" fluidshape="ellipsoid" contype="0" conaffinity="0"/>
+      <geom type="ellipsoid" size="0.08 0.45 0.01" pos="0.03 0.01 0.04" quat="1 0.02 0.04 0.01"
+            fluidshape="ellipsoid" fluidcoef="0.6 0.2 1.2 0.8 0.9" contype="0" conaffinity="0"/>
+      <body name="flap" pos="-0.25 0 0.02">
+        <joint name="hinge" type="hinge" axis="0 1 0" stiffness="0.3" damping="0.004"/>
+        <inertial pos="-0.04 0 0" mass="0.05" diaginertia="0.0003 0.00005 0.00034"/>
+        <geom type="box" size="0.04 0.12 0.004" pos="-0.04 0 0" fluidshape="ellipsoid"
+              contype="0" conaffinity="0"/>
+      </body>
+      <body name="tail" pos="-0.3 0 0.08">
+        <inertial pos="0 0 0" mass="0.03" diaginertia="0.00004 0.00003 0.00002"/>
+      </body>
+    </body>
+  </worldbody>
+  <keyframe>
+    <key qpos="0 0 0 0.99 0.05 -0.03 0.08 0.1" qvel="6 0.5 -0.3 0.3 -0.2 0.4 0.5"/>
+  </keyframe>
+</mujoco>

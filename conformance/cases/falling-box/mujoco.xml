@@ -1,0 +1,17 @@
+<!-- A light box that falls through dense, viscous air with some wind, turning.
+     It has no fluid shape, so MuJoCo uses the box with the same inertia. The
+     mass is lower than the geom's would be, so that drag matters early. -->
+<mujoco model="falling-box">
+  <option gravity="0 0 -9.81" timestep="0.002" integrator="RK4"
+          density="1.225" viscosity="0.000018" wind="1.5 -0.5 0.2"/>
+  <worldbody>
+    <body name="box">
+      <freejoint/>
+      <inertial pos="0.01 0.02 -0.01" quat="0.9 0.2 0.1 -0.3" mass="0.2"
+                diaginertia="0.0009 0.0013 0.0017"/>
+    </body>
+  </worldbody>
+  <keyframe>
+    <key qpos="0 0 0 0.9 0.3 -0.2 0.1" qvel="1 0.5 0 0.4 -0.6 0.5"/>
+  </keyframe>
+</mujoco>

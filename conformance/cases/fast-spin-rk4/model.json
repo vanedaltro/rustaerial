@@ -1,0 +1,81 @@
+{
+  "source": {
+    "program": "mujoco",
+    "version": "4.2.0",
+    "script": "conformance/references/generate.py",
+    "inputs": [
+      {
+        "file": "mujoco.toml",
+        "sha256": "01d3b2b3bc4fb3a0bc5c89bdcbcd6fe85a5438c4aa37322f1051a373583a5af0"
+      },
+      {
+        "file": "mujoco.xml",
+        "sha256": "d11d1632ed7df8d6df0ce9d6a9c67c92fd74a8afc156464dfffc32126af914d5"
+      }
+    ]
+  },
+  "options": {
+    "timestep": 0.01,
+    "gravity": [0.0, 0.0, 0.0],
+    "integrator": "RK4",
+    "wind": [0.0, 0.0, 0.0],
+    "density": 0.0,
+    "viscosity": 0.0
+  },
+  "bodies": [
+    {
+      "name": "body",
+      "parent": 0,
+      "position": [0.0, 0.0, 0.0],
+      "attitude": [1.0, 0.0, 0.0, 0.0],
+      "mass": 1.0,
+      "center": [0.0, 0.0, 0.0],
+      "principal_moments": [0.02, 0.025, 0.03],
+      "principal_attitude": [1.0, 0.0, 0.0, 0.0],
+      "joints": [
+        {
+          "name": "",
+          "kind": "free",
+          "axis": [0.0, 0.0, 1.0],
+          "anchor": [0.0, 0.0, 0.0],
+          "damping": 0.0,
+          "stiffness": 0.0,
+          "spring_reference": 0.0,
+          "reference": 0.0,
+          "armature": 0.0
+        }
+      ],
+      "ellipsoids": []
+    },
+    {
+      "name": "top",
+      "parent": 0,
+      "position": [1.0, 0.0, 0.0],
+      "attitude": [1.0, 0.0, 0.0, 0.0],
+      "mass": 1.0,
+      "center": [0.0, 0.0, 0.0],
+      "principal_moments": [0.02, 0.025, 0.03],
+      "principal_attitude": [1.0, 0.0, 0.0, 0.0],
+      "joints": [
+        {
+          "name": "pivot",
+          "kind": "ball",
+          "axis": [0.0, 0.0, 1.0],
+          "anchor": [0.0, 0.0, 0.0],
+          "damping": 0.0,
+          "stiffness": 0.0,
+          "spring_reference": 0.0,
+          "reference": 0.0,
+          "armature": 0.0
+        }
+      ],
+      "ellipsoids": []
+    }
+  ],
+  "start": {
+    "positions": [0.0, 0.0, 0.0, 0.8, 0.0, 0.6, 0.0, 1.0, 0.0, 0.0, 0.0],
+    "velocities": [0.0, 0.0, 0.0, 20.0, 10.0, 500.0, 360.0, 15.0, -10.0],
+    "joint_forces": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    "body_forces": []
+  }
+}

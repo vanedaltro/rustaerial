@@ -1,0 +1,15 @@
+<!-- A free body without forces that turns about no principal axis, so that it
+     tumbles. The exact solution in references/exact.py needs moments that
+     increase from x to z and a start that turns about x and z only. -->
+<mujoco model="tumbling-body">
+  <option gravity="0 0 0" timestep="0.001" integrator="RK4"/>
+  <worldbody>
+    <body name="body">
+      <freejoint/>
+      <inertial pos="0 0 0" mass="1" diaginertia="0.01 0.02 0.025"/>
+    </body>
+  </worldbody>
+  <keyframe>
+    <key qpos="0 0 0 0.8 0 0.6 0" qvel="0 0 0 3 0 3"/>
+  </keyframe>
+</mujoco>
