@@ -76,7 +76,8 @@ def store(path, make):
 
 def lines_agree(old, new):
     """Whether two lines are the same, apart from rounding on another machine."""
-    old, new = re.split("[ ,]", old), re.split("[ ,]", new)
+    # The separators stay in the lists, so that these are compared too.
+    old, new = re.split(r"([ ,\[\]])", old), re.split(r"([ ,\[\]])", new)
     if len(old) != len(new):
         return False
     for a, b in zip(old, new):
