@@ -9,6 +9,7 @@ mod actuators;
 mod assets;
 pub(crate) mod attach;
 mod bodies;
+mod contact;
 mod joints;
 mod keyframes;
 mod mass;
@@ -109,6 +110,8 @@ pub(crate) struct Context<'a, 'c> {
     pub names: Names,
     /// What depends on the inertia of the whole model.
     pub tuning: Tuning,
+    /// Of each shape in the scene, until `contact` adds those that can touch something.
+    pub candidates: Vec<contact::Candidate<'a>>,
     /// The groups of actuators that do nothing.
     pub disabled_groups: Vec<i32>,
     /// Whether there are actuators that we do not simulate. They may have other
@@ -177,6 +180,8 @@ pub(crate) struct Origins {
     pub rotors: Vec<Origin>,
     pub batteries: Vec<Origin>,
     pub drags: Vec<Origin>,
+    pub shapes: Vec<Origin>,
+    pub pairs: Vec<Origin>,
 }
 
 #[derive(Clone)]
@@ -215,6 +220,10 @@ impl Origins {
             Part::Rotor(number) => self.rotors.get(number),
             Part::Battery(number) => self.batteries.get(number),
             Part::Drag(number) => self.drags.get(number),
+            Part::Shape(number) => self.shapes.get(number),
+            Part::Pair(number) => self.pairs.get(number),
+            // The reader checks all that the builder does.
+            Part::Exclusion(_) | Part::HeightField(_) => None,
         }
     }
 
@@ -253,6 +262,7 @@ pub(crate) fn compile(
         scene: Scene { name: name.to_owned(), ..Scene::default() },
         names: Names::default(),
         tuning: Tuning::default(),
+        candidates: Vec::new(),
         disabled_groups: Vec::new(),
         has_other_actuators: false,
         origins: Origins::default(),
@@ -262,6 +272,7 @@ pub(crate) fn compile(
     check_defaults(&mut context);
     options::compile(&mut context);
     bodies::compile(&mut context);
+    contact::compile(&mut context);
     actuators::compile(&mut context);
     tuning::compile(&mut context);
     options::apply_flags(&mut context);
@@ -287,9 +298,10 @@ fn check_defaults(context: &mut Context<'_, '_>) {
                 "geom" => shapes::check_default(&layers, source, context.report),
                 "site" => sites::check_default(&layers, source, context.report),
                 "camera" | "light" => views::check_default(&layers, source, context.report),
+                "pair" => contact::check_default(&layers, context.report),
                 "mesh" | "texture" | "material" => assets::check_default(&layers, context.report),
                 // These give a warning, and nothing reads them.
-                "flex" | "pair" | "equality" | "tendon" => {}
+                "flex" | "equality" | "tendon" => {}
                 _ => actuators::check_default(&layers, context.report),
             }
         }

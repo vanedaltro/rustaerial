@@ -20,7 +20,7 @@ use rustaerial_math::{Quat, Random, Real, Vec3};
 use rustaerial_model::{
     ActuatorSpec, BatterySpec, BodyHandle, BodySpec, CoefficientSpec, DragSpec, Integrator,
     JointKind, JointSpec, MassProperties, Model, ModelBuilder, Motor, MountSpec, Range,
-    RotorCommand, RotorDrive, RotorSpec, Spin, TargetSpec,
+    RotorCommand, RotorDrive, RotorSpec, ShapeSpec, Solid, Spin, TargetSpec,
 };
 use rustaerial_sim::Simulation;
 
@@ -65,11 +65,12 @@ fn model<T: Real>(arms: u8) -> Arc<Model<T>> {
 }
 
 /// The drone of `examples/quadrotor.xml` with its aerial block, but without its
-/// sensors and floor. The crates below a file format cannot read the file.
-fn quadrotor<T: Real>(integrator: Integrator) -> Arc<Model<T>> {
+/// sensors. With `floor`, it has its box, and a floor that far below that.
+/// The crates below a file format cannot read the file.
+fn quadrotor<T: Real>(integrator: Integrator, floor: Option<f64>) -> Arc<Model<T>> {
     let mut builder = ModelBuilder::new();
     builder.options.integrator = integrator;
-    let mut spec = body(JointKind::Free, Vec3::new(0.0, 0.0, 1.0));
+    let mut spec = body(JointKind::Free, Vec3::ZERO);
     spec.mass.center = Vec3::ZERO;
     spec.mass.principal = Vec3::new(0.01, 0.01, 0.02);
     let chassis = builder.add_body(BodyHandle::WORLD, spec);
@@ -113,10 +114,56 @@ fn quadrotor<T: Real>(integrator: Integrator) -> Arc<Model<T>> {
             drive: RotorDrive::Motor { motor, battery },
         });
     }
+    if let Some(below) = floor {
+        let half_lengths = Vec3::new(0.1, 0.1, 0.02);
+        let position = Vec3::new(0.0, 0.0, -half_lengths.z - below);
+        builder.add_shape(ShapeSpec { position, ..ShapeSpec::default() });
+        let solid = Solid::Box { half_lengths };
+        builder.add_shape(ShapeSpec { body: chassis, solid, ..ShapeSpec::default() });
+    }
     let area = Vec3::new(0.012, 0.012, 0.035);
     builder.add_drag(DragSpec { body: chassis, area, coefficient: 1.1 });
     Arc::new(builder.build().expect("the model is valid"))
 }
+
+/// Six boxes on a floor, in rows of three, two and one. They begin a millimetre apart.
+fn pile<T: Real>() -> Arc<Model<T>> {
+    let mut builder = ModelBuilder::new();
+    builder.add_shape(ShapeSpec::default());
+    let solid = Solid::Box { half_lengths: Vec3::splat(0.1) };
+    for (z, count) in [(0.101, 3_u8), (0.302, 2), (0.503, 1)] {
+        for column in 0..count {
+            let x = 0.21 * (f64::from(column) - 0.5 * f64::from(count - 1));
+            let mass = MassProperties {
+                mass: 1.0,
+                principal: Vec3::splat(0.04 / 6.0),
+                ..MassProperties::default()
+            };
+            let joints = vec![JointSpec { kind: JointKind::Free, ..JointSpec::default() }];
+            let position = Vec3::new(x, 0.0, z);
+            let spec = BodySpec { position, mass, joints, ..BodySpec::default() };
+            let body = builder.add_body(BodyHandle::WORLD, spec);
+            builder.add_shape(ShapeSpec { body, solid, ..ShapeSpec::default() });
+        }
+    }
+    Arc::new(builder.build().expect("the model is valid"))
+}
+
+/// What the copies do.
+#[derive(Clone, Copy)]
+struct Motion {
+    /// Each speed is a random number up to this one, in m/s or rad/s.
+    spread: f64,
+    /// The part of its weight that the motors of the drone carry.
+    lift: f64,
+    /// After so many steps, it begins again. Otherwise it goes on.
+    length: Option<usize>,
+}
+
+const FLIGHT: Motion = Motion { spread: 0.5, lift: 1.0, length: None };
+/// From 0.1 m, which takes 0.29 s, and then on the floor. See `contact_mujoco.py`.
+const LANDING: Motion = Motion { spread: 0.1, lift: 0.75, length: Some(250) };
+const PILE: Motion = Motion { spread: 0.1, lift: 0.0, length: Some(100) };
 
 /// One line of the table.
 struct Setting {
@@ -131,7 +178,13 @@ struct Setting {
 }
 
 impl Setting {
-    fn new<T: Real>(name: &str, model: &Arc<Model<T>>, copies: usize, threads: usize) -> Self {
+    fn new<T: Real>(
+        name: &str,
+        model: &Arc<Model<T>>,
+        motion: Motion,
+        copies: usize,
+        threads: usize,
+    ) -> Self {
         let mut simulation = Simulation::new(Arc::clone(model), copies)
             .and_then(|simulation| simulation.with_threads(threads))
             .expect("there is enough memory");
@@ -139,16 +192,16 @@ impl Setting {
         for copy in 0..copies {
             let mut copy = simulation.states_mut().copy_mut(copy).expect("the copy exists");
             for velocity in copy.velocities_mut().iter_mut() {
-                *velocity = random.uniform::<T>() - T::HALF;
+                *velocity = (random.uniform::<T>() - T::HALF) * T::from_f64(2.0 * motion.spread);
             }
-            // Each motor of the drone carries a quarter of its weight.
             for control in copy.controls_mut().iter_mut() {
-                *control = T::from_f64(1.2 * 9.81 / 4.0);
+                *control = T::from_f64(motion.lift * 1.2 * 9.81 / 4.0);
             }
         }
         simulation.settle_rotors().expect("the states fit");
         let bits = 8 * size_of::<T>();
         let steps = if copies == 1 { STEPS_ALONE } else { STEPS_IN_BATCH };
+        let steps = motion.length.unwrap_or(steps);
         let start = simulation.save();
         let mut setting = Self {
             name: format!("| {name} | {copies} | {bits} | {threads} |"),
@@ -160,7 +213,10 @@ impl Setting {
                 // fast that a tree in 32 bit fails from rounding.
                 simulation.restore(&start).expect("the states fit");
                 let clock = Instant::now();
-                for _ in 0..calls {
+                for call in 0..calls {
+                    if call > 0 && motion.length.is_some() {
+                        simulation.restore(&start).expect("the states fit");
+                    }
                     simulation.step(black_box(steps)).expect("the states fit");
                     assert_eq!(simulation.failures().count(), 0);
                 }
@@ -188,24 +244,37 @@ impl Setting {
         let [least, lower, median, upper] = [at(0), at(1), at(2), at(3)];
         let millions = 1e3 / median;
         let name = &self.name;
-        println!("{name} {median:.0} | {lower:.0} to {upper:.0} | {least:.0} | {millions:.1} |");
+        let digits = if millions < 0.1 { 3 } else { 1 };
+        println!(
+            "{name} {median:.0} | {lower:.0} to {upper:.0} | {least:.0} | {millions:.digits$} |"
+        );
     }
 }
 
 fn add<T: Real>(settings: &mut Vec<Setting>, cores: usize, word: &str) {
-    for (name, model) in [
-        ("free body", model::<T>(0)),
-        ("tree of 10", model(3)),
-        ("quadrotor, Euler", quadrotor(Integrator::Euler)),
-        ("quadrotor, Runge-Kutta 4", quadrotor(Integrator::RungeKutta4)),
+    let (euler, runge_kutta) = (Integrator::Euler, Integrator::RungeKutta4);
+    // So deep that no copy lands during the measurement. How far away it is changes
+    // nothing: the first quick test finds it out.
+    let floor = Some(1e5);
+    for (name, model, motion) in [
+        ("free body", model::<T>(0), FLIGHT),
+        ("tree of 10", model(3), FLIGHT),
+        ("quadrotor, Euler", quadrotor(euler, None), FLIGHT),
+        ("quadrotor, Runge-Kutta 4", quadrotor(runge_kutta, None), FLIGHT),
+        ("quadrotor and floor, Euler", quadrotor(euler, floor), FLIGHT),
+        ("quadrotor and floor, Runge-Kutta 4", quadrotor(runge_kutta, floor), FLIGHT),
+        ("contact, a landing", quadrotor(euler, Some(0.1)), LANDING),
+        ("contact, six boxes in a pile", pile(), PILE),
     ] {
         if !name.contains(word) {
             continue;
         }
-        settings.push(Setting::new(name, &model, 1, 1));
-        for copies in [64, 1024, 16384] {
+        settings.push(Setting::new(name, &model, motion, 1, 1));
+        // Long enough, so that they need no larger batches.
+        let batches = if motion.length.is_some() { &[64][..] } else { &[64, 1024, 16384] };
+        for &copies in batches {
             for threads in [1, cores] {
-                settings.push(Setting::new(name, &model, copies, threads));
+                settings.push(Setting::new(name, &model, motion, copies, threads));
             }
         }
     }

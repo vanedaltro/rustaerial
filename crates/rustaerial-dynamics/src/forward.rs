@@ -1,10 +1,12 @@
-use rustaerial_math::{Real, Vec3};
+use rustaerial_math::{Real, SpatialForce, Vec3};
 use rustaerial_model::{
-    BodyMotion, Forces, Integrator, Joint, JointKind, Model, StageInput, StageKind, Stages, State,
-    StateError,
+    BodyMotion, ConstraintRecord, Forces, Integrator, Joint, JointKind, Model, StageInput,
+    StageKind, Stages, State, StateError,
 };
 
 use crate::actuation::{Actuation, Drive};
+use crate::collision::{Contact, Contacts};
+use crate::constraint::{self, Constraints};
 use crate::rotors::{self, Rotors};
 use crate::step::Memory;
 use crate::tree::{Axis, Link};
@@ -13,9 +15,12 @@ use crate::{actuation, free, kinematics, tree};
 /// Memory for the calculation of one copy, and its results.
 ///
 /// It carries nothing from one call to the next, so one workspace can serve many
-/// copies in turn.
+/// copies in turn. A clone gives the same results, but may allocate in its first
+/// calculations.
 #[derive(Clone, Debug)]
 pub struct Workspace<T: Real> {
+    /// Which model it is for, see [`Model::id`].
+    model: u64,
     pub(crate) bodies: Vec<BodyMotion<T>>,
     pub(crate) links: Vec<Link<T>>,
     pub(crate) axes: Vec<Axis<T>>,
@@ -25,6 +30,10 @@ pub struct Workspace<T: Real> {
     pub(crate) accelerations: Vec<T>,
     pub(crate) actuation: Actuation<T>,
     pub(crate) rotors: Rotors<T>,
+    pub(crate) contacts: Contacts<T>,
+    pub(crate) constraints: Constraints<T>,
+    /// What to remember of the step so far.
+    pub(crate) record: ConstraintRecord,
     pub(crate) memory: Memory<T>,
 }
 
@@ -32,8 +41,18 @@ impl<T: Real> Workspace<T> {
     /// Memory for this model.
     #[must_use]
     pub fn new(model: &Model<T>) -> Self {
+        Self {
+            contacts: Contacts::new(model),
+            constraints: Constraints::new(model),
+            ..Self::without_contact(model)
+        }
+    }
+
+    /// Memory for calculations that leave out contacts and all other constraints.
+    fn without_contact(model: &Model<T>) -> Self {
         let (bodies, velocities) = (model.bodies().len(), model.velocity_count());
         Self {
+            model: model.id(),
             bodies: vec![BodyMotion::default(); bodies],
             links: vec![Link::default(); bodies],
             axes: vec![Axis::default(); velocities],
@@ -42,6 +61,9 @@ impl<T: Real> Workspace<T> {
             accelerations: vec![T::ZERO; velocities],
             actuation: Actuation::new(model),
             rotors: Rotors::new(model),
+            contacts: Contacts::none(),
+            constraints: Constraints::none(),
+            record: ConstraintRecord::default(),
             memory: Memory::new(model),
         }
     }
@@ -81,14 +103,37 @@ impl<T: Real> Workspace<T> {
         &self.rotors.accelerations
     }
 
+    /// Where shapes touch, from the last calculation, with the forces there. After
+    /// [`forward()`] this is MuJoCo's `contact`, and after a step what was found within
+    /// it last.
+    #[must_use]
+    pub fn contacts(&self) -> &[Contact<T>] {
+        &self.contacts.found
+    }
+
+    /// The force of all contacts, joint limits and friction loss along each velocity,
+    /// from the last calculation. MuJoCo's `qfrc_constraint`. Empty if the model has no
+    /// constraints.
+    #[must_use]
+    pub fn constraint_forces(&self) -> &[T] {
+        &self.constraints.forces
+    }
+
     /// Checks that the state is of this model, and makes the workspace again if it
-    /// is for a model of another size. [`evaluate`] needs both.
+    /// is for a model of another size, or with contacts or constraints for another model.
+    /// [`evaluate`] needs both.
     pub(crate) fn fit(&mut self, model: &Model<T>, state: &State<T>) -> Result<(), StateError> {
         state.check(model)?;
         let sizes = (self.bodies.len(), self.axes.len(), self.memory.position_count());
         if sizes != (model.bodies().len(), model.velocity_count(), model.position_count())
             || self.actuation.sizes() != actuation::sizes_for(model)
             || self.rotors.sizes() != [model.rotors().len(), model.batteries().len()]
+            // They keep more than sizes: how easily the bodies of the model move.
+            || (self.model != model.id()
+                && (model.has_constraints()
+                    || !model.shape_pairs().is_empty()
+                    || self.constraints.is_on()
+                    || self.contacts.is_on()))
         {
             *self = Self::new(model);
         }
@@ -123,6 +168,10 @@ pub(crate) struct Implicit<T> {
 
 impl<T: Real> Implicit<T> {
     pub const NONE: Self = Self { joints: T::ZERO, stages: T::ZERO };
+
+    fn is_none(self) -> bool {
+        self.joints == T::ZERO && self.stages == T::ZERO
+    }
 
     pub fn of_step(model: &Model<T>) -> Self {
         let time = model.options().timestep;
@@ -250,8 +299,15 @@ pub(crate) fn evaluate_on_path<T: Real>(
     shorter: bool,
 ) {
     move_bodies(model, state, workspace, shorter);
-    if moment == Moment::Start && !model.rotors().is_empty() {
-        rotors::advance(model, stages, state, workspace, model.options().timestep);
+    if moment == Moment::Start {
+        workspace.record = ConstraintRecord::default();
+        if !model.rotors().is_empty() {
+            rotors::advance(model, stages, state, workspace, model.options().timestep);
+        }
+    }
+    if workspace.contacts.is_on() {
+        let Workspace { bodies, contacts, record, .. } = &mut *workspace;
+        contacts.find(model, bodies, moment == Moment::Start, record);
     }
     let Workspace { bodies, forces, rotors, .. } = &mut *workspace;
     forces.reset(implicit.stages > T::ZERO);
@@ -268,7 +324,14 @@ pub(crate) fn evaluate_on_path<T: Real>(
     } else {
         stages.apply(&input, forces);
     }
-    add_joint_forces(model, state, workspace, implicit);
+    add_joint_forces(model, state, workspace);
+    if workspace.constraints.is_on() {
+        let is_done = add_constraints(model, state, workspace, implicit, shorter);
+        if is_done {
+            return;
+        }
+    }
+    add_inertia(model, workspace, implicit);
     if shorter {
         free::solve(model, state, workspace, implicit);
         return;
@@ -284,22 +347,64 @@ pub(crate) fn evaluate_on_path<T: Real>(
     }
 }
 
-/// Adds the springs and damping of joints to the forces, and collects what adds
-/// inertia to single velocities.
-fn add_joint_forces<T: Real>(
+/// Adds the forces of contacts, joint limits and friction loss, if any of them act. The
+/// order is that of MuJoCo: these forces follow from the accelerations without them and
+/// without implicit damping.
+///
+/// Returns whether the accelerations are already the result. They are, unless there is
+/// implicit damping, or nothing acts.
+fn add_constraints<T: Real>(
     model: &Model<T>,
     state: &State<T>,
     workspace: &mut Workspace<T>,
     implicit: Implicit<T>,
-) {
+    shorter: bool,
+) -> bool {
+    if !constraint::prepare(model, state, workspace) {
+        workspace.constraints.forces.fill(T::ZERO);
+        return false;
+    }
+    if shorter {
+        // The solver needs what only the longer path fills in.
+        kinematics::tree(model, state, workspace);
+    }
+    add_inertia(model, workspace, Implicit::NONE);
+    tree::solve(model, state, workspace, Implicit::NONE);
+    constraint::solve(model, state, workspace);
+    if !workspace.solver().has_converged {
+        // Once for each step, also if it has several parts.
+        workspace.record.unsolved = 1;
+    }
+    let Workspace { forces, accelerations, constraints, .. } = workspace;
+    if implicit.is_none() {
+        accelerations.copy_from_slice(&constraints.accelerations);
+        return true;
+    }
+    for (load, force) in forces.joints_mut().iter_mut().zip(&constraints.forces) {
+        load.force += *force;
+    }
+    false
+}
+
+/// Collects what adds inertia to single velocities.
+fn add_inertia<T: Real>(model: &Model<T>, workspace: &mut Workspace<T>, implicit: Implicit<T>) {
+    let loads = workspace.forces.joints();
+    for joint in model.joints() {
+        for velocity in joint.velocity..joint.velocity + joint.kind.velocities() {
+            workspace.added[velocity] = joint.armature
+                + implicit.joints * joint.damping
+                + implicit.stages * loads[velocity].damping;
+        }
+    }
+}
+
+/// Adds the springs and damping of joints to the forces.
+fn add_joint_forces<T: Real>(model: &Model<T>, state: &State<T>, workspace: &mut Workspace<T>) {
     let loads = workspace.forces.joints_mut();
     for joint in model.joints() {
         let velocities = joint.velocity..joint.velocity + joint.kind.velocities();
         for velocity in velocities.clone() {
-            let load = &mut loads[velocity];
-            load.force -= joint.damping * state.velocities[velocity];
-            workspace.added[velocity] =
-                joint.armature + implicit.joints * joint.damping + implicit.stages * load.damping;
+            loads[velocity].force -= joint.damping * state.velocities[velocity];
         }
         if joint.stiffness != T::ZERO {
             let stretch = displacement(joint, &state.positions, model.spring_positions());
@@ -351,7 +456,7 @@ impl<'m, T: Real> Mobility<'m, T> {
     /// [`StateError::WrongSize`] if the state is of another model.
     pub fn new(model: &'m Model<T>, state: &'m State<T>) -> Result<Self, StateError> {
         state.check(model)?;
-        let mut workspace = Workspace::new(model);
+        let mut workspace = Workspace::without_contact(model);
         let stages = Stages::new();
         evaluate_on_path(
             model,
@@ -384,6 +489,18 @@ impl<'m, T: Real> Mobility<'m, T> {
         let actuator = self.model.actuators().get(actuator)?;
         let bodies = self.workspace.bodies();
         Some(self.of(&Drive::of(self.model, actuator, self.state, bodies)))
+    }
+
+    /// That of a single velocity of a joint. Both must be there.
+    pub(crate) fn velocity(&self, joint: usize, at: usize) -> T {
+        self.of(&Drive::along(self.workspace.bodies(), &self.model.joints()[joint], at))
+    }
+
+    /// That of a body against a force on it, in its axes and about its origin.
+    pub(crate) fn body(&self, body: usize, force: SpatialForce<T>) -> T {
+        let mut drive = Drive::default();
+        drive.on_bodies[0] = (body, force);
+        self.of(&drive)
     }
 
     fn of(&self, drive: &Drive<T>) -> T {

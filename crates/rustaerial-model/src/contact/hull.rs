@@ -94,10 +94,17 @@ fn dot(a: Vector, b: Vector) -> f64 {
     sum + (first + second + losses)
 }
 
-/// The triangles of the hull, against the clock as seen from outside.
+/// The triangles of the smallest convex surface around `points`, against the clock
+/// as seen from outside. Each corner is the number of a point.
 ///
-/// The error completes the sentence "the vertices ...".
-pub(super) fn of(points: &[Vector]) -> Result<Vec<[u32; 3]>, &'static str> {
+/// The points should have no more than 24 significant bits, as in files of meshes.
+/// Otherwise rounding can put a point on the wrong side of a triangle.
+///
+/// # Errors
+///
+/// When the points have no hull with an inside. The text completes the sentence "the
+/// vertices ...".
+pub fn convex_hull(points: &[Vector]) -> Result<Vec<[u32; 3]>, &'static str> {
     let first = first_four(points)?;
     let [a, b, c, d] = first;
     let mut faces: Vec<Face> = [[a, b, c], [a, c, d], [a, d, b], [b, d, c]]
@@ -221,7 +228,7 @@ mod tests {
             let digit = |place: i32| f64::from(index / place % 10) / 9.0;
             points.push(Vector::new(digit(1), 2.0 * digit(10), 3.0 * digit(100)));
         }
-        let faces = of(&points).unwrap();
+        let faces = convex_hull(&points).unwrap();
         assert!((volume(&points, &faces) - 6.0).abs() < 1e-12);
         assert!(is_closed(&faces));
     }
@@ -239,7 +246,7 @@ mod tests {
             let (x, y) = (radius * angle.cos(), radius * angle.sin());
             points.push(Vector::new(round(x), round(y), round(z)));
         }
-        let faces = of(&points).unwrap();
+        let faces = convex_hull(&points).unwrap();
         assert_eq!(faces.len(), 2 * 2000 - 4);
         assert!(is_closed(&faces));
         assert!((volume(&points, &faces) - 4.18879).abs() < 0.02);
@@ -248,10 +255,10 @@ mod tests {
     #[test]
     fn flat_points_have_no_hull() {
         let point = |x: f64, y: f64| Vector::new(x, y, 1.0 + x);
-        assert!(of(&[point(1.0, 1.0); 5]).unwrap_err().contains("place"));
+        assert!(convex_hull(&[point(1.0, 1.0); 5]).unwrap_err().contains("place"));
         let line: Vec<_> = (0..5).map(|i| point(f64::from(i), f64::from(2 * i))).collect();
-        assert!(of(&line).unwrap_err().contains("line"));
+        assert!(convex_hull(&line).unwrap_err().contains("line"));
         let plane: Vec<_> = (0..9).map(|i| point(f64::from(i % 3), f64::from(i / 3))).collect();
-        assert!(of(&plane).unwrap_err().contains("plane"));
+        assert!(convex_hull(&plane).unwrap_err().contains("plane"));
     }
 }

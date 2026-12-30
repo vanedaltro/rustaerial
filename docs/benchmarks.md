@@ -2,7 +2,7 @@
 
 How long a step takes on one machine. The numbers say nothing about other machines, and they change with the code.
 
-The first parts are from before there were rotors. [A later one](#quadcopter-with-rotors) is about a quadcopter, beside MuJoCo, JSBSim and our targets, and [the next](#when-threads-gain) about threads. [The last](#your-own-machine) tells how to measure your own model and machine.
+The first parts are from before there were rotors. [A later one](#quadcopter-with-rotors) is about a quadcopter, beside MuJoCo, JSBSim and our targets, [the next](#when-threads-gain) is about threads, and [another](#contact) about contact. [The last](#your-own-machine) tells how to measure your own model and machine.
 
 ## Setup
 
@@ -100,7 +100,7 @@ The same body, step, integrator and number of steps for each call. The start spe
 With those parts off, MuJoCo takes 9 times as long as rustaerial for one copy (least times, 1073 ns and 119 ns), and 6 times as long for 16,384 copies with 8 threads (medians, 290 ns and 48 ns). Read this with care:
 
 - A single free body is the best case for us, because we have a path made for it. MuJoCo sends it through its general steps, and prepares data that users of its other functions expect.
-- It says nothing about models with joints or contact. Contact does not exist here yet, and trees were not compared.
+- It says nothing about models with joints or contact. Contact did not exist here then, and trees were not compared.
 - `rollout` stores the state after each of the 10 steps, and we store the last. This costs MuJoCo little: with one thread, `rollout` takes 5 to 6 % longer for each step than `mj_step` alone, by the least times and everything included.
 - MuJoCo was used as published on PyPI, not compiled for this machine.
 
@@ -247,6 +247,77 @@ The same machine as above, on 30 December 2026 at change `add-command-line`, wit
 Below about 0.1 ms, one thread was always faster. From about 0.3 ms on, several were faster in all but one measurement. Between them it depends on what else runs. So the limit is 0.25 ms of estimated work. Up to eight copies are one block, which threads cannot share.
 
 A session costs nothing that can be measured here: 2,000 steps of one quadcopter took 1135 and 1099 ns per step with the engine alone, and 1028 and 1039 ns in a session. The difference is noise.
+
+## Contact
+
+Measured on 30 December 2026 at change `add-contact`, on the machine of above. **It was busier than for the other parts**: the load average was 15 to 19 on eight cores. So compare the least times. These programs ran in turns, three times:
+
+```sh
+cargo bench -p rustaerial-sim --bench stepping -- quadrotor
+cargo bench -p rustaerial-sim --bench stepping -- contact
+python crates/rustaerial-sim/benches/contact_mujoco.py
+```
+
+The tables have the median of the three medians, the smallest and largest of them, and the least time of all, in ns for each step of a copy.
+
+### Free flight above a floor
+
+The quadcopter with rotors, once without any shape, and once with its box and a floor that it does not reach. The last column is the speed with the floor, in percent of that without, by the least times. All with 64 bit; with 32 bit and one thread it is 90 to 93 %.
+
+| Integrator | Copies | Threads | Median, none | Median, floor | Least, none | Least, floor | Speed |
+|---|---|---|---|---|---|---|---|
+| Euler | 1 | 1 | 518 | 604 | 463 | 496 | 93 % |
+| Euler | 64 | 1 | 552 | 547 | 489 | 528 | 93 % |
+| Euler | 64 | 8 | 617 | 534 | 313 | 307 | 102 % |
+| Euler | 1024 | 1 | 674 | 561 | 490 | 525 | 93 % |
+| Euler | 1024 | 8 | 257 | 258 | 143 | 134 | 107 % |
+| Euler | 16384 | 1 | 544 | 588 | 490 | 527 | 93 % |
+| Euler | 16384 | 8 | 161 | 157 | 108 | 113 | 96 % |
+| Runge-Kutta 4 | 1 | 1 | 1266 | 1341 | 1102 | 1223 | 90 % |
+| Runge-Kutta 4 | 64 | 1 | 1157 | 1287 | 1133 | 1252 | 90 % |
+| Runge-Kutta 4 | 64 | 8 | 1069 | 961 | 556 | 626 | 89 % |
+| Runge-Kutta 4 | 1024 | 1 | 1352 | 1406 | 1135 | 1256 | 90 % |
+| Runge-Kutta 4 | 1024 | 8 | 445 | 459 | 225 | 312 | 72 % |
+| Runge-Kutta 4 | 16384 | 1 | 1444 | 1541 | 1136 | 1255 | 91 % |
+| Runge-Kutta 4 | 16384 | 8 | 315 | 385 | 249 | 252 | 99 % |
+
+**The target of 80 % is met**: with one thread, a vehicle in the air keeps 93 % of its speed with Euler and 90 % with Runge-Kutta 4. With 8 threads the other programs on the machine disturb too much for a verdict: the lines are between 72 and 107 %, and the 72 % are below the target.
+
+### A landing and a pile of boxes
+
+- **A landing:** the drone begins 0.1 m above the floor with thrust for three quarters of its weight, and small random speeds. It touches after 0.29 s, and a call ends after 0.5 s, or 250 steps with Euler. MuJoCo has plain forces instead of our rotors, motors and battery, and calculates less there.
+- **A pile:** six boxes in rows of three, two and one settle on each other, for 100 steps. On average, 32 contacts act at one moment.
+- MuJoCo has no 32 bit.
+
+| Model | Copies | Bits | Threads | Median ns | Range | Least | Million steps/s |
+|---|---|---|---|---|---|---|---|
+| a landing | 1 | 64 | 1 | 2216 | 2203 to 2300 | 1878 | 0.5 |
+| a landing | 64 | 64 | 1 | 2474 | 2043 to 2584 | 1977 | 0.4 |
+| a landing | 64 | 64 | 8 | 909 | 717 to 953 | 518 | 1.1 |
+| six boxes in a pile | 1 | 64 | 1 | 51585 | 50278 to 54474 | 46202 | 0.019 |
+| six boxes in a pile | 64 | 64 | 1 | 51788 | 51480 to 56123 | 44151 | 0.019 |
+| six boxes in a pile | 64 | 64 | 8 | 13045 | 11709 to 14487 | 9091 | 0.077 |
+| a landing | 1 | 32 | 1 | 1888 | 1770 to 1908 | 1685 | 0.5 |
+| a landing | 64 | 32 | 1 | 2079 | 1792 to 2293 | 1769 | 0.5 |
+| a landing | 64 | 32 | 8 | 833 | 590 to 926 | 502 | 1.2 |
+| six boxes in a pile | 1 | 32 | 1 | 51176 | 49667 to 54711 | 45556 | 0.020 |
+| six boxes in a pile | 64 | 32 | 1 | 51727 | 50978 to 54544 | 43308 | 0.019 |
+| six boxes in a pile | 64 | 32 | 8 | 12219 | 11493 to 13742 | 8837 | 0.082 |
+| MuJoCo, a landing | 1 | 64 | 1 | 2609 | 2228 to 2754 | 2195 | 0.4 |
+| MuJoCo, a landing | 64 | 64 | 1 | 2550 | 2156 to 2708 | 2127 | 0.4 |
+| MuJoCo, a landing | 64 | 64 | 8 | 493 | 483 to 626 | 406 | 2.0 |
+| MuJoCo, six boxes in a pile | 1 | 64 | 1 | 27287 | 23016 to 27840 | 22625 | 0.037 |
+| MuJoCo, six boxes in a pile | 64 | 64 | 1 | 28113 | 23338 to 28254 | 22888 | 0.036 |
+| MuJoCo, six boxes in a pile | 64 | 64 | 8 | 5156 | 5042 to 6713 | 4687 | 0.2 |
+
+What this shows:
+
+- With one thread, a landing takes 7 to 14 % less time than in MuJoCo.
+- **The pile takes twice as long as in MuJoCo** (46.2 and 22.6 us, least times). Both need 2.6 iterations of the solver for each step and find the same contacts, so it is the work in each iteration. It is spread over many parts of our solver; making those faster is open.
+- With 8 threads, **the landing is slower than in MuJoCo too** (518 and 406 ns). A block of eight copies is the smallest piece of work for a thread here, so 64 copies are only eight pieces. Probably the slow cores of this machine decide when the last one is done.
+- A step in which a drone lies on the floor costs several times as much as one in the air. A task that ends with the first touch avoids this with `contact/mode=detect`.
+
+The code for contact also changed the time of models that have no shapes at all: when it was new, the quadcopter took up to 11 % longer than before, although it runs none of that code. The compiler arranges the main loop differently. With the build setting `codegen-units = 1` the difference was gone. That setting is not used so far.
 
 ## Your own machine
 

@@ -240,6 +240,14 @@ impl<T: Real> Frame<T> {
         Self { rotation: attitude.to_matrix(), position }
     }
 
+    /// The z axis of the frame, in the parent.
+    #[inline]
+    #[must_use]
+    pub fn axis_z(&self) -> Vec3<T> {
+        let Mat3 { x, y, z } = self.rotation;
+        Vec3::new(x.z, y.z, z.z)
+    }
+
     /// Parent coordinates of a point given in child coordinates.
     #[inline]
     #[must_use]

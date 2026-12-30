@@ -83,15 +83,7 @@
     <body><joint/><geom size="1"/><body><geom type="plane" size="1 1 1"/></body></body>
   </worldbody>
 </mujoco>
-> main.xml:3:41: error: <geom>: a plane can only be in a body that never moves
-# Shapes that are not supported
-<mujoco>
-  <asset><hfield name="h" nrow="2" ncol="2" size="1 1 1 1"/></asset>
-  <worldbody><geom type="hfield" hfield="h"/></worldbody>
-</mujoco>
-> main.xml:2:10: warning: <hfield>: this element is not supported yet and has no effect; add-contact brings it
-> main.xml:3:14: warning: <geom>: shapes of this type are not supported yet; add-contact brings them. This one has no effect
-> main.xml:3:34: warning: <geom>: attribute 'hfield' is not supported yet and has no effect; add-contact brings it
+> main.xml:3:41: error: <geom>: a plane is only possible on a body that cannot move
 # Shapes that could touch
 <mujoco>
   <worldbody>
@@ -100,7 +92,6 @@
     <body><joint/><geom size="1" contype="2" conaffinity="4"/><geom size="1" contype="0"/><geom size="1"/></body>
   </worldbody>
 </mujoco>
-> main.xml:5:63: warning: <geom>: contact is not supported yet, so this shape and others go through each other; add-contact brings it
 # Shapes that cannot touch
 <mujoco>
   <worldbody>

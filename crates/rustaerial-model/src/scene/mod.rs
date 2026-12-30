@@ -21,7 +21,7 @@ pub struct Scene {
     /// The name of the model.
     pub name: String,
     /// The limits of each joint in [`Model::joints`](crate::Model::joints), if it
-    /// has any. Not simulated yet.
+    /// has any.
     pub joint_limits: Vec<Option<JointLimits>>,
     /// The bodies that a program is meant to move, `mocap` in MuJoCo. The engine
     /// keeps them where they are.
@@ -32,6 +32,8 @@ pub struct Scene {
     pub shapes: Vec<Shape>,
     /// The meshes that shapes use.
     pub meshes: Vec<Mesh>,
+    /// The terrain that shapes use.
+    pub height_fields: Vec<HeightField>,
     /// The materials that shapes use.
     pub materials: Vec<Material>,
     /// Places to look from.

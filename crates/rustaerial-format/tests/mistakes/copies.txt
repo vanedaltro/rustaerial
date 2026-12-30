@@ -129,4 +129,3 @@
 <inertial><mass value="0"/><inertia ixx="0" iyy="0" izz="0" ixy="0" ixz="0" iyz="0"/></inertial></link>
 <joint name="j" type="revolute"><parent link="base"/><child link="hand"/><limit lower="0" upper="1" effort="1"/></joint></robot>
 > arm.urdf:1:38: error: <link>: a body with joints needs mass and three moments of inertia above zero, or a body with them fixed to it
-> arm.urdf:3:81: warning: <joint>: the limits of a joint are not supported yet and have no effect; add-contact brings them

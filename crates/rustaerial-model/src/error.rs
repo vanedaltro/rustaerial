@@ -35,6 +35,14 @@ pub enum Element {
     Battery(usize),
     /// A drag area. They count from 0.
     Drag(usize),
+    /// A shape that can touch others. They count from 0.
+    Shape(usize),
+    /// An explicit pair of shapes. They count from 0.
+    Pair(usize),
+    /// Two bodies that may not touch. They count from 0.
+    Exclusion(usize),
+    /// A height field. They count from 0.
+    HeightField(usize),
 }
 
 /// A model that cannot be built. The text names the part that is wrong.
@@ -79,6 +87,10 @@ impl Display for BuildError {
             Element::Rotor(rotor) => write!(f, "rotor {rotor} '{name}': {problem}"),
             Element::Battery(battery) => write!(f, "battery {battery} '{name}': {problem}"),
             Element::Drag(drag) => write!(f, "drag {drag}: {problem}"),
+            Element::Shape(shape) => write!(f, "shape {shape} '{name}': {problem}"),
+            Element::Pair(pair) => write!(f, "pair {pair} '{name}': {problem}"),
+            Element::Exclusion(exclusion) => write!(f, "exclusion {exclusion}: {problem}"),
+            Element::HeightField(field) => write!(f, "height field {field}: {problem}"),
         }
     }
 }

@@ -148,6 +148,16 @@ impl Values {
         for number in 0..model.drags().len() {
             list.parameters(Owner::Drag(number), &format!("drag/@{number}/"));
         }
+        for (number, path) in paths.shapes.iter().enumerate() {
+            list.parameters(Owner::Shape(number), &format!("{path}/"));
+        }
+        for number in 0..list.builder.pairs_mut().len() {
+            let path = format!("pair/{}", segment(&list.builder.pairs_mut()[number].name, number));
+            list.parameters(Owner::Pair(number), &format!("{path}/"));
+        }
+        // These come last: whether they exist depends on parameters, and the numbers of
+        // the others must stay.
+        list.constraints(model);
         let entries = list.entries;
         let numbers = entries.iter().enumerate();
         let numbers = numbers.map(|(number, entry)| (entry.info.path.clone(), number)).collect();
@@ -267,6 +277,9 @@ fn element_paths(
     paths.actuators = actuators
         .map(|(number, spec)| format!("actuator/{}", segment(&spec.name, number)))
         .collect();
+    let shapes = builder.shapes().iter().enumerate();
+    paths.shapes =
+        shapes.map(|(number, spec)| format!("shape/{}", segment(&spec.name, number))).collect();
     let batteries = builder.batteries().iter().enumerate();
     paths.batteries = batteries
         .map(|(number, spec)| format!("battery/{}", segment(&spec.name, number)))
@@ -535,6 +548,63 @@ impl List<'_> {
                 let description = "Force or torque that you apply";
                 self.state(name("applied_force"), input, push, force, ONE, description);
             }
+        }
+    }
+
+    /// What the solver and the search for contacts remember.
+    fn constraints(&mut self, model: &Model<f64>) {
+        let state = |quantity, first, count| Source::State {
+            slots: Slots { quantity, first, count, check: Check::Finite },
+            parameter: None,
+        };
+        if model.has_constraints() {
+            let description = "Acceleration at the last step, where the solver starts the next";
+            for (number, joint) in model.joints().iter().enumerate() {
+                let path = format!("joint/{}", segment(model.joint_name(number), number));
+                let groups: &[(&str, &str, usize)] = match joint.kind {
+                    JointKind::Free => {
+                        &[("acceleration", "m/s2", 3), ("angular_acceleration", "rad/s2", 3)]
+                    }
+                    JointKind::Ball => &[("acceleration", "rad/s2", 3)],
+                    JointKind::Hinge => &[("acceleration", "rad/s2", 1)],
+                    JointKind::Slide => &[("acceleration", "m/s2", 1)],
+                };
+                let mut first = joint.velocity;
+                for (name, unit, count) in groups {
+                    let source = state(Quantity::WarmStart, first, *count);
+                    let path = format!("{path}/{name}");
+                    self.read_only(path, ValueKind::State, unit, source, description);
+                    if let Some(entry) = self.entries.last_mut()
+                        && *count == 3
+                    {
+                        entry.info.components = XYZ;
+                    }
+                    first += count;
+                }
+            }
+        }
+        let mut record = |offset, name: &str, description| {
+            let source = state(Quantity::Record, offset, 1);
+            self.read_only(name.into(), ValueKind::State, "1", source, description);
+        };
+        if !model.shape_pairs().is_empty() {
+            record(
+                0,
+                "contact/first_touch",
+                "The pair of shapes that touched first, counted from 1; 0 if none has",
+            );
+            record(
+                1,
+                "contact/left_out",
+                "The most contacts that were left out at one moment, because there were too many",
+            );
+        }
+        if model.has_constraints() {
+            record(
+                2,
+                "solver/unsolved_steps",
+                "Steps in which the solver ended before its result was exact",
+            );
         }
     }
 

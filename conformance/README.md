@@ -72,7 +72,7 @@ kind = "engine"
 signals = ["drone.z", "drone.attitude", "energy"]
 ```
 
-Nobody types the model twice. You write `mujoco.xml`; `generate.py --write` compiles it with MuJoCo and exports the result to `model.json`, which our engine reads. The step and the integrator are part of it. What the export does not cover, such as joint limits or tendons, is an error, and so is a contact during the run. The start is the first keyframe of the XML, or the described pose at rest.
+Nobody types the model twice. You write `mujoco.xml`; `generate.py --write` compiles it with MuJoCo and exports the result to `model.json`, which our engine reads. The step and the integrator are part of it. What the export does not cover, such as joint limits or tendons, is an error, and so is a contact during the run: [the tests of the file format](#references-beside-the-cases) compare these. The start is the first keyframe of the XML, or the described pose at rest.
 
 | Signal | Meaning |
 |---|---|
@@ -142,12 +142,14 @@ Some tests need many small examples instead of a motion. Their data and the scri
 
 | Script | Content |
 |---|---|
+| `crates/rustaerial-dynamics/tests/data/pairs.py` | Whether and where 10,440 pairs of shapes touch, from MuJoCo |
 | `crates/rustaerial-dynamics/tests/data/trees.py` | Accelerations and steps of 60 random joint trees, from MuJoCo |
 | `crates/rustaerial-flight/tests/data/fluid.py` | Fluid forces on 160 random bodies, from MuJoCo |
 | `crates/rustaerial-flight/tests/data/atmosphere.py` | The standard atmosphere, from JSBSim |
 | `crates/rustaerial-format/tests/data/schema.py` | The elements and attributes that MuJoCo knows |
 | `crates/rustaerial-format/tests/data/saved.py` | Our portable files after MuJoCo loaded and saved them, to see that the aerial block survives. It also lets MuJoCo fly `examples/quadrotor.xml` |
 | `crates/rustaerial-format/tests/data/compile.py` | What MuJoCo compiles from our test models, and how it refuses wrong files |
+| `crates/rustaerial-format/tests/data/contact.py` | Which shapes can touch and with which values, the forces of contacts, joint limits and friction loss, where joints come to rest, and how bodies slide, roll, land and lie on each other, from MuJoCo |
 | `crates/rustaerial-format/tests/data/meshes.py` | The mesh files of our test models that are not text |
 
 Each takes `--write` or `--check`, and CI checks them all.

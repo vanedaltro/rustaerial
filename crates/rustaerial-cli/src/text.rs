@@ -4,12 +4,14 @@ use std::fmt::Write;
 use std::path::Path;
 
 use rustaerial_session::{
-    BenchReport, ConvertSummary, CopyFailure, Data, ModelForm, Reading, RecordingSummary, RunEnd,
-    RunSummary, Session, SessionInfo, When,
+    BenchReport, ContactInfo, ConvertSummary, CopyFailure, Data, ModelForm, Reading,
+    RecordingSummary, RunEnd, RunSummary, Session, SessionInfo, TouchInfo, When,
 };
 
-/// More failed copies than this are only counted.
-const FAILURES_SHOWN: usize = 10;
+use crate::commands::Flown;
+
+/// More failed copies or contacts than this are only counted.
+const MOST_SHOWN: usize = 10;
 
 pub fn check(path: &Path, model: &SessionInfo, warnings: usize) -> String {
     let warnings = match warnings {
@@ -40,18 +42,16 @@ fn counted(count: usize, one: &str) -> String {
     format!("{count} {one}{}", if count == 1 { "" } else { "s" })
 }
 
-pub fn run(
-    summary: &RunSummary,
-    state: &[Reading],
-    recording: Option<&RecordingSummary>,
-) -> String {
+pub fn run(answer: &Flown<'_>) -> String {
+    let Flown { summary, final_state: state, contacts, first_touch, recording, .. } = answer;
     let RunSummary { end, steps, time, simulated_time, wall_time, copies, threads, .. } = summary;
     let mut text = String::new();
-    let of_copies = if *copies == 1 { String::new() } else { format!(" of copy 0 of {copies}") };
-    line(&mut text, &format!("State{of_copies} after {} s:", number(*time)));
+    let of_copy = if *copies == 1 { String::new() } else { format!(" of copy 0 of {copies}") };
+    line(&mut text, &format!("State{of_copy} after {} s:", number(*time)));
     text += &table(state.iter().map(|reading| {
         ["", &reading.info.path, &data(&reading.data), unit(reading.info.unit)].map(String::from)
     }));
+    touches(&mut text, &of_copy, contacts, *first_touch);
     let speed = if *wall_time > 0.0 {
         format!(", {} times real time", number_of(simulated_time / wall_time, 3))
     } else {
@@ -79,8 +79,28 @@ pub fn run(
     text
 }
 
+/// The bodies that touch now, and those that touched first.
+fn touches(text: &mut String, of_copy: &str, contacts: &[ContactInfo], first: Option<&TouchInfo>) {
+    if !contacts.is_empty() {
+        line(text, &format!("\nContacts{of_copy}, with the force on the second body:"));
+        *text += &table(contacts.iter().take(MOST_SHOWN).map(|contact| {
+            let ContactInfo { bodies: [one, other], position, force, .. } = contact;
+            let [position, force] = [position, force].map(|numbers| {
+                numbers.iter().map(|content| number_of(*content, 3)).collect::<Vec<_>>().join(" ")
+            });
+            ["", one, other, &format!("at {position} m"), &format!("{force} N")].map(String::from)
+        }));
+        if contacts.len() > MOST_SHOWN {
+            line(text, &format!("  {} contacts in all", contacts.len()));
+        }
+    }
+    if let Some(TouchInfo { bodies: [one, other], shapes: [a, b] }) = first {
+        line(text, &format!("\nFirst touch{of_copy}: {one} with {other} ({a} with {b})"));
+    }
+}
+
 fn failures(text: &mut String, failures: &[CopyFailure]) {
-    for CopyFailure { copy, time, quantity } in failures.iter().take(FAILURES_SHOWN) {
+    for CopyFailure { copy, time, quantity } in failures.iter().take(MOST_SHOWN) {
         let quantity = quantity.to_lowercase();
         let time = number(*time);
         line(
@@ -90,7 +110,7 @@ fn failures(text: &mut String, failures: &[CopyFailure]) {
             ),
         );
     }
-    if failures.len() > FAILURES_SHOWN {
+    if failures.len() > MOST_SHOWN {
         line(text, &format!("{} copies failed in all.", failures.len()));
     }
 }
@@ -139,6 +159,7 @@ pub fn model(info: &SessionInfo, hover_control: Option<f64>, session: &Session) 
         ("actuators", "actuator"),
         ("rotors", "rotor"),
         ("batteries", "battery"),
+        ("shapes", "shape"),
     ] {
         rows.push([title.into(), names(kind)]);
     }

@@ -499,7 +499,7 @@ pub(crate) fn solve_chains<T: Real>(model: &Model<T>, workspace: &mut Workspace<
             pushes[body] += push;
         }
         tree::project(model, bodies, links, axes, pushes, moments);
-        response.solve(model, bodies, links, axes, added, moments, own);
+        response.solve(model, bodies, links, axes, added, true, moments, own);
         // The change of those before is part of the matrix by now. Each response
         // is kept with its strength over the divisor in it, so that this is one
         // product.

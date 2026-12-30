@@ -4,11 +4,11 @@ The table says which change reads what. The same table in code, with every attri
 
 | MJCF | Read in | Notes |
 |---|---|---|
-| `compiler`, `size`, `statistic`, `include` | `add-model-format` | `size` is accepted and ignored: memory is computed |
-| `option` | `add-model-format` | `timestep`, `gravity`, `wind`, `density`, `viscosity`, `integrator`. Solver options with `add-contact` |
+| `compiler`, `size`, `statistic`, `include` | `add-model-format` | Of `size` only `nconmax` counts, the most contacts at one moment. Memory is computed |
+| `option` | `add-model-format` | `timestep`, `gravity`, `wind`, `density`, `viscosity`, `integrator`. With `add-contact` also those for contact and the solver |
 | `default`, `frame`, `replicate`, `attach` | `add-model-format` | |
 | `asset`: `mesh`, `texture`, `material`, `model` | `add-model-format` | Meshes are loaded here, drawn by `add-viewer`, collide with `add-contact` |
-| `asset`: `hfield` | `add-contact` | Terrain |
+| `asset`: `hfield` | `add-contact` | Terrain, from `elevation` or MuJoCo's binary files |
 | `asset`: `skin` | `add-viewer` | Ignored |
 | `worldbody`, `body`, `inertial`, `joint`, `freejoint`, `geom`, `site`, `camera`, `light` | `add-model-format` | Mass from shapes included |
 | `actuator`: `general`, `motor`, `position`, `velocity`, `intvelocity`, `damper` | `add-model-format` | On joints and sites |
@@ -18,12 +18,12 @@ The table says which change reads what. The same table in code, with every attri
 | `sensor`: `accelerometer`, `velocimeter`, `gyro`, `magnetometer`, `camprojection`, `rangefinder`, `insidesite`, `clock` | `add-sensors` | At a site |
 | `sensor`: `jointpos`, `jointvel`, `jointactuatorfrc`, `ballquat`, `ballangvel`, `actuatorpos`, `actuatorvel`, `actuatorfrc` | `add-sensors` | Of joints and actuators |
 | `sensor`: `framepos`, `framequat`, `framexaxis`, `frameyaxis`, `framezaxis`, `framelinvel`, `frameangvel`, `framelinacc`, `frameangacc`, `subtreecom`, `subtreelinvel`, `subtreeangmom`, `e_potential`, `e_kinetic` | `add-sensors` | Of bodies and the whole model |
-| `sensor`: `touch`, `force`, `torque`, `contact`, `tactile`, `distance`, `normal`, `fromto`, `jointlimitpos`, `jointlimitvel`, `jointlimitfrc` | `add-contact` | |
+| `sensor`: `touch`, `force`, `torque`, `contact`, `tactile`, `distance`, `normal`, `fromto`, `jointlimitpos`, `jointlimitvel`, `jointlimitfrc` | `add-sensors` | Of contacts and limits |
 | `sensor`: `tendonpos`, `tendonvel`, `tendonactuatorfrc`, `tendonlimitpos`, `tendonlimitvel`, `tendonlimitfrc` | `add-aerial-manipulation` | |
 | `sensor`: `user`, `plugin` | Not planned | |
 | `keyframe` | `add-model-format` | Starting states |
 | `custom` | `add-model-format` | Carries the aerial block |
-| `contact` | `add-contact` | `pair`, `exclude` |
+| `contact` | `add-contact` | `pair`, `exclude`. The values of `geom` and `joint` for contacts, limits and friction loss too |
 | `equality`: `connect`, `weld`, `joint`, `tendon` | `add-aerial-manipulation` | |
 | `equality`: `flex`, `flexstrain` | Not planned | Soft bodies |
 | `tendon` | `add-aerial-manipulation` | Slung loads |
@@ -34,18 +34,20 @@ The table says which change reads what. The same table in code, with every attri
 | `flexcomp` | Not planned | Soft bodies |
 | `extension`, `plugin` | Not planned | Compiled code for MuJoCo |
 
-What is not read yet, not simulated yet or not planned gives a warning that names the file, line and element, or an error in strict mode. What only changes how a model looks, how MuJoCo solves contact, or its own files gives no warning.
+What is not read yet, not simulated yet or not planned gives a warning that names the file, line and element, or an error in strict mode. What only changes how a model looks, how fast MuJoCo is, or its own files gives no warning.
 
 ## Attributes that stay without effect
 
 | Attribute | Where | When it comes |
 |---|---|---|
-| `range`, `limited`, `frictionloss` | `joint` | `add-contact`. The range is read and kept |
 | Second and third number of `damping` and `stiffness`, `springyield`, `actuatorgravcomp` | `joint` | Not planned |
-| Shapes with an `hfield` | `geom` | `add-contact` |
-| Shapes with an `sdf` | `geom` | Not planned |
+| Shapes with an `sdf`, `adhesion`, `surfacevel` | `geom` | Not planned |
+| `adhesion` | `pair` | Not planned |
+| `file` with a PNG picture | `hfield` | Not planned. Write the heights into `elevation` or a binary file |
+| `solver` other than `Newton`, `noslip_iterations` | `option` | Not planned |
+| `nativeccd`, `diagexact`, `ipc`, `speculative`, `primalnoslip` | `flag` | Not planned |
 | `builtin`, and meshes made by a plugin | `mesh` | Not planned |
-| `maxhullvert` | `mesh` | Not planned. The mass is that of the whole hull |
+| `maxhullvert` | `mesh` | Not planned. Contact takes the whole hull, as does the mass with `inertia` as `convex` |
 | `tendon`, `body` | actuators | `add-aerial-manipulation` |
 | `cranksite`, `delay` | actuators | Not planned |
 | Types of `general`: `dcmotor`, `pid`, `so3` | actuators | `add-aerial-manipulation` |
@@ -57,17 +59,25 @@ What is not read yet, not simulated yet or not planned gives a warning that name
 
 More things to know:
 
-- Shapes that could collide give one warning for the whole model, at the first of them.
+- A `pair` of two planes or height fields, or of a shape with itself, gives a warning and is left out.
+- `solmix` of a `geom` has no effect, as in MuJoCo 4.2.0. The one of `option` counts.
 - Mocap bodies load, but nothing moves them.
 - The keyframes of attached models are left out, with a warning.
 - MuJoCo 4.2.0 can turn bodies wrongly if `fusestatic` joins them in a main file whose `compiler` has another `angle` or `eulerseq` than an attached model: it reads the angles again with the settings of the main file. Here they keep the settings of their own file.
 - If a model is attached twice with the same `prefix`, MuJoCo adds the actuators without a name again for the part that came first. Here each part has them once.
+- Contact between two round shapes, of which one is an ellipsoid or a cylinder, is more exact. With the usual 35 iterations MuJoCo can be 6 mm off for shapes of half a metre, and this program 0.05 mm.
+- A cylinder that stands on a box, and a mesh whose edge lies on a face, can touch at other points than in MuJoCo. Several choices are equally good there: which four of the 16 points around the end of the cylinder count, and which of the edges that are nearly level. The weight that they carry is the same, but how they move right after they land can differ.
+- Where shapes are deep in rough terrain, the points can differ, because there are several ways out.
+- If more than 50 points of a shape touch terrain, those stay that are the farthest apart.
+- `nconmax` is a limit here: if there are more contacts, the deepest stay, with a warning after the run. MuJoCo 4.2.0 reads it but keeps all contacts. If an old file has a number that is too small, remove it, or use `--set contact/most=none`.
+- A contact that is only to be noticed, and not to push, is no setting of the file: see [Contacts](model-format.md#contacts).
 
 An actuator without effect keeps its place, so that control values have the same order as in MuJoCo.
 
 ## Where we refuse what MuJoCo accepts
 
 - `nan` as a number, infinite positions and attitudes, a time step of zero, and negative damping or armature.
+- Negative friction, and softness, margins or friction loss that are not finite.
 - Declarations of XML entities, and a second root element.
 - Hexadecimal numbers, such as `0x1p-3`.
 - Two `inertial` in one body, when one of them is in a `frame`.
@@ -76,13 +86,15 @@ An actuator without effect keeps its place, so that control values have the same
 - A class of an attached model by its name with the prefix.
 - Meshes so large that their volume is no longer a number.
 - More than 500 levels of elements, counted with all includes, more than a million elements after copying, more than 1000 attached models or 50 levels of them, more than 16,777,216 numbers in all keyframes, and files above 1 GiB.
+- More than 8,388,608 pairs of shapes to look at: the shapes that can move, times all shapes, without those whose collision type and affinity are both 0. Free bodies with one shape each reach this at about 2,900. MuJoCo needs no list of the pairs.
+- More than 33,554,432 heights in all height fields together, and heights that differ by more than 32 bits can hold.
 - Names with more than 100,000,000 letters together after copying, more than 10,000,000 defaults that act on all elements together, and more than 2000 XML namespaces in a file. The last counts the word `xmlns`.
 
 If `replicate` or `attach` copies only one of `site` and `refsite` of an actuator, the actuator is left out with a warning. MuJoCo leaves it out or refuses the file, depending on the order. The same holds for a `refsite` of an attached model that is outside of the attached part.
 
 ## Where we accept what MuJoCo refuses
 
-What has no effect here is not checked further: the inside of elements that give a warning, softness of contact, how many `user` values there are, `sleep`, and the drawing of cameras. A flat mesh is accepted on a shape that can collide, as are wrong normals in an OBJ file and a default class that nothing uses, if it is wrong only together with a class around it or has a negative `damper` range. A moment of inertia may be above the sum of the other two by a part of 1e-5, because files hold rounded numbers.
+What has no effect here is not checked further: the inside of elements that give a warning, how many `user` values there are, `sleep`, and the drawing of cameras. Wrong normals in an OBJ file are accepted, as is a default class that nothing uses, if it is wrong only together with a class around it or has a negative `damper` range. A moment of inertia may be above the sum of the other two by a part of 1e-5, because files hold rounded numbers.
 
 Unknown attributes inside `frame` and `replicate` give a warning, because MuJoCo does not check them there. Everywhere else they are errors, as in MuJoCo.
 
@@ -102,12 +114,12 @@ A file that begins with `<robot>` is read as URDF. It becomes the same kind of m
 
 | URDF | What happens |
 |---|---|
-| `inertial`, `origin`, `axis`, `damping` | Read and simulated |
-| `lower`, `upper`, `friction` | Read, and simulated with `add-contact`. Without `lower` or `upper`, or with `lower` not below `upper`, a joint has no limits |
+| `inertial`, `origin`, `axis`, `damping`, `friction` | Read and simulated |
+| `lower`, `upper` | Read and simulated. Without `lower` or `upper`, or with `lower` not below `upper`, a joint has no limits |
 | `effort` | Limits the force of actuators on the joint. URDF itself has none |
 | `velocity` | Not planned |
 | `mimic` | `add-aerial-manipulation`. The joint moves freely until then |
-| `visual`, `collision`, `material` | Read as shapes. Collisions come with `add-contact` |
+| `visual`, `collision`, `material` | Read as shapes. Those of `collision` can touch others |
 | `mujoco` with `compiler`, `option` and `size` | Read as MuJoCo does. Angles stay in radians |
 | `calibration`, `safety_controller` | Ignored: they are for the real robot |
 | `transmission`, `gazebo` and elements of other programs | Ignored, with one warning for each name |

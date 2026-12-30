@@ -162,7 +162,6 @@ mod reason {
     pub const DISPLAY: &str = "it only changes how the model looks";
     pub const USER: &str = "it is data for programs that use MuJoCo";
     pub const MUJOCO: &str = "it only changes how MuJoCo works or saves files";
-    pub const CONTACT: &str = "it only matters for contact, which gives its own warning";
 }
 
 /// The root of a MuJoCo file. Everything else is inside it.

@@ -3,6 +3,7 @@
 //! The normal tests try a fixed number of them, and `examples/fuzz.rs` as many as
 //! there is time for. A seed and a number always give the same files.
 
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -11,6 +12,7 @@ use std::sync::Arc;
 use rustaerial_format::{Form, LoadError, Loaded, Loader, Memory, WrittenFile};
 use rustaerial_model::State;
 use rustaerial_sim::Simulation;
+use serde_json::Value;
 
 /// The first model file, with all files beside it and in folders below.
 #[derive(Clone)]
@@ -37,7 +39,7 @@ pub struct Corpus {
 }
 
 /// Values that are special for some reader.
-const VALUES: [&str; 24] = [
+const VALUES: [&str; 28] = [
     "",
     " ",
     "0",
@@ -62,6 +64,11 @@ const VALUES: [&str; 24] = [
     "true",
     "file:",
     "../x.xml",
+    // For the softness of contacts and limits, and the shape of friction cones.
+    "0.02 1",
+    "-1000 -10",
+    "0.9 0.95 0.001 0.5 2",
+    "elliptic",
 ];
 
 /// Pieces that mean something in one of the formats.
@@ -122,8 +129,8 @@ impl Random {
 }
 
 impl Corpus {
-    /// The models that other tests compare with MuJoCo, and the example. Those with
-    /// an aerial block come in both forms.
+    /// The models that other tests compare with MuJoCo, also those with contacts and
+    /// limits, and the example. Those with an aerial block come in both forms.
     pub fn read() -> Self {
         let root = Path::new(env!("CARGO_MANIFEST_DIR"));
         let mut models = Vec::new();
@@ -137,6 +144,9 @@ impl Corpus {
         let example = fs::read(root.join("../../examples/quadrotor.xml")).unwrap();
         let main = "quadrotor.xml".to_owned();
         models.push(Model { files: vec![(main.clone(), example)], main });
+        for list in ["pairs", "forces", "rest", "motion"] {
+            models.extend(contact_models(&root.join(format!("tests/contact/{list}.json"))));
+        }
         let plain: Vec<_> = models.iter().filter_map(plain).collect();
         models.extend(plain);
         assert!(models.len() > 20, "the models are missing");
@@ -356,8 +366,11 @@ fn check_model(loaded: &Loaded) {
     let state = State { controls: vec![0.5; state.controls.len()], ..state };
     simulation.states_mut().store(0, &state).unwrap();
     simulation.settle_rotors().unwrap();
+    // Hundreds of bodies in one place touch at 100 000 points and more. MuJoCo has no
+    // memory for that, and here it takes minutes, which says nothing about the reader.
+    let steps = if model.shape_pairs().len() <= 1000 { 2 } else { 0 };
     // It may say that the result is not finite.
-    let _ = simulation.step(2);
+    let _ = simulation.step(steps);
 }
 
 fn in_folder(folder: &Path) -> Vec<PathBuf> {
@@ -376,6 +389,22 @@ fn read_files(folder: &Path, around: &str, files: &mut Vec<(String, Vec<u8>)>) {
             files.push((name, fs::read(&path).unwrap()));
         }
     }
+}
+
+/// The models of the tests with contacts, limits and friction loss.
+fn contact_models(path: &Path) -> Vec<Model> {
+    let cases: BTreeMap<String, Value> =
+        serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
+    // Another model attaches it.
+    let part = cases.get("part.xml").and_then(Value::as_str);
+    let part = part.map(|text| ("part.xml".to_owned(), text.as_bytes().to_vec()));
+    let texts = cases.values().filter_map(|case| case["xml"].as_str());
+    let main = "main.xml".to_owned();
+    let model = |text: &str| Model {
+        main: main.clone(),
+        files: [(main.clone(), text.as_bytes().to_vec())].into_iter().chain(part.clone()).collect(),
+    };
+    texts.map(model).collect()
 }
 
 /// The same model with a plain aerial block, if it has one in CDATA.

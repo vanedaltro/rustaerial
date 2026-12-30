@@ -7,7 +7,6 @@
  "Negative mass": "Error: mass, inertia or density are negative in geom Element name '', id 0, line 3",
  "Negative mass that does not count": null,
  "Plane that moves": "Error: plane only allowed in static bodies Element name '', id 1, line 3",
- "Shapes that are not supported": null,
  "Shapes that could touch": null,
  "Shapes that cannot touch": null,
  "Bodies that a program moves": "Error: mocap body '' is not a fixed child of world Element name '', id 2, line 4",

@@ -17,7 +17,7 @@
  "URDF: an infinite position (accepted by MuJoCo)": null,
  "URDF: xacro was not run (accepted by MuJoCo)": null,
  "URDF: what has no effect": null,
- "URDF: limits that are not simulated": null,
+ "URDF: limits": null,
  "URDF: nothing inside": null,
  "URDF: a link with a shape and without mass": null,
  "URDF: a visual shape without size": null,

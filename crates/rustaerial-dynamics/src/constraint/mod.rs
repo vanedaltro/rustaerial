@@ -1,0 +1,157 @@
+//! The forces of contacts, joint limits and friction loss.
+//!
+//! The method is MuJoCo's ("Constraint model" in the chapter "Computation" of its
+//! documentation). The accelerations `a` are those that make this smallest:
+//!
+//! ```text
+//! (a - a0)' M (a - a0) / 2 + s(J a - r)
+//! ```
+//!
+//! `a0` are the accelerations without constraints and `M` is the mass matrix. `J` turns
+//! accelerations of the joints into those of the constraints, `r` are the accelerations
+//! that the constraints want, and `s` is the cost of others. The forces of the
+//! constraints are minus the derivative of `s`.
+//!
+//! [`prepare`] collects what is active and gives `r` and `s`,
+//! [`solve()`] finds `a`. The caller works in this order, as MuJoCo does:
+//!
+//! 1. find the contacts, and [`prepare`]; if nothing is active,
+//!    leave out the rest;
+//! 2. compute `a0` with damping that is not implicit, also for the integrators that have
+//!    implicit damping;
+//! 3. [`solve`](solve());
+//! 4. with implicit damping, solve the equations of motion again, with
+//!    [`Constraints::forces`] among the forces. Otherwise `a` is the result.
+
+mod cost;
+mod jacobian;
+mod matrix;
+mod newton;
+mod softness;
+mod weights;
+
+use rustaerial_math::Real;
+use rustaerial_model::{Model, State};
+
+use crate::Workspace;
+use cost::{Block, Row};
+use weights::Weights;
+
+/// How the search for the forces of contacts, joint limits and friction loss ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SolverReport {
+    /// How many iterations it needed. Zero if nothing acted.
+    pub iterations: usize,
+    /// Whether the result is as exact as the tolerance of the model asks, or as the
+    /// rounding of its numbers allows. If not, the search ran out of iterations, or the
+    /// numbers were too large, and the result is the last that it found. Its contacts
+    /// still only push and never pull.
+    pub has_converged: bool,
+}
+
+impl SolverReport {
+    const IDLE: Self = Self { iterations: 0, has_converged: true };
+}
+
+impl<T: Real> Workspace<T> {
+    /// How the solver came to the constraint forces of the last calculation.
+    #[must_use]
+    pub fn solver(&self) -> SolverReport {
+        self.constraints.report
+    }
+}
+
+/// Memory for the constraints of one copy, and their result. Empty if the model has none.
+#[derive(Clone, Debug)]
+pub(crate) struct Constraints<T: Real> {
+    /// The force of all constraints along each velocity, from the last call of
+    /// [`solve()`]. MuJoCo's `qfrc_constraint`.
+    pub forces: Vec<T>,
+    /// The accelerations from that call. The next step starts its search there.
+    pub accelerations: Vec<T>,
+    weights: Weights<T>,
+    /// Joint limits and friction loss that are active.
+    rows: Vec<Row<T>>,
+    /// The contacts that are active.
+    blocks: Vec<Block<T>>,
+    memory: newton::Memory<T>,
+    report: SolverReport,
+}
+
+impl<T: Real> Constraints<T> {
+    pub fn new(model: &Model<T>) -> Self {
+        if !model.has_constraints() {
+            return Self::none();
+        }
+        let velocities = model.velocity_count();
+        // Both ends of the range of a joint can be near at once.
+        let held: usize =
+            model.friction_losses().iter().map(|l| model.joints()[l.joint].kind.velocities()).sum();
+        let rows = 2 * model.limits().len() + held;
+        Self {
+            forces: vec![T::ZERO; velocities],
+            accelerations: vec![T::ZERO; velocities],
+            weights: Weights::new(model),
+            rows: Vec::with_capacity(rows),
+            blocks: Vec::with_capacity(model.contact_capacity()),
+            memory: newton::Memory::new(model, rows),
+            report: SolverReport::IDLE,
+        }
+    }
+
+    /// For calculations without constraints.
+    pub fn none() -> Self {
+        Self {
+            forces: Vec::new(),
+            accelerations: Vec::new(),
+            weights: Weights::none(),
+            rows: Vec::new(),
+            blocks: Vec::new(),
+            memory: newton::Memory::none(),
+            report: SolverReport::IDLE,
+        }
+    }
+
+    /// Whether any constraint acted in the last calculation.
+    #[inline]
+    pub fn is_active(&self) -> bool {
+        !(self.rows.is_empty() && self.blocks.is_empty())
+    }
+
+    /// Whether the model has constraints.
+    #[inline]
+    pub fn is_on(&self) -> bool {
+        !self.forces.is_empty()
+    }
+}
+
+/// Collects the constraints that are active in this state. Needs the motion of the bodies
+/// and the contacts, but no forces. Returns whether there are any.
+pub(crate) fn prepare<T: Real>(
+    model: &Model<T>,
+    state: &State<T>,
+    workspace: &mut Workspace<T>,
+) -> bool {
+    let Workspace { bodies, axes, contacts, constraints, .. } = workspace;
+    let Constraints { weights, rows, blocks, memory, report, .. } = constraints;
+    *report = SolverReport::IDLE;
+    memory.columns.clear();
+    rows.clear();
+    blocks.clear();
+    cost::add_friction_losses(model, state, weights, rows);
+    cost::add_limits(model, state, weights, rows);
+    cost::add_contacts(model, bodies, axes, &contacts.found, weights, blocks, &mut memory.columns);
+    constraints.is_active()
+}
+
+/// Finds the accelerations and forces that the constraints cause.
+///
+/// The workspace must hold the result of [`prepare`], and the accelerations `a0` from
+/// [`tree::solve`](crate::tree::solve) without implicit damping. Fills in
+/// [`Constraints::forces`], [`Constraints::accelerations`] and the force of each contact.
+pub(crate) fn solve<T: Real>(model: &Model<T>, state: &State<T>, workspace: &mut Workspace<T>) {
+    newton::solve(model, state, workspace);
+}
+
+#[cfg(test)]
+mod tests;

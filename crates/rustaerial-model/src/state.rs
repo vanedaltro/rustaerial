@@ -1,8 +1,9 @@
 use rustaerial_math::{Random, Real, SpatialForce};
 
+use crate::contact::RECORD_SIZE;
 use crate::mass::MASS_SIZE;
 use crate::propulsion::{BATTERY_SIZE, ROTOR_SIZE};
-use crate::{BatteryState, MassProperties, Model, RotorState, StateError};
+use crate::{BatteryState, ConstraintRecord, MassProperties, Model, RotorState, StateError};
 
 /// The numbers of one spatial force.
 pub(crate) const FORCE_SIZE: usize = 6;
@@ -46,6 +47,13 @@ pub struct State<T> {
     pub rotors: Vec<RotorState<T>>,
     /// The charge, voltage and current of every battery.
     pub batteries: Vec<BatteryState<T>>,
+    /// The accelerations that the solver for contacts and joint limits found last, one
+    /// for each velocity, MuJoCo's `qacc_warmstart`. The next step starts its search
+    /// there. Empty if the model has no [constraints](Model::has_constraints).
+    pub warm_start: Vec<T>,
+    /// What the copy remembers of its contacts and of the solver. `None` if nothing in
+    /// the model can touch and it has no [constraints](Model::has_constraints).
+    pub record: Option<ConstraintRecord>,
 }
 
 impl<T: Real> State<T> {
@@ -74,6 +82,8 @@ impl<T: Real> State<T> {
                     ..BatteryState::default()
                 })
                 .collect(),
+            warm_start: vec![T::ZERO; Quantity::WarmStart.size(model)],
+            record: (Quantity::Record.size(model) > 0).then(ConstraintRecord::default),
         }
     }
 
@@ -105,12 +115,13 @@ impl<T: Real> State<T> {
         self.time_carry = T::ZERO;
     }
 
-    /// Whether time, its carry, positions, velocities, activations, rotors and
-    /// batteries are finite.
+    /// Whether time, its carry, positions, velocities, activations, rotors, batteries
+    /// and the start of the solver are finite.
     /// If not, the simulation of this copy has failed.
     #[must_use]
     pub fn is_finite(&self) -> bool {
         let motion = self.positions.iter().chain(&self.velocities).chain(&self.activations);
+        let motion = motion.chain(&self.warm_start);
         let time = self.time.is_finite() && self.time_carry.is_finite();
         time && motion.copied().all(Real::is_finite) && self.is_propulsion_finite()
     }
@@ -140,6 +151,9 @@ impl<T: Real> State<T> {
             Quantity::Masses => self.masses.iter().all(mass),
             Quantity::Rotors => self.rotors.iter().all(|rotor| list(&rotor.to_array())),
             Quantity::Batteries => self.batteries.iter().all(|battery| list(&battery.to_array())),
+            Quantity::WarmStart => list(&self.warm_start),
+            // Whole numbers always are.
+            Quantity::Record => true,
         })
     }
 
@@ -167,6 +181,8 @@ impl<T: Real> State<T> {
             Quantity::Masses => self.masses.len() * MASS_SIZE,
             Quantity::Rotors => self.rotors.len() * ROTOR_SIZE,
             Quantity::Batteries => self.batteries.len() * BATTERY_SIZE,
+            Quantity::WarmStart => self.warm_start.len(),
+            Quantity::Record => self.record.map_or(0, |_| RECORD_SIZE),
         }
     }
 }
@@ -222,13 +238,20 @@ pub enum Quantity {
     Rotors,
     /// For each battery 4 numbers, those of [`BatteryState`] in their order.
     Batteries,
+    /// The accelerations at which the solver starts, if the model has constraints: one
+    /// for each velocity.
+    WarmStart,
+    /// If shapes can touch or the model has constraints 3 numbers, those of
+    /// [`ConstraintRecord`]: the first pair that touched, counted from 1, or 0 for none;
+    /// the most contacts left out; and the steps that the solver did not finish.
+    Record,
 }
 
 impl Quantity {
     /// How many there are.
     pub const COUNT: usize = Self::ALL.len();
     /// All of them, in the order in which they are stored.
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 13] = [
         Self::Time,
         Self::TimeCarry,
         Self::Positions,
@@ -240,6 +263,8 @@ impl Quantity {
         Self::Masses,
         Self::Rotors,
         Self::Batteries,
+        Self::WarmStart,
+        Self::Record,
     ];
 
     /// How many numbers each copy of this model has.
@@ -256,6 +281,11 @@ impl Quantity {
             Self::Masses => model.bodies().len() * MASS_SIZE,
             Self::Rotors => model.rotors().len() * ROTOR_SIZE,
             Self::Batteries => model.batteries().len() * BATTERY_SIZE,
+            Self::WarmStart if model.has_constraints() => model.velocity_count(),
+            Self::Record if model.has_constraints() || !model.shape_pairs().is_empty() => {
+                RECORD_SIZE
+            }
+            Self::WarmStart | Self::Record => 0,
         }
     }
 }

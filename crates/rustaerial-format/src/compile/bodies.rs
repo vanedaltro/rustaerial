@@ -14,6 +14,7 @@ use rustaerial_model::{BodyHandle, BodySpec, JointKind, JointSpec};
 
 use super::assets::{self, Assets};
 use super::attach::{self, Library};
+use super::contact::Candidate;
 use super::mass::{self, Mass};
 use super::shapes::{self, Solid};
 use super::views::{self, View};
@@ -338,8 +339,10 @@ fn compile_body<'a>(
     });
     for item in std::mem::take(&mut body.geoms) {
         let Some(solid) = shapes::compile(context, &item, assets, has_mass) else { continue };
+        // The builder says so only of those that can touch something.
         if matches!(solid.shape.kind, ShapeKind::Plane { .. }) && !is_fixed {
-            context.report.error(item.element, "a plane can only be in a body that never moves");
+            let text = "a plane is only possible on a body that cannot move";
+            context.report.error(item.element, text);
         }
         body.solids.push(solid);
     }
@@ -388,7 +391,6 @@ fn finish<'a>(context: &mut Context<'a, '_>, bodies: Vec<Body<'a>>, assets: &Ass
             context.names.renumber(Kind::Body, &body.name, *number);
         }
     }
-    warn_about_contact(context, &bodies);
     let scale = mass_scale(context, &bodies);
     let mut has_children = vec![false; bodies.len()];
     for body in bodies.iter().skip(1).filter(|body| !body.is_fused) {
@@ -449,10 +451,12 @@ fn align(body: &mut Body<'_>) {
 }
 
 /// Adds what is fixed to a body to the scene.
-fn finish_content(context: &mut Context<'_, '_>, body: Body<'_>, number: usize) {
+fn finish_content<'a>(context: &mut Context<'a, '_>, body: Body<'a>, number: usize) {
     for solid in body.solids {
         let index = context.scene.shapes.len();
         context.names.renumber(Kind::Geom, &solid.shape.name, index);
+        let candidate = Candidate::new(solid.item.element, solid.surface, context.report);
+        context.candidates.push(candidate);
         context.scene.shapes.push(Shape { body: number, ..solid.shape });
     }
     for site in body.sites {
@@ -481,44 +485,4 @@ fn mass_scale(context: &Context<'_, '_>, bodies: &[Body<'_>]) -> f64 {
     let bodies = bodies.iter().filter(|body| !body.is_fused);
     let total: f64 = bodies.map(|body| body.mass.properties.mass).sum();
     (wanted / total.max(LEAST)).max(LEAST)
-}
-
-/// Says once that shapes go through each other, if any could touch.
-fn warn_about_contact(context: &mut Context<'_, '_>, bodies: &[Body<'_>]) {
-    // For each bit two bodies with it, as one of them can be the same body.
-    let mut types = [[None; 2]; 32];
-    let mut affinities = [[None; 2]; 32];
-    let add = |of_bit: &mut [Option<usize>; 2], body: usize| match of_bit {
-        [None, _] => of_bit[0] = Some(body),
-        [Some(first), second @ None] if *first != body => *second = Some(body),
-        _ => {}
-    };
-    // The body that a body moves with.
-    let mut roots = vec![0; bodies.len()];
-    for (number, body) in bodies.iter().enumerate() {
-        roots[number] = if body.is_moving() { number } else { roots[body.parent] };
-        let root = roots[number];
-        for solid in &body.solids {
-            let Shape { collision_type, collision_affinity, .. } = solid.shape;
-            for bit in 0..32 {
-                let has_type = collision_type >> bit & 1 == 1;
-                let has_affinity = collision_affinity >> bit & 1 == 1;
-                let other = |found: [Option<usize>; 2]| {
-                    found.into_iter().flatten().any(|other| other != root)
-                };
-                if has_type && other(affinities[bit]) || has_affinity && other(types[bit]) {
-                    let text = "contact is not supported yet, so this shape and others go through \
-                                each other; add-contact brings it";
-                    context.report.warn(solid.item.element, text);
-                    return;
-                }
-                if has_type {
-                    add(&mut types[bit], root);
-                }
-                if has_affinity {
-                    add(&mut affinities[bit], root);
-                }
-            }
-        }
-    }
 }

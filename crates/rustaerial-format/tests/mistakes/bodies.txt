@@ -111,14 +111,12 @@
   <worldbody><body><joint range="0 1"/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body></worldbody>
 </mujoco>
 > main.xml:3:27: error: <joint>: a joint with 'range' also needs 'limited', because 'autolimits' is false
-> main.xml:3:27: warning: <joint>: the limits of a joint are not supported yet and have no effect; add-contact brings them
-# Limits are not simulated
+# Damping that grows with the velocity
 <mujoco>
   <worldbody>
     <body><joint range="0 1" damping="1 2" stiffness="0 0 0"/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body>
   </worldbody>
 </mujoco>
-> main.xml:3:18: warning: <joint>: the limits of a joint are not supported yet and have no effect; add-contact brings them
 > main.xml:3:30: warning: <joint>: only the first number of 'damping' is supported and has an effect
 # Wrong settings
 <mujoco>

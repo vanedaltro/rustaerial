@@ -1,9 +1,8 @@
 //! `size`, `statistic`, `visual`, `custom`, and the sections that
 //! later changes read or that are not planned.
 
-use super::{Attributes, Known, Status, quiet, reason};
+use super::{Attributes, Known, Status, attributes, quiet, reason, used};
 
-const CONTACT_CHANGE: Status = Status::Later("add-contact");
 const ARMS: Status = Status::Later("add-aerial-manipulation");
 const SENSORS: Status = Status::Later("add-sensors");
 const COVERED: &str = "the element gives a warning";
@@ -21,12 +20,15 @@ const fn display(name: &'static str, attributes: &'static [Attributes]) -> Known
 
 pub(super) static SIZE: Known = Known::new(
     "size",
-    Status::Quiet("memory is computed"),
-    &[quiet(
-        "memory is computed",
-        "memory nconmax njmax nkey nstack nuser_actuator nuser_body nuser_cam nuser_geom \
+    Status::Used,
+    &[
+        used("nconmax"),
+        quiet(
+            "memory is computed",
+            "memory njmax nkey nstack nuser_actuator nuser_body nuser_cam nuser_geom \
          nuser_jnt nuser_sensor nuser_site nuser_tendon nuserdata",
-    )],
+        ),
+    ],
 );
 
 pub(super) static STATISTIC: Known = Known::new(
@@ -99,14 +101,15 @@ pub(super) static PLUGIN: Known =
 
 pub(super) static CONTACT: Known = Known::new("contact", Status::Used, &[]).with(&[
     &PAIR_ELEMENT,
-    known!(Known::new("exclude", CONTACT_CHANGE, &[quiet(COVERED, "body1 body2 name")])),
+    known!(Known::new("exclude", Status::Used, &[used("body1 body2 name")])),
 ]);
 pub(super) const PAIR: Known = Known::new(
     "pair",
-    CONTACT_CHANGE,
+    Status::Used,
     &[
-        quiet(COVERED, "class geom1 geom2 name").not_in_defaults(),
-        quiet(COVERED, "adhesion condim friction gap margin solimp solref solreffriction"),
+        used("class geom1 geom2 name").not_in_defaults(),
+        used("condim friction gap margin solimp solref solreffriction"),
+        attributes(Status::NotPlanned, "adhesion").unless("0"),
     ],
 );
 static PAIR_ELEMENT: Known = PAIR;
@@ -250,12 +253,12 @@ macro_rules! sensor {
 }
 
 pub(super) static SENSOR: Known = Known::new("sensor", Status::Used, &[]).with(&[
-    sensor!("touch", CONTACT_CHANGE, "site"),
+    sensor!("touch", SENSORS, "site"),
     sensor!("accelerometer", SENSORS, "site"),
     sensor!("velocimeter", SENSORS, "site"),
     sensor!("gyro", SENSORS, "site"),
-    sensor!("force", CONTACT_CHANGE, "site"),
-    sensor!("torque", CONTACT_CHANGE, "site"),
+    sensor!("force", SENSORS, "site"),
+    sensor!("torque", SENSORS, "site"),
     sensor!("magnetometer", SENSORS, "site"),
     sensor!("camprojection", SENSORS, "camera site"),
     sensor!("rangefinder", SENSORS, "camera data site"),
@@ -270,9 +273,9 @@ pub(super) static SENSOR: Known = Known::new("sensor", Status::Used, &[]).with(&
     sensor!("tendonactuatorfrc", ARMS, "tendon"),
     sensor!("ballquat", SENSORS, "joint"),
     sensor!("ballangvel", SENSORS, "joint"),
-    sensor!("jointlimitpos", CONTACT_CHANGE, "joint"),
-    sensor!("jointlimitvel", CONTACT_CHANGE, "joint"),
-    sensor!("jointlimitfrc", CONTACT_CHANGE, "joint"),
+    sensor!("jointlimitpos", SENSORS, "joint"),
+    sensor!("jointlimitvel", SENSORS, "joint"),
+    sensor!("jointlimitfrc", SENSORS, "joint"),
     sensor!("tendonlimitpos", ARMS, "tendon"),
     sensor!("tendonlimitvel", ARMS, "tendon"),
     sensor!("tendonlimitfrc", ARMS, "tendon"),
@@ -289,20 +292,16 @@ pub(super) static SENSOR: Known = Known::new("sensor", Status::Used, &[]).with(&
     sensor!("subtreelinvel", SENSORS, "body"),
     sensor!("subtreeangmom", SENSORS, "body"),
     sensor!("insidesite", SENSORS, "enclosed objname objtype site"),
-    sensor!("distance", CONTACT_CHANGE, "body1 body2 geom1 geom2 site1 site2"),
-    sensor!("normal", CONTACT_CHANGE, "body1 body2 geom1 geom2 site1 site2"),
-    sensor!("fromto", CONTACT_CHANGE, "body1 body2 geom1 geom2 site1 site2"),
-    sensor!(
-        "contact",
-        CONTACT_CHANGE,
-        "body1 body2 data geom1 geom2 num reduce site subtree1 subtree2"
-    ),
+    sensor!("distance", SENSORS, "body1 body2 geom1 geom2 site1 site2"),
+    sensor!("normal", SENSORS, "body1 body2 geom1 geom2 site1 site2"),
+    sensor!("fromto", SENSORS, "body1 body2 geom1 geom2 site1 site2"),
+    sensor!("contact", SENSORS, "body1 body2 data geom1 geom2 num reduce site subtree1 subtree2"),
     sensor!("e_potential", SENSORS, ""),
     sensor!("e_kinetic", SENSORS, ""),
     sensor!("clock", SENSORS, ""),
     known!(Known::new(
         "tactile",
-        CONTACT_CHANGE,
+        SENSORS,
         &[quiet(COVERED, "cutoff delay geom interp interval mesh name nsample user")]
     )),
     known!(Known::new(

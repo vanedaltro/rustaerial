@@ -27,11 +27,8 @@ pub(super) const MESH: Known = Known::new(
 );
 static MESH_WITH_PLUGIN: Known = MESH.with(&[&other::PLUGIN]);
 
-static HFIELD: Known = Known::new(
-    "hfield",
-    Status::Later("add-contact"),
-    &[quiet("the element gives a warning", "name content_type file nrow ncol size elevation")],
-);
+static HFIELD: Known =
+    Known::new("hfield", Status::Used, &[used("name content_type file nrow ncol size elevation")]);
 
 pub(super) const TEXTURE: Known = Known::new(
     "texture",

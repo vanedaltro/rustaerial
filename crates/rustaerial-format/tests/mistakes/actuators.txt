@@ -296,7 +296,6 @@
   <worldbody><body><joint name="j" range="0 90"/><geom size="1"/></body></worldbody>
   <actuator><general joint="j" gainprm="2" biastype="affine" biasprm="0 -2" dyntype="filter" inheritrange="1"/></actuator>
 </mujoco>
-> main.xml:2:36: warning: <joint>: the limits of a joint are not supported yet and have no effect; add-contact brings them
 > main.xml:3:94: error: <general>: 'inheritrange' is not possible with the dynamics 'filter'
 # Infinite and negative values (accepted by MuJoCo)
 <mujoco>

@@ -18,22 +18,25 @@
     ]]></text>
   </custom>
   <worldbody>
+    <geom name="floor" type="plane" size="1 1 1"/>
     <body name="arm" pos="0 0 1">
-      <freejoint/>
+      <joint type="free" frictionloss="0.01"/>
       <inertial pos="0.01 0 0" mass="1.2" diaginertia="0.01 0.012 0.02"/>
       <site name="thrust" pos="0.15 0.15 0.02"/>
       <site name="own" pos="-0.15 0.15 0.02"/>
       <body pos="0.1 0 -0.1">
-        <joint name="arm" type="ball" damping="0.01" stiffness="0.1"/>
+        <joint name="arm" type="ball" damping="0.01" stiffness="0.1"
+               range="0 90" frictionloss="0.01"/>
         <geom type="ellipsoid" size="0.05 0.03 0.02" mass="0.2" fluidshape="ellipsoid"/>
         <body name="hand" pos="0 0 -0.2" quat="1 0.1 0 0">
-          <joint axis="0 1 0" damping="0.02" stiffness="0.2" springref="10" ref="5"
+          <joint axis="0 1 0" frictionloss="0.01" damping="0.02" stiffness="0.2" springref="10" ref="5"
                  actuatorfrcrange="-5 5" armature="0.001"/>
           <geom type="box" size="0.05 0.03 0.02" mass="0.1"/>
           <site name="hand"/>
           <body name="tool" pos="0 0 -0.1">
-            <joint name="slide" type="slide" axis="0 0 1" damping="1" stiffness="50"/>
-            <geom type="box" size="0.02 0.02 0.02" mass="0.05"/>
+            <joint name="slide" type="slide" axis="0 0 1" damping="1" stiffness="50"
+                   frictionloss="0.1"/>
+            <geom name="tool" type="box" size="0.02 0.02 0.02" mass="0.05"/>
           </body>
         </body>
       </body>
@@ -48,6 +51,9 @@
     <intvelocity name="integrator" joint="slide" kp="5" actrange="-0.1 0.1"/>
     <general name="between" site="hand" refsite="own" gear="1 0 0 0 0 0" gainprm="0.1"/>
   </actuator>
+  <contact>
+    <pair name="landing" geom1="floor" geom2="tool"/>
+  </contact>
   <keyframe>
     <key name="up" qpos="0 0 5 1 0 0 0 1 0 0 0 0.2 0.01" ctrl="3 0 0 0 0 0 2"/>
     <key time="2"/>

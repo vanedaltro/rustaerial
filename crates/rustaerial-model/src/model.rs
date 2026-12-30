@@ -1,8 +1,13 @@
 use std::ops;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use rustaerial_math::{Quat, Real, SpatialMotion, Vec3};
 
-use crate::{Actuator, Battery, CurvePoint, Drag, MassProperties, Range, Rotor};
+use crate::{
+    Actuator, Battery, ConstraintOptions, ContactMode, ContactParameters, ConvexPart, CurvePoint,
+    Drag, HeightField, JointFrictionLoss, JointLimit, MassProperties, MeshFace, Range, Rotor,
+    Shape, ShapePair,
+};
 
 /// How a step is made.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -51,6 +56,8 @@ pub struct Options<T> {
     /// activations stay as they are, even outside of their range. MuJoCo's
     /// `actuation`.
     pub actuation: bool,
+    /// The settings for contacts, joint limits and friction loss.
+    pub constraints: ConstraintOptions<T>,
 }
 
 impl<T: Real> Default for Options<T> {
@@ -65,6 +72,7 @@ impl<T: Real> Default for Options<T> {
             air_density: T::from_f64(1.225),
             implicit_damping: true,
             actuation: true,
+            constraints: ConstraintOptions::default(),
         }
     }
 }
@@ -229,6 +237,19 @@ pub struct Model<T> {
     pub(crate) curve_points: Vec<CurvePoint<T>>,
     pub(crate) batteries: Vec<Battery<T>>,
     pub(crate) drags: Vec<Drag<T>>,
+    pub(crate) shapes: Vec<Shape<T>>,
+    pub(crate) shape_pairs: Vec<ShapePair>,
+    pub(crate) contact_parameters: Vec<ContactParameters<T>>,
+    pub(crate) contact_capacity: usize,
+    pub(crate) meshes: Vec<ConvexPart>,
+    pub(crate) mesh_vertices: Vec<Vec3<T>>,
+    pub(crate) mesh_triangles: Vec<[u32; 3]>,
+    pub(crate) mesh_faces: Vec<MeshFace<T>>,
+    pub(crate) mesh_corners: Vec<u32>,
+    pub(crate) height_fields: Vec<HeightField<T>>,
+    pub(crate) heights: Vec<T>,
+    pub(crate) limits: Vec<JointLimit<T>>,
+    pub(crate) friction_losses: Vec<JointFrictionLoss<T>>,
     pub(crate) reference_positions: Vec<T>,
     pub(crate) spring_positions: Vec<T>,
     pub(crate) velocities: usize,
@@ -240,11 +261,39 @@ pub struct Model<T> {
     pub(crate) actuator_names: Vec<String>,
     pub(crate) rotor_names: Vec<String>,
     pub(crate) battery_names: Vec<String>,
+    pub(crate) shape_names: Vec<String>,
     /// The number of each body, by the order in which it was added.
     pub(crate) numbers: Vec<usize>,
+    pub(crate) id: Id,
+}
+
+/// A number that no other built model has. Does not count when models are compared.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Id(u64);
+
+impl Id {
+    pub fn new() -> Self {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        Self(NEXT.fetch_add(1, Ordering::Relaxed))
+    }
+}
+
+impl PartialEq for Id {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
 }
 
 impl<T: Real> Model<T> {
+    /// A number that differs for every model that was built in this program. Clones have
+    /// the same one, because a model never changes. Whoever keeps results that belong to a
+    /// model can ask with it whether they still fit.
+    #[inline]
+    #[must_use]
+    pub fn id(&self) -> u64 {
+        self.id.0
+    }
+
     /// The settings.
     #[must_use]
     pub fn options(&self) -> &Options<T> {
@@ -301,6 +350,115 @@ impl<T: Real> Model<T> {
     #[must_use]
     pub fn drags(&self) -> &[Drag<T>] {
         &self.drags
+    }
+
+    /// All shapes that can touch others, in the order in which they were added.
+    #[inline]
+    #[must_use]
+    pub fn shapes(&self) -> &[Shape<T>] {
+        &self.shapes
+    }
+
+    /// The shapes that can touch each other, two by two. Contacts are in the order of
+    /// this list. Empty if contacts are off.
+    #[inline]
+    #[must_use]
+    pub fn shape_pairs(&self) -> &[ShapePair] {
+        &self.shape_pairs
+    }
+
+    /// What holds for the contacts of [`shape_pairs`](Self::shape_pairs). Many pairs
+    /// share the same values.
+    #[inline]
+    #[must_use]
+    pub fn contact_parameters(&self) -> &[ContactParameters<T>] {
+        &self.contact_parameters
+    }
+
+    /// The most contacts that a copy has at one moment. If there would be more, the
+    /// deepest are kept.
+    ///
+    /// Unless [`ConstraintOptions::contact_capacity`] says something else, this is the
+    /// most that all pairs can have together, but no more than 8 for each shape, or 100
+    /// if that is more: a box in a pile rests on a few others, not on all.
+    #[inline]
+    #[must_use]
+    pub fn contact_capacity(&self) -> usize {
+        self.contact_capacity
+    }
+
+    /// The convex meshes of shapes.
+    #[must_use]
+    pub fn meshes(&self) -> &[ConvexPart] {
+        &self.meshes
+    }
+
+    /// The vertices of all convex meshes.
+    #[inline]
+    #[must_use]
+    pub fn mesh_vertices(&self) -> &[Vec3<T>] {
+        &self.mesh_vertices
+    }
+
+    /// The triangles of all convex meshes.
+    #[inline]
+    #[must_use]
+    pub fn mesh_triangles(&self) -> &[[u32; 3]] {
+        &self.mesh_triangles
+    }
+
+    /// The flat faces of all convex meshes.
+    #[inline]
+    #[must_use]
+    pub fn mesh_faces(&self) -> &[MeshFace<T>] {
+        &self.mesh_faces
+    }
+
+    /// The corners of all those faces.
+    #[inline]
+    #[must_use]
+    pub fn mesh_corners(&self) -> &[u32] {
+        &self.mesh_corners
+    }
+
+    /// The height fields of shapes.
+    #[must_use]
+    pub fn height_fields(&self) -> &[HeightField<T>] {
+        &self.height_fields
+    }
+
+    /// The heights of all height fields.
+    #[inline]
+    #[must_use]
+    pub fn heights(&self) -> &[T] {
+        &self.heights
+    }
+
+    /// The limits of all joints that have some, in the order of the joints. Empty if
+    /// [`ConstraintOptions::limits`] is off.
+    #[inline]
+    #[must_use]
+    pub fn limits(&self) -> &[JointLimit<T>] {
+        &self.limits
+    }
+
+    /// The friction loss of all joints that have some, in the order of the joints.
+    /// Empty if [`ConstraintOptions::friction_loss`] is off.
+    #[inline]
+    #[must_use]
+    pub fn friction_losses(&self) -> &[JointFrictionLoss<T>] {
+        &self.friction_losses
+    }
+
+    /// Whether anything in the model can need a constraint force. If not, a step has no
+    /// use for the solver, and states have no memory for it.
+    #[inline]
+    #[must_use]
+    pub fn has_constraints(&self) -> bool {
+        let contact = self.options.constraints.contact;
+        !self.limits.is_empty()
+            || !self.friction_losses.is_empty()
+            || (contact == ContactMode::Solve && !self.shape_pairs.is_empty())
     }
 
     /// How many actuators have an activation.
@@ -387,6 +545,18 @@ impl<T: Real> Model<T> {
     #[must_use]
     pub fn battery_named(&self, name: &str) -> Option<usize> {
         find(&self.battery_names, name)
+    }
+
+    /// The name of a shape, empty if it has none.
+    #[must_use]
+    pub fn shape_name(&self, shape: usize) -> &str {
+        self.shape_names.get(shape).map_or("", String::as_str)
+    }
+
+    /// The number of the shape with this name.
+    #[must_use]
+    pub fn shape_named(&self, name: &str) -> Option<usize> {
+        find(&self.shape_names, name)
     }
 
     /// The number of the body with this name.

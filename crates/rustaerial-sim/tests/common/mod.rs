@@ -7,10 +7,11 @@ use std::sync::Arc;
 
 use rustaerial_math::{Quat, Random, Real, SpatialForce, Vec3};
 use rustaerial_model::{
-    ActuatorSpec, BatchState, BatterySpec, BodyHandle, BodySpec, CoefficientSpec, DragSpec,
-    Dynamics, EllipsoidSpec, ForceStage, Forces, Integrator, JointKind, JointSpec, MassProperties,
-    Model, ModelBuilder, Motor, MountSpec, Range, RotorCommand, RotorDrive, RotorSpec, Spin,
-    StageInput, StageKind, Stages, State, TargetSpec,
+    ActuatorSpec, BatchState, BatterySpec, BodyHandle, BodySpec, CoefficientSpec, ContactMode,
+    ConvexMesh, DragSpec, Dynamics, EllipsoidSpec, ForceStage, Forces, HeightFieldSpec, Integrator,
+    JointKind, JointSpec, Limit, MassProperties, Model, ModelBuilder, Motor, MountSpec, Range,
+    RotorCommand, RotorDrive, RotorSpec, ShapeSpec, Solid, Spin, StageInput, StageKind, Stages,
+    State, TargetSpec,
 };
 
 pub const INTEGRATORS: [Integrator; 3] =
@@ -19,6 +20,106 @@ pub const INTEGRATORS: [Integrator; 3] =
 /// A winged drone with an arm of a ball, a hinge and a slide, in wind, with
 /// actuators.
 pub fn drone<T: Real>(integrator: Integrator) -> Arc<Model<T>> {
+    Arc::new(drone_builder(integrator).build().unwrap())
+}
+
+/// The same drone in a room that is so narrow that it hits the walls and itself. Its arm
+/// has limits and friction loss.
+pub fn drone_in_room<T: Real>(integrator: Integrator, contact: ContactMode) -> Arc<Model<T>> {
+    let mut builder = drone_builder(integrator);
+    builder.options.constraints.contact = contact;
+    // Less than all balls and walls need, so that some contacts are left out.
+    builder.options.constraints.contact_capacity = Some(3);
+    let bodies: Vec<_> = builder.bodies().map(|(handle, _)| handle).collect();
+    for (place, turn) in [(-0.25, 0.0), (0.25, std::f64::consts::PI)] {
+        builder.add_shape(ShapeSpec {
+            name: format!("wall at {place}"),
+            position: Vec3::new(0.0, 0.0, place),
+            attitude: Quat::from_rotation_vector(Vec3::new(turn, 0.0, 0.0)),
+            ..ShapeSpec::default()
+        });
+    }
+    for &body in &bodies {
+        let solid = Solid::Sphere { radius: 0.1 };
+        builder.add_shape(ShapeSpec { body, solid, ..ShapeSpec::default() });
+    }
+    for &body in &bodies[1..] {
+        let joint = &mut builder.body_mut(body).unwrap().joints[0];
+        let lower = if joint.kind == JointKind::Ball { 0.0 } else { -0.2 };
+        joint.limit = Some(Limit::new(Range { lower, upper: 0.3 }));
+        joint.friction_loss.force = 0.01;
+    }
+    Arc::new(builder.build().unwrap())
+}
+
+/// Two free bodies of each form in the middle of some terrain, so that all pairs of forms
+/// touch.
+pub fn pile<T: Real>(contact: ContactMode) -> Model<T> {
+    let mut builder = ModelBuilder::new();
+    builder.options.constraints.contact = contact;
+    let corner = |i: u8| Vec3::new(f32::from(i % 2), f32::from(i / 2 % 2), f32::from(i / 4));
+    let corners: Vec<_> = (0..8).map(|i| (corner(i) - Vec3::splat(0.5)) * 0.4).collect();
+    builder.add_convex_mesh(ConvexMesh::new(&corners).unwrap());
+    builder.add_height_field(HeightFieldSpec {
+        rows: 30,
+        columns: 30,
+        half_lengths: [1.0; 2],
+        depth: 0.5,
+        heights: (0..900_u16).map(|i| f64::from(i * 7 % 5) * 0.01).collect(),
+    });
+    let half = Vec3::new(0.2, 0.25, 0.1);
+    for solid in [
+        Solid::Plane,
+        Solid::HeightField(0),
+        Solid::Sphere { radius: 0.2 },
+        Solid::Capsule { radius: 0.1, half_length: 0.2 },
+        Solid::Ellipsoid { semi_axes: half },
+        Solid::Cylinder { radius: 0.2, half_length: 0.1 },
+        Solid::Box { half_lengths: half },
+        Solid::Mesh(0),
+    ] {
+        let is_ground = matches!(solid, Solid::Plane | Solid::HeightField(_));
+        for _ in 0..if is_ground { 1 } else { 2 } {
+            let mut body = BodyHandle::WORLD;
+            if !is_ground {
+                let principal = Vec3::splat(0.01);
+                let mass = MassProperties { mass: 1.0, principal, ..MassProperties::default() };
+                let joints = vec![JointSpec { kind: JointKind::Free, ..JointSpec::default() }];
+                body = builder.add_body(body, BodySpec { mass, joints, ..BodySpec::default() });
+            }
+            builder.add_shape(ShapeSpec { solid, body, ..ShapeSpec::default() });
+        }
+    }
+    builder.build().unwrap()
+}
+
+/// Lays the bodies of a [`pile`] on each other in turn, turned about the vertical axis, so
+/// that flat faces touch.
+pub fn stack<T: Real>(model: &Model<T>, states: &mut BatchState<T>) {
+    for copy in 0..states.copies() {
+        let mut random = Random::new(3, u32::try_from(copy).unwrap(), 0, 0);
+        let mut next = |size: f64| T::from_f64((random.uniform::<f64>() - 0.5) * size);
+        let mut state = State::new(model);
+        let places = state.positions.as_chunks_mut::<7>().0;
+        let count = places.len();
+        for (number, place) in places.iter_mut().enumerate() {
+            // Another order in each copy. These have no common divisor with the 12 bodies.
+            let stride = [1, 5, 7, 11][copy / 12 % 4];
+            let level = u32::try_from((stride * number + copy) % count).unwrap();
+            // Two on each level, side by side but not apart.
+            let side = if level % 2 == 0 { 0.12 } else { -0.12 };
+            let height = 0.1 + 0.2 * f64::from(level / 2);
+            place[0] = T::from_f64(side) + next(0.1);
+            place[1] = next(0.1);
+            place[2] = T::from_f64(height) + next(0.02);
+            let turn = Vec3::new(next(0.02), next(0.02), next(6.0));
+            place[3..].copy_from_slice(&Quat::from_rotation_vector(turn).to_array());
+        }
+        states.store(copy, &state).unwrap();
+    }
+}
+
+fn drone_builder(integrator: Integrator) -> ModelBuilder {
     let mut builder = ModelBuilder::new();
     builder.options.integrator = integrator;
     builder.options.density = 1.2;
@@ -55,7 +156,7 @@ pub fn drone<T: Real>(integrator: Integrator) -> Arc<Model<T>> {
     }
     add_actuators(&mut builder, &bodies);
     add_rotors(&mut builder, &bodies);
-    Arc::new(builder.build().unwrap())
+    builder
 }
 
 /// One for each way in which the damping of an actuator is implicit, with every

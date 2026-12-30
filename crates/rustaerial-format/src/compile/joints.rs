@@ -3,10 +3,11 @@
 
 use rustaerial_math::Vec3;
 use rustaerial_model::scene::JointLimits;
-use rustaerial_model::{JointKind, JointSpec, Range};
+use rustaerial_model::{JointKind, JointSpec, Limit, Range};
 
 use super::actuators::{LIMITED, Limits};
 use super::bodies::Item;
+use super::contact;
 use super::mass::LEAST;
 use super::{Context, Source};
 use crate::names::Kind;
@@ -23,6 +24,8 @@ const KINDS: [(&str, JointKind); 4] = [
 
 pub(super) fn check_default(layers: &Layers<'_>, source: &Source<'_>, report: &mut Report) {
     read(layers, source, report);
+    contact::softness(layers, ["solreflimit", "solimplimit"], report);
+    layers.number("margin", report);
     spring_damper(layers, report);
 }
 
@@ -41,8 +44,9 @@ pub(super) fn compile<'a>(context: &mut Context<'a, '_>, item: &Item<'a>) -> Joi
     let spring_damper = spring_damper(&layers, context.report);
     context.tuning.joints.extend(spring_damper.map(|values| (index, values)));
     let source = &context.sources[scope.source];
-    let limits = limits(&layers, joint.kind, &source.settings, context.report);
-    context.scene.joint_limits.push(limits);
+    let limit = limit(&layers, joint.kind, &source.settings, context.report);
+    let shown = |Range { lower, upper }: Range<f64>| JointLimits { lower, upper };
+    context.scene.joint_limits.push(limit.map(|limit| shown(limit.range)));
     let axis = scope.frame.attitude.rotate(joint.axis);
     let has_axis = matches!(joint.kind, JointKind::Hinge | JointKind::Slide);
     // The builder reports one that is zero.
@@ -50,7 +54,7 @@ pub(super) fn compile<'a>(context: &mut Context<'a, '_>, item: &Item<'a>) -> Joi
         let text = "attribute 'axis' is too short, it needs a length above 1e-7";
         context.report.error_at(*element, "axis", text);
     }
-    JointSpec { name, axis, anchor: scope.frame.point(joint.anchor), ..joint }
+    JointSpec { name, axis, anchor: scope.frame.point(joint.anchor), limit, ..joint }
 }
 
 /// Everything but the name and the limits.
@@ -73,6 +77,8 @@ fn read(layers: &Layers<'_>, source: &Source<'_>, report: &mut Report) -> JointS
         reference: angle(reference),
         armature,
         actuator_force_range: actuator_forces(layers, kind, source, report),
+        limit: None,
+        friction_loss: contact::friction_loss(layers, report),
     }
 }
 
@@ -122,13 +128,15 @@ pub(super) fn first_of_polynomial(layers: &Layers<'_>, name: &str, report: &mut 
     linear
 }
 
-/// The range of a joint that has one.
-fn limits(
+/// The limit of a joint that has one.
+fn limit(
     layers: &Layers<'_>,
     kind: JointKind,
     settings: &Settings,
     report: &mut Report,
-) -> Option<JointLimits> {
+) -> Option<Limit<f64>> {
+    let softness = contact::softness(layers, ["solreflimit", "solimplimit"], report);
+    let margin = layers.number("margin", report).unwrap_or(0.0);
     let range: Option<[f64; 2]> = layers.numbers("range", report);
     let limited = layers.word("limited", &LIMITED, report).flatten();
     let element = *layers.elements().last()?;
@@ -154,9 +162,7 @@ fn limits(
         report.error_at(element, "range", problem);
         return None;
     }
-    let text = "the limits of a joint are not supported yet and have no effect; add-contact \
-                brings them";
-    report.warn_at(element, "range", text);
     let angle = |value| if kind == JointKind::Slide { value } else { settings.angle(value) };
-    Some(JointLimits { lower: angle(lower), upper: angle(upper) })
+    let range = Range { lower: angle(lower), upper: angle(upper) };
+    Some(Limit { range, margin, softness })
 }

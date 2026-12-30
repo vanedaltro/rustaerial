@@ -1,5 +1,7 @@
 use rustaerial_math::{Quat, Vec3};
 
+use crate::HeightFieldSpec;
+
 /// A shape that is fixed to a body, to look at and to collide with.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Shape {
@@ -21,7 +23,7 @@ pub struct Shape {
     /// The group by which viewers show and hide shapes.
     pub group: i32,
     /// What it collides with: two shapes can touch if one of the bits that are set
-    /// here is also set in `collision_affinity` of the other. Not simulated yet.
+    /// here is also set in `collision_affinity` of the other.
     pub collision_type: u32,
     /// See `collision_type`.
     pub collision_affinity: u32,
@@ -70,6 +72,20 @@ pub enum ShapeKind {
         /// Its position in that list.
         mesh: usize,
     },
+    /// Terrain in [`Scene::height_fields`](super::Scene::height_fields).
+    HeightField {
+        /// Its position in that list.
+        field: usize,
+    },
+}
+
+/// Terrain.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct HeightField {
+    /// Its name.
+    pub name: String,
+    /// Its size and heights.
+    pub grid: HeightFieldSpec,
 }
 
 /// A surface of triangles, moved so that its centre of mass is the origin and its

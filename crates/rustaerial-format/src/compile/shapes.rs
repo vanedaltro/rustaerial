@@ -11,6 +11,7 @@ use rustaerial_model::{EllipsoidSpec, FluidCoefficients, MassProperties};
 
 use super::assets::{Assets, Extent, reference};
 use super::bodies::Item;
+use super::contact::Surface;
 use super::mass::LEAST;
 use super::{Context, Source};
 use crate::document::Element;
@@ -60,6 +61,7 @@ pub(super) struct Solid<'a> {
     pub mass: MassProperties<f64>,
     /// Of MuJoCo's ellipsoid fluid model, if it has that.
     pub fluid: Option<FluidCoefficients<f64>>,
+    pub surface: Surface,
 }
 
 /// The attributes of a shape that do not refer to others.
@@ -70,6 +72,7 @@ struct Values {
     density: f64,
     is_shell: bool,
     fluid: Option<FluidCoefficients<f64>>,
+    surface: Surface,
     collision_type: i32,
     collision_affinity: i32,
     group: i32,
@@ -167,6 +170,7 @@ fn read(layers: &Layers<'_>, settings: &Settings, report: &mut Report) -> Values
         density: layers.number("density", report).unwrap_or(1000.0),
         is_shell: layers.boolean("shellinertia", report).unwrap_or(false),
         fluid: fluid.unwrap_or(false).then_some(coefficients),
+        surface: Surface::read(layers, report),
         collision_type: layers.integer("contype", report).unwrap_or(1),
         collision_affinity: layers.integer("conaffinity", report).unwrap_or(1),
         group: layers.integer("group", report).unwrap_or(0),
@@ -204,15 +208,17 @@ pub(super) fn compile<'a>(
     let mesh = reference(context, item, &layers, Kind::Mesh, "mesh");
     let form = values.form;
 
-    if matches!(form, Form::HeightField | Form::Sdf) {
-        let brings = if form == Form::Sdf {
-            "are not supported"
-        } else {
-            "are not supported yet; add-contact brings them"
-        };
-        context
-            .report
-            .warn(*element, format!("shapes of this type {brings}. This one has no effect"));
+    let field = reference(context, item, &layers, Kind::HeightField, "hfield");
+    if form == Form::Sdf {
+        let text = "shapes of this type are not supported. This one has no effect";
+        context.report.warn(*element, text);
+        return None;
+    }
+    let names_field = layers.text("hfield").is_some_and(|name| !name.is_empty());
+    if (form == Form::HeightField) != names_field {
+        let text = "a shape of type 'hfield' needs the name of one in 'hfield', and no other \
+                    shape can have it";
+        context.report.error(*element, text);
         return None;
     }
     if let Err(problem) = values.place.resolve(form) {
@@ -229,6 +235,14 @@ pub(super) fn compile<'a>(
     }
     let kind = match (kind(form, values.place.size), mesh) {
         (Ok(Some(kind)), _) => kind,
+        (Ok(None), _) if form == Form::HeightField => {
+            let field = field?;
+            // A wrong or unsupported one was reported.
+            if context.scene.height_fields[field].grid.heights.is_empty() {
+                return None;
+            }
+            ShapeKind::HeightField { field }
+        }
         (Ok(None), Some(mesh)) => ShapeKind::Mesh { mesh },
         (Ok(None), None) => return None,
         (Err(problem), _) => {
@@ -240,7 +254,17 @@ pub(super) fn compile<'a>(
         }
     };
 
-    let (mass, principal) = mass(kind, extent.as_ref(), &values);
+    // For the mass, MuJoCo takes terrain as a box of about the same size.
+    let solid = match kind {
+        ShapeKind::HeightField { field } => {
+            let grid = &context.scene.height_fields[field].grid;
+            let ([x, y], highest) = (grid.half_lengths, assets.highest[field]);
+            let height = 0.25 * highest + 0.5 * grid.depth;
+            ShapeKind::Box { half_lengths: Vec3::new(x, y, height) }
+        }
+        _ => kind,
+    };
+    let (mass, principal) = mass(solid, extent.as_ref(), &values);
     let least = [mass, principal.x, principal.y, principal.z, values.density];
     if has_mass && least.into_iter().any(|value| value < 0.0) {
         context.report.error(*element, "the mass and density of a shape cannot be below zero");
@@ -268,8 +292,8 @@ pub(super) fn compile<'a>(
         collision_affinity: values.collision_affinity.cast_unsigned(),
     };
     let mass = MassProperties { mass, center, principal, attitude };
-    let (own_color, fluid) = (values.color, values.fluid);
-    Some(Solid { item: item.clone(), shape, own_color, mesh, mass, fluid })
+    let Values { color: own_color, fluid, surface, .. } = values;
+    Some(Solid { item: item.clone(), shape, own_color, mesh, mass, fluid, surface })
 }
 
 /// Moves a shape to where a mesh is, and gives it the size of the mesh if it is
@@ -357,7 +381,7 @@ fn mass(kind: ShapeKind, mesh: Option<&Extent>, values: &Values) -> (f64, Vec3<f
 /// The volume of a shape, or its area if its mass is all on the surface.
 fn amount(kind: ShapeKind, is_shell: bool) -> f64 {
     match kind {
-        ShapeKind::Plane { .. } | ShapeKind::Mesh { .. } => 0.0,
+        ShapeKind::Plane { .. } | ShapeKind::Mesh { .. } | ShapeKind::HeightField { .. } => 0.0,
         ShapeKind::Sphere { radius: r } if is_shell => 4.0 * PI * r * r,
         ShapeKind::Sphere { radius: r } => 4.0 * PI * r * r * r / 3.0,
         ShapeKind::Capsule { radius: r, half_length: h } if is_shell => {
@@ -396,7 +420,9 @@ fn ellipsoid_moments(mass: f64, semi_axes: Vec3<f64>) -> Vec3<f64> {
 
 fn solid_moments(kind: ShapeKind, mass: f64) -> Vec3<f64> {
     match kind {
-        ShapeKind::Plane { .. } | ShapeKind::Mesh { .. } => Vec3::ZERO,
+        ShapeKind::Plane { .. } | ShapeKind::Mesh { .. } | ShapeKind::HeightField { .. } => {
+            Vec3::ZERO
+        }
         ShapeKind::Sphere { radius: r } => Vec3::splat(2.0 * mass * r * r / 5.0),
         ShapeKind::Capsule { radius: r, half_length: h } => {
             let length = 2.0 * h;
@@ -421,7 +447,9 @@ fn solid_moments(kind: ShapeKind, mass: f64) -> Vec3<f64> {
 /// The moments of a shape whose mass is all on its surface.
 fn shell_moments(kind: ShapeKind, mass: f64) -> Vec3<f64> {
     match kind {
-        ShapeKind::Plane { .. } | ShapeKind::Mesh { .. } => Vec3::ZERO,
+        ShapeKind::Plane { .. } | ShapeKind::Mesh { .. } | ShapeKind::HeightField { .. } => {
+            Vec3::ZERO
+        }
         ShapeKind::Sphere { radius: r } => Vec3::splat(2.0 * mass * r * r / 3.0),
         ShapeKind::Capsule { radius: r, half_length: h } => {
             let ends = mass * r / (r + h);
@@ -470,7 +498,7 @@ pub(super) fn ellipsoid(solid: &Solid<'_>, assets: &Assets) -> Option<EllipsoidS
     let coefficients = solid.fluid?;
     let semi_axes = match solid.shape.kind {
         // It cannot move, so no force on it matters.
-        ShapeKind::Plane { .. } => return None,
+        ShapeKind::Plane { .. } | ShapeKind::HeightField { .. } => return None,
         ShapeKind::Sphere { radius } => Vec3::splat(radius),
         ShapeKind::Capsule { radius, half_length } => {
             Vec3::new(radius, radius, half_length + radius)

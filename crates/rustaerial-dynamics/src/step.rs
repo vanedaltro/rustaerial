@@ -79,6 +79,15 @@ pub fn step<T: Real>(
         workspace.rotors.finish(state);
     }
     if state.is_finite() {
+        if workspace.constraints.is_on() {
+            let Workspace { constraints, accelerations, .. } = &*workspace;
+            let last =
+                if constraints.is_active() { &constraints.accelerations } else { accelerations };
+            state.warm_start.copy_from_slice(last);
+        }
+        if let Some(record) = &mut state.record {
+            record.include(workspace.record);
+        }
         state.advance(model.options().timestep);
         return Ok(());
     }

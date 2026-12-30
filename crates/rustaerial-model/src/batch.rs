@@ -19,7 +19,8 @@ use rustaerial_math::{Real, SpatialForce, Vec3};
 
 use crate::state::{FORCE_SIZE, check_sizes};
 use crate::{
-    BatteryState, MassProperties, Model, Quantity, RandomKey, RotorState, State, StateError,
+    BatteryState, ConstraintRecord, MassProperties, Model, Quantity, RandomKey, RotorState, State,
+    StateError,
 };
 
 const N: usize = Quantity::COUNT;
@@ -520,6 +521,12 @@ impl<'a, T: Real> CopyRef<'a, T> {
         self.quantity(Quantity::Batteries).group(battery).map(BatteryState::from_array)
     }
 
+    /// What it remembers of its contacts and of the solver, as in [`State::record`].
+    #[must_use]
+    pub fn record(&self) -> Option<ConstraintRecord> {
+        self.quantity(Quantity::Record).group(0).map(ConstraintRecord::from_array::<T>)
+    }
+
     /// Reads everything into `state`. Allocates only if `state` was smaller.
     pub fn load(&self, state: &mut State<T>) {
         let State {
@@ -536,6 +543,8 @@ impl<'a, T: Real> CopyRef<'a, T> {
             masses,
             rotors,
             batteries,
+            warm_start,
+            record,
         } = state;
         *time = self.time();
         *time_carry = self.quantity(Quantity::TimeCarry).get(0).unwrap_or_default();
@@ -553,6 +562,8 @@ impl<'a, T: Real> CopyRef<'a, T> {
             batteries,
             self.quantity(Quantity::Batteries).groups().map(BatteryState::from_array),
         );
+        refill(warm_start, self.quantity(Quantity::WarmStart).iter());
+        *record = self.record();
     }
 }
 
@@ -683,8 +694,8 @@ impl<'a, T: Real> CopyMut<'a, T> {
         Ok(())
     }
 
-    /// Writes what a step changes: time, positions, velocities, activations, rotors
-    /// and batteries.
+    /// Writes what a step changes: time, positions, velocities, activations, rotors,
+    /// batteries, the start of the solver and the record of the constraints.
     /// Faster than [`store`](Self::store) if the state came from this copy.
     ///
     /// # Errors
@@ -715,6 +726,13 @@ impl<'a, T: Real> CopyMut<'a, T> {
         if !state.batteries.is_empty() {
             let batteries = state.batteries.iter().flat_map(|battery| battery.to_array());
             self.quantity_mut(Quantity::Batteries).write(0, batteries);
+        }
+        if !state.warm_start.is_empty() {
+            let warm_start = state.warm_start.iter().copied();
+            self.quantity_mut(Quantity::WarmStart).write(0, warm_start);
+        }
+        if let Some(record) = state.record {
+            self.quantity_mut(Quantity::Record).write(0, record.to_array());
         }
     }
 

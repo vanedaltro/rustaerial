@@ -27,6 +27,13 @@ fn kind(kind: ShapeKind, loaded: &Loaded) -> (f64, [f64; 3]) {
         ShapeKind::Ellipsoid { semi_axes } => (4.0, semi_axes.to_array()),
         ShapeKind::Cylinder { radius, half_length } => (5.0, [radius, half_length, 0.0]),
         ShapeKind::Box { half_lengths } => (6.0, half_lengths.to_array()),
+        ShapeKind::HeightField { field } => {
+            // MuJoCo keeps a box with about the same size.
+            let grid = &loaded.scene.height_fields[field].grid;
+            let highest = grid.heights.iter().copied().fold(0.0, f64::max);
+            let [x, y] = grid.half_lengths;
+            (1.0, [x, y, 0.25 * highest + 0.5 * grid.depth])
+        }
         ShapeKind::Mesh { mesh } => {
             let vertices = &loaded.scene.meshes[mesh].vertices;
             let farthest = vertices.iter().fold([0.0f64; 3], |most, vertex| {

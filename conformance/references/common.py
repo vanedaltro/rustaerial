@@ -45,11 +45,12 @@ def check_versions():
         )
 
 
-def store(path, make):
+def store(path, make, tolerance=lambda line: 1e-6):
     """The main program of a script that makes one text file.
 
     With --write it writes what make() returns, with --check it compares that with
-    the stored file.
+    the stored file. tolerance(line) says how much the numbers of a line can differ on
+    another machine.
     """
     if sys.argv[1:] not in (["--write"], ["--check"]):
         sys.exit(f"usage: python {sys.argv[0]} --write | --check")
@@ -67,22 +68,22 @@ def store(path, make):
     differences = [
         f"line {number} of {path} differs\n  stored {a[:2000]}\n  now    {b[:2000]}"
         for number, (a, b) in enumerate(zip(old, new), 1)
-        if not lines_agree(a, b)
+        if not lines_agree(a, b, tolerance(a))
     ]
     if differences:
         sys.exit("\n".join(differences))
     print(f"{path.name} is up to date")
 
 
-def lines_agree(old, new):
+def lines_agree(old, new, tolerance=1e-6):
     """Whether two lines are the same, apart from rounding on another machine."""
     # The separators stay in the lists, so that these are compared too.
-    old, new = re.split(r"([ ,\[\]])", old), re.split(r"([ ,\[\]])", new)
+    old, new = re.split(r"([ ,\[\]{}])", old), re.split(r"([ ,\[\]{}])", new)
     if len(old) != len(new):
         return False
     for a, b in zip(old, new):
         try:
-            if not math.isclose(float(a), float(b), rel_tol=1e-6, abs_tol=1e-6):
+            if not math.isclose(float(a), float(b), rel_tol=1e-6, abs_tol=tolerance):
                 return False
         except ValueError:
             if a != b:

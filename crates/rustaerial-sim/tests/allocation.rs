@@ -9,12 +9,12 @@ use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use common::{INTEGRATORS, drone, gusts, scatter};
+use common::{INTEGRATORS, drone, drone_in_room, gusts, pile, scatter};
 use rustaerial_dynamics::{Workspace, forward, step_accelerations};
-use rustaerial_math::Vec3;
+use rustaerial_math::{Random, Vec3};
 use rustaerial_model::{
-    BodyHandle, BodySpec, Integrator, JointKind, JointSpec, MassProperties, Model, ModelBuilder,
-    Stages, State,
+    BodyHandle, BodySpec, ContactMode, Integrator, JointKind, JointSpec, MassProperties, Model,
+    ModelBuilder, Stages, State,
 };
 use rustaerial_sim::Simulation;
 
@@ -88,6 +88,18 @@ fn ten_thousand_steps_allocate_nothing() {
         let simulation = Simulation::new(Arc::clone(&model), 1).unwrap();
         assert_eq!(count_steps(simulation), 0, "free body, {integrator:?}");
 
+        for mode in [ContactMode::Detect, ContactMode::Solve] {
+            let model = drone_in_room::<f64>(integrator, mode);
+            let mut simulation = Simulation::new(Arc::clone(&model), 2).unwrap();
+            scatter(&model, simulation.states_mut());
+            // The solver takes most of the time of this test.
+            simulation.step(1).unwrap();
+            let count = count(|| simulation.step(300).unwrap());
+            assert_eq!(count, 0, "with contacts, {integrator:?}, {mode:?}");
+            let record = simulation.states().copy(0).unwrap().record().unwrap();
+            assert!(record.first_touch.is_some());
+        }
+
         // The parts of a step, which can be used alone.
         for model in [model, drone(integrator)] {
             let (stages, state) = (Stages::new(), State::new(&model));
@@ -99,6 +111,29 @@ fn ten_thousand_steps_allocate_nothing() {
             assert_eq!(count, 0, "{integrator:?}");
         }
     }
+    let model = pile::<f64>(ContactMode::Detect);
+    let (mut state, mut workspace) = (State::new(&model), Workspace::new(&model));
+    let mut touching = vec![false; model.shape_pairs().len()];
+    let count = count(|| {
+        for number in 0..200 {
+            let mut random = Random::new(1, 0, number, 0);
+            for place in state.positions.as_chunks_mut::<7>().0 {
+                for value in place.iter_mut() {
+                    *value = random.uniform::<f64>() - 0.5;
+                }
+                place[2] *= 0.5;
+                let length = place[3..].iter().map(|value| value * value).sum::<f64>().sqrt();
+                place[3..].iter_mut().for_each(|value| *value /= length);
+            }
+            forward(&model, &Stages::new(), &state, &mut workspace).unwrap();
+            for contact in workspace.contacts() {
+                touching[contact.pair] = true;
+            }
+        }
+    });
+    assert_eq!(count, 0, "all forms");
+    assert!(touching.iter().all(|&touches| touches));
+
     // Last, because threads that end allocate as well.
     //
     // A thread needs a lock and a signal when it waits for the first time, and

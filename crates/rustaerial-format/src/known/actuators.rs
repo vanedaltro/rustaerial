@@ -5,17 +5,20 @@ use super::{Attributes, Known, Status, attributes, other, quiet, reason, used};
 const ARMS: Status = Status::Later("add-aerial-manipulation");
 const COVERED: &str = "the element gives a warning";
 
+const SDF: &str = "sdf_iterations sdf_initpoints";
+
 pub(super) static OPTION: Known = Known::new(
     "option",
     Status::Used,
     &[
         used("timestep gravity wind density viscosity integrator actuatorgroupdisable"),
-        quiet(
-            reason::CONTACT,
-            "impratio tolerance ls_tolerance noslip_tolerance ccd_tolerance o_margin o_solref \
-             o_solimp o_friction cone jacobian solver iterations ls_iterations noslip_iterations \
-             ccd_iterations sdf_iterations sdf_initpoints fricmix solmix",
-        ),
+        used("cone impratio fricmix solmix o_margin o_solref o_solimp o_friction"),
+        used("iterations tolerance ls_iterations ls_tolerance ccd_iterations ccd_tolerance"),
+        attributes(Status::NotPlanned, "solver").unless("Newton"),
+        attributes(Status::NotPlanned, "noslip_iterations").unless("0"),
+        quiet("it only matters with `noslip_iterations`", "noslip_tolerance"),
+        quiet("it only changes how fast MuJoCo is", "jacobian"),
+        quiet("only shapes of type `sdf` use it, which have a warning", SDF),
         quiet("only sensors use it, which give their own warning", "magnetic"),
         quiet(reason::MUJOCO, "sleep_tolerance"),
     ],
@@ -27,11 +30,12 @@ static FLAG: Known = Known::new(
     Status::Used,
     &[
         used("gravity spring damper clampctrl actuation eulerdamp"),
-        quiet(
-            reason::CONTACT,
-            "constraint equality frictionloss limit contact warmstart filterparent refsafe \
-             midphase nativeccd island multiccd override diagexact ipc speculative primalnoslip",
-        ),
+        used("constraint contact limit frictionloss warmstart filterparent refsafe multiccd"),
+        used("override"),
+        quiet("equality constraints give their own warning", "equality"),
+        quiet("it only changes how fast MuJoCo is", "midphase island"),
+        attributes(Status::NotPlanned, "nativeccd").unless("enable"),
+        attributes(Status::NotPlanned, "diagexact ipc speculative primalnoslip").unless("disable"),
         quiet("sensors give their own warning", "sensor"),
         quiet(reason::MUJOCO, "autoreset energy fwdinv invdiscrete sleep"),
     ],

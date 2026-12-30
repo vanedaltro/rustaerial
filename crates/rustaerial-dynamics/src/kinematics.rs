@@ -1,7 +1,7 @@
 //! Where the bodies are and how they move, from the positions and velocities of
 //! the joints.
 
-use rustaerial_math::{Frame, Quat, Real, SpatialMotion, Vec3};
+use rustaerial_math::{Frame, Mat3, Quat, Real, SpatialMotion, Vec3};
 use rustaerial_model::{BodyMotion, Joint, JointKind, Model, State};
 
 use crate::Workspace;
@@ -24,9 +24,15 @@ pub(crate) fn attitude<T: Real>(values: &[T], at: usize) -> Quat<T> {
 #[inline]
 pub(crate) fn free_body<T: Real>(positions: &[T], velocities: &[T]) -> BodyMotion<T> {
     let pose = Frame::new(attitude(positions, 3), vector(positions, 0));
+    BodyMotion { pose, velocity: free_motion(pose.rotation, velocities) }
+}
+
+/// The motion of a free body in its own axes, from its 6 velocities.
+#[inline]
+pub(crate) fn free_motion<T: Real>(rotation: Mat3<T>, velocities: &[T]) -> SpatialMotion<T> {
     // The linear velocity is in world axes, the angular one in body axes.
-    let linear = pose.rotation.transpose_mul(vector(velocities, 0));
-    BodyMotion { pose, velocity: SpatialMotion::new(vector(velocities, 3), linear) }
+    let linear = rotation.transpose_mul(vector(velocities, 0));
+    SpatialMotion::new(vector(velocities, 3), linear)
 }
 
 /// Fills in the motion of every body, and for each link its frame, its axes and

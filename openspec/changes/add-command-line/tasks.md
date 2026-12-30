@@ -4,12 +4,12 @@
 
 - [x] 1.1 Implement named values with units and search, and verify that every state of the example has one
 - [x] 1.2 Implement load, run, pause, step, reset and change, and verify that a paused and resumed run equals an uninterrupted one
-- [ ] 1.3 Implement recording to CSV and Parquet, and verify times and values
+- [x] 1.3 Implement recording to CSV and Parquet, and verify times and values
 
 ## 2. Program
 
 - [x] 2.1 Implement `check`, `run`, `convert`, `inspect` and `bench` with JSON output, and verify exit codes
-- [ ] 2.2 Write a first tutorial from installation to hover, and verify its commands in CI
+- [x] 2.2 Write a first tutorial from installation to hover, and verify its commands in CI
 
 ## Proof of the scenarios
 
@@ -43,8 +43,6 @@ What the requirements say beyond their scenarios:
 | The example hovers in both | Here `the_example_hovers_with_a_quarter_of_its_weight_on_each_motor` in `rustaerial-format/tests/format/rotors.rs`, in MuJoCo `rustaerial-format/tests/data/saved.py` |
 | Rigid-body motion agrees with MuJoCo within 1e-6 over 10 s | Conformance case `free-flight`, new: position, velocity, attitude and angular velocity of a thrown, tumbling body. The largest difference is 8e-13. Also `tumbling-body` and `double-pendulum` |
 
-## Open
+## Checked in CI
 
-- 1.3 waits for a decision of the owner about the licence of `tiny-keccak`, see `design.md`. Until then `cargo xtask deny` fails.
-- 2.2 waits for the first run in CI. On a Mac, all commands of the tutorial passed, with the installation from a local folder; `git clone` was not run.
-- Only macOS on Apple silicon with Rust 1.101 was run. CI has to show Linux, Windows and the minimum Rust version.
+The [run of 30 December 2026](https://github.com/vanedaltro/rustaerial/actions/runs/52757492270) passed all checks on Linux and Windows and with the minimum Rust version, and also the installation of the tutorial and ten seconds in real time. `git clone` in the tutorial was not run.

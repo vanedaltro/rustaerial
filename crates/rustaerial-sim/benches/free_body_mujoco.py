@@ -107,7 +107,8 @@ def compare(settings):
     print("|---|---|---|---|---|---|---|---|")
     for name, _, _, _, times in settings:
         low, median, high = statistics.quantiles(times, n=4, method="inclusive")
-        print(f"{name} {median:.0f} | {low:.0f} to {high:.0f} | {min(times):.0f} | {1e3 / median:.1f} |")
+        rate = f"{1e3 / median:.{3 if median > 1e4 else 1}f}"
+        print(f"{name} {median:.0f} | {low:.0f} to {high:.0f} | {min(times):.0f} | {rate} |")
 
 
 def main():

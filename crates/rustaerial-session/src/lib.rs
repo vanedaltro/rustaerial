@@ -63,7 +63,18 @@
 //! - What the file calculated while it was read stays, for example a damping that it
 //!   gives relative to the inertia.
 //!
+//! - Settings of contacts and of the solver can only change **at the start**, because they
+//!   decide what the state holds.
+//!
 //! All changes of one call happen together or, if one is wrong, not at all.
+//!
+//! # Contacts
+//!
+//! [`Session::contacts`] tells where shapes touch, and [`Session::first_touch`] what
+//! touched first. With the value `contact/mode` as `detect`, contacts are found but have
+//! no force, for tasks in which a touch is a crash. A run warns once, in
+//! [`RunSummary::warnings`], if there were more contacts than fit, or if the solver did
+//! not finish.
 //!
 //! # Same results
 //!
@@ -71,6 +82,7 @@
 //! speed, with and without a recording, and also if it is interrupted and continued.
 
 mod bench;
+mod contact;
 mod convert;
 mod data;
 mod error;
@@ -87,6 +99,7 @@ mod time;
 mod values;
 
 pub use bench::{BenchReport, BenchRequest, BenchResult, Build, bench};
+pub use contact::{ContactInfo, TouchInfo};
 pub use convert::{ConvertRequest, ConvertSummary, ConvertTarget, ModelForm, convert};
 pub use data::Data;
 pub use error::{Problem, SessionError};

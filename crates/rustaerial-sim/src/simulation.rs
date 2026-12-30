@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use rustaerial_dynamics::Contact;
 use rustaerial_math::Real;
 use rustaerial_model::{BatchState, Model, Stages, State, StateError};
 
@@ -50,6 +51,27 @@ impl<T: Real> Simulation<T> {
         self.copies.failures.resize(self.copies.states.copies(), None);
         self.backend.settle_rotors(&mut self.copies);
         Ok(())
+    }
+
+    /// Where the shapes of a copy touch in its present state, with the forces there. This
+    /// calculates them anew, because copies do not store them.
+    ///
+    /// The state of a copy says for less work whether something touched during any step:
+    /// [`State::record`].
+    ///
+    /// # Errors
+    ///
+    /// When there is no such copy, or the states were replaced by some of other sizes.
+    ///
+    /// # Panics
+    ///
+    /// Only if a force stage panics.
+    pub fn contacts(&mut self, copy: usize) -> Result<&[Contact<T>], StateError> {
+        let states = &self.copies.states;
+        states.check(&self.model)?;
+        let copies = states.copies();
+        let state = states.copy(copy).ok_or(StateError::NoSuchCopy { copy, copies })?;
+        self.backend.contacts(&state)
     }
 
     /// Shares the work among this many threads, at least one. More than the

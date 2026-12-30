@@ -10,7 +10,7 @@
  "Attitudes that are none": "XML Error: zero quaternion is not allowed Element 'body', line 3",
  "Joints that are none": "XML Error: invalid keyword: 'hing' Element 'joint', line 3",
  "Range without limited": "Error: joint has `range` but not `limited`. set the autolimits=\"true\" compiler option, specify `limited` explicitly (\"true\" or \"false\"), or remove the `range` attribute. Element name '', id 0, line 3",
- "Limits are not simulated": null,
+ "Damping that grows with the velocity": null,
  "Wrong settings": "XML Error: global coordinates no longer supported. To convert existing models, load and save them in MuJoCo 2.3.3 or older Element 'compiler', line 2",
  "Impossible options (accepted by MuJoCo)": null,
  "Integrator that is replaced": null,

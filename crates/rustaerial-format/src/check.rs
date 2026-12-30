@@ -231,8 +231,6 @@ mod tests {
                 "m:2:9: warning: <fixed>: this element is not supported yet and has no effect; \
                  add-aerial-manipulation brings it",
                 "m:5:7: warning: <body>: attribute 'gravcomp' is not supported and has no effect",
-                "m:5:27: warning: <joint>: attribute 'frictionloss' is not supported yet and has \
-                 no effect; add-contact brings it",
             ]
         );
     }

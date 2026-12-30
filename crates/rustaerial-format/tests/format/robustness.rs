@@ -18,7 +18,7 @@ fn damaged_files_give_an_error_or_a_model() {
     const SEED: u64 = 1;
     let corpus = Corpus::read();
     let mut loaded = 0;
-    for number in 0..5000 {
+    for number in 0..10_000 {
         let input = corpus.input(SEED, number);
         let story = input.story.clone();
         let Ok(is_model) = std::panic::catch_unwind(|| input.check()) else {
