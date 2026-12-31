@@ -14,10 +14,11 @@ use std::{env, fs};
 
 use rustaerial_math::{Frame, Quat};
 use rustaerial_render::{
-    Arrow, Axes, Camera, Highlight, Image, Line, Overlay, PixelOrder, Point, Trail, World,
+    Arrow, Axes, Camera, Driver, Gpu, Highlight, Image, Line, Overlay, PixelOrder, Point, Renderer,
+    Trail, World,
 };
 
-use crate::{point, renderer, scene, shapes};
+use crate::{point, scene, shapes};
 
 /// Cards may round differently, look at other places of a pixel, and mix the pixels of a
 /// texture with less exact weights. In flat parts of a picture that is one or two steps of 255,
@@ -49,9 +50,14 @@ fn is_same(a: &[u8], b: &[u8]) -> bool {
     a.iter().zip(b).all(|(a, b)| a.abs_diff(*b) <= SAME)
 }
 
+/// Textures are mixed in the plain way here. In the usual one, which keeps them sharp far away,
+/// 10 % of the pixels of `textures.png` differ with Mesa's llvmpipe, which cannot do it, and
+/// 2 % with WARP. `mujoco.rs` looks at textures that are mixed in the usual way.
 fn picture(world: &World, camera: &Camera, overlay: &Overlay, size: [u32; 2]) -> Image {
+    let gpu = Gpu::open(Driver::Best).expect("these tests need something that draws");
+    let mut renderer = Renderer::with_sharpness(gpu, 1).unwrap();
     let mut image = Image::default();
-    renderer().draw(world, camera, overlay, size, PixelOrder::Rgba, &mut image).unwrap();
+    renderer.draw(world, camera, overlay, size, PixelOrder::Rgba, &mut image).unwrap();
     image
 }
 

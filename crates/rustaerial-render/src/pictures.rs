@@ -158,7 +158,8 @@ pub(crate) struct Loader {
 }
 
 impl Loader {
-    pub fn new(gpu: &Gpu) -> Self {
+    /// `sharpness` is the most places along a steep view that are mixed for a pixel.
+    pub fn new(gpu: &Gpu, sharpness: u16) -> Self {
         let entry = |binding, ty| BindGroupLayoutEntry {
             binding,
             visibility: ShaderStages::FRAGMENT,
@@ -185,8 +186,7 @@ impl Loader {
             mag_filter: FilterMode::Linear,
             min_filter: FilterMode::Linear,
             mipmap_filter: MipmapFilterMode::Linear,
-            // So that a floor is sharp far away too. Cards that cannot do it take one.
-            anisotropy_clamp: 8,
+            anisotropy_clamp: sharpness,
             ..SamplerDescriptor::default()
         });
         Self { layout, sampler, tables: Tables::new() }

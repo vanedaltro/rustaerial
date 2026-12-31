@@ -25,7 +25,7 @@
 
 | Scenario | Proof |
 |---|---|
-| Reference pictures | `scenes_look_as_they_did` in `render/stored.rs`: three scenes with all shapes, meshes, terrain, textures and lights. At most 1 % of the pixels may differ by more than 6 of 255. CI compares the same files on Linux and Windows |
+| Reference pictures | `scenes_look_as_they_did` in `render/stored.rs`: three scenes with all shapes, meshes, terrain, textures and lights. At most 1 % of the pixels may differ by more than 6 of 255. Textures are mixed without anisotropy there, because each card has its own way for that. CI compares the same files on Linux and Windows |
 | Server | `a_picture_is_drawn_as_the_model_is_at_that_moment` in `crates/rustaerial-cli/tests/program.rs`, where the program finds no display. That a machine has none at all is only so in CI |
 | Depth of a wall | `a_wall_is_as_far_away_as_it_is` in `render/places.rs`, and `every_copy_measures_its_own_wall` in `render/copies.rs`: within 1 mm for 100 copies with 3 cameras each |
 | Going back | `dragging_the_time_bar_back_shows_that_moment_everywhere` in `studio/src/document.rs`: picture, plots and numbers. `dragging_the_time_bar_shows_that_moment` in `window`, with the mouse |

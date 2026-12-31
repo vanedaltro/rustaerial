@@ -96,7 +96,15 @@ impl Renderer {
     ///
     /// If the driver refuses it.
     pub fn new(gpu: Gpu) -> Result<Self, RenderError> {
-        let loader = Loader::new(&gpu);
+        // So that a floor is sharp far away too. Cards that cannot do it take one place.
+        Self::with_sharpness(gpu, 8)
+    }
+
+    /// For tests that compare pictures of several cards: each has its own way to mix more than
+    /// one place, so only with 1 do they draw small and steep textures alike.
+    #[doc(hidden)]
+    pub fn with_sharpness(gpu: Gpu, sharpness: u16) -> Result<Self, RenderError> {
+        let loader = Loader::new(&gpu, sharpness);
         let (frame_layout, shadow_layout) = (frame_layout(&gpu), shadow_layout(&gpu));
         let pipelines = Pipelines::new(&gpu, &frame_layout, &shadow_layout, &loader.layout);
         let (frames, frame_group) = frame_buffer(&gpu, &frame_layout, 4096);
