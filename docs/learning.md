@@ -60,6 +60,8 @@ One command flies all of them again and compares. It needs only NumPy and the pa
 python training/evaluate.py --check training/results/*/*
 ```
 
+The numbers are from an Apple M2. On another kind of processor, add `--other-processor`. It rounds differently, and in a race this grows until the flight is another one: commands that we changed by one part in ten million ended about 40 of 1,000 races differently. So there the results may differ by as much as those of 1,000 other episodes would. On Linux and Windows with x86 processors, the largest difference so far was 1.6 points, for `race`.
+
 The policy is always the one at the end of the training, not the best one on the way. No seed was left out. The fresh episodes are those of `--seed 58204000`. They remove the luck of choosing by the first ones, but not that of the training: with other seeds, the same settings can give better or worse policies.
 
 This matters most for `landing`, which depends strongly on the seed. We tried twelve variants of its rewards and settings with the present controller, and looked at the published episodes each time. In the eight that were trained to the end, single seeds reached 72 to 98 %, and in none did all of them reach 90 %. What we publish is one of these, not a recipe that works reliably. We stopped there instead of going on until three seeds pass, which would only have found luck. It is an open point. [Benchmarks](benchmarks.md#trainings) has the time, the load of the machine and the attempts that failed.

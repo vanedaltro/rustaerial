@@ -162,10 +162,25 @@ def more_exact(task: rustaerial.TaskLike) -> dict[str, Any]:
     return full
 
 
-def differs(found: dict[str, Any], published: dict[str, Any]) -> bool:
-    """More than other processors, which round differently, can explain."""
+def differs(
+    found: dict[str, Any], published: dict[str, Any], *, other_processor: bool = False
+) -> bool:
+    """Whether the numbers are not those of the published policy.
+
+    Another processor rounds differently. In a race this grows until the flight is another one:
+    commands changed by one part in ten million end about 40 of 1,000 races differently. So there
+    the episodes count as new ones, and the limit is what chance does to two sets of them, for
+    which three standard deviations are allowed.
+    """
     success, total = (abs(found[name] - published[name]) for name in ("success", "return"))
-    return bool(success > 0.01 or total > 0.01 * abs(published["return"]))
+    if not other_processor:
+        return bool(success > 0.01 or total > 0.01 * abs(published["return"]))
+    rate = (found["success"] + published["success"]) / 2
+    two_sets = (2 / published["episodes"]) ** 0.5
+    return bool(
+        success > 3 * (rate * (1 - rate)) ** 0.5 * two_sets
+        or total > 3 * published["return_deviation"] * two_sets
+    )
 
 
 def main() -> None:
@@ -175,6 +190,11 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=1_000_000)
     parser.add_argument("--precise", action="store_true", help="fly in a more exact simulation")
     parser.add_argument("--check", action="store_true", help="compare with evaluation.json")
+    parser.add_argument(
+        "--other-processor",
+        action="store_true",
+        help="with --check: this is another kind of processor than the published numbers are from",
+    )
     given = parser.parse_args()
     wrong = []
     for folder in given.folders:
@@ -190,7 +210,7 @@ def main() -> None:
             published = json.loads(file.read_text("utf-8"))
             judge = {name: published[name] for name in ("episodes", "seed")}
             found = evaluate(policy, settings["task"], settings["success"], **judge)
-            is_wrong = differs(found, published)
+            is_wrong = differs(found, published, other_processor=given.other_processor)
             shown = [
                 f"{100 * numbers['success']:.1f} % succeed, return {numbers['return']:.2f}"
                 for numbers in (found, published)

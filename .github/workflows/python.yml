@@ -135,5 +135,6 @@ jobs:
       # From another folder, so that Python takes the installed package.
       - run: python -m pytest "$GITHUB_WORKSPACE/crates/rustaerial-python/tests"
         working-directory: ${{ runner.temp }}
-      # Every published policy in all episodes of both sets, against the published numbers.
-      - run: python training/evaluate.py --check training/results/*/*
+      # Every published policy in all episodes of both sets, against the published numbers, which
+      # are from an Apple M2.
+      - run: python training/evaluate.py --check --other-processor training/results/*/*

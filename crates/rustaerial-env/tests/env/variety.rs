@@ -306,10 +306,13 @@ fn variety_costs_little() {
         EnvBatch::<f32>::new(&task, &quadrotor(), &options, Registry::default()).unwrap()
     };
     let mut batches = [new(Vec::new()), new(everything())];
-    // In turns and the least of many, because other programs only add.
+    // In turns and the least of many, because other programs only add. Each time from the start:
+    // without a pilot, drones whose motors differ or fail soon crash, and contacts take time that
+    // has nothing to do with the drawn numbers. The others fly on.
     let mut least = [f64::INFINITY; 2];
     for _ in 0..25 {
         for (batch, least) in batches.iter_mut().zip(&mut least) {
+            batch.reset(None).unwrap();
             let start = Instant::now();
             for _ in 0..10 {
                 batch.step().unwrap();

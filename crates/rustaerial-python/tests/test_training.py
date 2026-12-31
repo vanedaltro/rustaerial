@@ -174,6 +174,29 @@ def test_the_check_notices_other_numbers(name: str, tmp_path: Path, monkeypatch:
         evaluate.main()
 
 
+def test_another_processor_may_differ_by_chance_and_not_by_more() -> None:
+    race = {"episodes": 1000, "success": 0.94, "return": 110.0, "return_deviation": 20.0}
+    perfect = race | {"success": 1.0, "return_deviation": 0.0}
+
+    def is_other(published: dict[str, Any], **found: float) -> tuple[bool, bool]:
+        there = published | found
+        return (
+            evaluate.differs(there, published),
+            evaluate.differs(there, published, other_processor=True),
+        )
+
+    assert is_other(race) == (False, False)
+    # Two sets of 1,000 such races differ by 1.1 points in one standard deviation, and their
+    # returns by 0.9.
+    assert is_other(race, success=0.956) == (True, False)
+    assert is_other(race, success=0.90) == (True, True)
+    assert is_other(race, **{"return": 112.0}) == (True, False)
+    assert is_other(race, **{"return": 106.0}) == (True, True)
+    # Where nothing fails, there is hardly any chance.
+    assert is_other(perfect) == (False, False)
+    assert is_other(perfect, success=0.985) == (True, True)
+
+
 @pytest.mark.parametrize("folder", RESULTS, ids=lambda path: f"{path.parent.name}-{path.name}")
 def test_a_published_policy_still_flies(folder: Path) -> None:
     about = json.loads((folder / "settings.json").read_text("utf-8"))

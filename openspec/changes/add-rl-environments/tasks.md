@@ -12,7 +12,7 @@
 
 - [x] 2.1 Implement the package with shared arrays, and verify memory addresses and the release of the lock
 - [x] 2.2 Implement the Gymnasium and PettingZoo interfaces, and verify them with the official checkers
-- [ ] 2.3 Build wheels for three platforms, and verify installation without a compiler
+- [x] 2.3 Build wheels for three platforms, and verify installation without a compiler
 
 ## 3. Tasks
 
@@ -27,12 +27,12 @@
 |---|---|
 | Finished environment | `the_reset_modes_differ_only_in_when` and `an_end_and_the_time_limit_are_never_mixed_up` in `env/episodes.rs`: the last observation, the reason and the first observation of the next episode, in all three ways to begin it |
 | Rate commands | `turn_rates_are_reached_in_a_fifth_of_a_second` in `env/control.rs`: roll and pitch, both directions, up to the largest command, for each of the test vehicles, and it stays there for another 0.2 s. `the_heading_rate_never_overshoots` and `the_heading_stays_while_the_vehicle_moves` have the turn about z, which takes longer |
-| Learned hover | Trained with each of three seeds on macOS: all succeed in 1,000 of 1,000 episodes. "Stays" means at every moment from 2 s to the end of the episode at 5 s. Trained twice, with the same policies to the last bit. `python training/evaluate.py --check training/results/*/*` flies all published policies again, in the published and the fresh episodes, and compares, and the workflow *Python* runs it; `test_a_published_policy_still_flies` in `python/test_training.py` does it with 100 episodes. No test repeats the trainings, which take minutes |
+| Learned hover | Trained with each of three seeds on macOS: all succeed in 1,000 of 1,000 episodes. "Stays" means at every moment from 2 s to the end of the episode at 5 s. Trained twice, with the same policies to the last bit. `python training/evaluate.py --check training/results/*/*` flies all published policies again, in the published and the fresh episodes, and compares. The workflow *Python* runs it with `--other-processor`, which allows what chance does to other episodes; `test_a_published_policy_still_flies` in `python/test_training.py` does it with 100 episodes. No test repeats the trainings, which take minutes |
 | Repeatable variation | `one_seed_gives_the_same_episodes_after_every_reset` in `env/variety.rs` |
 | Two drones | `both_vehicles_are_told_that_they_touch_and_others_are_not_affected` in `env/vehicles.rs` |
 | Interface check | `python/test_interfaces.py`: the checkers of Gymnasium, PettingZoo and Stable-Baselines3 for every task, and again with each of the five action levels |
 | PyTorch | `test_pytorch_uses_the_same_memory` in `python/test_arrays.py` |
-| Fresh machine | The job `install` in `.github/workflows/python.yml`, which runs `examples/first_flight.py` without Rust. **It has not run yet** |
+| Fresh machine | The job `install` in `.github/workflows/python.yml`, which runs `examples/first_flight.py` without Rust, passed on Linux and Windows in the [first run](https://github.com/vanedaltro/rustaerial/actions/runs/52866938296). The macOS wheel was built and installed on a Mac by hand |
 | Notebook use | `test_plotting_a_height_takes_at_most_ten_lines` and `test_examples_run` in `python/test_package.py` |
 
 What the requirements and tasks say beyond their scenarios:
@@ -55,7 +55,7 @@ What the requirements and tasks say beyond their scenarios:
 
 ## Open
 
-- 2.3: the wheels for Linux and Windows have not been built or installed anywhere yet. The workflow *Python* does it with the first pull request; macOS only when it is started by hand.
+- 2.3: the macOS wheel is only built in CI when somebody starts the workflow by hand, because GitHub had no runner for it.
 - 3.1: **`landing` depends strongly on the seed, and one of its three published seeds misses the goal of 90 %** (97.2, 96.4 and 89.8 %). Twelve variants were tried with the present controller. Eight were trained to the end, two of them with only two seeds: single seeds reached 72.2 to 98.2 %, and in no variant did all of them reach 90 %. The settings were chosen by looking at the published episodes; all policies also flew 1,000 fresh ones, and both numbers are published. The search was stopped, because going on until three seeds pass would only find luck. A way to train landing reliably is not found.
 - 3.1: the policies have flown in this simulator only. Those of `race` command jumps that a real drone would not like, because the task does not make them cost anything.
 - With drones that differ widely from the model, a turn rate is within 13 % after 0.2 s and within 5 % only after 0.5 s.
