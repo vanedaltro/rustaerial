@@ -147,7 +147,9 @@ fn a_model_reaches_only_files_inside() {
         for path in [format!("../secret/{file}"), format!("{secret}/{file}")] {
             let error = place.load(&make(&path)).err().unwrap().to_string();
             let says_why = error.contains("outside of the folders that this server may use");
-            assert!(error.contains(&path) && says_why, "{error}");
+            // On Windows, the loader writes the same path with other separators.
+            let names_it = error.replace('\\', "/").contains(&path.replace('\\', "/"));
+            assert!(names_it && says_why, "{error}");
             assert!(error.contains("model.xml:1:"), "{error}");
         }
     }
