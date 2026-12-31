@@ -38,7 +38,8 @@ It says for each task whether it is solved, and if not, what is wrong, without t
 | Date | Assistant | Solved | Not solved, and why |
 |---|---|---|---|
 | 2026-12-31 | an assistant (Claude) | 10 of 10 | None |
+| 2026-12-31, new texts | another one (Claude) | 10 of 10 | None |
 
-It used 56 calls of the tools: 5, 7, 6, 8, 4, 7, 6, 2, 3 and 8 for the tasks in their order. The check was run once, on the final answers. Afterwards some descriptions, answers and guides of the server were changed, partly because they had misled it. The tasks were not tried again with the new texts.
+The first used 56 calls of the tools: 5, 7, 6, 8, 4, 7, 6, 2, 3 and 8 for the tasks in their order. Afterwards some descriptions, answers and guides of the server were changed, partly because they had misled it. The second one had read the guides first and used 44: 2, 4, 6, 5, 5, 4, 5, 2, 4 and 7. Each ran the check once, on the final answers. Since then, answers also name the models that are no longer kept, and the hover value says whether all actuators have it.
 
 A test solves each task with the tools, and shows that its check refuses wrong answers: `cargo test -p rustaerial-mcp --test tasks`.

@@ -49,7 +49,7 @@ Termite 1.0 has charts, tables, trees and images, with a choice of image protoco
 - **Together with gpui-component:** it adds 15 crates to the lock file of `rustaerial-studio`, changes no version there, and `cargo check` passes. This was undone, because the desktop app does not need it.
 - **Licences:** `cargo deny check` passes without a change to `deny.toml`, also with `portable-pty` and `vt100` for the tests.
 - **Oldest Rust:** Termite asks for 1.88 and the engine for 1.99. CI builds with 1.99; here only 1.101 was at hand.
-- **Linux and Windows:** `cargo clippy --target` passes for `x86_64-unknown-linux-gnu` and `x86_64-pc-windows-msvc`, with all tests, but nothing ran there. CI has to show that. The trial with gpui-component was on macOS alone.
+- **Linux and Windows:** `cargo clippy --target` passes for `x86_64-unknown-linux-gnu` and `x86_64-pc-windows-msvc`, with all tests, and CI has run the tests there since. The trial with gpui-component was on macOS alone.
 
 What it lacks, and what the app does about it:
 

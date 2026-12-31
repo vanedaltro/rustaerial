@@ -10,7 +10,7 @@
 ## 2. Use
 
 - [x] 2.1 Provide the schema and guides as resources, and verify that they match the program version
-- [x] 2.2 Write ten test tasks, such as correcting a faulty quadcopter, and record how many an assistant solves. The [tasks](../../../examples/assistant-tasks/README.md) are there, and each check is tested with right and wrong answers. On 2026-12-31, an assistant (Claude) solved 10 of 10 with 56 calls. Some texts and tools were changed after that, and the tasks were not tried again
+- [x] 2.2 Write ten test tasks, such as correcting a faulty quadcopter, and record how many an assistant solves. The [tasks](../../../examples/assistant-tasks/README.md) are there, and each check is tested with right and wrong answers. On 2026-12-31, an assistant (Claude) solved 10 of 10 with 56 calls. After some texts and tools were changed, another one solved 10 of 10 with 44 calls
 
 ## Proof of the scenarios
 

@@ -132,14 +132,18 @@ struct Kept<T> {
 impl<T> Things<T> {
     /// Gives up those that were not used for longest, until there are no more than `most` and a
     /// new one with so many bytes stays below `all_bytes` with them, or until there are none.
-    fn make_room(&mut self, bytes: u64, most: usize, all_bytes: u64) {
+    /// Returns the numbers of those that are gone.
+    fn make_room(&mut self, bytes: u64, most: usize, all_bytes: u64) -> Vec<u64> {
+        let mut gone = Vec::new();
         while let Some((&oldest, _)) = self.kept.iter().min_by_key(|(_, kept)| kept.used) {
             let all = self.kept.values().fold(bytes, |all, kept| all.saturating_add(kept.bytes));
             if self.kept.len() <= most && all <= all_bytes {
                 break;
             }
             self.kept.remove(&oldest);
+            gone.push(oldest);
         }
+        gone
     }
 }
 
@@ -157,25 +161,36 @@ impl<T> Shelf<T> {
         self.things.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Keeps a thing that needs so many bytes, and returns its name.
-    pub fn put(&self, thing: T, bytes: u64) -> String {
+    /// Keeps a thing that needs so many bytes. Returns its name, and the names of those that
+    /// had to go for it.
+    pub fn put(&self, thing: T, bytes: u64) -> (String, Vec<String>) {
         let mut things = self.things();
-        things.make_room(bytes, self.most.saturating_sub(1), self.bytes);
+        let gone = things.make_room(bytes, self.most.saturating_sub(1), self.bytes);
         things.last += 1;
         things.uses += 1;
         let (number, used) = (things.last, things.uses);
         things.kept.insert(number, Kept { used, bytes, thing: Arc::new(thing) });
+        (self.name_of(number), self.names_of(&gone))
+    }
+
+    /// Says that a thing needs more or less memory now. Others make room for it if it has to be:
+    /// their names are returned.
+    pub fn resize(&self, name: &str, bytes: u64) -> Vec<String> {
+        let mut things = self.things();
+        // Another call can have taken its place in the meantime.
+        let Some(number) = self.number_of(name) else { return Vec::new() };
+        let Some(own) = things.kept.remove(&number) else { return Vec::new() };
+        let gone = things.make_room(bytes, self.most.saturating_sub(1), self.bytes);
+        things.kept.insert(number, Kept { bytes, ..own });
+        self.names_of(&gone)
+    }
+
+    fn name_of(&self, number: u64) -> String {
         format!("{}-{number}", self.kind)
     }
 
-    /// Says that a thing needs more or less memory now. Others make room for it if it has to be.
-    pub fn resize(&self, name: &str, bytes: u64) {
-        let mut things = self.things();
-        // Another call can have taken its place in the meantime.
-        let Some(number) = self.number_of(name) else { return };
-        let Some(own) = things.kept.remove(&number) else { return };
-        things.make_room(bytes, self.most.saturating_sub(1), self.bytes);
-        things.kept.insert(number, Kept { bytes, ..own });
+    fn names_of(&self, numbers: &[u64]) -> Vec<String> {
+        numbers.iter().map(|number| self.name_of(*number)).collect()
     }
 
     fn number_of(&self, name: &str) -> Option<u64> {
@@ -197,8 +212,7 @@ impl<T> Shelf<T> {
             return Ok(Arc::clone(&kept.thing));
         }
         let was_there = number.is_some_and(|number| (1..=things.last).contains(&number));
-        let known = things.kept.keys().map(|number| format!("{}-{number}", self.kind));
-        let known = known.collect::<Vec<_>>();
+        let known = self.names_of(&things.kept.keys().copied().collect::<Vec<_>>());
         let summary = if was_there {
             format!(
                 "This {} is gone, because only the last {} are kept, and fewer if they are very \
@@ -219,9 +233,9 @@ mod tests {
     #[test]
     fn a_full_shelf_gives_up_what_was_not_used_for_longest() {
         let shelf = Shelf::new("result", 2, 100, "run again");
-        assert_eq!([shelf.put('a', 1), shelf.put('b', 1)], ["result-1", "result-2"]);
+        assert_eq!([shelf.put('a', 1).0, shelf.put('b', 1).0], ["result-1", "result-2"]);
         assert_eq!(*shelf.get("result-1").unwrap(), 'a');
-        assert_eq!(shelf.put('c', 1), "result-3");
+        assert_eq!(shelf.put('c', 1), ("result-3".into(), vec!["result-2".into()]));
         let gone = shelf.get("result-2").unwrap_err().to_string();
         assert!(gone.contains("only the last 2 are kept"), "{gone}");
         assert_eq!(*shelf.get("result-1").unwrap(), 'a');
@@ -238,7 +252,7 @@ mod tests {
             shelf.put(thing, bytes);
         }
         assert!(shelf.get("model-1").is_err() && shelf.get("model-2").is_ok());
-        shelf.put('d', u64::MAX);
+        assert_eq!(shelf.put('d', u64::MAX).1, ["model-3", "model-2"].map(String::from));
         assert!(shelf.get("model-3").is_err());
         assert_eq!(*shelf.get("model-4").unwrap(), 'd');
     }
@@ -249,10 +263,10 @@ mod tests {
         for thing in ['a', 'b', 'c'] {
             shelf.put(thing, 30);
         }
-        shelf.resize("model-1", 40);
+        assert_eq!(shelf.resize("model-1", 40), Vec::<String>::new());
         assert!((1..=3).all(|number| shelf.get(&format!("model-{number}")).is_ok()));
         // The others were used later, but it is the one that somebody works with.
-        shelf.resize("model-1", 60);
+        assert_eq!(shelf.resize("model-1", 60), ["model-2"]);
         assert!(shelf.get("model-2").is_err() && shelf.get("model-3").is_ok());
         shelf.resize("model-1", u64::MAX);
         assert!(shelf.get("model-1").is_ok() && shelf.get("model-3").is_err());

@@ -9,7 +9,7 @@ use rustaerial_session::{
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{Shown, check_paths};
+use super::{Shown, check_paths, with_gone};
 use crate::answer::{Answer, Refusal};
 use crate::state::RunResult;
 use crate::work::{Call, Why};
@@ -192,7 +192,8 @@ pub fn run(call: &Call, arguments: RunArguments) -> Result<Answer, Refusal> {
         String::new()
     };
     let run = serde_json::to_value(run).unwrap_or_default();
-    let name = call.state.results.put(RunResult { table, run }, 0);
+    let (name, gone) = call.state.results.put(RunResult { table, run }, 0);
+    let answer = with_gone(answer, &gone);
     let total = state.len();
     let state = state.into_iter().map(|own| Shown::new(own.info.path.clone(), &own.info, own.data));
     let more =

@@ -268,10 +268,28 @@ async fn the_hover_control_can_be_used_as_its_answer_says() {
     let set = json!([change, format!("actuator/*/control={value}")]);
     let load = json!({ "file": "quadrotor.xml", "set": set, "settle_rotors": true });
     let alone = assistant.ask("load_model", load).await;
-    assert!(!alone.data["hover_control"]["how"].as_str().unwrap().contains("copy 0"));
+    let how = |answer: &Said| answer.data["hover_control"]["how"].as_str().unwrap().to_owned();
+    assert!(how(&alone).contains("have this value already"), "{}", how(&alone));
     let flown = assistant.ask("run", json!({ "model": "model-2", "seconds": 2 })).await;
     let position = of(&flown.data["state_at_end"], "body/chassis/position");
     assert!((number(&position["value"][2]) - 1.0).abs() < 1e-3, "{position}");
+    // After one motor has failed, the value is no advice for the other three.
+    let failed = json!({ "model": "model-2", "set": ["actuator/m3/control=0"] });
+    let failed = how(&assistant.ask("set_values", failed).await);
+    assert!(failed.contains("3 of 4 have now") && !failed.contains("copy 0"), "{failed}");
+}
+
+/// A client hears at once that an older model had to go.
+#[tokio::test]
+async fn a_model_that_makes_room_is_named() {
+    let assistant = assistant().await;
+    let load = json!({ "file": "quadrotor.xml" });
+    for _ in 0..8 {
+        let loaded = assistant.ask("load_model", load.clone()).await;
+        assert!(loaded.data.get("no_longer_kept").is_none());
+    }
+    let ninth = assistant.ask("load_model", load).await;
+    assert_eq!(ninth.data["no_longer_kept"], json!(["model-1"]));
 }
 
 /// For JSON Schema, 5.0 is a whole number.

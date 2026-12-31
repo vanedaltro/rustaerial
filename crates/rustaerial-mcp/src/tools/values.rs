@@ -4,7 +4,7 @@ use rustaerial_session::{Data, When};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{HoverFacts, ModelFacts, Shown, changes_of, check_from, check_length};
+use super::{HoverFacts, ModelFacts, Shown, changes_of, check_from, check_length, with_gone};
 use crate::answer::{Answer, Refusal};
 use crate::work::Call;
 
@@ -140,7 +140,7 @@ pub fn set(call: &Call, arguments: SetArguments) -> Result<Answer, Refusal> {
         session.change_with(&changes, &files)?;
     }
     // From here on, the client has to hear of it, so nothing refuses because the time is over.
-    call.state.models.resize(&arguments.model, model.bytes_with_changes(&session));
+    let gone = call.state.models.resize(&arguments.model, model.bytes_with_changes(&session));
     let shown = changes.iter().filter_map(|change| {
         let chosen = session.find_all_with(&change.path, &files).ok()?;
         let (path, info) = chosen.first()?;
@@ -154,7 +154,7 @@ pub fn set(call: &Call, arguments: SetArguments) -> Result<Answer, Refusal> {
         "The values are changed."
     };
     let more = "all were changed; list_values shows the others";
-    Ok(Answer::new(summary)
+    Ok(with_gone(Answer::new(summary), &gone)
         .with("model", &ModelFacts::from(session.info()))
         .with("hover_control", &HoverFacts::of(&session)?)
         .with_list("changes", shown, 0, changes.len(), more))

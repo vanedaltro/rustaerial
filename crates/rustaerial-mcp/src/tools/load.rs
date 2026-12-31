@@ -4,7 +4,7 @@ use rustaerial_session::{LoadRequest, Session};
 use schemars::JsonSchema;
 use serde::Deserialize;
 
-use super::{HoverFacts, changes_of, with_model};
+use super::{HoverFacts, changes_of, with_gone, with_model};
 use crate::answer::{Answer, Refusal};
 use crate::state::Model;
 use crate::work::Call;
@@ -19,7 +19,7 @@ Load a model file and keep it at its start for other tools. The answer has the n
 them, such as model-1, and the hover throttle: the control value that keeps the vehicle where it \
 is. To fly with it, load the model again with this value in `set`, with settle_rotors, and with \
 all other changes that you want: a new model has none of an older one. The last 8 models are kept, \
-and fewer if they are very large. The file is not changed, and later changes of it have no effect \
+and fewer if they are very large: `no_longer_kept` names those that had to go. The file is not changed, and later changes of it have no effect \
 until it is loaded again.";
 
 /// The state of each copy needs memory.
@@ -102,6 +102,6 @@ pub fn load(call: &Call, arguments: LoadArguments) -> Result<Answer, Refusal> {
     }
     let bytes = files.memory_used();
     let model = Model::new(session, bytes);
-    let name = call.state.models.put(model, bytes);
-    Ok(answer.with_summary(format!("The model is loaded as {name}.")))
+    let (name, gone) = call.state.models.put(model, bytes);
+    Ok(with_gone(answer, &gone).with_summary(format!("The model is loaded as {name}.")))
 }

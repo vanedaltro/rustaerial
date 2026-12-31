@@ -236,6 +236,12 @@ impl Shown {
     }
 }
 
+/// Says which models or results had to make room. Otherwise a client finds out only when it asks
+/// for one of them.
+fn with_gone(answer: Answer, names: &[String]) -> Answer {
+    if names.is_empty() { answer } else { answer.with("no_longer_kept", &names) }
+}
+
 /// What keeps a vehicle where it is.
 #[derive(Serialize)]
 struct HoverFacts {
@@ -245,6 +251,9 @@ struct HoverFacts {
     /// What to do with it.
     how: String,
 }
+
+/// The unit if the actuators have different ones.
+const CONTROL: &str = "that of each control";
 
 impl HoverFacts {
     fn of(session: &Session) -> Result<Self, Refusal> {
@@ -260,10 +269,26 @@ impl HoverFacts {
         let controls = session.find_all("actuator/*/control")?;
         let mut units = controls.iter().map(|(_, info)| info.unit);
         let unit = units.next().filter(|unit| !unit.is_empty() && units.all(|own| own == *unit));
+        // The search gives all actuators the same value, whatever they have now.
+        let mut same = 0;
+        for (path, _) in &controls {
+            if session.read(path, 0)? == Data::Number(value) {
+                same += 1;
+            }
+        }
+        if same == controls.len() {
+            let how =
+                "all actuators have this value already. Rotors that turn as it asks from the \
+                       start need settle_rotors in load_model"
+                    .into();
+            return Ok(Self { value: Some(value), unit: unit.unwrap_or(CONTROL), how });
+        }
         let mut how = format!(
-            "call load_model as before, with settle_rotors and in `set` also \
+            "this holds only while every actuator has this value, which {same} of {} have now. To \
+             fly with it, call load_model as before, with settle_rotors and in `set` also \
              \"actuator/*/control={value}\". The new model knows nothing of this one: give all \
-             other changes again too, also those that were made with set_values"
+             other changes again too, also those that were made with set_values",
+            controls.len()
         );
         if session.info().copies > 1 {
             how.push_str(
@@ -271,7 +296,7 @@ impl HoverFacts {
                  \"1:actuator/*/control=...\"",
             );
         }
-        Ok(Self { value: Some(value), unit: unit.unwrap_or("that of each control"), how })
+        Ok(Self { value: Some(value), unit: unit.unwrap_or(CONTROL), how })
     }
 }
 

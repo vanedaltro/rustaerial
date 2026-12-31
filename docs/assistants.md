@@ -98,7 +98,7 @@ Numbers and files are those of the command line, to the last bit. A test compare
 - **A path** in `values` also chooses everything below it. `sensor/gyro` has many curves, `sensor/gyro/value` only those of the reading.
 - **`read_result`** shows the first, last, smallest and largest number of each curve, the mean, and some points: where the curve turns, and some on the way. So no peak among the rows is lost, but the points are not evenly spaced. With `full`, `values`, `start_s` and `end_s` it shows every row and digit of a part.
 - **Time:** a call has 60 s. A run that needs longer returns what it has, says `INCOMPLETE` and how many steps are left, and the next `run` goes on from there. After a cancelled call, the model stays where it was then, and the result is lost.
-- **Names:** the last 8 models and 16 results are kept, and fewer models if they are very large. After that, the one that was not used for longest goes, and its name says so.
+- **Names:** the last 8 models and 16 results are kept, and fewer models if they are very large. After that, the one that was not used for longest goes. The answer that makes it go names it in `no_longer_kept`.
 
 `run` has no options for threads and for real time, because they change no result.
 
