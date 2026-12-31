@@ -11,6 +11,8 @@ What needs an NVIDIA card is a task of its own, so that a tick means done. Nothi
 
 ## 2. Decision
 
+Tasks 2.4 and 2.5 are done at the start of release 0.6, before `add-gpu-backend`. The change stays open until then.
+
 - [x] 2.1 Measure 1 to 65,536 copies on Apple hardware, separating compilation, transfer and stepping
 - [x] 2.2 Measure a step with observations and actions exchanged with PyTorch on Apple hardware, and compare the remedies if copying dominates
 - [x] 2.3 Write the report and propose the changes it calls for
