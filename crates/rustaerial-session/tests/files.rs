@@ -105,6 +105,40 @@ fn a_link_stays_a_link() {
     assert!(error.to_string().contains("belongs to the model"), "{error}");
 }
 
+/// All of them or none, although the new files would only take their names.
+#[test]
+fn a_file_that_is_protected_from_writing_stays() {
+    let folder = tempdir().unwrap();
+    let [main, part] = ["main.xml", "part.xml"].map(|name| folder.path().join(name));
+    // Both have a block, so both would be written.
+    let block = "<worldbody><body name='own'><freejoint/><geom size='0.1'/></body>";
+    let main_text = MAIN.replace("<worldbody>", block).replace(
+        "<asset>",
+        "<custom><text name='rustaerial'><![CDATA[<aerial version='1'>\
+         <drag body='own' area='1 1 1' cd='1'/></aerial>]]></text></custom><asset>",
+    );
+    fs::write(&main, &main_text).unwrap();
+    fs::write(&part, PART).unwrap();
+    let protect = |is_protected: bool| {
+        let mut rights = fs::metadata(&part).unwrap().permissions();
+        rights.set_readonly(is_protected);
+        fs::set_permissions(&part, rights).unwrap();
+    };
+    protect(true);
+    let new = ConvertTarget::File { path: part.clone(), overwrite: true };
+    for (model, target) in [(&main, ConvertTarget::InPlace), (&quadrotor(), new)] {
+        let error = to(model, ModelForm::Plain, target).unwrap_err().to_string();
+        assert!(error.contains("part.xml: this file is protected from writing"), "{error}");
+    }
+    assert_eq!(fs::read_to_string(&main).unwrap(), main_text);
+    assert_eq!(fs::read_to_string(&part).unwrap(), PART);
+    assert_eq!(fs::read_dir(folder.path()).unwrap().count(), 2);
+    // Windows does not remove protected files.
+    protect(false);
+    let summary = to(&main, ModelForm::Plain, ConvertTarget::InPlace).unwrap();
+    assert_eq!(summary.written.len(), 2);
+}
+
 fn hover(changes: Vec<Change>) -> Option<f64> {
     let session = load(&LoadRequest { changes, ..LoadRequest::file(quadrotor()) });
     let before = session.states().clone();

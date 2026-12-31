@@ -26,8 +26,11 @@ fn main() -> io::Result<()> {
         }
         copy(&from, &to)?;
     }
-    // The package does not import drawings.
-    fs::remove_dir_all(Path::new(&out).join("examples/cad"))
+    // The package does not import drawings, and has no server for assistants.
+    for other in ["cad", "assistant-tasks"] {
+        fs::remove_dir_all(Path::new(&out).join("examples").join(other))?;
+    }
+    Ok(())
 }
 
 /// Copies a file, or a folder with all that is in it.

@@ -8,7 +8,8 @@ use rustaerial_model::{CoefficientSpec, RotorSpec};
 use super::curves::{self, Coefficient, Curves};
 use super::table::SPEED;
 use crate::document::Element;
-use crate::files::Files;
+use crate::files::{Files, why_missing};
+use crate::memory::{self, reserve};
 use crate::paths;
 use crate::report::Report;
 
@@ -96,17 +97,23 @@ impl Tables {
         if let Some(known) = self.files.get(path) {
             // Each element that names a missing file is told so.
             if known.is_none() && !files.exists(path) {
-                report.error_at(table, "file", format!("there is no file '{path}'"));
+                report.error_at(table, "file", why_missing(files, path));
             }
             return known.clone();
         }
         let content = match files.read(path) {
-            Ok(content) => Some(content),
+            Ok(content) => match reserve(files, content.len(), memory::TABLE) {
+                Ok(()) => Some(content),
+                Err(problem) => {
+                    report.error_at(table, "file", problem);
+                    None
+                }
+            },
             Err(error) => {
                 let text = if files.exists(path) {
                     format!("the file '{path}' cannot be read: {error}")
                 } else {
-                    format!("there is no file '{path}'")
+                    why_missing(files, path)
                 };
                 report.error_at(table, "file", text);
                 None

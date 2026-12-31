@@ -1,0 +1,47 @@
+<mujoco model="carrier">
+  <option timestep="0.002" integrator="RK4"/>
+  <custom>
+    <text name="rustaerial"><![CDATA[
+<aerial version="1">
+  <battery name="pack" cells="4" capacity="1.5 Ah" resistance="0.012"/>
+  <default>
+    <rotor diameter="24 cm" inertia="4e-5" ct="0.11" cp="0.045" battery="pack">
+      <motor kv="920 rpm/V" resistance="0.12" no_load_current="0.6"/>
+    </rotor>
+  </default>
+  <rotor name="front_left" actuator="m1" spin="cw"/>
+  <rotor name="rear_left" actuator="m2" spin="ccw"/>
+  <rotor name="rear_right" actuator="m3" spin="cw"/>
+  <rotor name="front_right" actuator="m4" spin="ccw"/>
+  <drag body="chassis" area="0.012 0.012 0.035" cd="1.1"/>
+</aerial>
+    ]]></text>
+  </custom>
+  <worldbody>
+    <light pos="0 0 3"/>
+    <geom name="floor" type="plane" size="50 50 0.1"/>
+    <body name="chassis" pos="0 0 1">
+      <freejoint/>
+      <inertial pos="0 0 0" mass="1.2" diaginertia="0.01 0.01 0.02"/>
+      <geom name="frame" type="box" size="0.1 0.1 0.02"/>
+      <site name="s1" pos="0.15 0.15 0.02"/>
+      <site name="s2" pos="-0.15 0.15 0.02"/>
+      <site name="s3" pos="-0.15 -0.15 0.02"/>
+      <site name="s4" pos="0.15 -0.15 0.02"/>
+      <body name="battery" pos="0 0 -0.05">
+        <inertial pos="0 0 0" mass="0.41" diaginertia="0.0005 0.0005 0.0005"/>
+        <geom type="box" size="0.03 0.03 0.02"/>
+      </body>
+      <body name="camera" pos="0 0 -0.1">
+        <inertial pos="0 0 0" mass="0.14" diaginertia="0.0005 0.0005 0.0005"/>
+        <geom type="box" size="0.03 0.03 0.02"/>
+      </body>
+    </body>
+  </worldbody>
+  <actuator>
+    <motor name="m1" site="s1" gear="0 0 1 0 0 0.016" ctrlrange="0 8"/>
+    <motor name="m2" site="s2" gear="0 0 1 0 0 -0.016" ctrlrange="0 8"/>
+    <motor name="m3" site="s3" gear="0 0 1 0 0 0.016" ctrlrange="0 8"/>
+    <motor name="m4" site="s4" gear="0 0 1 0 0 -0.016" ctrlrange="0 8"/>
+  </actuator>
+</mujoco>

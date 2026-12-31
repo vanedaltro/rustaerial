@@ -12,6 +12,8 @@ use rustaerial_model::{
 
 use super::{Context, Origin, Scope};
 use crate::document::Element;
+use crate::files::Files;
+use crate::memory::{self, reserve};
 use crate::names::{Kind, Named};
 use crate::report::Report;
 use crate::value::Layers;
@@ -166,7 +168,7 @@ pub(super) fn solid(
     context: &mut Context<'_, '_>,
     kind: &ShapeKind,
 ) -> Result<Solid, &'static str> {
-    let Context { scene, builder, solids, .. } = context;
+    let Context { scene, builder, solids, files, .. } = context;
     Ok(match *kind {
         ShapeKind::Plane { .. } => Solid::Plane,
         ShapeKind::HeightField { field } => {
@@ -180,8 +182,11 @@ pub(super) fn solid(
         ShapeKind::Box { half_lengths } => Solid::Box { half_lengths },
         ShapeKind::Mesh { mesh } => {
             let add = || {
+                let count = scene.meshes[mesh].vertices.len();
+                let has_room = reserve(*files, count, memory::HULL);
+                has_room.map_err(|_| "need too much memory or time for their convex hull")?;
                 let convex = ConvexMesh::new(&scene.meshes[mesh].vertices)?;
-                if solids.has_rays && has_hollows(&scene.meshes[mesh], &convex) {
+                if solids.has_rays && has_hollows(&scene.meshes[mesh], &convex, *files) {
                     solids.hollow.insert(mesh);
                 }
                 Ok(builder.add_convex_mesh(convex))
@@ -300,11 +305,17 @@ fn visibility(context: &Context<'_, '_>, shape: &Shape) -> Visibility<f64> {
 
 /// Whether a corner of the convex shape around a mesh lies clearly in front of one of the
 /// triangles of the mesh.
-fn has_hollows(mesh: &Mesh, convex: &ConvexMesh) -> bool {
+///
+/// This can take minutes for a very large one. If the loading has to end meanwhile, what it
+/// says does not matter any more.
+fn has_hollows(mesh: &Mesh, convex: &ConvexMesh, files: &dyn Files) -> bool {
     let corners = convex.vertices();
     let size = corners.iter().map(|corner| corner.norm()).fold(0.0, f64::max);
     let at = |index: u32| mesh.vertices.get(index as usize).map(|vertex| vertex.cast::<f64>());
     mesh.triangles.iter().any(|[a, b, c]| {
+        if files.reserve(0).is_err() {
+            return true;
+        }
         let (Some(a), Some(b), Some(c)) = (at(*a), at(*b), at(*c)) else { return false };
         let across = (b - a).cross(c - a);
         let normal = across * (1.0 / across.norm());

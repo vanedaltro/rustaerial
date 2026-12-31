@@ -215,10 +215,14 @@ mod tests {
         }
     }
 
+    /// Without the program `touch`: a new process can keep a socket of a test beside this one
+    /// open for a moment.
     #[cfg(unix)]
     fn make_old(path: &Path) {
-        let mut touch = std::process::Command::new("touch");
-        assert!(touch.args(["-t", "202001010000"]).arg(path).status().unwrap().success());
+        use rustix::fs::{AtFlags, CWD, Timespec, Timestamps, utimensat};
+        let old = Timespec { tv_sec: 1_577_836_800, tv_nsec: 0 };
+        let times = Timestamps { last_access: old, last_modification: old };
+        utimensat(CWD, path, &times, AtFlags::empty()).unwrap();
     }
 
     /// macOS refuses those for whom there is no room, as if nobody listened.

@@ -3,6 +3,7 @@
 
 mod arguments;
 mod commands;
+mod mcp;
 mod text;
 mod tui;
 
@@ -59,6 +60,9 @@ fn main() -> ExitCode {
     };
     if let Command::Tui(tui) = &arguments.command {
         return tui::run(tui, arguments.json);
+    }
+    if let Command::Mcp(mcp) = &arguments.command {
+        return mcp::run(mcp, arguments.json);
     }
     match commands::execute(&arguments.command) {
         Ok(Answer { end, text, json, warnings }) => {

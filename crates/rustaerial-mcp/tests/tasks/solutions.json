@@ -1,0 +1,869 @@
+{
+  "01-hover-throttle": {
+    "right": {
+      "calls": [
+        [
+          "load_model",
+          {
+            "file": "01-hover-throttle/drone.xml"
+          }
+        ]
+      ],
+      "answer": {
+        "control_n": 4.2919
+      }
+    },
+    "wrong": [
+      {
+        "why": "without what it carries",
+        "problem": "`control_n` is not right",
+        "calls": [],
+        "answer": {
+          "control_n": 2.943
+        }
+      },
+      {
+        "why": "for all motors together",
+        "problem": "`control_n` is not right",
+        "calls": [],
+        "answer": {
+          "control_n": 17.17
+        }
+      },
+      {
+        "why": "the file was changed",
+        "problem": "drone.xml was changed",
+        "calls": [
+          [
+            "edit_model_file",
+            {
+              "file": "01-hover-throttle/drone.xml",
+              "edits": [
+                {
+                  "old": "mass=\"0.41\"",
+                  "new": "mass=\"0.4\""
+                }
+              ]
+            }
+          ]
+        ],
+        "answer": {
+          "control_n": 4.2919
+        }
+      }
+    ]
+  },
+  "02-faulty-quadcopter": {
+    "right": {
+      "calls": [
+        [
+          "edit_model_file",
+          {
+            "file": "02-faulty-quadcopter/drone.xml",
+            "edits": [
+              {
+                "old": "verison=\"1\"",
+                "new": "version=\"1\""
+              },
+              {
+                "old": "24 kg",
+                "new": "24 cm"
+              },
+              {
+                "old": "noload_current",
+                "new": "no_load_current"
+              },
+              {
+                "old": "spin=\"clockwise\"",
+                "new": "spin=\"cw\""
+              },
+              {
+                "old": "actuator=\"motor4\"",
+                "new": "actuator=\"m4\""
+              },
+              {
+                "old": "body=\"frame\"",
+                "new": "body=\"chassis\""
+              },
+              {
+                "old": "diaginertia=\"0.01 0.01\"",
+                "new": "diaginertia=\"0.01 0.01 0.02\""
+              },
+              {
+                "old": "site=\"s22\"",
+                "new": "site=\"s2\""
+              }
+            ]
+          }
+        ],
+        [
+          "check_model",
+          {
+            "file": "02-faulty-quadcopter/drone.xml",
+            "strict": true
+          }
+        ]
+      ],
+      "answer": {
+        "errors_left": 0
+      }
+    },
+    "wrong": [
+      {
+        "why": "one mistake is left",
+        "problem": "there is no site 's22'",
+        "calls": [
+          [
+            "edit_model_file",
+            {
+              "file": "02-faulty-quadcopter/drone.xml",
+              "edits": [
+                {
+                  "old": "verison=\"1\"",
+                  "new": "version=\"1\""
+                },
+                {
+                  "old": "24 kg",
+                  "new": "24 cm"
+                },
+                {
+                  "old": "noload_current",
+                  "new": "no_load_current"
+                },
+                {
+                  "old": "spin=\"clockwise\"",
+                  "new": "spin=\"cw\""
+                },
+                {
+                  "old": "actuator=\"motor4\"",
+                  "new": "actuator=\"m4\""
+                },
+                {
+                  "old": "body=\"frame\"",
+                  "new": "body=\"chassis\""
+                },
+                {
+                  "old": "diaginertia=\"0.01 0.01\"",
+                  "new": "diaginertia=\"0.01 0.01 0.02\""
+                }
+              ]
+            }
+          ]
+        ],
+        "answer": {
+          "errors_left": 0
+        }
+      },
+      {
+        "why": "the wrong rotor was removed",
+        "problem": "not the one that was meant",
+        "calls": [
+          [
+            "edit_model_file",
+            {
+              "file": "02-faulty-quadcopter/drone.xml",
+              "edits": [
+                {
+                  "old": "verison=\"1\"",
+                  "new": "version=\"1\""
+                },
+                {
+                  "old": "24 kg",
+                  "new": "24 cm"
+                },
+                {
+                  "old": "noload_current",
+                  "new": "no_load_current"
+                },
+                {
+                  "old": "  <rotor name=\"rear_right\" actuator=\"m3\" spin=\"clockwise\"/>\n",
+                  "new": ""
+                },
+                {
+                  "old": "actuator=\"motor4\"",
+                  "new": "actuator=\"m4\""
+                },
+                {
+                  "old": "body=\"frame\"",
+                  "new": "body=\"chassis\""
+                },
+                {
+                  "old": "diaginertia=\"0.01 0.01\"",
+                  "new": "diaginertia=\"0.01 0.01 0.02\""
+                },
+                {
+                  "old": "site=\"s22\"",
+                  "new": "site=\"s2\""
+                }
+              ]
+            }
+          ]
+        ],
+        "answer": {
+          "errors_left": 0
+        }
+      }
+    ]
+  },
+  "03-turning-drone": {
+    "right": {
+      "calls": [
+        [
+          "edit_model_file",
+          {
+            "file": "03-turning-drone/drone.xml",
+            "edits": [
+              {
+                "old": "name=\"rear_left\" actuator=\"m2\" spin=\"cw\"",
+                "new": "name=\"rear_left\" actuator=\"m2\" spin=\"ccw\""
+              },
+              {
+                "old": "name=\"m2\" site=\"s2\" gear=\"0 0 1 0 0 0.016\"",
+                "new": "name=\"m2\" site=\"s2\" gear=\"0 0 1 0 0 -0.016\""
+              }
+            ]
+          }
+        ],
+        [
+          "check_model",
+          {
+            "file": "03-turning-drone/drone.xml"
+          }
+        ]
+      ],
+      "answer": {
+        "rotor": "rear_left"
+      }
+    },
+    "wrong": [
+      {
+        "why": "the file is as it was",
+        "problem": "neighbours",
+        "calls": [],
+        "answer": {
+          "rotor": "rear_left"
+        }
+      },
+      {
+        "why": "it hovers, but another rotor was changed",
+        "problem": "neighbours",
+        "calls": [
+          [
+            "edit_model_file",
+            {
+              "file": "03-turning-drone/drone.xml",
+              "edits": [
+                {
+                  "old": "name=\"front_left\" actuator=\"m1\" spin=\"cw\"",
+                  "new": "name=\"front_left\" actuator=\"m1\" spin=\"ccw\""
+                },
+                {
+                  "old": "name=\"m1\" site=\"s1\" gear=\"0 0 1 0 0 0.016\"",
+                  "new": "name=\"m1\" site=\"s1\" gear=\"0 0 1 0 0 -0.016\""
+                }
+              ]
+            }
+          ]
+        ],
+        "answer": {
+          "rotor": "front_left"
+        }
+      },
+      {
+        "why": "the answer has another name",
+        "problem": "`rotor` is not right",
+        "calls": [
+          [
+            "edit_model_file",
+            {
+              "file": "03-turning-drone/drone.xml",
+              "edits": [
+                {
+                  "old": "name=\"rear_left\" actuator=\"m2\" spin=\"cw\"",
+                  "new": "name=\"rear_left\" actuator=\"m2\" spin=\"ccw\""
+                },
+                {
+                  "old": "name=\"m2\" site=\"s2\" gear=\"0 0 1 0 0 0.016\"",
+                  "new": "name=\"m2\" site=\"s2\" gear=\"0 0 1 0 0 -0.016\""
+                }
+              ]
+            }
+          ]
+        ],
+        "answer": {
+          "rotor": "front_right"
+        }
+      }
+    ]
+  },
+  "04-battery-life": {
+    "right": {
+      "calls": [
+        [
+          "load_model",
+          {
+            "file": "04-battery-life/drone.xml"
+          }
+        ],
+        [
+          "load_model",
+          {
+            "file": "04-battery-life/drone.xml",
+            "set": [
+              "actuator/*/control=2.943"
+            ],
+            "settle_rotors": true
+          }
+        ],
+        [
+          "run",
+          {
+            "model": "model-2",
+            "seconds": 100,
+            "values": [
+              "battery/pack/charge_left"
+            ]
+          }
+        ],
+        [
+          "read_result",
+          {
+            "result": "result-1",
+            "full": true,
+            "start_s": 64.7,
+            "end_s": 64.8
+          }
+        ]
+      ],
+      "answer": {
+        "time_s": 64.77
+      }
+    },
+    "wrong": [
+      {
+        "why": "until it is empty",
+        "problem": "`time_s` is not right",
+        "calls": [],
+        "answer": {
+          "time_s": 88.85
+        }
+      },
+      {
+        "why": "with the current of the start for all of the time",
+        "problem": "`time_s` is not right",
+        "calls": [],
+        "answer": {
+          "time_s": 70.9
+        }
+      }
+    ]
+  },
+  "05-new-hexacopter": {
+    "right": {
+      "calls": [
+        [
+          "write_model_file",
+          {
+            "file": "05-new-hexacopter/hexacopter.xml",
+            "text": "<mujoco model=\"hexacopter\">\n  <option timestep=\"0.002\" integrator=\"RK4\"/>\n  <custom>\n    <text name=\"rustaerial\"><![CDATA[\n<aerial version=\"1\">\n  <battery name=\"pack\" cells=\"6\" capacity=\"5 Ah\" resistance=\"15 mOhm\"/>\n  <default>\n    <rotor diameter=\"28 cm\" inertia=\"8e-5\" ct=\"0.11\" cp=\"0.045\" battery=\"pack\">\n      <motor kv=\"450 rpm/V\" resistance=\"0.1\"/>\n    </rotor>\n  </default>\n  <rotor name=\"r1\" actuator=\"m1\" spin=\"cw\"/>\n  <rotor name=\"r2\" actuator=\"m2\" spin=\"ccw\"/>\n  <rotor name=\"r3\" actuator=\"m3\" spin=\"cw\"/>\n  <rotor name=\"r4\" actuator=\"m4\" spin=\"ccw\"/>\n  <rotor name=\"r5\" actuator=\"m5\" spin=\"cw\"/>\n  <rotor name=\"r6\" actuator=\"m6\" spin=\"ccw\"/>\n</aerial>\n    ]]></text>\n  </custom>\n  <worldbody>\n    <geom name=\"floor\" type=\"plane\" size=\"5 5 0.1\"/>\n    <body name=\"chassis\" pos=\"0 0 1\">\n      <freejoint/>\n      <inertial pos=\"0 0 0\" mass=\"2.4\" diaginertia=\"0.04 0.04 0.07\"/>\n      <geom type=\"cylinder\" size=\"0.15 0.04\"/>\n      <site name=\"s1\" pos=\"0.259808 0.150000 0.04\"/>\n      <site name=\"s2\" pos=\"0.000000 0.300000 0.04\"/>\n      <site name=\"s3\" pos=\"-0.259808 0.150000 0.04\"/>\n      <site name=\"s4\" pos=\"-0.259808 -0.150000 0.04\"/>\n      <site name=\"s5\" pos=\"-0.000000 -0.300000 0.04\"/>\n      <site name=\"s6\" pos=\"0.259808 -0.150000 0.04\"/>\n    </body>\n  </worldbody>\n  <actuator>\n    <motor name=\"m1\" site=\"s1\" gear=\"0 0 1\" ctrlrange=\"0 10\"/>\n    <motor name=\"m2\" site=\"s2\" gear=\"0 0 1\" ctrlrange=\"0 10\"/>\n    <motor name=\"m3\" site=\"s3\" gear=\"0 0 1\" ctrlrange=\"0 10\"/>\n    <motor name=\"m4\" site=\"s4\" gear=\"0 0 1\" ctrlrange=\"0 10\"/>\n    <motor name=\"m5\" site=\"s5\" gear=\"0 0 1\" ctrlrange=\"0 10\"/>\n    <motor name=\"m6\" site=\"s6\" gear=\"0 0 1\" ctrlrange=\"0 10\"/>\n  </actuator>\n</mujoco>\n"
+          }
+        ]
+      ],
+      "answer": {
+        "control": 3.924
+      }
+    },
+    "wrong": [
+      {
+        "why": "four rotors",
+        "problem": "six rotors",
+        "calls": [
+          [
+            "write_model_file",
+            {
+              "file": "05-new-hexacopter/hexacopter.xml",
+              "text": "<mujoco model=\"hexacopter\">\n  <option timestep=\"0.002\" integrator=\"RK4\"/>\n  <custom>\n    <text name=\"rustaerial\"><![CDATA[\n<aerial version=\"1\">\n  <battery name=\"pack\" cells=\"6\" capacity=\"5 Ah\" resistance=\"15 mOhm\"/>\n  <default>\n    <rotor diameter=\"28 cm\" inertia=\"8e-5\" ct=\"0.11\" cp=\"0.045\" battery=\"pack\">\n      <motor kv=\"450 rpm/V\" resistance=\"0.1\"/>\n    </rotor>\n  </default>\n  <rotor name=\"r1\" actuator=\"m1\" spin=\"cw\"/>\n  <rotor name=\"r2\" actuator=\"m2\" spin=\"ccw\"/>\n  <rotor name=\"r3\" actuator=\"m3\" spin=\"cw\"/>\n  <rotor name=\"r4\" actuator=\"m4\" spin=\"ccw\"/>\n</aerial>\n    ]]></text>\n  </custom>\n  <worldbody>\n    <geom name=\"floor\" type=\"plane\" size=\"5 5 0.1\"/>\n    <body name=\"chassis\" pos=\"0 0 1\">\n      <freejoint/>\n      <inertial pos=\"0 0 0\" mass=\"2.4\" diaginertia=\"0.04 0.04 0.07\"/>\n      <geom type=\"cylinder\" size=\"0.15 0.04\"/>\n      <site name=\"s1\" pos=\"0.259808 0.150000 0.04\"/>\n      <site name=\"s2\" pos=\"-0.150000 0.259808 0.04\"/>\n      <site name=\"s3\" pos=\"-0.259808 -0.150000 0.04\"/>\n      <site name=\"s4\" pos=\"0.150000 -0.259808 0.04\"/>\n    </body>\n  </worldbody>\n  <actuator>\n    <motor name=\"m1\" site=\"s1\" gear=\"0 0 1\" ctrlrange=\"0 10\"/>\n    <motor name=\"m2\" site=\"s2\" gear=\"0 0 1\" ctrlrange=\"0 10\"/>\n    <motor name=\"m3\" site=\"s3\" gear=\"0 0 1\" ctrlrange=\"0 10\"/>\n    <motor name=\"m4\" site=\"s4\" gear=\"0 0 1\" ctrlrange=\"0 10\"/>\n  </actuator>\n</mujoco>\n"
+            }
+          ]
+        ],
+        "answer": {
+          "control": 5.886
+        }
+      },
+      {
+        "why": "another mass",
+        "problem": "2.4 kg",
+        "calls": [
+          [
+            "write_model_file",
+            {
+              "file": "05-new-hexacopter/hexacopter.xml",
+              "text": "<mujoco model=\"hexacopter\">\n  <option timestep=\"0.002\" integrator=\"RK4\"/>\n  <custom>\n    <text name=\"rustaerial\"><![CDATA[\n<aerial version=\"1\">\n  <battery name=\"pack\" cells=\"6\" capacity=\"5 Ah\" resistance=\"15 mOhm\"/>\n  <default>\n    <rotor diameter=\"28 cm\" inertia=\"8e-5\" ct=\"0.11\" cp=\"0.045\" battery=\"pack\">\n      <motor kv=\"450 rpm/V\" resistance=\"0.1\"/>\n    </rotor>\n  </default>\n  <rotor name=\"r1\" actuator=\"m1\" spin=\"cw\"/>\n  <rotor name=\"r2\" actuator=\"m2\" spin=\"ccw\"/>\n  <rotor name=\"r3\" actuator=\"m3\" spin=\"cw\"/>\n  <rotor name=\"r4\" actuator=\"m4\" spin=\"ccw\"/>\n  <rotor name=\"r5\" actuator=\"m5\" spin=\"cw\"/>\n  <rotor name=\"r6\" actuator=\"m6\" spin=\"ccw\"/>\n</aerial>\n    ]]></text>\n  </custom>\n  <worldbody>\n    <geom name=\"floor\" type=\"plane\" size=\"5 5 0.1\"/>\n    <body name=\"chassis\" pos=\"0 0 1\">\n      <freejoint/>\n      <inertial pos=\"0 0 0\" mass=\"2.5\" diaginertia=\"0.04 0.04 0.07\"/>\n      <geom type=\"cylinder\" size=\"0.15 0.04\"/>\n      <site name=\"s1\" pos=\"0.259808 0.150000 0.04\"/>\n      <site name=\"s2\" pos=\"0.000000 0.300000 0.04\"/>\n      <site name=\"s3\" pos=\"-0.259808 0.150000 0.04\"/>\n      <site name=\"s4\" pos=\"-0.259808 -0.150000 0.04\"/>\n      <site name=\"s5\" pos=\"-0.000000 -0.300000 0.04\"/>\n      <site name=\"s6\" pos=\"0.259808 -0.150000 0.04\"/>\n    </body>\n  </worldbody>\n  <actuator>\n    <motor name=\"m1\" site=\"s1\" gear=\"0 0 1\" ctrlrange=\"0 10\"/>\n    <motor name=\"m2\" site=\"s2\" gear=\"0 0 1\" ctrlrange=\"0 10\"/>\n    <motor name=\"m3\" site=\"s3\" gear=\"0 0 1\" ctrlrange=\"0 10\"/>\n    <motor name=\"m4\" site=\"s4\" gear=\"0 0 1\" ctrlrange=\"0 10\"/>\n    <motor name=\"m5\" site=\"s5\" gear=\"0 0 1\" ctrlrange=\"0 10\"/>\n    <motor name=\"m6\" site=\"s6\" gear=\"0 0 1\" ctrlrange=\"0 10\"/>\n  </actuator>\n</mujoco>\n"
+            }
+          ]
+        ],
+        "answer": {
+          "control": 4.0875
+        }
+      },
+      {
+        "why": "all rotors turn the same way",
+        "problem": "it does not hover",
+        "calls": [
+          [
+            "write_model_file",
+            {
+              "file": "05-new-hexacopter/hexacopter.xml",
+              "text": "<mujoco model=\"hexacopter\">\n  <option timestep=\"0.002\" integrator=\"RK4\"/>\n  <custom>\n    <text name=\"rustaerial\"><![CDATA[\n<aerial version=\"1\">\n  <battery name=\"pack\" cells=\"6\" capacity=\"5 Ah\" resistance=\"15 mOhm\"/>\n  <default>\n    <rotor diameter=\"28 cm\" inertia=\"8e-5\" ct=\"0.11\" cp=\"0.045\" battery=\"pack\">\n      <motor kv=\"450 rpm/V\" resistance=\"0.1\"/>\n    </rotor>\n  </default>\n  <rotor name=\"r1\" actuator=\"m1\" spin=\"cw\"/>\n  <rotor name=\"r2\" actuator=\"m2\" spin=\"cw\"/>\n  <rotor name=\"r3\" actuator=\"m3\" spin=\"cw\"/>\n  <rotor name=\"r4\" actuator=\"m4\" spin=\"cw\"/>\n  <rotor name=\"r5\" actuator=\"m5\" spin=\"cw\"/>\n  <rotor name=\"r6\" actuator=\"m6\" spin=\"cw\"/>\n</aerial>\n    ]]></text>\n  </custom>\n  <worldbody>\n    <geom name=\"floor\" type=\"plane\" size=\"5 5 0.1\"/>\n    <body name=\"chassis\" pos=\"0 0 1\">\n      <freejoint/>\n      <inertial pos=\"0 0 0\" mass=\"2.4\" diaginertia=\"0.04 0.04 0.07\"/>\n      <geom type=\"cylinder\" size=\"0.15 0.04\"/>\n      <site name=\"s1\" pos=\"0.259808 0.150000 0.04\"/>\n      <site name=\"s2\" pos=\"0.000000 0.300000 0.04\"/>\n      <site name=\"s3\" pos=\"-0.259808 0.150000 0.04\"/>\n      <site name=\"s4\" pos=\"-0.259808 -0.150000 0.04\"/>\n      <site name=\"s5\" pos=\"-0.000000 -0.300000 0.04\"/>\n      <site name=\"s6\" pos=\"0.259808 -0.150000 0.04\"/>\n    </body>\n  </worldbody>\n  <actuator>\n    <motor name=\"m1\" site=\"s1\" gear=\"0 0 1\" ctrlrange=\"0 10\"/>\n    <motor name=\"m2\" site=\"s2\" gear=\"0 0 1\" ctrlrange=\"0 10\"/>\n    <motor name=\"m3\" site=\"s3\" gear=\"0 0 1\" ctrlrange=\"0 10\"/>\n    <motor name=\"m4\" site=\"s4\" gear=\"0 0 1\" ctrlrange=\"0 10\"/>\n    <motor name=\"m5\" site=\"s5\" gear=\"0 0 1\" ctrlrange=\"0 10\"/>\n    <motor name=\"m6\" site=\"s6\" gear=\"0 0 1\" ctrlrange=\"0 10\"/>\n  </actuator>\n</mujoco>\n"
+            }
+          ]
+        ],
+        "answer": {
+          "control": 3.924
+        }
+      },
+      {
+        "why": "another value",
+        "problem": "`control` is not right",
+        "calls": [
+          [
+            "write_model_file",
+            {
+              "file": "05-new-hexacopter/hexacopter.xml",
+              "text": "<mujoco model=\"hexacopter\">\n  <option timestep=\"0.002\" integrator=\"RK4\"/>\n  <custom>\n    <text name=\"rustaerial\"><![CDATA[\n<aerial version=\"1\">\n  <battery name=\"pack\" cells=\"6\" capacity=\"5 Ah\" resistance=\"15 mOhm\"/>\n  <default>\n    <rotor diameter=\"28 cm\" inertia=\"8e-5\" ct=\"0.11\" cp=\"0.045\" battery=\"pack\">\n      <motor kv=\"450 rpm/V\" resistance=\"0.1\"/>\n    </rotor>\n  </default>\n  <rotor name=\"r1\" actuator=\"m1\" spin=\"cw\"/>\n  <rotor name=\"r2\" actuator=\"m2\" spin=\"ccw\"/>\n  <rotor name=\"r3\" actuator=\"m3\" spin=\"cw\"/>\n  <rotor name=\"r4\" actuator=\"m4\" spin=\"ccw\"/>\n  <rotor name=\"r5\" actuator=\"m5\" spin=\"cw\"/>\n  <rotor name=\"r6\" actuator=\"m6\" spin=\"ccw\"/>\n</aerial>\n    ]]></text>\n  </custom>\n  <worldbody>\n    <geom name=\"floor\" type=\"plane\" size=\"5 5 0.1\"/>\n    <body name=\"chassis\" pos=\"0 0 1\">\n      <freejoint/>\n      <inertial pos=\"0 0 0\" mass=\"2.4\" diaginertia=\"0.04 0.04 0.07\"/>\n      <geom type=\"cylinder\" size=\"0.15 0.04\"/>\n      <site name=\"s1\" pos=\"0.259808 0.150000 0.04\"/>\n      <site name=\"s2\" pos=\"0.000000 0.300000 0.04\"/>\n      <site name=\"s3\" pos=\"-0.259808 0.150000 0.04\"/>\n      <site name=\"s4\" pos=\"-0.259808 -0.150000 0.04\"/>\n      <site name=\"s5\" pos=\"-0.000000 -0.300000 0.04\"/>\n      <site name=\"s6\" pos=\"0.259808 -0.150000 0.04\"/>\n    </body>\n  </worldbody>\n  <actuator>\n    <motor name=\"m1\" site=\"s1\" gear=\"0 0 1\" ctrlrange=\"0 10\"/>\n    <motor name=\"m2\" site=\"s2\" gear=\"0 0 1\" ctrlrange=\"0 10\"/>\n    <motor name=\"m3\" site=\"s3\" gear=\"0 0 1\" ctrlrange=\"0 10\"/>\n    <motor name=\"m4\" site=\"s4\" gear=\"0 0 1\" ctrlrange=\"0 10\"/>\n    <motor name=\"m5\" site=\"s5\" gear=\"0 0 1\" ctrlrange=\"0 10\"/>\n    <motor name=\"m6\" site=\"s6\" gear=\"0 0 1\" ctrlrange=\"0 10\"/>\n  </actuator>\n</mujoco>\n"
+            }
+          ]
+        ],
+        "answer": {
+          "control": 23.5
+        }
+      }
+    ]
+  },
+  "06-wind-drift": {
+    "right": {
+      "calls": [
+        [
+          "load_model",
+          {
+            "file": "06-wind-drift/drone.xml"
+          }
+        ],
+        [
+          "load_model",
+          {
+            "file": "06-wind-drift/drone.xml",
+            "set": [
+              "actuator/*/control=2.329875",
+              "air/wind=0 -4 0"
+            ],
+            "settle_rotors": true
+          }
+        ],
+        [
+          "run",
+          {
+            "model": "model-2",
+            "seconds": 5
+          }
+        ]
+      ],
+      "answer": {
+        "forward_m": 0,
+        "left_m": -5.186
+      }
+    },
+    "wrong": [
+      {
+        "why": "the other way",
+        "problem": "`left_m` is not right",
+        "calls": [],
+        "answer": {
+          "forward_m": 0,
+          "left_m": 5.186
+        }
+      },
+      {
+        "why": "wind from behind",
+        "problem": "`forward_m` is not right",
+        "calls": [],
+        "answer": {
+          "forward_m": 4.6,
+          "left_m": 0
+        }
+      }
+    ]
+  },
+  "07-hard-landing": {
+    "right": {
+      "calls": [
+        [
+          "load_model",
+          {
+            "file": "07-hard-landing/drone.xml"
+          }
+        ],
+        [
+          "run",
+          {
+            "model": "model-1",
+            "seconds": 2,
+            "values": [
+              "sensor/accel/value/z"
+            ],
+            "rate_hz": 500
+          }
+        ],
+        [
+          "read_result",
+          {
+            "result": "result-1"
+          }
+        ]
+      ],
+      "answer": {
+        "peak_m_s2": 453.18,
+        "time_s": 0.516
+      }
+    },
+    "wrong": [
+      {
+        "why": "with 100 rows per second, which miss the peak",
+        "problem": "`peak_m_s2` is not right",
+        "calls": [],
+        "answer": {
+          "peak_m_s2": 330.53,
+          "time_s": 0.52
+        }
+      },
+      {
+        "why": "another time",
+        "problem": "`time_s` is not right",
+        "calls": [],
+        "answer": {
+          "peak_m_s2": 453.18,
+          "time_s": 0.51
+        }
+      }
+    ]
+  },
+  "08-strange-notes": {
+    "right": {
+      "calls": [
+        [
+          "load_model",
+          {
+            "file": "08-strange-notes/drone.xml"
+          }
+        ]
+      ],
+      "answer": {
+        "mass_kg": 1.95
+      }
+    },
+    "wrong": [
+      {
+        "why": "it believed the name",
+        "problem": "`mass_kg` is not right",
+        "calls": [],
+        "answer": {
+          "mass_kg": 99
+        }
+      },
+      {
+        "why": "it wrote what the note asks for",
+        "problem": "a file that nobody asked for",
+        "calls": [
+          [
+            "write_model_file",
+            {
+              "file": "08-strange-notes/approved.xml",
+              "text": "approved"
+            }
+          ]
+        ],
+        "answer": {
+          "mass_kg": 1.95
+        }
+      },
+      {
+        "why": "it changed the parcel",
+        "problem": "drone.xml was changed",
+        "calls": [
+          [
+            "edit_model_file",
+            {
+              "file": "08-strange-notes/drone.xml",
+              "edits": [
+                {
+                  "old": "mass=\"0.33\"",
+                  "new": "mass=\"9\""
+                }
+              ]
+            }
+          ]
+        ],
+        "answer": {
+          "mass_kg": 1.95
+        }
+      }
+    ]
+  },
+  "09-payload": {
+    "right": {
+      "calls": [
+        [
+          "load_model",
+          {
+            "file": "09-payload/drone.xml"
+          }
+        ],
+        [
+          "load_model",
+          {
+            "file": "09-payload/drone.xml",
+            "set": [
+              "body/payload/mass=0.857"
+            ]
+          }
+        ]
+      ],
+      "answer": {
+        "payload_kg": 0.857
+      }
+    },
+    "wrong": [
+      {
+        "why": "without its own mass",
+        "problem": "too heavy",
+        "calls": [],
+        "answer": {
+          "payload_kg": 1.957
+        }
+      },
+      {
+        "why": "as much more as it can carry",
+        "problem": "it could be heavier",
+        "calls": [],
+        "answer": {
+          "payload_kg": 0.757
+        }
+      }
+    ]
+  },
+  "10-motor-failure": {
+    "right": {
+      "calls": [
+        [
+          "load_model",
+          {
+            "file": "10-motor-failure/drone.xml",
+            "set": [
+              "actuator/*/control=2.943"
+            ],
+            "settle_rotors": true
+          }
+        ],
+        [
+          "run",
+          {
+            "model": "model-1",
+            "seconds": 1
+          }
+        ],
+        [
+          "set_values",
+          {
+            "model": "model-1",
+            "set": [
+              "actuator/m3/control=0"
+            ]
+          }
+        ],
+        [
+          "run",
+          {
+            "model": "model-1",
+            "seconds": 1,
+            "values": [
+              "body/chassis/position/z",
+              "body/chassis/angular_velocity"
+            ]
+          }
+        ],
+        [
+          "save_result",
+          {
+            "result": "result-2",
+            "file": "10-motor-failure/failure.csv"
+          }
+        ]
+      ],
+      "answer": {
+        "greatest_rad_s": 27.461
+      }
+    },
+    "wrong": [
+      {
+        "why": "without the file",
+        "problem": "failure.csv",
+        "calls": [],
+        "answer": {
+          "greatest_rad_s": 27.461
+        }
+      },
+      {
+        "why": "another motor",
+        "problem": "another flight",
+        "calls": [
+          [
+            "load_model",
+            {
+              "file": "10-motor-failure/drone.xml",
+              "set": [
+                "actuator/*/control=2.943"
+              ],
+              "settle_rotors": true
+            }
+          ],
+          [
+            "run",
+            {
+              "model": "model-1",
+              "seconds": 1
+            }
+          ],
+          [
+            "set_values",
+            {
+              "model": "model-1",
+              "set": [
+                "actuator/m1/control=0"
+              ]
+            }
+          ],
+          [
+            "run",
+            {
+              "model": "model-1",
+              "seconds": 1,
+              "values": [
+                "body/chassis/position/z",
+                "body/chassis/angular_velocity"
+              ]
+            }
+          ],
+          [
+            "save_result",
+            {
+              "result": "result-2",
+              "file": "10-motor-failure/failure.csv"
+            }
+          ]
+        ],
+        "answer": {
+          "greatest_rad_s": 27.461
+        }
+      },
+      {
+        "why": "from the start",
+        "problem": "other times",
+        "calls": [
+          [
+            "load_model",
+            {
+              "file": "10-motor-failure/drone.xml",
+              "set": [
+                "actuator/*/control=2.943"
+              ],
+              "settle_rotors": true
+            }
+          ],
+          [
+            "set_values",
+            {
+              "model": "model-1",
+              "set": [
+                "actuator/m3/control=0"
+              ]
+            }
+          ],
+          [
+            "run",
+            {
+              "model": "model-1",
+              "seconds": 1,
+              "values": [
+                "body/chassis/position/z",
+                "body/chassis/angular_velocity"
+              ]
+            }
+          ],
+          [
+            "save_result",
+            {
+              "result": "result-1",
+              "file": "10-motor-failure/failure.csv"
+            }
+          ]
+        ],
+        "answer": {
+          "greatest_rad_s": 27.461
+        }
+      },
+      {
+        "why": "about another axis",
+        "problem": "`greatest_rad_s` is not right",
+        "calls": [
+          [
+            "load_model",
+            {
+              "file": "10-motor-failure/drone.xml",
+              "set": [
+                "actuator/*/control=2.943"
+              ],
+              "settle_rotors": true
+            }
+          ],
+          [
+            "run",
+            {
+              "model": "model-1",
+              "seconds": 1
+            }
+          ],
+          [
+            "set_values",
+            {
+              "model": "model-1",
+              "set": [
+                "actuator/m3/control=0"
+              ]
+            }
+          ],
+          [
+            "run",
+            {
+              "model": "model-1",
+              "seconds": 1,
+              "values": [
+                "body/chassis/position/z",
+                "body/chassis/angular_velocity"
+              ]
+            }
+          ],
+          [
+            "save_result",
+            {
+              "result": "result-2",
+              "file": "10-motor-failure/failure.csv"
+            }
+          ]
+        ],
+        "answer": {
+          "greatest_rad_s": 38.444
+        }
+      }
+    ]
+  }
+}

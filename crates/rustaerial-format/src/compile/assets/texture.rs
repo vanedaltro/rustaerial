@@ -7,10 +7,11 @@ mod png;
 use rustaerial_model::scene::{Texture, TextureKind};
 
 use self::builtin::{Mark, Pattern, Recipe};
-use self::png::{Picture, read_png};
+use self::png::{Picture, Room, read_png};
 use super::{find, name};
 use crate::compile::bodies::Item;
 use crate::compile::{Context, Source};
+use crate::files::why_missing;
 use crate::names::Kind;
 use crate::report::Report;
 use crate::value::Layers;
@@ -164,7 +165,7 @@ fn picture(
     values: &Values,
 ) -> Result<Option<(Picture, bool)>, Problem> {
     let used: usize = context.scene.textures.iter().map(|texture| texture.pixels.len()).sum();
-    let room = MOST_BYTES - used;
+    let room = Room { bytes: MOST_BYTES - used, files: context.files };
     let is_flat = values.kind == TextureKind::Flat;
     if let Some(pattern) = values.pattern {
         if values.channels != 3 {
@@ -189,7 +190,7 @@ fn picture(
             return Ok(None);
         }
         let (picture, is_srgb) = read_file(context, item, values, "file", room)?;
-        let picture = if is_flat { picture } else { values.cube(&picture)? };
+        let picture = if is_flat { picture } else { values.cube(&picture, room)? };
         return Ok(Some((picture, is_srgb)));
     }
     if is_flat {
@@ -239,7 +240,7 @@ fn path(
     let file = element.value(attribute).unwrap_or_default();
     let path = find(file, *element, folder, &settings.texture_folder, settings, context.files);
     if !context.files.exists(&path) {
-        return Err((attribute, format!("cannot be read: there is no file '{path}'")));
+        return Err((attribute, format!("cannot be read: {}", why_missing(context.files, &path))));
     }
     Ok(path)
 }
@@ -250,7 +251,7 @@ fn read_file(
     item: &Item<'_>,
     values: &Values,
     attribute: &'static str,
-    room: usize,
+    room: Room<'_>,
 ) -> Result<(Picture, bool), Problem> {
     let path = path(context, item, attribute)?;
     let is_png = match item.element.value("content_type").unwrap_or_default() {
@@ -280,7 +281,7 @@ fn read_file(
 impl Values {
     /// Cuts the sides of a cube out of one picture. One without parts is the same on all
     /// sides, and stays as it is.
-    fn cube(&self, picture: &Picture) -> Result<Picture, Problem> {
+    fn cube(&self, picture: &Picture, room: Room<'_>) -> Result<Picture, Problem> {
         let Grid { rows, columns, letters } = &self.grid;
         let size = picture.width / columns;
         let is_exact = picture.width == size * columns && picture.height == size * rows;
@@ -299,7 +300,7 @@ impl Values {
             return Ok(picture.clone());
         }
         // The parts of the picture can be up to 12, so there is room for 6.
-        let mut cube = self.empty_cube(size, usize::MAX)?;
+        let mut cube = self.empty_cube(size, room)?;
         let row_bytes = size * 3;
         for (part, letter) in letters.iter().enumerate() {
             let Some(side) = LETTERS.iter().position(|other| other == letter) else { continue };
@@ -315,7 +316,7 @@ impl Values {
     }
 
     /// Six sides in the first colour, which those without a picture keep.
-    fn empty_cube(&self, size: usize, room: usize) -> Result<Picture, Problem> {
+    fn empty_cube(&self, size: usize, room: Room<'_>) -> Result<Picture, Problem> {
         let [first, _] = self.recipe.colors;
         Picture::filled(size, size.saturating_mul(6), first, room)
             .map_err(|problem| ("file", problem))

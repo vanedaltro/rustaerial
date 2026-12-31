@@ -13,6 +13,7 @@ use super::bodies::Item;
 use super::{Context, Scope, Source};
 use crate::document::Element;
 use crate::files::Files;
+use crate::memory::{self, reserve};
 use crate::names::Kind;
 use crate::paths;
 use crate::report::Report;
@@ -251,7 +252,12 @@ fn compile_mesh(
         None => given,
     };
     let change = Change { origin, axes: axes.normalized(), scale };
-    mesh::compile(surface.joined()?, method, &change).map(Some)
+    let surface = surface.joined()?;
+    let needs_hull = surface.faces.is_empty() || method == Method::Convex;
+    let each = memory::VERTEX + if needs_hull { memory::HULL } else { 0 };
+    reserve(context.files, surface.vertices.len(), each)
+        .map_err(|problem| format!("cannot be used: {problem}"))?;
+    mesh::compile(surface, method, &change).map(Some)
 }
 
 fn either<T>(first: Vec<T>, otherwise: Vec<T>) -> Vec<T> {
@@ -323,6 +329,8 @@ fn read_file(context: &Context<'_, '_>, item: &Item<'_>, file: &str) -> Result<T
     let path = find(file, *element, folder, &settings.mesh_folder, settings, context.files);
     let content = context.files.read(&path);
     let content = content.map_err(|error| format!("cannot be read from '{path}': {error}"))?;
+    reserve(context.files, content.len(), memory::MESH)
+        .map_err(|problem| format!("cannot be used: {problem}"))?;
     format.read(&content).map_err(|problem| format!("cannot be used: the file '{path}' {problem}"))
 }
 

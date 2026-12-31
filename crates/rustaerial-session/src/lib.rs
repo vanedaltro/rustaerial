@@ -91,6 +91,9 @@
 //! forces act then. [`Session::read_recording`] gives
 //! the same for a file that was recorded, so programs show both alike.
 //!
+//! [`Session::start_table`] keeps the rows of a recording in memory instead, for programs
+//! that show parts of it or decide later whether they want a file.
+//!
 //! # What another program simulates
 //!
 //! After [`Session::follow`] a session makes no steps of its own, but takes the state of its
@@ -112,6 +115,12 @@
 //!
 //! With the feature `cad`, `import_cad` makes a model of a CAD file. It is not on by default,
 //! for the same reason.
+//!
+//! # Files from others
+//!
+//! A program that works for somebody else, such as an assistant, must not read or write
+//! whatever a model names. [`Session::load_with`] and the other operations with `_with` in
+//! their names use a [`Storage`] of the caller for every file.
 //!
 //! # Same results
 //!
@@ -139,6 +148,8 @@ mod render;
 mod replay;
 mod run;
 mod session;
+mod state_changes;
+mod storage;
 #[cfg(test)]
 mod tests;
 mod threads;
@@ -147,7 +158,10 @@ mod values;
 
 pub use bench::{BenchReport, BenchRequest, BenchResult, Build, bench};
 pub use contact::{ContactInfo, TouchInfo};
-pub use convert::{ConvertRequest, ConvertSummary, ConvertTarget, ModelForm, convert};
+pub use convert::{
+    ConvertRequest, ConvertSummary, ConvertTarget, ModelForm, convert, convert_with,
+    write_model_with,
+};
 pub use data::Data;
 pub use error::{Problem, SessionError};
 pub use fly::{FlyRequest, Flying};
@@ -160,12 +174,17 @@ pub use import::{
 pub use loads::{BodyAction, ContactAction, Loads, RotorAction, Vehicle};
 pub use machine::Machine;
 pub use outline::{Part, PartKind};
-pub use record::{DEFAULT_RECORDING, RecordFormat, RecordRate, RecordRequest, RecordingSummary};
+pub use record::{
+    DEFAULT_RECORDING, RecordFormat, RecordRate, RecordRequest, RecordingSummary, Table,
+    TableColumn, TableRequest,
+};
 #[cfg(feature = "render")]
 pub use render::{RenderRequest, RenderSummary};
 pub use replay::{Replay, ReplayRequest};
 pub use run::{CopyFailure, Length, RunEnd, RunSummary, Speed};
+pub use rustaerial::format::{Disk, Files};
 #[cfg(feature = "cad")]
 pub use rustaerial_cad::{BatterySettings, Confidence, MotorSettings, Settings, Unit};
 pub use session::{Change, LoadRequest, ModelSource, Reading, Session, SessionInfo};
+pub use storage::{Access, Storage};
 pub use values::{ValueInfo, ValueKind, When};

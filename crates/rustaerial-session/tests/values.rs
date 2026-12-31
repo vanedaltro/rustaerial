@@ -2,10 +2,15 @@
 
 mod common;
 
+use std::cell::Cell;
 use std::collections::HashSet;
+use std::io;
 
 use common::{EVERYTHING, flying, load, number, quadrotor, set};
-use rustaerial_session::{Data, LoadRequest, ModelSource, Session, SessionError, ValueKind, When};
+use rustaerial_session::{
+    Data, Disk, Files, Length, LoadRequest, ModelSource, Session, SessionError, TableRequest,
+    ValueKind, When,
+};
 
 #[test]
 fn every_value_of_the_example_has_path_unit_and_description() {
@@ -366,4 +371,108 @@ fn a_later_change_of_all_copies_counts_for_a_copy_with_its_own_values() {
     assert_eq!(number(&session, "body/chassis/mass", 1), 3.0);
     let session = load(&copies(vec![mass("3", None), mass("2", Some(1))]));
     assert_eq!(number(&session, "body/chassis/mass", 1), 2.0);
+}
+
+/// Allows this many questions, and this much memory.
+struct Few {
+    questions: Cell<u64>,
+    memory: Cell<u64>,
+}
+
+impl Few {
+    fn new(questions: u64, memory: u64) -> Self {
+        Self { questions: Cell::new(questions), memory: Cell::new(memory) }
+    }
+}
+
+impl Files for Few {
+    fn read(&self, _: &str) -> io::Result<Vec<u8>> {
+        Err(io::ErrorKind::NotFound.into())
+    }
+
+    fn reserve(&self, bytes: u64) -> io::Result<()> {
+        let left = |all: &Cell<u64>, taken| all.get().checked_sub(taken).map(|left| all.set(left));
+        let is_enough = left(&self.questions, 1).is_some() && left(&self.memory, bytes).is_some();
+        if is_enough { Ok(()) } else { Err(io::Error::other("it is enough")) }
+    }
+}
+
+/// Whenever somebody says that it is enough, the operation ends soon and nothing has changed.
+#[test]
+fn long_work_can_be_ended() {
+    let mut session = load(&LoadRequest { copies: 3, ..flying() });
+    let count = session.values().len() as u64;
+    let asked = |work: &mut dyn FnMut(&Few) -> Result<(), SessionError>| {
+        let few = Few::new(u64::MAX, u64::MAX);
+        work(&few).unwrap();
+        u64::MAX - few.questions.get()
+    };
+    let patterns = ["body/*/position/z", "*"].map(str::to_owned).to_vec();
+    let table =
+        TableRequest { values: patterns, rate: None, length: Length::Steps(1), memory: 1 << 24 };
+    let changes = [set("body/*/position", "1 2 3", Some(1)), set("body/*/mass", "2", Some(2))];
+    let start = session.states().clone();
+    let search = |files: &Few| session.search_with("speed of the", files).map(drop);
+    let find = |files: &Few| session.find_all_with("*", files).map(drop);
+    assert!(asked(&mut { search }) >= count && asked(&mut { find }) >= count / 64);
+    for few in [0, 1, count / 128] {
+        assert!(search(&Few::new(few, 0)).is_err() && find(&Few::new(few, 0)).is_err());
+    }
+    let questions = asked(&mut |files| {
+        let mut other = load(&LoadRequest { copies: 3, ..flying() });
+        other.change_with(&changes, files)
+    });
+    assert!(questions > 2 * count / 64, "{questions}");
+    for few in 0..questions {
+        let error = session.change_with(&changes, &Few::new(few, u64::MAX)).unwrap_err();
+        assert!(error.to_string().contains("it is enough"), "{error}");
+        assert_eq!(session.states(), &start);
+    }
+    for few in [0, 1, count] {
+        assert!(session.start_table_with(&table, &Few::new(few, 0)).is_err());
+        assert!(!session.is_recording());
+    }
+}
+
+/// Somebody can move a copy again and again before the start.
+#[test]
+fn repeated_changes_of_one_copy_need_no_more_memory() {
+    let mut session = load(&LoadRequest { copies: 2, ..flying() });
+    let changes = |height: &str| {
+        vec![
+            set("body/chassis/position", "1 2 3", Some(1)),
+            set("body/chassis/position/z", height, Some(1)),
+        ]
+    };
+    session.change(&changes("4")).unwrap();
+    let bytes = session.change_bytes();
+    for height in 5..100 {
+        session.change(&changes(&height.to_string())).unwrap();
+    }
+    assert_eq!(session.change_bytes(), bytes);
+    session.step(1).unwrap();
+    session.reset().unwrap();
+    assert_eq!(number(&session, "body/chassis/position/z", 1), 99.0);
+    // What they need is asked for before.
+    let error = session.change_with(&changes("4"), &Few::new(u64::MAX, bytes - 1)).unwrap_err();
+    assert!(error.to_string().contains("it is enough"), "{error}");
+    session.change_with(&changes("4"), &Few::new(u64::MAX, 2 * bytes)).unwrap();
+}
+
+#[test]
+fn a_reset_with_a_wrong_change_leaves_everything_where_it_was() {
+    let mut session = load(&flying());
+    session.step(50).unwrap();
+    let (states, info) = (session.states().clone(), session.info());
+    let wrong = [set("body/chassis/mass", "2", None), set("body/chassis/position", "1", None)];
+    assert!(session.reset_and_change_with(&wrong, &Disk).is_err());
+    assert_eq!((session.states(), session.info()), (&states, info));
+    // It goes on as if nobody had asked.
+    let mut other = load(&flying());
+    other.step(100).unwrap();
+    session.step(50).unwrap();
+    assert_eq!(session.states(), other.states());
+
+    session.reset_and_change_with(&[set("simulation/seed", "7", None)], &Disk).unwrap();
+    assert_eq!((session.info().seed, session.time()), (7, 0.0));
 }

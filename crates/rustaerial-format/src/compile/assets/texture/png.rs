@@ -4,6 +4,9 @@ use std::io::Cursor;
 
 use ::png::{BitDepth, ColorType, Decoder, Limits, Transformations};
 
+use crate::files::Files;
+use crate::memory::reserve;
+
 /// Rows of pixels from the top, each from the left.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Picture {
@@ -11,6 +14,27 @@ pub(super) struct Picture {
     pub height: usize,
     pub channels: usize,
     pub pixels: Vec<u8>,
+}
+
+/// Where pictures may take memory.
+#[derive(Clone, Copy)]
+pub(super) struct Room<'f> {
+    /// The most bytes of the next picture.
+    pub bytes: usize,
+    pub files: &'f dyn Files,
+}
+
+impl Room<'_> {
+    /// Asks for a picture before there is memory for it. The error completes the sentence
+    /// "the texture ...".
+    fn take(self, width: usize, height: usize, channels: usize) -> Result<(), String> {
+        let size = width.saturating_mul(height).saturating_mul(channels);
+        if size > self.bytes {
+            return Err(too_large(width, height));
+        }
+        // Reading a file or making a cube of it needs a second one for a moment.
+        reserve(self.files, size, 2).map_err(|problem| format!("cannot be made: {problem}"))
+    }
 }
 
 /// A colour from 0 to 1 as bytes. MuJoCo cuts off what is behind the point.
@@ -25,12 +49,10 @@ impl Picture {
         width: usize,
         height: usize,
         color: [f64; 3],
-        room: usize,
+        room: Room<'_>,
     ) -> Result<Self, String> {
         let size = width.saturating_mul(height);
-        if size.saturating_mul(3) > room {
-            return Err(too_large(width, height));
-        }
+        room.take(width, height, 3)?;
         Ok(Self { width, height, channels: 3, pixels: bytes(color).repeat(size) })
     }
 
@@ -64,11 +86,12 @@ fn too_large(width: usize, height: usize) -> String {
 pub(super) fn read_png(
     content: &[u8],
     channels: usize,
-    room: usize,
+    room: Room<'_>,
 ) -> Result<(Picture, bool), String> {
     let broken = |error: ::png::DecodingError| format!("is no PNG file that can be read: {error}");
-    // Nothing is larger than the picture itself with 16 bits for each of four channels.
-    let limits = Limits { bytes: room.saturating_mul(4) };
+    // For what is beside the picture, such as a profile of colours, which can be packed
+    // very tightly, and for one row. The picture itself is counted below.
+    let limits = Limits { bytes: room.bytes.min(1 << 26) };
     let mut decoder = Decoder::new_with_limits(Cursor::new(content), limits);
     // Colours from a list become colours, and all numbers get 8 bits.
     decoder.set_transformations(Transformations::EXPAND | Transformations::STRIP_16);
@@ -76,9 +99,7 @@ pub(super) fn read_png(
     let info = reader.info();
     let (width, height, is_srgb) = (info.width as usize, info.height as usize, info.srgb.is_some());
     // Known before there is memory for it.
-    if width.saturating_mul(height).saturating_mul(channels) > room {
-        return Err(too_large(width, height));
-    }
+    room.take(width, height, channels)?;
     let (kind, depth) = reader.output_color_type();
     let own = match (kind, depth) {
         (ColorType::Grayscale, BitDepth::Eight) => 1,

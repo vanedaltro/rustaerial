@@ -4,7 +4,7 @@
 use std::f64::consts::FRAC_PI_2;
 
 use super::Problem;
-use super::png::{Picture, bytes};
+use super::png::{Picture, Room, bytes};
 
 /// The values of `builtin`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -45,7 +45,7 @@ impl Recipe {
         &self,
         pattern: Pattern,
         is_flat: bool,
-        room: usize,
+        room: Room<'_>,
     ) -> Result<Picture, Problem> {
         let positive = |name, size: i32| match usize::try_from(size) {
             Ok(size) if size > 0 => Ok(size),

@@ -29,6 +29,14 @@ git diff crates/rustaerial-tui/screens
 
 `crates/rustaerial-cli/tests/terminal.rs` runs the program in a real pseudo terminal and reads it through another terminal emulator. `trainings.rs` beside it does that with trainings in other processes. Real terminals differ, above all in how they show images, so try a change of those in the ones that you have.
 
+The server for assistants is `cargo run -p rustaerial-cli -- mcp --folder examples`. It speaks JSON on standard output, so nothing else may be printed there. After a change of a tool, try it as a client sees it, with the official inspector, which needs Node.js:
+
+```sh
+npx @modelcontextprotocol/inspector@2.21.0 --cli target/debug/rustaerial mcp --folder examples --method tools/list
+```
+
+A new limit or tool belongs into [docs/assistants.md](docs/assistants.md) too. [Ten tasks](examples/assistant-tasks/README.md) show whether an assistant understands the tools; let one solve them after a change of names, descriptions or answers. One test calls the server with a Python script. Without Python it says so and tests nothing, unless `REQUIRE_PYTHON` is set, as in CI.
+
 More than half of the time of `cargo xtask check` goes to the app. The [design of the change](openspec/changes/add-viewer/design.md#building) has the times.
 
 Work follows the changes in `openspec/changes/`, in the order given by [ROADMAP.md](ROADMAP.md). If a requirement needs to change, change the specification first.

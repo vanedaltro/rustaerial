@@ -25,6 +25,9 @@ uds_windows.workspace = true
 rustaerial-format.workspace = true
 tempfile.workspace = true
 
+[target.'cfg(unix)'.dev-dependencies]
+rustix = { workspace = true, features = ["fs"] }
+
 [lints]
 workspace = true
 

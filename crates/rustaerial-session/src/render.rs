@@ -1,14 +1,17 @@
 //! Pictures of a copy, without a window.
 
+use std::io::Write;
 use std::path::PathBuf;
 
 use rustaerial::State;
+use rustaerial::format::Disk;
 use rustaerial_render::{
     Camera, Driver, Gpu, Image, Overlay, PixelOrder, RenderError, Renderer, World,
 };
 use serde::{Deserialize, Serialize};
 
-use crate::{Session, SessionError};
+use crate::record::belongs_to_model;
+use crate::{Access, Session, SessionError, Storage};
 
 /// What to draw, and where to put it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -79,6 +82,52 @@ impl Session {
     /// the file cannot be written or is one of the model, such as a texture, and [`SessionError::Request`] for a camera, copy or
     /// size that does not exist.
     pub fn render(&self, request: &RenderRequest) -> Result<RenderSummary, SessionError> {
+        self.check_picture(request, &Disk)?;
+        let (image, summary) = self.draw(request)?;
+        image.write_png(&request.path, request.overwrite)?;
+        Ok(summary)
+    }
+
+    /// The same, with the file somewhere else. It also returns the picture.
+    ///
+    /// # Errors
+    ///
+    /// As for [`render`](Self::render).
+    pub fn render_with(
+        &self,
+        request: &RenderRequest,
+        storage: &dyn Storage,
+    ) -> Result<(Image, RenderSummary), SessionError> {
+        self.check_picture(request, storage)?;
+        let (image, summary) = self.draw(request)?;
+        let failed = |error: &std::io::Error| SessionError::File {
+            path: request.path.clone(),
+            problem: match error.kind() {
+                std::io::ErrorKind::AlreadyExists => {
+                    "this file exists already, and may not be replaced".into()
+                }
+                _ => error.to_string(),
+            },
+        };
+        let mut content = Vec::new();
+        image.encode(&mut content).map_err(|error| failed(&error))?;
+        let access = if request.overwrite { Access::Write } else { Access::New };
+        let mut file = storage.open(&request.path, access).map_err(|error| failed(&error))?;
+        let written = file.set_len(0).and_then(|()| file.write_all(&content));
+        written.map_err(|error| {
+            // Half a picture never stays behind.
+            let _ = storage.remove(&request.path);
+            failed(&error)
+        })?;
+        Ok((image, summary))
+    }
+
+    /// Whether the picture may have this name.
+    fn check_picture(
+        &self,
+        request: &RenderRequest,
+        storage: &dyn Storage,
+    ) -> Result<(), SessionError> {
         let is_png = |path: &std::path::Path| {
             path.extension().is_some_and(|ending| ending.eq_ignore_ascii_case("png"))
         };
@@ -88,9 +137,18 @@ impl Session {
                 problem: "a picture needs a file that ends with .png".into(),
             });
         }
-        if let Some(problem) = self.belongs_to_model(&request.path) {
+        if let Some(problem) = belongs_to_model(&self.files_read, &request.path, storage) {
             return Err(SessionError::File { path: request.path.clone(), problem });
         }
+        Ok(())
+    }
+
+    /// Draws a copy as it is now, and writes nothing. The path of the request has no effect.
+    ///
+    /// # Errors
+    ///
+    /// As for [`render`](Self::render), without those about files.
+    pub fn draw(&self, request: &RenderRequest) -> Result<(Image, RenderSummary), SessionError> {
         self.check_copy(request.copy)?;
         let mut world = World::new(self.model().clone(), self.scene())?;
         let mut state = State::new(self.model());
@@ -107,15 +165,15 @@ impl Session {
         let mut image = Image::default();
         let size = [request.width, request.height];
         renderer.draw(&world, &camera, &Overlay::new(), size, PixelOrder::Rgba, &mut image)?;
-        image.write_png(&request.path, request.overwrite)?;
         let info = renderer.gpu().info();
-        Ok(RenderSummary {
+        let summary = RenderSummary {
             path: request.path.clone(),
             width: request.width,
             height: request.height,
             device: format!("{} ({})", info.name, info.interface),
             warnings: world.left_out().to_vec(),
-        })
+        };
+        Ok((image, summary))
     }
 }
 

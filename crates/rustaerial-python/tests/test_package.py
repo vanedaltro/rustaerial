@@ -29,6 +29,7 @@ def test_the_examples_are_models_and_tasks() -> None:
     kinds = {file.suffix for file in folder.rglob("*") if file.is_file()}
     assert kinds == {".xml", ".toml"}
     assert not (folder / "cad").exists()
+    assert not (folder / "assistant-tasks").exists()
 
 
 def test_types_are_complete(tmp_path: Path) -> None:

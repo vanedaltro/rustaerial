@@ -107,6 +107,16 @@ impl<T: Real> Memory<T> {
         }
     }
 
+    /// About how many bytes the lists of [`new`](Self::new) take that can be large.
+    pub fn bytes_for(model: &Model<T>) -> usize {
+        let couplings = Couplings::new(model);
+        let contacts = if couplings.columns == 0 { 0 } else { model.contact_capacity() };
+        let columns = couplings.columns.saturating_mul(size_of::<Column<T>>());
+        let contact = columns.saturating_add(48 * size_of::<T>());
+        let matrices = 2 * size_of::<T>() * Layout::new(&couplings.widest).size();
+        contacts.saturating_mul(contact).saturating_add(matrices)
+    }
+
     pub fn none() -> Self {
         Self {
             couplings: Couplings::default(),

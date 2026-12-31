@@ -688,16 +688,30 @@ impl ModelBuilder {
         }
     }
 
-    fn check_contact<T: Real>(&self, problems: &mut Vec<BuildError>) {
-        /// More would need gigabytes, and minutes to choose the pairs.
-        const MOST_PAIRS: usize = 1 << 23;
+    /// Whether each body can move, the world first.
+    fn moving_bodies(&self) -> Vec<bool> {
         let mut is_moving = vec![false; self.bodies.len() + 1];
         for (index, (parent, body)) in self.bodies.iter().enumerate() {
             // A wrong parent is reported already.
             let is_carried = is_moving.get(parent.0).copied().unwrap_or(false);
             is_moving[index + 1] = is_carried || !body.joints.is_empty();
         }
-        let is_moving = |body: usize| is_moving.get(body).copied().unwrap_or(false);
+        is_moving
+    }
+
+    /// How many pairs of shapes [`build`](Self::build) looks at, at most, to find those that
+    /// can touch. It needs memory for each that it finds.
+    #[must_use]
+    pub fn tested_pairs(&self) -> usize {
+        let moving = self.moving_bodies();
+        contact::tested_pairs(&self.shapes, |body| moving.get(body).copied().unwrap_or(false))
+    }
+
+    fn check_contact<T: Real>(&self, problems: &mut Vec<BuildError>) {
+        /// More would need gigabytes, and minutes to choose the pairs.
+        const MOST_PAIRS: usize = 1 << 23;
+        let moving = self.moving_bodies();
+        let is_moving = |body: usize| moving.get(body).copied().unwrap_or(false);
         for (number, field) in self.height_fields.iter().enumerate() {
             if let Err(problem) = contact::check_field::<T>(field) {
                 problems.push(BuildError::new(Element::HeightField(number), "", problem));

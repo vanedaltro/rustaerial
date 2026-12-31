@@ -25,6 +25,7 @@
  "A battery that is on none of the vehicles (accepted by MuJoCo)": null,
  "Rotors that cannot replace their actuators (accepted by MuJoCo)": null,
  "Rotors that leave something of their actuators out": null,
+ "A wrong diameter, which is no reason to compare the torque (accepted by MuJoCo)": null,
  "Motors that cannot work (accepted by MuJoCo)": null,
  "Table files that are wrong (accepted by MuJoCo)": null
 }
