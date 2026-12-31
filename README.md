@@ -13,6 +13,7 @@ A simulator in Rust for robots that fly: quadcopters, drones, VTOL aircraft and 
 - [MuJoCo support](docs/mjcf-support.md): which MJCF elements are read, and when
 - [Conformance](conformance/README.md): how results are compared with JSBSim and MuJoCo
 - [Benchmarks](docs/benchmarks.md): how long a step takes, and how it was measured
+- [GPU trial](docs/gpu-trial.md): how fast and how accurate the engine could be on a graphics card, and why that is not decided yet
 - [Contributing](CONTRIBUTING.md): how to build, check and add to it
 - `openspec/changes/`: requirements, design and tasks for each step
 

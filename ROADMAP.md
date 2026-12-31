@@ -88,14 +88,14 @@ These are targets, not results. The baseline was measured on an Apple M2 with JS
 |---|---|---|
 | The JSBSim F450 model, one core | 5 times JSBSim | That model does not load yet. Our own quadcopter, without controller and sensors, is 11 times as fast with Euler and 4.6 times with Runge-Kutta 4 |
 | A quadcopter with rotors and sensors but no contact, all cores of the same machine | 5 million environment steps per second | Without sensors: 9.0 million steps of 2 ms with Euler, 3.9 million with Runge-Kutta 4. An accelerometer and a gyroscope with noise in every step make it 2.5 times slower, which misses the target. As learning environments in Python, with observations, rewards and resets, in 32 bit and with Euler: 7.6 million steps of 2 ms without sensors, 4.3 million with them. That is 1.5 and 0.86 million actions of five steps |
-| GPU | Set by `prove-gpu-backend`, from measurements | |
+| GPU, with 16,384 copies on a desktop NVIDIA card | 10 times all CPU cores of the same machine, or there is no GPU backend | Not measured, because we have no such card, so the decision is open. On an Apple M2 a trial reached 24 times for the quadcopter and 12 times for a tree of ten bodies, see the [report](docs/gpu-trial.md) |
 
 [docs/benchmarks.md](docs/benchmarks.md#quadcopter-with-rotors) has the measurements behind the last column. On another day the same machine ran the F450 with 157,000 to 208,000 steps per second, and the comparison uses the fastest of these.
 
 ## Largest risks
 
 1. **Scope.** JSBSim and MuJoCo are each many years of work. Each release is useful alone, so the project can stop or change direction at any of them.
-2. **GPU speed.** WebGPU runs on every common card, but it is limited to 32-bit floats in practice, and passing data to PyTorch may cost more than the physics. An early trial measures both, and the CPU backend must be good enough to train on by itself.
+2. **GPU speed.** WebGPU runs on every common card, but it is limited to 32-bit floats in practice, and passing data to PyTorch may cost more than the physics. An [early trial](docs/gpu-trial.md) on an Apple M2 found that passing every action through the CPU leaves about 2 of 24 times, and that a policy in the shader avoids it. NVIDIA is still to be measured. The CPU backend must be good enough to train on by itself.
 3. **VTOL accuracy.** The transition is hard to model, and public flight data for it is scarce. Models state what they were checked against.
 4. **Contact.** Matching MuJoCo's solver is demanding. Landing and perching come first, dexterous grasping last.
 5. **Compatibility claims.** No feature is called compatible without a test that compares it with the original program.
