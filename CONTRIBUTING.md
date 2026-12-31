@@ -47,7 +47,7 @@ The minimum supported Rust version is the latest stable release minus two. It is
 
 What a person can do is an operation of `rustaerial-session`, with plain data in and out. `rustaerial-cli` only reads arguments and prints results, so that other interfaces can offer the same.
 
-A test runs every command of [docs/tutorial.md](docs/tutorial.md) and compares the output that the page shows, in which `...` stands for anything. It also runs the examples in the help. Two tests are too slow for `cargo xtask check`, and CI runs them:
+A test runs every command of [docs/tutorial.md](docs/tutorial.md) and [docs/cad-import.md](docs/cad-import.md) and compares the output that the page shows, in which `...` stands for anything. It also runs the examples in the help. Two tests are too slow for `cargo xtask check`, and CI runs them:
 
 ```sh
 cargo test -p rustaerial-cli --test tutorial -- --ignored   # installs the program
@@ -83,6 +83,8 @@ A failure prints its seed and number, and `--seed 1 --input <number>` repeats it
 ## Reference data
 
 Physics needs a comparison with a reference that does not come from our own code. [conformance/README.md](conformance/README.md) explains how to add one.
+
+The drawing `examples/cad/quadcopter.step` is written by `make_quadcopter.py` beside it, which also says its volumes in closed form. `crates/rustaerial-cad/tests/data/hanging.py` loads a model that was imported from it into MuJoCo. Both check with `--check` that their files are up to date; after a change of what an import writes, the text of the second says how to make its model again.
 
 ## Licence
 

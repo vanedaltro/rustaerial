@@ -5,8 +5,9 @@ use std::thread::{Builder, JoinHandle};
 use std::time::Duration;
 use std::{fmt, io};
 
-use rustaerial_math::Vec3;
-use rustaerial_model::State;
+use rustaerial_math::{Frame, Quat, Vec3};
+use rustaerial_model::scene::Scene;
+use rustaerial_model::{Model, State};
 use rustaerial_render::{
     Camera, Driver, Gpu, Image, Overlay, PixelOrder, RenderError, Renderer, World,
 };
@@ -18,6 +19,15 @@ use crate::marks::{self, Mark, Marks, Place, Scales};
 /// How long to wait before a card that is gone is looked for again.
 const RETRY: Duration = Duration::from_secs(1);
 
+/// How something is shown that nobody simulates.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Still {
+    /// Where its first body is. It needs a free joint.
+    pub pose: Frame<f64>,
+    /// What is drawn on top.
+    pub overlay: Overlay,
+}
+
 /// What the user wants to see.
 #[derive(Clone, Debug)]
 pub struct View {
@@ -27,6 +37,8 @@ pub struct View {
     pub orbit: Orbit,
     /// An earlier moment. Without one, the picture shows the present.
     pub moment: Option<Arc<Moment>>,
+    /// For a scene without a simulation. It then replaces all of the following.
+    pub still: Option<Arc<Still>>,
     /// What is drawn on top.
     pub marks: Marks,
     /// The body that stands out.
@@ -42,6 +54,7 @@ impl View {
         self.size == other.size
             && self.orbit == other.orbit
             && id(self) == id(other)
+            && self.still == other.still
             && self.marks == other.marks
             && self.chosen == other.chosen
             && (!self.marks.has(Mark::Trails) || Arc::ptr_eq(&self.trail, &other.trail))
@@ -53,8 +66,8 @@ impl View {
 pub struct Picture {
     /// The pixels, in the order of colours that GPUI wants.
     pub image: Image,
-    /// The moment that it shows.
-    pub moment: Arc<Moment>,
+    /// The moment that it shows, if there is a simulation.
+    pub moment: Option<Arc<Moment>>,
     /// Where it was seen from, for finding what is under the pointer.
     pub camera: Camera,
 }
@@ -62,8 +75,8 @@ pub struct Picture {
 /// Where the threads leave things for each other. Each of them holds it only to swap a few
 /// pointers or to copy a view, so nobody waits for long.
 struct Desk {
-    /// The present.
-    moment: Arc<Moment>,
+    /// The present of a simulation.
+    moment: Option<Arc<Moment>>,
     view: View,
     /// Whether another picture is needed: another moment, another view, or another try.
     has_news: bool,
@@ -88,7 +101,7 @@ impl Shared {
 pub struct Drawing {
     shared: Arc<Shared>,
     focus: (Vec3<f64>, f64),
-    scales: Scales,
+    scales: Option<Scales>,
     left_out: Vec<String>,
     thread: Option<JoinHandle<()>>,
 }
@@ -119,13 +132,45 @@ impl Drawing {
         let moment = Arc::new(session.moment());
         let mut mover = Mover::new(&moment)?;
         mover.go(&mut world, &moment)?;
+        let scales = Scales::new(&moment, world.focus().1)?;
+        Self::begin(world, Motion::Simulated(Box::new(mover), scales), Some(moment), driver, tell)
+    }
+
+    /// The same for a scene that nobody simulates. Its [`Still`] is in the [`View`].
+    ///
+    /// # Errors
+    ///
+    /// As those of [`start`](Self::start).
+    pub fn still(
+        model: &Arc<Model<f64>>,
+        scene: &Scene,
+        driver: Driver,
+        tell: impl Fn() + Send + 'static,
+    ) -> Result<Self, SessionError> {
+        let mut world = World::new(Arc::clone(model), scene)?;
+        let state = State::new(model);
+        world.update(&state)?;
+        Self::begin(world, Motion::Still(Box::new(state)), None, driver, tell)
+    }
+
+    fn begin(
+        world: World,
+        motion: Motion,
+        moment: Option<Arc<Moment>>,
+        driver: Driver,
+        tell: impl Fn() + Send + 'static,
+    ) -> Result<Self, SessionError> {
         let focus = world.focus();
-        let scales = Scales::new(&moment, focus.1)?;
+        let scales = match &motion {
+            Motion::Simulated(_, scales) => Some(*scales),
+            Motion::Still(_) => None,
+        };
         let left_out = world.left_out().to_vec();
         let view = View {
             size: [0; 2],
             orbit: Orbit::around(focus.0, focus.1),
             moment: None,
+            still: None,
             marks: Marks::default(),
             chosen: None,
             trail: Arc::default(),
@@ -143,7 +188,7 @@ impl Drawing {
         let theirs = Arc::clone(&shared);
         let thread = Builder::new()
             .name("drawing".into())
-            .spawn(move || draw(&theirs, Artist::new(world, mover, scales, driver), view, &tell))
+            .spawn(move || draw(&theirs, Artist::new(world, motion, driver), view, &tell))
             .map_err(|error: io::Error| SessionError::Engine(error.to_string()))?;
         Ok(Self { shared, focus, scales, left_out, thread: Some(thread) })
     }
@@ -154,10 +199,10 @@ impl Drawing {
         self.focus
     }
 
-    /// How large forces and the like are drawn.
+    /// How large forces and the like are drawn, if there is a simulation.
     #[must_use]
-    pub fn scales(&self) -> &Scales {
-        &self.scales
+    pub fn scales(&self) -> Option<&Scales> {
+        self.scales.as_ref()
     }
 
     /// What the model has and pictures do not show, for people.
@@ -172,10 +217,10 @@ impl Drawing {
         let shared = Arc::clone(&self.shared);
         move |moment| {
             let mut desk = shared.desk();
-            if desk.moment.id() == moment.id() {
+            if desk.moment.as_ref().is_some_and(|old| old.id() == moment.id()) {
                 return;
             }
-            desk.moment = moment;
+            desk.moment = Some(moment);
             // A picture of an earlier moment stays as it is.
             if desk.view.moment.is_none() {
                 desk.has_news = true;
@@ -237,29 +282,56 @@ impl Mover {
     }
 }
 
+/// Where the places of the bodies come from.
+enum Motion {
+    /// From a moment, with what is drawn for it.
+    Simulated(Box<Mover>, Scales),
+    /// From the [`Still`] of the view.
+    Still(Box<State<f64>>),
+}
+
 /// Everything that is needed for a picture. Keeps its memory.
 struct Artist {
     driver: Driver,
     /// None until there is something to draw, and after the card was lost.
     renderer: Option<Renderer>,
     world: World,
-    mover: Mover,
-    scales: Scales,
+    motion: Motion,
     overlay: Overlay,
 }
 
 impl Artist {
-    fn new(world: World, mover: Mover, scales: Scales, driver: Driver) -> Self {
-        Self { driver, renderer: None, world, mover, scales, overlay: Overlay::new() }
+    fn new(world: World, motion: Motion, driver: Driver) -> Self {
+        Self { driver, renderer: None, world, motion, overlay: Overlay::new() }
     }
 
-    fn picture(&mut self, view: &View, moment: Arc<Moment>) -> Result<Picture, RenderError> {
-        let Self { world, mover, scales, overlay, .. } = self;
-        mover.go(world, &moment)?;
-        // From the same moment as the picture, not from what the window knew before.
-        let show = marks::Show { marks: view.marks, chosen: view.chosen, trail: &view.trail };
-        show.fill(overlay, scales, &mut mover.reader, &moment)
-            .map_err(|error| RenderError::State(error.to_string()))?;
+    fn picture(
+        &mut self,
+        view: &View,
+        moment: Option<Arc<Moment>>,
+    ) -> Result<Picture, RenderError> {
+        let Self { world, motion, overlay, .. } = self;
+        match (motion, &moment, &view.still) {
+            (Motion::Simulated(mover, scales), Some(moment), _) => {
+                mover.go(world, moment)?;
+                // From the same moment as the picture, not from what the window knew before.
+                let show =
+                    marks::Show { marks: view.marks, chosen: view.chosen, trail: &view.trail };
+                show.fill(overlay, scales, &mut mover.reader, moment)
+                    .map_err(|error| RenderError::State(error.to_string()))?;
+            }
+            (Motion::Still(state), _, Some(still)) => {
+                let Frame { position, rotation } = still.pose;
+                let attitude = Quat::from_matrix(rotation).normalized().to_array();
+                let pose = position.to_array().into_iter().chain(attitude);
+                for (own, new) in state.positions.iter_mut().zip(pose) {
+                    *own = new;
+                }
+                world.update(state)?;
+                overlay.clone_from(&still.overlay);
+            }
+            _ => overlay.clear(),
+        }
         let renderer = match &mut self.renderer {
             Some(renderer) => renderer,
             None => self.renderer.insert(Renderer::new(Gpu::open(self.driver)?)?),
@@ -284,7 +356,7 @@ fn draw(shared: &Shared, mut artist: Artist, mut view: View, tell: &dyn Fn()) {
             return;
         }
         view.clone_from(&desk.view);
-        let moment = Arc::clone(view.moment.as_ref().unwrap_or(&desk.moment));
+        let moment = view.moment.clone().or_else(|| desk.moment.clone());
         desk.has_news = false;
         drop(desk);
 
@@ -339,9 +411,11 @@ mod tests {
             told.recv_timeout(LONG).unwrap();
             drawing.take().unwrap().unwrap()
         };
+        let time = |picture: &Picture| picture.moment.as_ref().unwrap().time();
+        let id = |picture: &Picture| picture.moment.as_ref().unwrap().id();
         drawing.look(|view| view.size = [64, 48]);
         let first = next();
-        assert_eq!((first.image.width(), first.image.height(), first.moment.time()), (64, 48, 0.0));
+        assert_eq!((first.image.width(), first.image.height(), time(&first)), (64, 48, 0.0));
 
         // One picture is drawn, which nobody takes.
         session.step(100).unwrap();
@@ -352,29 +426,29 @@ mod tests {
             publish(&session);
         }
         assert!(told.recv_timeout(Duration::from_millis(100)).is_err());
-        assert_eq!(drawing.take().unwrap().unwrap().moment.time(), 0.2);
+        assert_eq!(time(&drawing.take().unwrap().unwrap()), 0.2);
         // Those in between are left out.
         let last = next();
-        assert_eq!(last.moment.time(), session.time());
+        assert_eq!(time(&last), session.time());
 
         // Another view shows the same moment, and the same view is not drawn again.
         drawing.look(|view| view.size = [32, 32]);
         let small = next();
-        assert_eq!((small.image.width(), small.moment.id()), (32, last.moment.id()));
+        assert_eq!((small.image.width(), id(&small)), (32, id(&last)));
         drawing.look(|view| view.size = [32, 32]);
         assert!(told.recv_timeout(Duration::from_millis(100)).is_err());
         drawing.look(|view| view.size = [64, 48]);
         assert_eq!(next().image, last.image);
 
         // An earlier moment stays, whatever the simulation does.
-        let earlier = Arc::clone(&first.moment);
-        drawing.look(|view| view.moment = Some(earlier));
+        let earlier = first.moment.clone();
+        drawing.look(|view| view.moment = earlier);
         assert_eq!(next().image, first.image);
         session.step(100).unwrap();
         publish(&session);
         assert!(told.recv_timeout(Duration::from_millis(100)).is_err());
         drawing.look(|view| view.moment = None);
-        assert_eq!(next().moment.time(), session.time());
+        assert_eq!(time(&next()), session.time());
     }
 
     #[test]
@@ -428,12 +502,13 @@ mod tests {
         let mut mover = Mover::new(&moment).unwrap();
         mover.go(&mut world, &moment).unwrap();
         // macOS has no software driver, which is as good as no card.
-        let mut artist = Artist::new(world, mover, *drawing.scales(), Driver::Software);
-        let result = artist.picture(&view, Arc::clone(&moment));
+        let motion = Motion::Simulated(Box::new(mover), *drawing.scales().unwrap());
+        let mut artist = Artist::new(world, motion, Driver::Software);
+        let result = artist.picture(&view, Some(Arc::clone(&moment)));
         if cfg!(target_os = "macos") {
             assert!(matches!(result, Err(RenderError::NoDevice(_))), "{result:?}");
         }
         artist.driver = Driver::Best;
-        assert!(artist.picture(&view, moment).is_ok());
+        assert!(artist.picture(&view, Some(moment)).is_ok());
     }
 }

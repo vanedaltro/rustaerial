@@ -577,7 +577,7 @@ mod tests {
         let moment = session.moment();
         let loads = Reader::new(&moment).unwrap().loads(&moment).unwrap();
         for rotor in &loads.rotors {
-            let middle = rotor.position + rotor.force * (0.5 * drawing.scales().force);
+            let middle = rotor.position + rotor.force * (0.5 * drawing.scales().unwrap().force);
             let seen = marked.camera.project(middle, [640, 480]).unwrap();
             #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "inside")]
             let color = |picture: &crate::Picture| {

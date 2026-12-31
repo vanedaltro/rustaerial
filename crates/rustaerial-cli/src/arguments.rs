@@ -3,14 +3,16 @@
 use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
-use rustaerial_session::{Change, LoadRequest, ModelForm, SessionError};
+use rustaerial_session::{
+    BatterySettings, Change, LoadRequest, ModelForm, MotorSettings, SessionError, Unit,
+};
 
 const EXIT_CODES: &str = "\
 Exit codes:
   0  Success
   1  A file exists already or cannot be written, or something else failed
   2  Wrong use, such as an unknown option or value
-  3  The model is wrong or cannot be read
+  3  The model or CAD file is wrong or cannot be read
   4  The simulation failed: a copy got infinite or undefined numbers";
 
 /// Simulates robots that fly.
@@ -78,6 +80,25 @@ Examples:
   rustaerial convert examples/quadrotor.xml --to plain --output quadrotor-plain.xml
   rustaerial convert quadrotor-plain.xml --to portable --in-place")]
     Convert(Convert),
+
+    /// Make a model of a CAD file, or show what the file has
+    ///
+    /// Reads STEP, STL, OBJ and glTF files, and the settings of an earlier import. It looks
+    /// for rotors, joints, sensors and the battery. These are guesses, each with a reason,
+    /// and only those that are confirmed get into the model. The settings beside the model
+    /// have all of them, so that you can correct them and import the file again.
+    #[command(after_help = "\
+Examples:
+  Show the parts and what was found, and write nothing:
+    rustaerial import examples/cad/quadcopter.step
+
+  Make a model with all that was found:
+    rustaerial import examples/cad/quadcopter.step --accept --weighed 0.45 \\
+      --battery 4,1.5,0.012 --motor 2400,0.08,0.8 --output drone
+
+  Again, after the drawing or the settings changed:
+    rustaerial import drone/quadcopter.import.toml --output drone --overwrite")]
+    Import(Import),
 
     /// Show what a model has, and look for values that can be set or recorded
     #[command(after_help = "\
@@ -230,6 +251,40 @@ impl From<Form> for ModelForm {
 }
 
 #[derive(Debug, Args)]
+pub struct Import {
+    /// The CAD file, or the settings of an earlier import, which end with .toml
+    pub file: PathBuf,
+    /// Write the model, its meshes and the settings into this folder
+    #[arg(long, value_name = "FOLDER")]
+    pub output: Option<PathBuf>,
+    /// Replace files that are there
+    #[arg(long, requires = "output")]
+    pub overwrite: bool,
+    /// Agree with everything that was found, also with guesses that are wrong
+    #[arg(long)]
+    pub accept: bool,
+    /// The unit of length of the file: mm, cm, m, inch or ft
+    #[arg(long, value_parser = unit)]
+    pub unit: Option<Unit>,
+    /// What the model is called. The name of the file without it
+    #[arg(long)]
+    pub name: Option<String>,
+    /// The mass of the whole vehicle in kg, as a scale shows it
+    #[arg(long, value_name = "KG")]
+    pub weighed: Option<f64>,
+    /// The density in kg/m3 of parts of which nobody says one
+    #[arg(long, value_name = "KG_PER_M3")]
+    pub density: Option<f64>,
+    /// The battery: its cells, its capacity in Ah, and its resistance in Ohm if it is known
+    #[arg(long, value_name = "CELLS,AH,OHM", value_parser = battery)]
+    pub battery: Option<BatterySettings>,
+    /// The motor of each rotor: its speed constant in rpm/V, its resistance in Ohm, and its
+    /// current without a load in A if it is known. Needs a battery
+    #[arg(long, value_name = "KV,OHM,AMPERE", value_parser = motor)]
+    pub motor: Option<MotorSettings>,
+}
+
+#[derive(Debug, Args)]
 pub struct Inspect {
     #[command(flatten)]
     pub start: Start,
@@ -286,6 +341,38 @@ fn size(text: &str) -> Result<[u32; 2], String> {
     sides.ok_or_else(|| "a width and a height are needed, such as 640x480".into())
 }
 
+fn unit(text: &str) -> Result<Unit, String> {
+    let known = Unit::ALL.into_iter().find(|unit| unit.to_string() == text);
+    known.ok_or_else(|| "mm, cm, m, inch or ft is needed".into())
+}
+
+/// `4,1.5,0.012`.
+fn battery(text: &str) -> Result<BatterySettings, String> {
+    let help = "two or three numbers are needed, such as 4,1.5,0.012";
+    let (cells, rest) = text.split_once(',').ok_or(help)?;
+    let cells = cells.trim().parse().map_err(|_| help)?;
+    match numbers(rest).as_deref() {
+        Some([capacity]) => Ok(BatterySettings { cells, capacity: *capacity, resistance: 0.0 }),
+        Some(&[capacity, resistance]) => Ok(BatterySettings { cells, capacity, resistance }),
+        _ => Err(help.into()),
+    }
+}
+
+/// `2400,0.08,0.8`.
+fn motor(text: &str) -> Result<MotorSettings, String> {
+    match numbers(text).as_deref() {
+        Some(&[kv, resistance]) => Ok(MotorSettings { kv, resistance, no_load_current: 0.0 }),
+        Some(&[kv, resistance, no_load_current]) => {
+            Ok(MotorSettings { kv, resistance, no_load_current })
+        }
+        _ => Err("two or three numbers are needed, such as 2400,0.08,0.8".into()),
+    }
+}
+
+fn numbers(text: &str) -> Option<Vec<f64>> {
+    text.split(',').map(|number| number.trim().parse().ok()).collect()
+}
+
 /// `path=value`, or `2:path=value` for one copy. No path begins with a number.
 fn change(text: &str) -> Result<Change, SessionError> {
     let copy = text.split_once(':').and_then(|(copy, rest)| Some((copy.parse().ok()?, rest)));
@@ -312,6 +399,21 @@ mod tests {
         assert_eq!(size("640x480"), Ok([640, 480]));
         for wrong in ["640", "640x", "x480", "-1x5", "6.5x5", "640x480x3", "0x5", "5x0", ""] {
             assert!(size(wrong).is_err(), "{wrong}");
+        }
+    }
+
+    #[test]
+    fn units_batteries_and_motors_are_short() {
+        assert_eq!(unit("inch"), Ok(Unit::Inch));
+        assert!(unit("yard").is_err());
+        let own = BatterySettings { cells: 4, capacity: 1.5, resistance: 0.0 };
+        assert_eq!(battery("4,1.5"), Ok(own));
+        assert_eq!(battery("4, 1.5, 0.01"), Ok(BatterySettings { resistance: 0.01, ..own }));
+        let own = MotorSettings { kv: 2400.0, resistance: 0.08, no_load_current: 0.0 };
+        assert_eq!(motor("2400,0.08"), Ok(own));
+        assert_eq!(motor("2400,0.08,1"), Ok(MotorSettings { no_load_current: 1.0, ..own }));
+        for wrong in ["", "4", "4,", "a,1", "1,2,3,4"] {
+            assert!(battery(wrong).is_err() && motor(wrong).is_err(), "{wrong}");
         }
     }
 

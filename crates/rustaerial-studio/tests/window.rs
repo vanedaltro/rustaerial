@@ -18,8 +18,10 @@ use gpui::{
 use gpui_component::{Root, Theme, ThemeMode};
 use rustaerial_render::{Camera, Driver, Gpu, Image, Overlay, PixelOrder, Renderer, World};
 use rustaerial_session::{LoadRequest, RecordRate, RecordRequest, Session};
+use rustaerial_studio::importing::fields::Key;
+use rustaerial_studio::importing::{Page, Thing};
 use rustaerial_studio::{
-    Document, Gamepads, Level, Mark, OpenRequest, Orbit, PadButton, Recording, Studio,
+    Document, Gamepads, Importing, Level, Mark, OpenRequest, Orbit, PadButton, Recording, Studio,
 };
 
 const LONG: Duration = Duration::from_secs(30);
@@ -41,7 +43,7 @@ fn main() {
     if !rustaerial_render::can_test() {
         return;
     }
-    let tests: [Test; 13] = [
+    let tests: [Test; 14] = [
         ("tab_reaches_everything", tab_reaches_everything),
         ("the_end_of_the_app_finishes_the_recording", the_end_of_the_app_finishes_the_recording),
         ("an_empty_window_asks_for_a_model", an_empty_window_asks_for_a_model),
@@ -55,6 +57,7 @@ fn main() {
         ("a_dropped_recording_is_shown", a_dropped_recording_is_shown),
         ("a_recording_of_an_edited_model_opens_both", a_recording_of_an_edited_model_opens_both),
         ("values_are_found_and_changed_with_keys", values_are_found_and_changed_with_keys),
+        ("a_dropped_drawing_becomes_a_model", a_dropped_drawing_becomes_a_model),
     ];
     for (name, test) in tests {
         test(&mut Window::new());
@@ -597,4 +600,83 @@ fn values_are_found_and_changed_with_keys(window: &mut Window) {
     window.wait("the new mass", |studio| {
         studio.document_mut().unwrap().number("body/chassis/mass") == Some(2.5)
     });
+}
+
+/// The complete way in the app: a STEP file is dropped, everything is agreed with, one axis is
+/// corrected with the keyboard, and the model is written and opened. The model that was open
+/// before waits, and comes back when an import is closed.
+fn a_dropped_drawing_becomes_a_model(window: &mut Window) {
+    let folder = std::env::temp_dir().join(format!("rustaerial-import-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    window.example();
+    let drop = |window: &mut Window| {
+        let position = point(px(400.0), px(400.0));
+        let drawing = Path::new(EXAMPLES).join("cad/quadcopter.step");
+        let paths = ExternalPaths([drawing].into_iter().collect());
+        window.send(PlatformInput::FileDrop(FileDropEvent::Entered { position, paths }));
+        window.send(PlatformInput::FileDrop(FileDropEvent::Submit { position }));
+        window.wait("the parts", |studio| studio.importing().is_some_and(Importing::is_ready));
+    };
+    let import = |window: &mut Window, change: &dyn Fn(&mut Importing)| {
+        window.update(|studio, _, cx| {
+            change(studio.importing_mut().unwrap());
+            cx.notify();
+        });
+        window.wait("the draft", |studio| studio.importing().unwrap().is_ready());
+    };
+    drop(window);
+    window.show("import-size");
+    window.update(Studio::close_import);
+    assert!(window.update(|studio, _, _| studio.importing().is_none()));
+    window.wait("the model from before", |studio| studio.time() == Some(0.0));
+
+    drop(window);
+    import(window, &|importing| {
+        importing.set_folder(folder.clone());
+        importing.accept(Page::Parts);
+        importing.accept(Page::Things);
+        importing.go_to(Page::Parts);
+        importing.choose_part(Some(2));
+    });
+    window.show("import-parts");
+    import(window, &|importing| {
+        importing.go_to(Page::Things);
+        importing.choose_part(None);
+        importing.choose_thing(Some(Thing::Rotor(0)));
+    });
+    // Tab goes to the field of the axis, and the number is typed there.
+    let mut tabs = 0;
+    loop {
+        window.key("tab");
+        window.key("x");
+        if window.update(|studio, _, _| studio.importing().unwrap().wrong(Key::Axis(1)).is_some()) {
+            break;
+        }
+        window.key("backspace");
+        tabs += 1;
+        assert!(tabs < 100, "no way to the axis");
+    }
+    window.key(command!("a"));
+    window.type_text("0.75");
+    window.wait("the draft", |studio| studio.importing().unwrap().is_ready());
+    let axis = window.update(|studio, _, _| studio.importing().unwrap().settings().rotors[0].axis);
+    assert_eq!(axis, [0.0, 0.75, 1.0]);
+    window.show("import-rotors");
+    import(window, &|importing| importing.go_to(Page::Drive));
+    window.show("import-drive");
+    import(window, &|importing| importing.go_to(Page::Finish));
+    window.show("import-model");
+    window.update(|studio, _, cx| {
+        studio.importing_mut().unwrap().write();
+        cx.notify();
+    });
+    window.wait("the model", |studio| {
+        studio.importing().is_none()
+            && studio.time().is_some()
+            && studio.document().unwrap().title == "quadcopter.xml"
+    });
+    window.show("imported");
+    let model = std::fs::read_to_string(folder.join("quadcopter.xml")).unwrap();
+    std::fs::remove_dir_all(&folder).unwrap();
+    assert!(model.contains("zaxis=\"0 0.6 0.8\""), "{model}");
 }

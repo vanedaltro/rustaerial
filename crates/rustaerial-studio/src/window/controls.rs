@@ -26,7 +26,7 @@ fn speed_text(speed: f64) -> SharedString {
 impl Studio {
     /// Begins to fly, or lets go.
     pub(super) fn fly_or_not(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let level = self.document.as_ref().and_then(crate::Document::level);
+        let level = self.active().and_then(crate::Document::level);
         if level.is_some() {
             if let Some(document) = &mut self.document {
                 document.stop_flying();
@@ -38,13 +38,15 @@ impl Studio {
     }
 
     pub(super) fn next_level(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let level = self.document.as_ref().and_then(crate::Document::level);
+        let level = self.active().and_then(crate::Document::level);
         self.fly(level.map_or(Level::Velocity, Level::next), window, cx);
     }
 
     /// Flies the chosen vehicle, or the first one, with keys and gamepads.
     pub fn fly(&mut self, level: Level, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(document) = &mut self.document else { return };
+        let Some(document) = self.document.as_mut().filter(|_| self.importing.is_none()) else {
+            return;
+        };
         if self.gamepads.is_none() {
             // Without them there are still the keys.
             self.gamepads = Gamepads::listen().ok();
@@ -111,7 +113,7 @@ impl Studio {
 
     /// Shows something on top of the 3D view, or not any more.
     pub(super) fn show_or_hide(&mut self, mark: Mark, cx: &mut Context<Self>) {
-        if let Some(document) = &mut self.document {
+        if let Some(document) = self.active_mut() {
             document.marks.toggle(mark);
         }
         cx.notify();
@@ -138,7 +140,7 @@ impl Studio {
     }
 
     pub(super) fn toolbar(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let document = self.document.as_ref();
+        let document = self.active();
         let has_model = document.is_some();
         let is_running = document.is_some_and(crate::Document::is_running);
         let is_replay = document.is_some_and(|document| document.recording_name().is_some());
@@ -168,7 +170,11 @@ impl Studio {
             .child(
                 super::opening::open_button("open")
                     .icon(IconName::FolderOpen)
-                    .tooltip_with_action("Open a model or a recording", &Open, Some("Studio"))
+                    .tooltip_with_action(
+                        "Open a model, a recording or a CAD file",
+                        &Open,
+                        Some("Studio"),
+                    )
                     .on_click(cx.listener(|_, _, window, cx| Self::choose_files(window, cx))),
             )
             .child(line())
@@ -237,7 +243,7 @@ impl Studio {
             });
             add(Alert::error("refused", problem.clone()).title(title).on_close(close));
         }
-        if self.document.is_some()
+        if (self.document.is_some() || self.importing.is_some())
             && let Some(name) = &self.opening
         {
             add(Alert::info("opening", format!("Opening {name}")));
@@ -246,7 +252,16 @@ impl Studio {
             let title = "There is no new picture. The simulation goes on";
             add(Alert::error("no-picture", problem.clone()).title(title));
         }
-        let Some(document) = &self.document else { return messages };
+        if let Some(problem) = self.importing.as_ref().and_then(crate::Importing::problem) {
+            let close = cx.listener(|this, _: &gpui::ClickEvent, _, cx| {
+                if let Some(importing) = &mut this.importing {
+                    importing.dismiss();
+                }
+                cx.notify();
+            });
+            add(Alert::error("import-problem", problem.to_owned()).on_close(close));
+        }
+        let Some(document) = self.active() else { return messages };
         let dismiss = || {
             cx.listener(|this, _: &gpui::ClickEvent, _, cx| {
                 if let Some(document) = &mut this.document {

@@ -4,14 +4,18 @@ use std::fmt::Write;
 use std::path::Path;
 
 use rustaerial_session::{
-    BenchReport, ContactInfo, ConvertSummary, CopyFailure, Data, ModelForm, Reading,
-    RecordingSummary, RunEnd, RunSummary, Session, SessionInfo, TouchInfo, When,
+    BenchReport, Confidence, ContactInfo, ConvertSummary, CopyFailure, Data, ImportSummary,
+    ModelForm, Reading, RecordingSummary, RunEnd, RunSummary, Session, SessionInfo, TouchInfo,
+    When,
 };
 
 use crate::commands::{Drawn, Flown};
 
 /// More failed copies or contacts than this are only counted.
 const MOST_SHOWN: usize = 10;
+
+/// More parts than this are only counted. JSON has all of them.
+const MOST_PARTS: usize = 40;
 
 pub fn check(path: &Path, model: &SessionInfo, warnings: usize) -> String {
     let warnings = match warnings {
@@ -126,6 +130,127 @@ pub fn convert(model: &Path, summary: &ConvertSummary) -> String {
     }
     let files: Vec<_> = summary.written.iter().map(|file| file.display().to_string()).collect();
     format!("Wrote the {form} form to {}", files.join(", "))
+}
+
+pub fn import(typed: &Path, summary: &ImportSummary) -> String {
+    let ImportSummary { parts, vehicle, missing, model, .. } = summary;
+    let mut text = String::new();
+    line(&mut text, &format!("{} has {}:", summary.file.display(), counted(parts.len(), "part")));
+    let millimetres = |size: [f64; 3]| {
+        let [x, y, z] = size.map(|side| number_of(side * 1e3, 4));
+        format!("{x} x {y} x {z} mm")
+    };
+    text += &table(parts.iter().take(MOST_PARTS).map(|part| {
+        let mass = match (part.mass, part.size, part.volume) {
+            (Some(mass), ..) => format!("{} g", number_of(mass * 1e3, 4)),
+            (None, Some(_), None) => "no volume".into(),
+            _ => String::new(),
+        };
+        let size = part.size.map_or(String::new(), millimetres);
+        [String::new(), part.path.clone(), size, mass]
+    }));
+    if parts.len() > MOST_PARTS {
+        line(&mut text, &format!("  {} more", parts.len() - MOST_PARTS));
+    }
+    let guesses = guesses(summary);
+    if !guesses.is_empty() {
+        line(&mut text, "\nFound, but nobody agreed yet, so it has no effect:");
+        text += &table(guesses.into_iter());
+    }
+
+    if let Some(vehicle) = vehicle {
+        line(&mut text, &format!("\nThe vehicle '{}':", vehicle.name));
+        // To a thousandth of a millimetre, because the rest is noise.
+        let center = vehicle.center.map(|side| number((side * 1e6).round() / 1e3)).join(" ");
+        let mut rows = vec![
+            ("mass", format!("{} kg", number(vehicle.mass))),
+            ("size", vehicle.size.map_or(String::new(), millimetres)),
+            ("centre of mass", format!("{center} mm")),
+        ];
+        if let Some(way) = vehicle.balance {
+            let [front, left] = way.map(|side| number((side * 1e6).round() / 1e3 + 0.0));
+            let text = format!("{front} mm before the middle of the rotors, {left} mm to the left");
+            rows.push(("balance", text));
+        }
+        for (title, names) in [
+            ("rotors", &vehicle.rotors),
+            ("joints", &vehicle.joints),
+            ("sensors", &vehicle.sensors),
+        ] {
+            rows.push((title, if names.is_empty() { "none".into() } else { names.join(", ") }));
+        }
+        text += &table(
+            rows.into_iter().map(|(title, content)| [String::new(), title.to_owned(), content]),
+        );
+    }
+    if let Some(missing) = missing {
+        line(&mut text, &format!("\nThere can be no model yet: {missing}"));
+    }
+
+    let Some(model) = model else {
+        let file = quoted(&typed.display().to_string());
+        line(&mut text, "\nNothing was written. To make a model with all that was found:");
+        line(&mut text, &format!("  rustaerial import {file} --accept --output FOLDER"));
+        return text;
+    };
+    let others = counted(model.files.len().saturating_sub(2), "mesh file");
+    line(&mut text, &format!("\nWrote {} with {others}", model.path.display()));
+    let settings = model.settings.display();
+    line(&mut text, &format!("Its settings are in {settings}. Change them to import it again"));
+    if let (Some(control), Some(vehicle)) = (model.hover_control, vehicle)
+        && !vehicle.rotors.is_empty()
+    {
+        line(&mut text, "\nTo let it hover 1 m above the floor:");
+        let path = quoted(&model.path.display().to_string());
+        let (name, control) = (&vehicle.name, number(control));
+        line(
+            &mut text,
+            &format!(
+                "  rustaerial run {path} --set \"body/{name}/position=0 0 1\" \
+             --set \"actuator/*/control={control}\" --settle-rotors"
+            ),
+        );
+    }
+    text
+}
+
+/// What has no effect yet: what it is, how sure that is, and why.
+fn guesses(summary: &ImportSummary) -> Vec<[String; 4]> {
+    let settings = &summary.settings;
+    let mut rows = Vec::new();
+    let mut add = |what: String, confidence: Option<Confidence>, reason: &str| {
+        let confidence = match confidence {
+            Some(Confidence::High) => "sure",
+            Some(Confidence::Medium) => "likely",
+            Some(Confidence::Low) => "unsure",
+            None => "",
+        };
+        rows.push([String::new(), what, confidence.into(), reason.into()]);
+    };
+    if let Some(unit) = settings.unit.as_ref().filter(|own| !own.confirmed) {
+        add(format!("unit {}", unit.length), None, &unit.reason);
+    }
+    if let Some(guess) = &summary.axes {
+        add("other axes".into(), None, &guess.reason);
+    }
+    for own in settings.parts.iter().filter(|own| !own.confirmed) {
+        add(format!("part {}", own.path), None, &own.reason);
+    }
+    for own in settings.rotors.iter().filter(|own| !own.confirmed) {
+        add(format!("rotor {}", own.name), own.confidence, &own.reason);
+    }
+    for own in settings.joints.iter().filter(|own| !own.confirmed) {
+        add(format!("joint {}", own.name), own.confidence, &own.reason);
+    }
+    for own in settings.sensors.iter().filter(|own| !own.confirmed) {
+        add(format!("sensor {}", own.name), own.confidence, &own.reason);
+    }
+    rows
+}
+
+/// For a terminal, which would split a path with a space.
+fn quoted(path: &str) -> String {
+    if path.contains(' ') { format!("\"{path}\"") } else { path.to_owned() }
 }
 
 pub fn render(drawn: &Drawn<'_>) -> String {

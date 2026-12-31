@@ -187,7 +187,7 @@ impl Studio {
         macro_rules! with {
             ($root:expr, $($action:ty => $what:expr),+ $(,)?) => {
                 $root$(.on_action(cx.listener(|this, _: &$action, _, cx| {
-                    if let Some(document) = &mut this.document {
+                    if let Some(document) = this.active_mut() {
                         let what: fn(&mut crate::Document) = $what;
                         what(document);
                         cx.notify();
@@ -206,41 +206,44 @@ impl Studio {
             ToStart => |document| document.timeline_mut().look_at_share(0.0),
             ToNow => |document| document.timeline_mut().go_live(),
             Follow => crate::Document::follow_chosen,
-            SeeAll => crate::Document::see_all,
-            Nearer => |document| document.orbit_mut().zoom(0.8),
-            Farther => |document| document.orbit_mut().zoom(1.25),
         );
-        root.on_action(cx.listener(|_, _: &Open, window, cx| Self::choose_files(window, cx)))
-            .on_action(cx.listener(|this, _: &Fly, window, cx| this.fly_or_not(window, cx)))
-            .on_action(cx.listener(|this, _: &NextLevel, window, cx| this.next_level(window, cx)))
-            .on_action(cx.listener(|this, _: &Record, window, cx| {
-                this.record_or_finish(window, cx);
-            }))
-            .on_action(cx.listener(|this, _: &Find, window, cx| {
-                if this.document.is_some() {
-                    this.search.update(cx, |search, cx| search.focus(window, cx));
-                }
-            }))
-            .on_action(cx.listener(|this, _: &GoToView, window, cx| {
+        root.on_action(cx.listener(|this, _: &SeeAll, _, cx| {
+            this.see_all();
+            cx.notify();
+        }))
+        .on_action(cx.listener(|this, _: &Nearer, _, cx| this.zoom(0.8, cx)))
+        .on_action(cx.listener(|this, _: &Farther, _, cx| this.zoom(1.25, cx)))
+        .on_action(cx.listener(|_, _: &Open, window, cx| Self::choose_files(window, cx)))
+        .on_action(cx.listener(|this, _: &Fly, window, cx| this.fly_or_not(window, cx)))
+        .on_action(cx.listener(|this, _: &NextLevel, window, cx| this.next_level(window, cx)))
+        .on_action(cx.listener(|this, _: &Record, window, cx| {
+            this.record_or_finish(window, cx);
+        }))
+        .on_action(cx.listener(|this, _: &Find, window, cx| {
+            if this.active().is_some() {
+                this.search.update(cx, |search, cx| search.focus(window, cx));
+            }
+        }))
+        .on_action(cx.listener(|this, _: &GoToView, window, cx| {
+            this.view_focus.focus(window, cx);
+        }))
+        .on_action(cx.listener(|this, _: &ChangeTheme, window, cx| {
+            this.change_theme(window, cx);
+        }))
+        .on_action(cx.listener(|this, _: &Help, _, cx| {
+            this.has_help = !this.has_help;
+            cx.notify();
+        }))
+        .on_action(cx.listener(|this, _: &Dismiss, window, cx| {
+            if this.has_help {
+                this.has_help = false;
+            } else if this.view_focus.is_focused(window) {
+                this.choose(None, cx);
+            } else {
                 this.view_focus.focus(window, cx);
-            }))
-            .on_action(cx.listener(|this, _: &ChangeTheme, window, cx| {
-                this.change_theme(window, cx);
-            }))
-            .on_action(cx.listener(|this, _: &Help, _, cx| {
-                this.has_help = !this.has_help;
-                cx.notify();
-            }))
-            .on_action(cx.listener(|this, _: &Dismiss, window, cx| {
-                if this.has_help {
-                    this.has_help = false;
-                } else if this.view_focus.is_focused(window) {
-                    this.choose(None, cx);
-                } else {
-                    this.view_focus.focus(window, cx);
-                }
-                cx.notify();
-            }))
+            }
+            cx.notify();
+        }))
     }
 
     /// The page with all keys.

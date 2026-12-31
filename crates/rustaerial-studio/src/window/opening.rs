@@ -28,7 +28,7 @@ impl Studio {
         }
     }
 
-    fn refuse(&mut self, name: String, problem: String, cx: &mut Context<Self>) {
+    pub(super) fn refuse(&mut self, name: String, problem: String, cx: &mut Context<Self>) {
         self.opening = None;
         self.refused = Some((name, problem));
         cx.notify();
@@ -36,9 +36,19 @@ impl Studio {
 
     /// Opens what was asked for, see [`open_paths`](Self::open_paths).
     pub fn open(&mut self, request: OpenRequest, window: &mut Window, cx: &mut Context<Self>) {
+        if let OpenRequest::Import(path) = &request {
+            self.refused = None;
+            self.opening = None;
+            // Whatever is still loading comes too late.
+            self.attempt += 1;
+            self.import(path, window, cx);
+            return;
+        }
         let own = self.document.as_ref();
         let own = own.and_then(|open| Some((open.path()?.to_owned(), open.origin().clone())));
-        let (OpenRequest::Model(path) | OpenRequest::Recording(path, _)) = &request;
+        let (OpenRequest::Model(path)
+        | OpenRequest::Recording(path, _)
+        | OpenRequest::Import(path)) = &request;
         let name = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy().into_owned();
         if matches!(request, OpenRequest::Recording(_, None)) && own.is_none() {
             let problem = "A recording has only numbers. Open the model that it was made with \
@@ -59,6 +69,9 @@ impl Studio {
                 let document = Document::open(&model, tell)?;
                 let recording = Recording::read(&model, &path)?;
                 Ok(Opened::Model(Box::new(document), Some(recording)))
+            }
+            OpenRequest::Import(_) => {
+                Err(SessionError::Request("a CAD file is opened by an import".into()))
             }
             OpenRequest::Recording(path, None) => {
                 // Refused above if there is none.
@@ -96,6 +109,7 @@ impl Studio {
 
     fn show(&mut self, opened: Opened, window: &mut Window, cx: &mut Context<Self>) {
         self.opening = None;
+        self.leave_import(window);
         match opened {
             Opened::Model(mut document, recording) => {
                 if let Some(recording) = recording {
@@ -151,7 +165,7 @@ impl Studio {
 
     /// Asks the system where to write a recording, or finishes the one that is being written.
     pub(super) fn record_or_finish(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(document) = &mut self.document else { return };
+        let Some(document) = self.active_mut() else { return };
         if document.is_recording() {
             document.finish_recording();
             return;
@@ -182,10 +196,11 @@ impl Studio {
                 .v_flex()
                 .items_center()
                 .gap_3()
-                .child(div().text_xl().font_semibold().child("Open a model"))
+                .child(div().text_xl().font_semibold().child("Open a model or a CAD file"))
                 .child(div().max_w(px(420.0)).text_center().text_color(muted).child(
                     "Drop an MJCF or URDF file here, together with a recording of it if you \
-                         have one. Or choose files:",
+                         have one. Or drop a STEP, glTF, STL or OBJ file to make a model of it. \
+                         Or choose files:",
                 ))
                 .child(
                     open_button("open-first")

@@ -1,6 +1,6 @@
 # The desktop app
 
-It shows a model while it is simulated, and recordings of earlier runs. You can look at everything that moves, change values, plot them, and fly by hand.
+It shows a model while it is simulated, and recordings of earlier runs, and [makes models of CAD files](cad-import.md#in-the-app). You can look at everything that moves, change values, plot them, and fly by hand.
 
 ![The app with a drone that hovers: its parts on the left, the 3D view with arrows for thrust, torque and wind above a plot, and all values on the right](images/desktop-app.png)
 
@@ -15,7 +15,7 @@ rustaerial-studio examples/race.xml
 
 There is no release to download yet, and the first build takes some minutes. On Linux it needs [a few packages](../CONTRIBUTING.md#getting-started).
 
-Without a file, the window asks for one. You can also drop files on it. A model opens paused: press Space, or the button *Run*. F1 shows all keys. Everything can be reached with Tab.
+Without a file, the window asks for one. You can also drop files on it. A STEP, glTF, STL or OBJ file begins an [import](cad-import.md#in-the-app). A model opens paused: press Space, or the button *Run*. F1 shows all keys. Everything can be reached with Tab.
 
 **Only macOS has been tried by hand so far.** On Linux and Windows, CI builds the app and runs its tests.
 

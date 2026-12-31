@@ -145,6 +145,8 @@ jobs:
           cache-dependency-path: conformance/references/requirements.txt
       - run: python -m pip install -r conformance/references/requirements.txt
       - run: python conformance/references/generate.py --check
+      - run: python examples/cad/make_quadcopter.py --check
+      - run: python crates/rustaerial-cad/tests/data/hanging.py --check
       - run: python crates/rustaerial-dynamics/tests/data/pairs.py --check
       - run: python crates/rustaerial-dynamics/tests/data/sensors.py --check
       - run: python crates/rustaerial-dynamics/tests/data/trees.py --check

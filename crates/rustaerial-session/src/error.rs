@@ -78,7 +78,7 @@ pub enum SessionError {
         /// What is wrong.
         problem: String,
     },
-    /// A converted model cannot be written.
+    /// A new model or picture cannot be written.
     File {
         /// Its file.
         path: PathBuf,

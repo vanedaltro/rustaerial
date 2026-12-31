@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::channel;
 use std::sync::{Arc, Mutex, PoisonError};
 
+use rustaerial_cad::Source;
 use rustaerial_math::{Frame, Vec3};
 use rustaerial_model::Model;
 use rustaerial_model::scene::Scene;
@@ -35,6 +36,8 @@ pub enum OpenRequest {
     Model(PathBuf),
     /// A recording, and the model that it was made with, unless that is open already.
     Recording(PathBuf, Option<PathBuf>),
+    /// A CAD file, or the settings of an import, to make a model of it.
+    Import(PathBuf),
 }
 
 impl OpenRequest {
@@ -51,13 +54,16 @@ impl OpenRequest {
         let (recordings, models): (Vec<&PathBuf>, Vec<&PathBuf>) =
             paths.iter().partition(is_recording);
         match (&models[..], &recordings[..]) {
+            ([file], []) if Source::is_for(file) => Ok(Self::Import((*file).clone())),
             ([model], []) => Ok(Self::Model((*model).clone())),
-            (_, [recording]) if models.len() < 2 => {
+            (_, [recording])
+                if !models.iter().any(|file| Source::is_for(file)) && models.len() < 2 =>
+            {
                 let model = models.first().map(|model| (*model).clone());
                 Ok(Self::Recording((*recording).clone(), model))
             }
             ([], []) => Err("There is no file to open.".into()),
-            _ => Err("Open one model, one recording, or one of each.".into()),
+            _ => Err("Open one model, one recording, one of each, or one CAD file.".into()),
         }
     }
 }
@@ -345,7 +351,7 @@ impl Document {
     /// What the lengths in the picture mean, for people.
     #[must_use]
     pub fn legend(&self) -> Vec<String> {
-        self.drawing.scales().legend(self.shown_marks())
+        self.drawing.scales().map_or_else(Vec::new, |scales| scales.legend(self.shown_marks()))
     }
 
     /// Tells the drawing thread what to show.
@@ -973,6 +979,10 @@ mod tests {
         let both = OpenRequest::Recording("a.parquet".into(), Some("b.xml".into()));
         assert_eq!(request(&["a.parquet", "b.xml"]), Ok(both.clone()));
         assert_eq!(request(&["b.xml", "a.parquet"]), Ok(both));
+        for file in ["a.step", "a.STL", "a.glb", "a.import.toml", "a.sldprt"] {
+            assert_eq!(request(&[file]), Ok(OpenRequest::Import(file.into())));
+        }
+        assert!(request(&["a.step", "b.csv"]).is_err());
         assert!(request(&[]).is_err());
         assert!(request(&["a.xml", "b.xml"]).is_err());
         assert!(request(&["a.xml", "b.xml", "c.csv"]).is_err());
@@ -1008,7 +1018,9 @@ mod tests {
         assert!(time < 0.6);
         // It still runs, and everything shows the same moment.
         wait(&mut document, |document| {
-            document.take_picture().is_some_and(|picture| picture.unwrap().moment.time() == time)
+            document
+                .take_picture()
+                .is_some_and(|picture| picture.unwrap().moment.unwrap().time() == time)
         });
         let height = document.number("body/chassis/position/z").unwrap();
         assert_eq!(
@@ -1291,13 +1303,18 @@ mod tests {
         let picture = picture.unwrap().unwrap();
         let seen = document.position(1).unwrap();
         let place = picture.camera.project(seen, [64, 48]).unwrap();
-        document.choose_at(&picture.moment, &picture.camera, [64, 48], [place.x, place.y]);
+        document.choose_at(
+            picture.moment.as_ref().unwrap(),
+            &picture.camera,
+            [64, 48],
+            [place.x, place.y],
+        );
         assert_eq!(document.chosen(), Some(1));
         document.follow_chosen();
         assert_eq!(document.orbit().follows, Some(1));
         document.follow_chosen();
         assert_eq!(document.orbit().follows, None);
-        document.choose_at(&picture.moment, &picture.camera, [64, 48], [0.0, 0.0]);
+        document.choose_at(picture.moment.as_ref().unwrap(), &picture.camera, [64, 48], [0.0, 0.0]);
         assert_eq!(document.chosen(), None);
         document.choose(Some(10_000));
         assert_eq!(document.chosen(), None);

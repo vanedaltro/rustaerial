@@ -8,12 +8,15 @@ license.workspace = true
 repository.workspace = true
 
 [features]
+# Models of CAD files.
+cad = ["dep:rustaerial-cad"]
 # Pictures of a model, which need a graphics card.
 render = ["dep:rustaerial-render"]
 
 [dependencies]
 parquet.workspace = true
 rustaerial.workspace = true
+rustaerial-cad = { workspace = true, optional = true }
 rustaerial-render = { workspace = true, optional = true }
 serde.workspace = true
 

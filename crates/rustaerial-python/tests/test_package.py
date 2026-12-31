@@ -24,6 +24,13 @@ def check(*command: str, folder: Path) -> None:
     assert done.returncode == 0, done.stdout + done.stderr
 
 
+def test_the_examples_are_models_and_tasks() -> None:
+    folder = Path(rustaerial.example("quadrotor.xml")).parent
+    kinds = {file.suffix for file in folder.rglob("*") if file.is_file()}
+    assert kinds == {".xml", ".toml"}
+    assert not (folder / "cad").exists()
+
+
 def test_types_are_complete(tmp_path: Path) -> None:
     config = str(HERE.parent / "pyproject.toml")
     command = ["mypy", "--config-file", config, "--cache-dir", str(tmp_path), "-p", "rustaerial"]

@@ -209,6 +209,18 @@ fn watched_by_sensors(context: &Context<'_, '_>) -> (bool, bool) {
     (by_rays, by_name)
 }
 
+/// Whether a ray of a sensor can hit the shapes of a body. Those of its own body never can.
+fn is_in_a_ray(context: &Context<'_, '_>, body: usize) -> bool {
+    let elements = context.sources.iter().flat_map(|source| source.document.elements());
+    let mut rays = elements.filter(|own| matches!(own.name(), "optical_flow" | "rangefinder"));
+    rays.any(|ray| {
+        let site = ray.value("site").unwrap_or_default();
+        let site = context.scene.sites.iter().find(|own| own.name == site);
+        // A copied site has another name, and nobody knows here where it is.
+        site.is_none_or(|site| site.body != body)
+    })
+}
+
 /// Adds the shapes that can touch something, or that sensors need, to the builder.
 fn add_shapes(context: &mut Context<'_, '_>, handles: &[BodyHandle], pairs: &[Pair]) {
     let mut is_paired = vec![false; context.scene.shapes.len()];
@@ -247,6 +259,7 @@ fn add_shapes(context: &mut Context<'_, '_>, handles: &[BodyHandle], pairs: &[Pa
         if let ShapeKind::Mesh { mesh } = shape.kind
             && is_seen
             && context.solids.hollow.contains(&mesh)
+            && is_in_a_ray(context, shape.body)
         {
             let text = "the rays of sensors see this mesh without its hollows, as contacts do; \
                         several convex shapes describe it better";

@@ -147,9 +147,9 @@
 > main.xml:10:10: warning: <contact>: 'cutoff' has no effect on contacts, as in MuJoCo
 > main.xml:11:11: warning: <distance>: the geom 'signed' has no effect, see its own warning, so this sensor is left out
 > main.xml:12:1: warning: <clock>: MuJoCo repeats a sensor of the whole model with every copy that <replicate> or <attach> makes; here it is there once, so the readings after it begin earlier
-# Meshes that rays see without their hollows
+# Meshes that rays see without their hollows, but not those of their own body
 <mujoco><asset><mesh name="hollow" vertex="-1 -1 0  1 -1 0  1 1 0  -1 1 0  0 0 -.2  0 0 -1" face="0 1 4  1 2 4  2 3 4  3 0 4  1 0 5  2 1 5  3 2 5  0 3 5"/></asset>
-<worldbody><geom type="mesh" mesh="hollow" contype="0" conaffinity="0"/><body><geom size=".1"/><site name="s"/></body></worldbody>
+<worldbody><geom type="mesh" mesh="hollow" contype="0" conaffinity="0"/><body><geom size=".1"/><geom type="mesh" mesh="hollow" contype="0" conaffinity="0"/><site name="s"/></body></worldbody>
 <sensor><rangefinder site="s"/></sensor></mujoco>
 > main.xml:2:30: warning: <geom>: the rays of sensors see this mesh without its hollows, as contacts do; several convex shapes describe it better
 # Sensors of the aerial block (accepted by MuJoCo)

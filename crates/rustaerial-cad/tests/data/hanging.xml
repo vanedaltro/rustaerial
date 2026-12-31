@@ -1,0 +1,109 @@
+<!-- Made by `rustaerial import` from quadcopter.step. -->
+<mujoco model="hanging">
+  <compiler angle="radian" meshdir="hanging_meshes"/>
+  <option timestep="0.002" integrator="RK4"/>
+  <custom>
+    <text name="rustaerial"><![CDATA[
+<aerial version="1">
+  <battery name="battery" cells="4" capacity="1.5 Ah" resistance="0.012"/>
+  <!-- ct and cp are those of usual propellers, not measured. -->
+  <rotor name="front_left" actuator="front_left" spin="cw" diameter="0.127" ct="0.11" cp="0.045" inertia="6e-6" battery="battery">
+    <motor kv="2400 rpm/V" resistance="0.08" no_load_current="0.8"/>
+  </rotor>
+  <rotor name="rear_left" actuator="rear_left" spin="ccw" diameter="0.127" ct="0.11" cp="0.045" inertia="6e-6" battery="battery">
+    <motor kv="2400 rpm/V" resistance="0.08" no_load_current="0.8"/>
+  </rotor>
+  <rotor name="rear_right" actuator="rear_right" spin="cw" diameter="0.127" ct="0.11" cp="0.045" inertia="6e-6" battery="battery">
+    <motor kv="2400 rpm/V" resistance="0.08" no_load_current="0.8"/>
+  </rotor>
+  <rotor name="front_right" actuator="front_right" spin="ccw" diameter="0.127" ct="0.11" cp="0.045" inertia="6e-6" battery="battery">
+    <motor kv="2400 rpm/V" resistance="0.08" no_load_current="0.8"/>
+  </rotor>
+  <!-- Estimated: the areas are those that the shape covers as seen along each axis, and cd = 1.1 is usual for blunt bodies; not measured, and the propellers are left out -->
+  <drag body="hanging" area="0.00183 0.00183 0.0133" cd="1.1"/>
+  <!-- Estimated: the areas are those that the shape covers as seen along each axis, and cd = 1.1 is usual for blunt bodies; not measured, and the propellers are left out -->
+  <drag body="hook" area="0.00108 0.00225 0.0027" cd="1.1"/>
+  <gps_position name="gps_position" site="gps"/>
+  <gps_velocity name="gps_velocity" site="gps"/>
+</aerial>
+    ]]></text>
+  </custom>
+  <default>
+    <default class="look">
+      <geom type="mesh" contype="0" conaffinity="0" group="2"/>
+    </default>
+    <default class="touch">
+      <geom group="3" rgba="0.2 0.6 0.9 0.3"/>
+    </default>
+  </default>
+  <asset>
+    <material name="color_1" rgba="0.15 0.15 0.17 1"/>
+    <material name="color_2" rgba="0.7 0.2 0.15 1"/>
+    <material name="color_3" rgba="0.9 0.6 0.1 1"/>
+    <material name="color_4" rgba="0.2 0.35 0.7 1"/>
+    <mesh name="battery" file="battery.stl" inertia="shell"/>
+    <mesh name="frame" file="frame.stl" inertia="shell"/>
+    <mesh name="frame_touch" file="frame_touch.stl" inertia="shell"/>
+    <mesh name="frame_touch_2" file="frame_touch_2.stl" inertia="shell"/>
+    <mesh name="frame_touch_3" file="frame_touch_3.stl" inertia="shell"/>
+    <mesh name="motor" file="motor.stl" inertia="shell"/>
+    <mesh name="propeller_ccw" file="propeller_ccw.stl" inertia="shell"/>
+    <mesh name="propeller_cw" file="propeller_cw.stl" inertia="shell"/>
+  </asset>
+  <worldbody>
+    <light pos="0 0 3"/>
+    <geom name="floor" type="plane" size="5 5 0.1"/>
+    <body name="hanging" pos="0 0 0">
+      <freejoint/>
+      <inertial pos="0 0 0.00949514487" mass="0.22682914" fullinertia="0.00115870061 0.00115447415 0.00228682567 -1.47970101e-6 0 0"/>
+      <geom name="frame" class="look" mesh="frame" material="color_1"/>
+      <geom class="touch" type="mesh" mesh="frame_touch"/>
+      <geom class="touch" type="box" size="0.0320000007 0.0320000007 0.00200000009" pos="0 0 0.00200000009" quat="0.923879533 0 0 -0.382683432"/>
+      <geom class="touch" type="mesh" mesh="frame_touch_2"/>
+      <geom class="touch" type="mesh" mesh="frame_touch_3"/>
+      <geom name="motor_front_left" class="look" mesh="motor" pos="0.08 0.08 0.004" material="color_2"/>
+      <geom class="touch" type="cylinder" size="0.00250000001 0.00699999928" pos="0.08 0.08 0.027"/>
+      <geom class="touch" type="cylinder" size="0.0140000004 0.00800000038" pos="0.08 0.08 0.0120000004" quat="0 1 0 0"/>
+      <geom name="propeller_front_left" class="look" mesh="propeller_cw" pos="0.08 0.08 0.024" quat="0.984807753 0 0 0.173648177" material="color_3"/>
+      <geom name="motor_rear_left" class="look" mesh="motor" pos="-0.08 0.08 0.004" material="color_2"/>
+      <geom class="touch" type="cylinder" size="0.00250000001 0.00699999928" pos="-0.08 0.08 0.027"/>
+      <geom class="touch" type="cylinder" size="0.0140000004 0.00800000038" pos="-0.08 0.08 0.0120000004" quat="0 1 0 0"/>
+      <geom name="propeller_rear_left" class="look" mesh="propeller_ccw" pos="-0.08 0.08 0.024" quat="0.887010833 0 0 0.461748613" material="color_3"/>
+      <geom name="motor_rear_right" class="look" mesh="motor" pos="-0.08 -0.08 0.004" material="color_2"/>
+      <geom class="touch" type="cylinder" size="0.00250000001 0.00699999928" pos="-0.08 -0.08 0.027"/>
+      <geom class="touch" type="cylinder" size="0.0140000004 0.00800000038" pos="-0.08 -0.08 0.0120000004" quat="0 1 0 0"/>
+      <geom name="propeller_rear_right" class="look" mesh="propeller_cw" pos="-0.08 -0.08 0.024" quat="0.707106781 0 0 0.707106781" material="color_3"/>
+      <geom name="motor_front_right" class="look" mesh="motor" pos="0.08 -0.08 0.004" material="color_2"/>
+      <geom class="touch" type="cylinder" size="0.00250000001 0.00699999928" pos="0.08 -0.08 0.027"/>
+      <geom class="touch" type="cylinder" size="0.0140000004 0.00800000038" pos="0.08 -0.08 0.0120000004" quat="0 1 0 0"/>
+      <geom name="propeller_front_right" class="look" mesh="propeller_ccw" pos="0.08 -0.08 0.024" quat="0.461748613 0 0 0.887010833" material="color_3"/>
+      <site name="front_left" pos="0.08 0.08 0.025" zaxis="0 0 1"/>
+      <site name="rear_left" pos="-0.08 0.08 0.025" zaxis="0 0 1"/>
+      <site name="rear_right" pos="-0.08 -0.08 0.025" zaxis="0 0 1"/>
+      <site name="front_right" pos="0.08 -0.08 0.025" zaxis="0 0 1"/>
+      <site name="imu" pos="0 0 0.004"/>
+      <site name="gps" pos="0.02 0 0.034"/>
+      <site name="height" pos="-0.03 0 0" zaxis="0 0 -1"/>
+      <camera name="front" pos="0.05 0 0.01" xyaxes="0 -1 0 0.447213595 0 0.894427191"/>
+      <body name="hook" pos="0 0 0.034">
+        <joint name="hook" type="hinge" axis="0 1 0" range="-0.8 0.8"/>
+        <inertial pos="0 0 -0.015" mass="0.19" fullinertia="3.477e-5 0.0001033125 0.0001095825 0 0 0"/>
+        <geom name="battery" class="look" mesh="battery" pos="0 0 -0.03" material="color_4"/>
+        <geom class="touch" type="box" size="0.0375000015 0.0179999992 0.0149999997" pos="0 0 -0.0150000003"/>
+      </body>
+    </body>
+  </worldbody>
+  <actuator>
+    <!-- Control is thrust in newtons. -->
+    <!-- The largest thrust is not known, so all together can lift twice the weight. -->
+    <motor name="front_left" site="front_left" gear="0 0 1 0 0 0.0082688" ctrlrange="0 2.04"/>
+    <motor name="rear_left" site="rear_left" gear="0 0 1 0 0 -0.0082688" ctrlrange="0 2.04"/>
+    <motor name="rear_right" site="rear_right" gear="0 0 1 0 0 0.0082688" ctrlrange="0 2.04"/>
+    <motor name="front_right" site="front_right" gear="0 0 1 0 0 -0.0082688" ctrlrange="0 2.04"/>
+  </actuator>
+  <sensor>
+    <accelerometer name="imu_accel" site="imu"/>
+    <gyro name="imu_gyro" site="imu"/>
+    <rangefinder name="height" site="height"/>
+  </sensor>
+</mujoco>

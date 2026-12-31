@@ -9,6 +9,8 @@ use serde_json::Value;
 use tempfile::TempDir;
 
 pub const EXAMPLE: &str = "examples/quadrotor.xml";
+/// A drawing without a model.
+pub const DRAWING: &str = "examples/cad/quadcopter.step";
 /// The control value with which the example hovers: a quarter of its weight.
 pub const HOVER: [&str; 3] = ["--set", "actuator/*/control=2.943", "--settle-rotors"];
 
@@ -16,11 +18,13 @@ pub fn repository() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// A folder of its own for a test, with the example.
+/// A folder of its own for a test, with the examples.
 pub fn folder() -> TempDir {
     let folder = tempfile::tempdir().unwrap();
-    fs::create_dir(folder.path().join("examples")).unwrap();
-    fs::copy(repository().join(EXAMPLE), folder.path().join(EXAMPLE)).unwrap();
+    fs::create_dir_all(folder.path().join("examples/cad")).unwrap();
+    for file in [EXAMPLE, DRAWING] {
+        fs::copy(repository().join(file), folder.path().join(file)).unwrap();
+    }
     folder
 }
 

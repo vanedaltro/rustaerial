@@ -1,8 +1,9 @@
-//! Runs `docs/tutorial.md`, so that it cannot become wrong.
+//! Runs `docs/tutorial.md` and `docs/cad-import.md`, so that they cannot become wrong.
 
 mod common;
 
 use std::fs;
+use std::path::{MAIN_SEPARATOR, Path};
 use std::process::Command;
 
 use common::{can_draw, finish, folder, repository, run, words};
@@ -14,8 +15,8 @@ struct Block {
     text: String,
 }
 
-fn blocks() -> Vec<Block> {
-    let page = fs::read_to_string(repository().join("docs/tutorial.md")).unwrap();
+fn blocks(page: &str) -> Vec<Block> {
+    let page = fs::read_to_string(repository().join("docs").join(page)).unwrap();
     let mut blocks = Vec::new();
     let mut open: Option<Block> = None;
     for line in page.lines() {
@@ -50,30 +51,42 @@ fn patterns_match_as_the_page_says() {
     assert!(!matches("a...bc", "ab") && !matches("a...c...c", "abc"));
 }
 
+/// What a program says, with paths as the page has them. Windows has `\` between folders.
+fn as_on_the_page(said: &str, separator: char) -> String {
+    said.replace(separator, "/")
+}
+
 #[test]
-fn every_command_does_what_the_page_says() {
-    let folder = folder();
+fn paths_of_windows_are_as_on_the_page() {
+    let said = "Wrote drone\\quadcopter.xml with 8 mesh files\n";
+    let page = "Wrote drone/quadcopter.xml with 8 mesh files\n";
+    assert_eq!(as_on_the_page(said, '\\'), page);
+    assert_eq!(as_on_the_page(page, '/'), page);
+}
+
+/// Runs all commands of a page and compares what they say. Returns how many there were.
+fn follow(page: &str, folder: &Path) -> usize {
     let mut last = String::new();
     let mut commands = 0;
     let mut is_left_out = false;
-    for Block { kind, text } in blocks() {
+    for Block { kind, text } in blocks(page) {
         match kind.split_once(' ').map_or((&*kind, None), |(kind, file)| (kind, Some(file))) {
             ("sh", None) => {
                 for line in text.lines() {
                     let words = words(line);
                     let words: Vec<_> = words.iter().map(String::as_str).collect();
                     // Without anything that draws, there is no output to compare.
-                    is_left_out = words.get(1) == Some(&"render") && !can_draw(folder.path());
+                    is_left_out = words.get(1) == Some(&"render") && !can_draw(folder);
                     if is_left_out {
                         continue;
                     }
                     match &words[..] {
                         ["rustaerial", arguments @ ..] => {
-                            let outcome = run(folder.path(), arguments);
+                            let outcome = run(folder, arguments);
                             // The one with a mistake is about just that.
                             let code = if line.contains("broken") { 3 } else { 0 };
                             assert_eq!(outcome.code, code, "{line}: {outcome:?}");
-                            last = outcome.err + &outcome.out;
+                            last = as_on_the_page(&(outcome.err + &outcome.out), MAIN_SEPARATOR);
                             commands += 1;
                         }
                         // The test below runs the first one, in the folder of the second.
@@ -87,10 +100,24 @@ fn every_command_does_what_the_page_says() {
             }
             ("text", None) if is_left_out => {}
             ("text", None) => assert!(matches(&text, &last), "expected:\n{text}\ngot:\n{last}"),
-            ("xml", Some(file)) => fs::write(folder.path().join(file), text).unwrap(),
+            ("xml" | "toml", Some(file)) => fs::write(folder.join(file), text).unwrap(),
             _ => panic!("nothing checks this block: {kind}"),
         }
     }
+    commands
+}
+
+#[test]
+fn an_import_goes_as_its_page_says() {
+    let folder = folder();
+    let commands = follow("cad-import.md", folder.path());
+    assert!(commands >= 5, "only {commands} commands were found");
+}
+
+#[test]
+fn every_command_does_what_the_page_says() {
+    let folder = folder();
+    let commands = follow("tutorial.md", folder.path());
     assert!(commands >= 9, "only {commands} commands were found");
 
     // What the page says without a block: with rotors that stand still at first, the
@@ -99,7 +126,7 @@ fn every_command_does_what_the_page_says() {
     let last: Vec<f64> =
         flight.lines().last().unwrap().split(',').map(|cell| cell.parse().unwrap()).collect();
     assert!(last[0] == 2.0 && last[2] < 0.99, "{last:?}");
-    let heavy = blocks().into_iter().map(|block| block.text);
+    let heavy = blocks("tutorial.md").into_iter().map(|block| block.text);
     let heavy = heavy.into_iter().find(|text| text.contains("run") && text.contains("mass="));
     let mut arguments = words(heavy.unwrap().trim());
     arguments.extend(["--set", "contact/mode=detect", "--json"].map(str::to_owned));
@@ -116,7 +143,7 @@ fn every_command_does_what_the_page_says() {
 #[test]
 #[ignore = "takes minutes"]
 fn the_installation_gives_the_program() {
-    let commands = blocks().into_iter().filter(|block| block.kind == "sh");
+    let commands = blocks("tutorial.md").into_iter().filter(|block| block.kind == "sh");
     let commands =
         commands.flat_map(|block| block.text.lines().map(str::to_owned).collect::<Vec<_>>());
     let line = commands.into_iter().find(|line| line.starts_with("cargo install")).unwrap();

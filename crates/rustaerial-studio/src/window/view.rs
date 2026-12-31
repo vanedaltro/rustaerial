@@ -21,7 +21,7 @@ use crate::{FlightKey, Gamepads, Level, Mark, Picture, Sticks};
 pub(super) struct Seen {
     image: Arc<RenderImage>,
     size: [u32; 2],
-    moment: Arc<Moment>,
+    moment: Option<Arc<Moment>>,
     camera: Camera,
 }
 
@@ -44,7 +44,10 @@ const KEY_DRAG: f64 = 0.04;
 impl Studio {
     /// Takes over a new picture, if there is one.
     pub(super) fn take_picture(&mut self, window: &mut Window) {
-        let picture = self.document.as_ref().and_then(crate::Document::take_picture);
+        let picture = match &self.importing {
+            Some(importing) => importing.take_picture(),
+            None => self.document.as_ref().and_then(crate::Document::take_picture),
+        };
         match picture {
             Some(Ok(Picture { image, moment, camera })) => {
                 self.no_picture = None;
@@ -72,7 +75,7 @@ impl Studio {
     /// The simulated time in the picture, in seconds, once there is one.
     #[must_use]
     pub fn time(&self) -> Option<f64> {
-        self.seen.as_ref().map(|seen| seen.moment.time())
+        self.seen.as_ref()?.moment.as_ref().map(|moment| moment.time())
     }
 
     pub(super) fn view_with_time(
@@ -87,7 +90,7 @@ impl Studio {
             .child(self.time_bar(window, cx))
     }
 
-    fn view(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    pub(super) fn view(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let image = self.seen.as_ref().map(|seen| Arc::clone(&seen.image));
         let this = cx.entity().downgrade();
         let picture = canvas(
@@ -102,8 +105,10 @@ impl Studio {
                 let size = [pixels(bounds.size.width), pixels(bounds.size.height)];
                 let _ = this.update(cx, |this, _| {
                     this.place = bounds;
-                    if let Some(document) = &this.document {
-                        document.set_size(size);
+                    match (&this.importing, &this.document) {
+                        (Some(importing), _) => importing.set_size(size),
+                        (None, Some(document)) => document.set_size(size),
+                        _ => {}
                     }
                 });
             },
@@ -163,7 +168,17 @@ impl Studio {
     fn status(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let theme = cx.theme();
         let mut words = Vec::new();
-        if let Some(document) = &self.document {
+        if let Some(importing) = &self.importing {
+            if let Some(part) = importing.chosen_part().and_then(|own| importing.parts().get(own)) {
+                words.push(format!("Chosen: {}", part.name));
+            }
+            if importing.is_open() {
+                words.push("Orange: found".into());
+                words.push("Green: in the model".into());
+                words.push("Yellow: centre of mass".into());
+            }
+        }
+        if let Some(document) = self.active() {
             if let Some(name) = document.recording_name() {
                 words.push(format!("Recording {name}"));
             }
@@ -188,7 +203,7 @@ impl Studio {
             }
             words.extend(document.legend());
         }
-        let is_replay = self.document.as_ref().is_some_and(|open| open.recording_name().is_some());
+        let is_replay = self.active().is_some_and(|open| open.recording_name().is_some());
         div()
             .absolute()
             .left(px(10.0))
@@ -223,7 +238,7 @@ impl Studio {
 
     /// While somebody flies: the keys, and what the sticks say.
     fn flight(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
-        let level = self.document.as_ref()?.level()?;
+        let level = self.active()?.level()?;
         let theme = cx.theme();
         let pad = self.gamepads.as_ref().and_then(Gamepads::pad);
         let keys = |names: [&'static str; 4], what: &'static str| {
@@ -297,9 +312,9 @@ impl Studio {
         )
     }
 
-    fn zoom(&mut self, factor: f64, cx: &mut Context<Self>) {
-        if let Some(document) = &mut self.document {
-            document.orbit_mut().zoom(factor);
+    pub(super) fn zoom(&mut self, factor: f64, cx: &mut Context<Self>) {
+        if let Some(orbit) = self.orbit_mut() {
+            orbit.zoom(factor);
             cx.notify();
         }
     }
@@ -320,10 +335,10 @@ impl Studio {
             return;
         }
         let Some(key) = FlightKey::from_name(&event.keystroke.key) else { return };
-        let Some(document) = &mut self.document else { return };
-        if document.level().is_some() {
+        if self.active().is_some_and(|document| document.level().is_some()) {
             self.hands.press(key);
         } else {
+            let Some(orbit) = self.orbit_mut() else { return };
             let [right, down] = match key {
                 FlightKey::Left => [-KEY_DRAG, 0.0],
                 FlightKey::Right => [KEY_DRAG, 0.0],
@@ -333,9 +348,9 @@ impl Studio {
             };
             // The camera goes where the arrow points, so the things go the other way.
             if modifiers.shift {
-                document.orbit_mut().pan(-right, -down);
+                orbit.pan(-right, -down);
             } else {
-                document.orbit_mut().turn(-right, -down);
+                orbit.turn(-right, -down);
             }
             cx.notify();
         }
@@ -360,12 +375,8 @@ impl Studio {
                 let is_pan = *is_pan;
                 let height = f32::from(self.place.size.height).max(1.0);
                 let [right, down] = [way.x, way.y].map(|way| f64::from(f32::from(way) / height));
-                if let Some(document) = &mut self.document {
-                    if is_pan {
-                        document.orbit_mut().pan(right, down);
-                    } else {
-                        document.orbit_mut().turn(right, down);
-                    }
+                if let Some(orbit) = self.orbit_mut() {
+                    if is_pan { orbit.pan(right, down) } else { orbit.turn(right, down) }
                 }
                 cx.notify();
             }
@@ -378,7 +389,7 @@ impl Studio {
     /// A button of the mouse goes up.
     pub(super) fn let_go(&mut self, event: &MouseUpEvent, _: &mut Window, cx: &mut Context<Self>) {
         let Some(Drag::Camera { is_click: true, .. }) = self.drag.take() else { return };
-        let (Some(document), Some(seen)) = (&mut self.document, &self.seen) else { return };
+        let Some(seen) = &self.seen else { return };
         let Bounds { origin, size } = self.place;
         let share = |at: Pixels, from: Pixels, length: Pixels| {
             f64::from(f32::from(at - from) / f32::from(length).max(1.0))
@@ -387,9 +398,13 @@ impl Studio {
             share(event.position.x, origin.x, size.width) * f64::from(seen.size[0]),
             share(event.position.y, origin.y, size.height) * f64::from(seen.size[1]),
         ];
-        document.choose_at(&seen.moment, &seen.camera, seen.size, at);
-        if event.click_count == 2 && document.chosen().is_some() {
-            document.follow_chosen();
+        if let Some(importing) = &mut self.importing {
+            importing.choose_at(&seen.camera, seen.size, at);
+        } else if let (Some(document), Some(moment)) = (&mut self.document, &seen.moment) {
+            document.choose_at(moment, &seen.camera, seen.size, at);
+            if event.click_count == 2 && document.chosen().is_some() {
+                document.follow_chosen();
+            }
         }
         cx.notify();
     }
