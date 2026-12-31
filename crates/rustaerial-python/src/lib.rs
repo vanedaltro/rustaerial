@@ -8,11 +8,13 @@
 //! | Module | Content |
 //! |---|---|
 //! | `batch` | Learning environments, and terms written in Python |
+//! | `broadcast` | Lets other programs watch environments |
 //! | `simulation` | A model without a task |
 //! | `memory` | Arrays shared with Python, the only unsafe code |
 //! | `errors` | Which mistake becomes which exception |
 
 mod batch;
+mod broadcast;
 mod errors;
 mod memory;
 mod simulation;
@@ -22,6 +24,8 @@ mod simulation;
 mod _engine {
     #[pymodule_export]
     use crate::batch::{Batch, Saved, read_task};
+    #[pymodule_export]
+    use crate::broadcast::Broadcast;
     #[pymodule_export]
     use crate::memory::Memory;
     #[pymodule_export]

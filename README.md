@@ -2,10 +2,11 @@
 
 A simulator in Rust for robots that fly: quadcopters, drones, VTOL aircraft and flying manipulators. Built for reinforcement learning, with the aerodynamics of a flight dynamics model and the joints and contact of a robotics engine.
 
-**Status: work has begun.** The program `rustaerial` checks, flies, records, draws and measures models, and a [desktop app](docs/viewer.md) shows them in 3D, with forces, plots, recordings and flying by hand. Both make models that fly of [STEP, glTF, STL and OBJ files](docs/cad-import.md). The engine moves free bodies and joint trees, alone or in batches, on one or more processor cores. Rotors with electric motors and batteries fly them, with drag, gravity and MuJoCo's simple fluid forces. It can also be used as a Rust library. There is no release yet. It reads MuJoCo XML with an aerial block, and URDF. Shapes of all kinds, meshes and terrain touch each other with the friction and softness of MuJoCo, and joints have limits and friction loss. Sensors show what those of MuJoCo show, or have the noise, bias, delay and failures of real ones, and there are GPS, barometer, airspeed and optical flow. Wings, control systems and the GPU are missing.
+**Status: work has begun.** The program `rustaerial` checks, flies, records, draws and measures models, and a [desktop app](docs/viewer.md) shows them in 3D, with forces, plots, recordings and flying by hand. An [app for the terminal](docs/terminal.md) does much of that without a display, and shows how a training goes. Both make models that fly of [STEP, glTF, STL and OBJ files](docs/cad-import.md). The engine moves free bodies and joint trees, alone or in batches, on one or more processor cores. Rotors with electric motors and batteries fly them, with drag, gravity and MuJoCo's simple fluid forces. It can also be used as a Rust library. There is no release yet. It reads MuJoCo XML with an aerial block, and URDF. Shapes of all kinds, meshes and terrain touch each other with the friction and softness of MuJoCo, and joints have limits and friction loss. Sensors show what those of MuJoCo show, or have the noise, bias, delay and failures of real ones, and there are GPS, barometer, airspeed and optical flow. Wings, control systems and the GPU are missing.
 
 - [First flight](docs/tutorial.md): a tutorial from installation to hover
 - [The desktop app](docs/viewer.md): watch, inspect and fly models, and draw pictures
+- [The terminal app](docs/terminal.md): the same in a terminal, also over SSH, and watching a training
 - [From CAD to a model](docs/cad-import.md): make a model of a drawing, with the command or in the app
 - [Learning to fly](docs/learning.md): train a policy in Python, and write your own task
 - [Roadmap](ROADMAP.md): releases, order of work and exit criteria
@@ -29,6 +30,8 @@ rustaerial run examples/quadrotor.xml --set "actuator/*/control=2.943" --settle-
 To see it, start the app with `cargo install --locked --path crates/rustaerial-studio` and `rustaerial-studio examples/race.xml`:
 
 ![The desktop app with a drone that hovers, and arrows for its thrust](docs/images/desktop-app.png)
+
+Without leaving the terminal, `rustaerial tui examples/quadrotor.xml` shows it there.
 
 In Python, the [package](crates/rustaerial-python/README.md) flies models and offers learning environments to Gymnasium and PettingZoo, with arrays shared with NumPy and PyTorch. Five tasks come with it: hover, trajectory, race, landing and the failure of a motor. Stable-Baselines3 has learned them, though landing not reliably, and [the policies](docs/learning.md#the-published-policies) are published.
 

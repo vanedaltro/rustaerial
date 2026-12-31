@@ -1,0 +1,18 @@
+[package]
+name = "rustaerial-live"
+description = "What programs share that show a model while it is simulated"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+rustaerial-cad.workspace = true
+rustaerial-math.workspace = true
+rustaerial-model.workspace = true
+rustaerial-render.workspace = true
+rustaerial-session = { workspace = true, features = ["render"] }
+
+[lints]
+workspace = true

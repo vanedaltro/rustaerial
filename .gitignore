@@ -7,3 +7,6 @@ __pycache__/
 .claude/worktrees/
 # Written by MuJoCo into the current folder when it warns.
 MUJOCO_LOG.TXT
+# What a test of the terminal app writes when its picture is not as stored.
+/crates/rustaerial-tui/screens/*.html
+/crates/rustaerial-tui/screens/*.new

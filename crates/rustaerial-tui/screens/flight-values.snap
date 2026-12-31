@@ -1,0 +1,57 @@
+termite snapshot v1 80x24
+-- text
+| quadrotor.xml  paused                                       0.00 of 0.20 s  x1 |
+|── Flight ──────────────────── ── Parts (15) ───────────────────────────────────|
+| chassis                        - world                                    body |
+| Height           1.00 m            pack                                battery |
+| Speed            0.00 m/s        - chassis                                body |
+| Climb            0.00 m/s            @0                                  joint |
+| Roll              0.0 deg            m1                               actuator |
+| Pitch             0.0 deg            m2                               actuator |
+| Heading           0.0 deg            m3                               actuator |
+| Turning           0.0 deg/s   ── Values (12) of chassis ───────────────────────|
+| At x 0.00      y 0.00         *position                     0  0  1.000 m      |
+|── Rotors ────────────────────  attitude                  1.000  0  0  0        |
+| pack            100.0 % left   velocity                         0  0  0 m/s    |
+|     16.80 V       0.0 A        angular_velocity                 0  0  0 rad/s  |
+| front_left          0 rad/s    applied_force                    0  0  0 N      |
+| rear_left           0 rad/s    applied_torque                   0  0  0 N*m    |
+| rear_right          0 rad/s    mass                               1.200 kg     |
+| front_right         0 rad/s    center_of_mass                   0  0  0 m      |
+|                                inertia              0.010  0.010  0.020 kg*m2  |
+|                                body/chassis/attitude                           |
+|                                Attitude in the world, as a quaternion with the |
+|                                scalar first                                    |
+|                                = 1 0 0 0                                       |
+| Space run or pause  Tab panels  Enter change  / search  p plot  ? help  q quit |
+-- styles
+|ABBBBBBBBBBBBBAACCCCCCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|DDBBBBBBBBDDDDDDDDDDDDDDDDDDDDADDBBBBBBBBBBBBDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD|
+|ADDDDDDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDA|
+|AAAAAAAAAAAAAAAAAABBBBADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDDDA|
+|AAAAAAAAAAAAAAAAAABBBBADDDAAAAAEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE|
+|AAAAAAAAAAAAAAAAAABBBBADDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDA|
+|AAAAAAAAAAAAAAAAAAABBBADDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDDDDA|
+|AAAAAAAAAAAAAAAAAAABBBADDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDDDDA|
+|AAAAAAAAAAAAAAAAAAABBBADDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDDDDA|
+|AAAAAAAAAAAAAAAAAAABBBADDDDDAAACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|AAAADDBBBBAAAAAADDBBBBAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAAAAAA|
+|DDBBBBBBBBDDDDDDDDDDDDDDDDDDDDAEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE|
+|AAAAAAAAAAAAAAAAABBBBBADDDDDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDAAAA|
+|AAAAABBBBBADAAAAAAABBBADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDAA|
+|AAAAAAAAAAAAAAAAAAAAABADDDDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAABADDDDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDAAAA|
+|AAAAAAAAAAAAAAAAAAAAABADDDDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDAAAAA|
+|AAAAAAAAAAAAAAAAAAAAABADDDDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDDDDDDDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|ACCCCCAAAAAAAAAAAAAAACCCAAAAAAAAACCCCCAAAAAAAAACAAAAAAAAACAAAAAAACAAAAAAACAAAAAA|
+-- legend
+A fg=default bg=default
+B fg=default bg=default bold
+C fg=idx(6) bg=default
+D fg=default bg=default dim
+E fg=default bg=default reverse

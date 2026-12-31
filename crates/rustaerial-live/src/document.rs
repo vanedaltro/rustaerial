@@ -1,7 +1,7 @@
 //! A model that is open: its run, a recording, and what a person looks at. It knows nothing
-//! about windows.
+//! about windows and terminals.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::channel;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -10,13 +10,14 @@ use rustaerial_cad::Source;
 use rustaerial_math::{Frame, Vec3};
 use rustaerial_model::Model;
 use rustaerial_model::scene::Scene;
-use rustaerial_render::{Camera, Driver, GROUPS};
+use rustaerial_render::{Camera, Driver, GROUPS, Overlay, PixelOrder};
 use rustaerial_session::{
-    Change, Data, FlyRequest, Flying, LoadRequest, Moment, Part, PartKind, Reader, RecordRate,
-    RecordRequest, ReplayRequest, Session, SessionError, ValueInfo, When,
+    Change, ContactAction, Course, Data, FlyRequest, Flying, LoadRequest, ModelSource, Moment,
+    Part, PartKind, Reader, RecordRate, RecordRequest, ReplayRequest, Session, SessionError,
+    ValueInfo, When,
 };
 
-use crate::marks::Trails;
+use crate::marks::{Show, Trails};
 use crate::{
     Controls, Drawing, Level, Mark, Marks, Orbit, Picture, Plots, Simulation, Sticks, Timeline,
     pick::pick,
@@ -77,6 +78,8 @@ struct News {
     is_recording: bool,
     /// Something to tell that is no mistake.
     done: Option<String>,
+    /// Whether the autopilot was refused since the last look.
+    was_refused: bool,
 }
 
 /// A recording that is shown instead of the run.
@@ -164,8 +167,12 @@ pub struct Document {
     /// What is shown on top of the 3D view.
     pub marks: Marks,
     trails: Trails,
+    /// Whether the curves do not have all moments yet.
+    is_reading: bool,
     parts: Vec<Part>,
     values: Vec<ValueInfo>,
+    /// The place of each value among them, by its path.
+    places: HashMap<String, usize>,
     origin: Origin,
     chosen: Option<usize>,
     run: Timeline,
@@ -174,6 +181,8 @@ pub struct Document {
     plot_reader: Reader,
     orbit: Orbit,
     level: Option<Level>,
+    course: Option<Course>,
+    can_hover: bool,
     problem: Option<String>,
     news: Arc<Mutex<News>>,
     seen: News,
@@ -199,9 +208,26 @@ impl Document {
         path: &Path,
         tell: impl Fn() + Clone + Send + 'static,
     ) -> Result<Self, SessionError> {
-        let session = Session::load(&LoadRequest::file(path))?;
-        let mut document = Self::new(session, title(path), tell)?;
-        document.path = Some(path.to_owned());
+        Self::load(&LoadRequest::file(path), tell)
+    }
+
+    /// The same with changes, another start and so on.
+    ///
+    /// # Errors
+    ///
+    /// As [`open`](Self::open), and when something does not fit the model.
+    pub fn load(
+        request: &LoadRequest,
+        tell: impl Fn() + Clone + Send + 'static,
+    ) -> Result<Self, SessionError> {
+        let session = Session::load(request)?;
+        let path = match &request.model {
+            ModelSource::File(path) => Some(path.clone()),
+            ModelSource::Text { .. } => None,
+        };
+        let title = path.as_deref().map_or(String::new(), title);
+        let mut document = Self::new(session, title, tell)?;
+        document.path = path;
         Ok(document)
     }
 
@@ -223,12 +249,16 @@ impl Document {
         warnings.extend(drawing.left_out().iter().cloned());
         let (center, radius) = drawing.focus();
         let values: Vec<ValueInfo> = session.values().cloned().collect();
+        let places = values.iter().enumerate();
+        let places = places.map(|(place, info)| (info.path.clone(), place)).collect();
         let parts = session.outline();
         let origin = Origin::of(&session);
+        let can_hover = session.can_hover();
 
         let news = Arc::<Mutex<News>>::default();
         let theirs = Arc::clone(&news);
         let show = drawing.publisher();
+        let mut was_running = false;
         let simulation = Simulation::start(session, move |session, controls| {
             let moment = Arc::new(session.moment());
             show(Arc::clone(&moment));
@@ -239,10 +269,12 @@ impl Document {
             news.flying = flying;
             news.is_recording = session.is_recording();
             drop(news);
-            // While it runs, new pictures tell it. After an order there may be none.
-            if !controls.is_running {
+            // While it runs, the program looks again by itself, or new pictures tell it. After
+            // an order there may be none.
+            if !controls.is_running || !was_running {
                 tell();
             }
+            was_running = controls.is_running;
         });
         let simulation = simulation.map_err(|error| SessionError::Engine(error.to_string()))?;
         Ok(Self {
@@ -252,8 +284,10 @@ impl Document {
             plots: Plots::default(),
             marks: Marks::default(),
             trails: Trails::default(),
+            is_reading: false,
             parts,
             values,
+            places,
             origin,
             chosen: None,
             reader: Reader::new(&moment)?,
@@ -262,6 +296,8 @@ impl Document {
             shown: None,
             orbit: Orbit::around(center, radius),
             level: None,
+            course: None,
+            can_hover,
             problem: None,
             news,
             seen: News::default(),
@@ -325,6 +361,9 @@ impl Document {
             let mut news = self.news.lock().unwrap_or_else(PoisonError::into_inner);
             let done = news.done.take().or(self.seen.done.take());
             self.seen = News { done, ..news.clone() };
+            if std::mem::take(&mut news.was_refused) {
+                (self.level, self.course) = (None, None);
+            }
         }
         self.run.update(self.seen.moment.clone());
         if let Some(shown) = &mut self.shown
@@ -338,8 +377,15 @@ impl Document {
             shown.is_playing = !shown.timeline.is_live();
         }
         let timeline = self.shown.as_ref().map_or(&self.run, |shown| &shown.timeline);
-        self.plots.update(timeline, &mut self.plot_reader, READ_AT_ONCE);
+        self.is_reading = !self.plots.update(timeline, &mut self.plot_reader, READ_AT_ONCE);
         self.look();
+    }
+
+    /// Whether the curves are not complete yet, because a long run is read in parts. Each
+    /// [`update`](Self::update) reads the next one.
+    #[must_use]
+    pub fn is_reading(&self) -> bool {
+        self.is_reading
     }
 
     /// What is shown on top now: what is wanted, except for what a recording does not have.
@@ -424,6 +470,13 @@ impl Document {
         self.problem.as_deref().or(theirs)
     }
 
+    /// The problem, if it is that the simulation failed. It stands still until a reset.
+    #[must_use]
+    pub fn failure(&self) -> Option<&str> {
+        let controls = self.seen.controls.as_ref()?;
+        controls.has_failed.then(|| controls.problem.as_deref().unwrap_or("The simulation failed."))
+    }
+
     /// Something that is done, such as a recording that was written.
     #[must_use]
     pub fn done(&self) -> Option<&str> {
@@ -434,10 +487,17 @@ impl Document {
     pub fn dismiss(&mut self) {
         self.problem = None;
         self.seen.done = None;
-        if let Some(controls) = &mut self.seen.controls {
-            controls.problem = None;
-        }
-        self.simulation.ask(|_, controls| controls.problem = None);
+        self.news.lock().unwrap_or_else(PoisonError::into_inner).done = None;
+        self.control(|controls| controls.problem = None);
+    }
+
+    /// Changes how the run goes on. It is seen at once, also before the simulation hears of it.
+    fn control(&mut self, change: impl Fn(&mut Controls) + Send + 'static) {
+        change(self.seen.controls.get_or_insert_with(Controls::default));
+        let mut news = self.news.lock().unwrap_or_else(PoisonError::into_inner);
+        change(news.controls.get_or_insert_with(Controls::default));
+        drop(news);
+        self.simulation.ask(move |_, controls| change(controls));
     }
 
     /// Whether time goes on.
@@ -475,19 +535,24 @@ impl Document {
             self.run.go_live();
         }
         self.dismiss();
-        self.seen.controls.get_or_insert_with(Controls::default).is_running = is_running;
-        self.simulation.ask(move |_, controls| controls.is_running = is_running);
+        self.control(move |controls| controls.is_running = is_running);
     }
 
     /// Makes one step and pauses. In a recording, it goes to the next moment.
     pub fn step(&mut self) {
+        self.steps(1);
+    }
+
+    /// The same with many. As they are made at once, whoever wants more than some thousand
+    /// waits for them.
+    pub fn steps(&mut self, count: u32) {
         if self.shown.is_some() || !self.run.is_live() {
-            self.timeline_mut().go(1);
+            self.timeline_mut().go(isize::try_from(count).unwrap_or(isize::MAX));
             return;
         }
-        self.simulation.ask(|session, controls| {
+        self.simulation.ask(move |session, controls| {
             controls.is_running = false;
-            controls.note(session.step(1));
+            controls.note_run(session.step(count.into()));
         });
     }
 
@@ -502,6 +567,7 @@ impl Document {
         self.simulation.ask(|session, controls| {
             controls.is_running = false;
             controls.note(session.reset());
+            controls.has_failed = false;
         });
     }
 
@@ -519,8 +585,7 @@ impl Document {
         if let Some(shown) = &mut self.shown {
             shown.speed = speed;
         } else {
-            self.seen.controls.get_or_insert_with(Controls::default).speed = speed;
-            self.simulation.ask(move |_, controls| controls.speed = speed);
+            self.control(move |controls| controls.speed = speed);
         }
     }
 
@@ -571,9 +636,14 @@ impl Document {
         self.orbit = Orbit::around(center, radius);
     }
 
-    fn position(&mut self, body: usize) -> Option<Vec3<f64>> {
+    /// Where a body is at the moment that is shown, and how it is turned.
+    pub fn pose(&mut self, body: usize) -> Option<Frame<f64>> {
         let moment = Arc::clone(self.timeline().shown());
-        self.reader.body(&moment, body).map(|pose| pose.position)
+        self.reader.body(&moment, body)
+    }
+
+    fn position(&mut self, body: usize) -> Option<Vec3<f64>> {
+        self.pose(body).map(|pose| pose.position)
     }
 
     /// Moves the camera with a body from now on, or not any more.
@@ -595,9 +665,41 @@ impl Document {
         }
     }
 
-    /// Changes how large the picture is, in pixels.
+    /// The shapes of the model, for whoever draws them without the renderer.
+    #[must_use]
+    pub fn scene(&self) -> &Arc<Scene> {
+        &self.origin.scene
+    }
+
+    /// Fills in what is on top of the 3D view at the moment that is shown, as in the pictures.
+    ///
+    /// # Errors
+    ///
+    /// When it cannot be calculated.
+    pub fn fill_overlay(&mut self, overlay: &mut Overlay) -> Result<(), SessionError> {
+        overlay.clear();
+        let marks = self.shown_marks();
+        let Some(scales) = self.drawing.scales() else { return Ok(()) };
+        let timeline = self.shown.as_ref().map_or(&self.run, |shown| &shown.timeline);
+        let trail = if marks.has(Mark::Trails) {
+            self.trails.until_shown(timeline, &mut self.plot_reader, READ_AT_ONCE)
+        } else {
+            Arc::default()
+        };
+        let chosen = self.chosen.map(|part| self.parts[part].body).filter(|body| *body > 0);
+        let show = Show { marks, chosen, trail: &trail };
+        show.fill(overlay, scales, &mut self.reader, timeline.shown())
+    }
+
+    /// Changes how large the picture is, in pixels. Nothing is drawn while one of them is zero,
+    /// as at the start.
     pub fn set_size(&self, size: [u32; 2]) {
         self.drawing.look(|view| view.size = size);
+    }
+
+    /// Changes how the pixels of the picture have their colours.
+    pub fn set_order(&self, order: PixelOrder) {
+        self.drawing.look(|view| view.order = order);
     }
 
     /// Takes the newest picture, if there is one that was not taken.
@@ -634,6 +736,18 @@ impl Document {
         found.map(|(value, _)| value).collect()
     }
 
+    /// The number of the value with this path, for the functions that take one.
+    #[must_use]
+    pub fn find(&self, path: &str) -> Option<usize> {
+        self.places.get(path).copied()
+    }
+
+    /// What a value is.
+    #[must_use]
+    pub fn info(&self, value: usize) -> Option<&ValueInfo> {
+        self.values.get(value)
+    }
+
     /// A value as the list shows it.
     pub fn row(&mut self, value: usize) -> Option<Row> {
         let info = self.values.get(value)?.clone();
@@ -651,10 +765,10 @@ impl Document {
         Some(Row { info, text, can_change })
     }
 
-    /// All numbers of a value as they can be typed again.
+    /// All numbers of a value at the moment that is shown, as they can be typed again.
     pub fn exact_text(&mut self, value: usize) -> Option<String> {
         let path = self.values.get(value)?.path.clone();
-        let moment = Arc::clone(self.run.shown());
+        let moment = Arc::clone(self.timeline().shown());
         self.reader.read(&moment, &path).ok().map(|data| exact_text(&data))
     }
 
@@ -686,16 +800,43 @@ impl Document {
         self.reader.number(moment, path)
     }
 
+    /// Where shapes touch at the moment that is shown.
+    ///
+    /// # Errors
+    ///
+    /// For a recording, which does not have that.
+    pub fn contacts(&mut self) -> Result<Vec<ContactAction>, SessionError> {
+        let moment = Arc::clone(self.timeline().shown());
+        Ok(self.reader.loads(&moment)?.contacts)
+    }
+
     /// Changes a value of the run to what a person typed. The simulation says if it is not
     /// possible, see [`problem`](Self::problem).
     pub fn change(&mut self, value: usize, typed: &str) {
         let Some(path) = self.values.get(value).map(|info| info.path.clone()) else { return };
+        self.make(Change { path, to: Data::from_text(typed), copy: None }, None);
+    }
+
+    /// The same with a path, which can be a pattern that chooses several values. When it is
+    /// done, [`done`](Self::done) says so.
+    pub fn set(&mut self, change: Change) {
+        let says = format!("Set {} to {}", change.path, exact_text(&change.to));
+        self.make(change, Some(says));
+    }
+
+    fn make(&mut self, change: Change, says: Option<String>) {
         self.dismiss();
+        if self.shown.is_some() {
+            self.problem = Some("Nothing in a recording can be changed.".into());
+            return;
+        }
         // The change is made in the present, so that is what should be seen.
         self.run.go_live();
-        let change = Change { path, to: Data::from_text(typed), copy: None };
+        let news = Arc::clone(&self.news);
         self.simulation.ask(move |session, controls| {
-            controls.note(session.change(&[change]));
+            if controls.note(session.change(&[change])).is_some() && says.is_some() {
+                news.lock().unwrap_or_else(PoisonError::into_inner).done = says;
+            }
         });
     }
 
@@ -751,31 +892,30 @@ impl Document {
         self.seen.flying.as_ref()
     }
 
+    /// The body that is chosen, if it moves freely.
+    fn chosen_vehicle(&self) -> Option<usize> {
+        let body = self.parts[self.chosen?].body;
+        self.is_vehicle(body).then_some(body)
+    }
+
+    fn is_vehicle(&self, body: usize) -> bool {
+        use rustaerial_model::JointKind::Free;
+        let joints = self.origin.model.joints();
+        joints.iter().any(|joint| joint.body == body && joint.kind == Free)
+    }
+
+    /// The body that a person most likely means: the chosen vehicle, or the first one. There is
+    /// none if nothing in the model moves freely.
+    #[must_use]
+    pub fn vehicle(&self) -> Option<usize> {
+        let bodies = self.origin.model.bodies().len();
+        self.chosen_vehicle().or_else(|| (0..bodies).find(|body| self.is_vehicle(*body)))
+    }
+
     /// Flies the chosen vehicle, or the first one, and follows it with the camera.
     pub fn fly(&mut self, level: Level) {
-        if self.shown.is_some() {
-            self.problem = Some("Close the recording to fly.".into());
-            return;
-        }
-        self.dismiss();
-        self.run.go_live();
-        let model = Arc::clone(self.run.shown().model());
-        let is_free = |body: usize| {
-            use rustaerial_model::JointKind::Free;
-            model.joints().iter().any(|joint| joint.body == body && joint.kind == Free)
-        };
-        let chosen = self.chosen.map(|part| self.parts[part].body).filter(|body| is_free(*body));
-        let first = (0..model.bodies().len()).find(|body| is_free(*body));
-        if self.level.is_none()
-            && let Some(body) = chosen.or(first)
-            && self.orbit.follows.is_none()
-        {
-            self.follow(Some(body));
-            self.orbit.target = Vec3::ZERO;
-        }
-        self.level = Some(level);
-        let vehicle = chosen.map(|body| model.body_name(body).to_owned());
-        let vehicle = vehicle.filter(|name| !name.is_empty());
+        let Some(vehicle) = self.take_off(level) else { return };
+        self.course = None;
         let request = FlyRequest { level: level.name().into(), vehicle };
         self.simulation.ask(move |session, controls| {
             if controls.note(session.fly(&request)).is_none() {
@@ -784,8 +924,75 @@ impl Document {
         });
     }
 
+    /// Lets an autopilot hold the chosen vehicle, or the first one, still in the air, and
+    /// follows it with the camera. [`stop_flying`](Self::stop_flying) ends that.
+    pub fn hover(&mut self) {
+        let Some(vehicle) = self.take_off(Level::Velocity) else { return };
+        self.course = Some(Course::default());
+        let news = Arc::clone(&self.news);
+        self.simulation.ask(move |session, controls| {
+            if controls.note(session.hover(vehicle.as_deref())).is_none() {
+                session.stop_flying();
+                news.lock().unwrap_or_else(PoisonError::into_inner).was_refused = true;
+            }
+        });
+    }
+
+    /// What the autopilot shall do, if it flies.
+    #[must_use]
+    pub fn course(&self) -> Option<Course> {
+        self.course.filter(|_| self.shown.is_none())
+    }
+
+    /// Tells the autopilot something else. Without one, nothing happens.
+    pub fn set_course(&mut self, course: Course) {
+        if self.course().is_none() {
+            return;
+        }
+        // It moves the vehicle in the present, so that is what should be seen.
+        self.run.go_live();
+        self.course = Some(course);
+        self.simulation.ask(move |session, controls| {
+            // It may have been refused, which was said then.
+            if session.flying().is_some_and(|flying| flying.autopilot.is_some()) {
+                controls.note(session.set_course(course));
+            }
+        });
+    }
+
+    /// Whether an autopilot can fly this model, as it was when it was opened.
+    #[must_use]
+    pub fn can_hover(&self) -> bool {
+        self.can_hover
+    }
+
+    /// What is the same for a person and an autopilot. Returns the name of the vehicle if one is
+    /// chosen, or nothing at all if a recording is shown.
+    #[allow(clippy::option_option, reason = "only the outer one says whether it is possible")]
+    fn take_off(&mut self, level: Level) -> Option<Option<String>> {
+        if self.shown.is_some() {
+            self.problem = Some("Close the recording to fly.".into());
+            return None;
+        }
+        self.dismiss();
+        self.run.go_live();
+        let chosen = self.chosen_vehicle();
+        if self.level.is_none()
+            && let Some(body) = self.vehicle()
+            && self.orbit.follows.is_none()
+        {
+            self.follow(Some(body));
+            self.orbit.target = Vec3::ZERO;
+        }
+        self.level = Some(level);
+        let model = self.run.shown().model();
+        let vehicle = chosen.map(|body| model.body_name(body).to_owned());
+        Some(vehicle.filter(|name| !name.is_empty()))
+    }
+
     /// Lets go. The control values stay as they are.
     pub fn stop_flying(&mut self) {
+        self.course = None;
         if self.level.take().is_some() {
             self.simulation.ask(|session, _| session.stop_flying());
         }
@@ -937,8 +1144,8 @@ mod tests {
 
     impl Folder {
         fn new(name: &str) -> Self {
-            let path = std::env::temp_dir()
-                .join(format!("rustaerial-studio-{name}-{}", std::process::id()));
+            let path =
+                std::env::temp_dir().join(format!("rustaerial-live-{name}-{}", std::process::id()));
             std::fs::create_dir_all(&path).unwrap();
             Self(path)
         }
@@ -1263,6 +1470,39 @@ mod tests {
         wait(&mut document, |document| document.exact_text(attitude).unwrap() == "0.1 0 1");
     }
 
+    #[test]
+    fn a_path_or_pattern_changes_values_and_says_so() {
+        let mut document = open();
+        let set = |document: &mut Document, text: &str| {
+            document.set(Change::from_text(text).unwrap());
+        };
+        set(&mut document, "actuator/*/control=2.5");
+        wait(&mut document, |document| document.done().is_some());
+        assert_eq!(document.done(), Some("Set actuator/*/control to 2.5"));
+        for name in ["m1", "m4"] {
+            let value = document.find(&format!("actuator/{name}/control")).unwrap();
+            assert_eq!(document.exact_text(value).unwrap(), "2.5");
+        }
+        set(&mut document, "air/wnd=1 2 3");
+        wait(&mut document, |document| document.problem().is_some());
+        assert_eq!(document.done(), None);
+        assert_eq!(document.find("air/wnd"), None);
+    }
+
+    #[test]
+    fn contacts_are_those_of_the_moment_that_is_shown() {
+        let mut document = open();
+        assert_eq!(document.contacts(), Ok(vec![]));
+        document.steps(500);
+        wait(&mut document, |document| document.timeline().shown().steps() == 500);
+        let contacts = document.contacts().unwrap();
+        assert!(contacts.len() >= 3 && contacts.iter().all(|contact| contact.bodies == [0, 1]));
+        let force: f64 = contacts.iter().map(|contact| contact.force.z).sum();
+        assert!((force - 1.2 * 9.81).abs() < 0.2, "{force}");
+        document.timeline_mut().look_at(0.1);
+        assert_eq!(document.contacts(), Ok(vec![]));
+    }
+
     /// The third scenario of the specification, with sticks that nobody holds.
     #[test]
     fn sticks_fly_the_running_vehicle_in_the_direction_in_which_it_looks() {
@@ -1284,6 +1524,44 @@ mod tests {
         }
         document.stop_flying();
         wait(&mut document, |document| document.flying().is_none());
+    }
+
+    #[test]
+    fn an_autopilot_hovers_until_it_lets_go() {
+        let mut document = open();
+        assert!(document.can_hover() && document.course().is_none());
+        document.set_course(Course { up: 1.0, ..Course::default() });
+        document.hover();
+        document.set_course(Course { ahead: 0.5, ..Course::default() });
+        assert_eq!(document.orbit().follows, Some(1));
+        document.steps(1000);
+        wait(&mut document, |document| document.timeline().shown().steps() == 1000);
+        let height = document.number("body/chassis/position/z").unwrap();
+        let speed = document.number("body/chassis/velocity/x").unwrap();
+        assert!((height - 1.0).abs() < 0.2 && (speed - 0.5).abs() < 0.05, "{height} {speed}");
+        // As with hands, a reset does not end it.
+        document.reset();
+        wait(&mut document, |document| document.timeline().end() == 0.0);
+        let autopilot = document.flying().unwrap().autopilot.unwrap();
+        assert_eq!((Some(autopilot.course), autopilot.course.ahead), (document.course(), 0.5));
+        document.stop_flying();
+        assert_eq!(document.course(), None);
+        wait(&mut document, |document| document.flying().is_none());
+
+        // One that cannot fly says why, and then nobody flies.
+        let ball = "<mujoco><worldbody><body name='b'><freejoint/><geom size='.1'/></body>\
+                    </worldbody></mujoco>";
+        let session = Session::load(&LoadRequest::text(ball)).unwrap();
+        let mut document = Document::new(session, String::new(), || {}).unwrap();
+        assert!(!document.can_hover());
+        document.hover();
+        wait(&mut document, |document| document.problem().is_some());
+        assert!(
+            document.problem().unwrap().contains("cannot be flown"),
+            "{:?}",
+            document.problem()
+        );
+        assert_eq!((document.course(), document.level()), (None, None));
     }
 
     #[test]

@@ -1,0 +1,58 @@
+termite snapshot v1 80x24
+-- text
+| hover, seed 1  running                                              task hover |
+|── Training ────────────────────── ── Return of an episode ─────────────────────|
+| Environments       1 024           400                                         |
+| Threads                8                                        ⢀⣀⣀⣀⣀          |
+| Watched for    2 min 0 s           200            ⣀⣀⡠⠤⠤⠔⠒⠒⠒⠊⠉⠉⠉⠉⠁              |
+| Steps         25 165 824                   ⢀⡠⠤⠤⠒⠉⠉                             |
+| Speed            209 715 steps/s     0 ⢀⠤⠒⠉⠁                                   |
+| Simulated          4 194 s/s          0 s        50 s         100 s       150 s|
+| Episodes           6 000          ── Actions in an episode ────────────────────|
+| Return            257.78           400                                         |
+| Length               310 actions                              ⣀⣀⡠⠤⠒⠒⠊          |
+|                      6.2 s         200               ⢀⣀⡠⠤⠔⠒⠒⠉⠉                 |
+|                                              ⣀⣀⠤⠤⠔⠒⠒⠉⠁                         |
+|                                      0 ⠠⠤⠒⠒⠉⠉                                  |
+|── Why episodes end ──────────────     0 s        50 s         100 s       150 s|
+|                   lately  always  ── Steps in a second ────────────────────────|
+| time              54.5 %  29.5 %   300 000 ⣀⣀⢀⣀⣀⣀⡀⣀⣀⣀⣀⢀⣀⢀⣀⡀⣀⡀⣀⣀⢀⣀⢀⣀⡀⣀⡀         |
+| crashed            5.5 %  30.5 %            ⢸⢸ ⣿ ⡇⡇⢸⡇⢸⢸⢸⢸ ⡇⡇⡇⡇⢸⢸⢸⢸ ⡇⡇⡇         |
+| tilted            40.0 %  40.0 %   200 000  ⢸⢸ ⣿ ⡇⡇⢸⡇⢸⢸⢸⢸ ⡇⡇⡇⡇⢸⢸⢸⢸ ⡇⡇⡇         |
+|                                    100 000  ⠈⡞ ⡟ ⢱⠃⢸⠃⠈⡞⠈⡞ ⢱⠃⢱⠃⠈⡞⠈⡞ ⢱⠃⢱         |
+|                                              ⡇ ⡇ ⢸ ⢸  ⡇ ⡇ ⢸ ⢸  ⡇ ⡇ ⢸ ⢸         |
+|                                          0   ⡇ ⡇ ⢸ ⢸  ⡇ ⡇ ⢸ ⢸  ⡇ ⡇ ⢸ ⢸         |
+|                                           0 s       50 s       100 s      150 s|
+| Tab one environment  e another  Esc list  ? help  q quit                       |
+-- styles
+|ABBBBBBBBBBBBBAACCCCCCCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|DDBBBBBBBBBBDDDDDDDDDDDDDDDDDDDDDDADDBBBBBBBBBBBBBBBBBBBBBBDDDDDDDDDDDDDDDDDDDDD|
+|AAAAAAAAAAAAAAAAAAAABBBBBAAAAAAAAAAADDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEEEEEAAAAAAAAAA|
+|AAAAAAAAAAAAAAAABBBBBBBBBAAAAAAAAAAADDDAAAAAAAAAAAAEEEEEEEEEEEEEEEAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAABBBBBBBBBBAAAAAAAAAAAAAAAAAAAEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAABBBBBBBADDDDDDDAAAAADAEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAABBBBBADDDAAAAAAAAAADDDAAAAAAAADDDDAAAAAAAAADDDDDAAAAAAADDDDD|
+|AAAAAAAAAAAAAAAAAAAABBBBBAAAAAAAAAADDBBBBBBBBBBBBBBBBBBBBBBBDDDDDDDDDDDDDDDDDDDD|
+|AAAAAAAAAAAAAAAAAAABBBBBBAAAAAAAAAAADDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAABBBADDDDDDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFFFFFFFAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAABBBADAAAAAAAAADDDAAAAAAAAAAAAAAAFFFFFFFFFAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFFFFFFFFFAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAFFFFFFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|DDBBBBBBBBBBBBBBBBBBDDDDDDDDDDDDDDAAAAADDDAAAAAAAADDDDAAAAAAAAADDDDDAAAAAAADDDDD|
+|AAAAAAAAAAAAAAAAAAADDDDDDAADDDDDDAADDBBBBBBBBBBBBBBBBBBBDDDDDDDDDDDDDDDDDDDDDDDD|
+|AAAAAAAAAAAAAAAAAAABBBBBBAABBBBBBAAADDDDDDDACCCCCCCCCCCCCCCCCCCCCCCCCCCAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAABBBBBAABBBBBBAAAAAAAAAAAACCACACCCCCCCCACCCCCCCCACCCAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAABBBBBBAABBBBBBAAADDDDDDDAACCACACCCCCCCCACCCCCCCCACCCAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDDDAACCACACCCCCCCCACCCCCCCCACCCAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACACACACAACACACACAACACACACAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAAACACACACAACACACACAACACACACAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDAAAAAAADDDDAAAAAAADDDDDAAAAAADDDDD|
+|AEEEAAAAAAAAAAAAAAAAAAEAAAAAAAAAAEEEAAAAAAAEAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+-- legend
+A fg=default bg=default
+B fg=default bg=default bold
+C fg=idx(2) bg=default
+D fg=default bg=default dim
+E fg=idx(6) bg=default
+F fg=idx(5) bg=default

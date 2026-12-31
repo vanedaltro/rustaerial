@@ -207,6 +207,7 @@ You get the file, the line, the position in the line, the element, and what was 
 ## Next
 
 - `rustaerial run --help` shows everything that a flight can have, with examples.
+- [The terminal app](terminal.md) and [the desktop app](viewer.md) show a flight, let you fly and change it, and go back in time.
 - [Learning to fly](learning.md) trains a policy in Python.
 - [From CAD to a model](cad-import.md) makes a model of your own drone from a STEP, glTF, STL or OBJ file.
 - [Model format](model-format.md) explains the `<aerial>` block of the example, for a drone of your own.

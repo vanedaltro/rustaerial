@@ -1,4 +1,11 @@
-//! The thread that draws.
+//! The thread that draws, and [`sketch`], which draws only lines and needs no graphics card.
+
+pub mod sketch;
+mod solid;
+
+#[doc(hidden)]
+pub use rustaerial_render::can_test;
+pub use sketch::{Sketch, Subject, Tone};
 
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::{Builder, JoinHandle};
@@ -33,6 +40,8 @@ pub struct Still {
 pub struct View {
     /// The width and height in pixels. Nothing is drawn while one of them is zero.
     pub size: [u32; 2],
+    /// How its pixels have their colours.
+    pub order: PixelOrder,
     /// Where it is seen from.
     pub orbit: Orbit,
     /// An earlier moment. Without one, the picture shows the present.
@@ -52,6 +61,7 @@ impl View {
     fn is_same(&self, other: &Self) -> bool {
         let id = |view: &Self| view.moment.as_ref().map(|moment| moment.id());
         self.size == other.size
+            && self.order == other.order
             && self.orbit == other.orbit
             && id(self) == id(other)
             && self.still == other.still
@@ -64,7 +74,7 @@ impl View {
 /// What was drawn.
 #[derive(Clone, Debug)]
 pub struct Picture {
-    /// The pixels, in the order of colours that GPUI wants.
+    /// The pixels, in the order of colours that the view asks for.
     pub image: Image,
     /// The moment that it shows, if there is a simulation.
     pub moment: Option<Arc<Moment>>,
@@ -80,7 +90,7 @@ struct Desk {
     view: View,
     /// Whether another picture is needed: another moment, another view, or another try.
     has_news: bool,
-    /// The last picture, until the window takes it.
+    /// The last picture, until somebody takes it.
     picture: Option<Result<Picture, RenderError>>,
     is_closed: bool,
 }
@@ -168,6 +178,7 @@ impl Drawing {
         let left_out = world.left_out().to_vec();
         let view = View {
             size: [0; 2],
+            order: PixelOrder::default(),
             orbit: Orbit::around(focus.0, focus.1),
             moment: None,
             still: None,
@@ -314,7 +325,7 @@ impl Artist {
         match (motion, &moment, &view.still) {
             (Motion::Simulated(mover, scales), Some(moment), _) => {
                 mover.go(world, moment)?;
-                // From the same moment as the picture, not from what the window knew before.
+                // From the same moment as the picture, not from what the program knew before.
                 let show =
                     marks::Show { marks: view.marks, chosen: view.chosen, trail: &view.trail };
                 show.fill(overlay, scales, &mut mover.reader, moment)
@@ -339,7 +350,7 @@ impl Artist {
         let followed = view.orbit.follows.and_then(|body| world.body(body));
         let camera = view.orbit.camera(followed.map(|pose| pose.position));
         let mut image = Image::default();
-        renderer.draw(world, &camera, overlay, view.size, PixelOrder::Bgra, &mut image)?;
+        renderer.draw(world, &camera, overlay, view.size, view.order, &mut image)?;
         Ok(Picture { image, moment, camera })
     }
 }

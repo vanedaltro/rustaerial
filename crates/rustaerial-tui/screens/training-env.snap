@@ -1,0 +1,58 @@
+termite snapshot v1 80x24
+-- text
+| hover, seed 1  running                               env 0  0.2 s  return 12.5 |
+|── Flight ──────────────────── ── View with trails ─────────────────────────────|
+| chassis                                                                        |
+| Height           1.00 m                                                        |
+| Speed            0.17 m/s                                                      |
+| Climb            0.17 m/s                         ⢀⣀⠤⠤⠤⣀⡀                      |
+| Roll              0.0 deg                    ⣀⣀⡠⠤⣀⣓⢤⡤⠴⠤⠤⢞⣤⡒⠒⠒⠒⠢⠤⡀              |
+| Pitch             0.0 deg                  ⡖⠉    ⢰⣪⠷⢄⣀⣐⣀⣀⣕⡺⠤⠤⢄⡠⠤⠜              |
+| Heading           0.0 deg                  ⠉⠒⠒⠒⠒⠒⠉⠉⡕⠛⠥⢍⣏⠔⠉⠈⠉⠢⡀                 |
+| Turning           0.0 deg/s              ⢀⣠⠔⣚⠥⣚⣙⠖⠮⣩⠧⡀⠬⣋⢒⠶⠭⣩⠚⢀⠇⣑⣒⠤⠤⣀⡀           |
+| At x 0.00      y 0.00                ⢀⡠⠔⢪⣡⠔⢋⡲⢔⡉⡩⠖⠭⣠⠝⠈⠉⠒⠒⠒⠒⠒⠋⠁⠒⢤⢎⣉⢲⠣⠬⣩⡒⠢⢤⢄⣀     |
+|── Rotors ────────────────────    ⢀⣠⠔⠊⣉⠶⢎⢁⡠⠛⠣⣤⠔⠉⢑⠶⢎⡀⡩⠚⠤⢄⡜⠉⢒⠴⣁⡈⡱⠓⠤⣀⡏⠒⠢⡮⣈⡉⢺⠢⠤⣙⡕⠒⠢⡤|
+| pack             99.8 % left  ⡠⢔⠊⢁⡠⠓⠭⣀⠤⠊⠉⣢⣔⠉ ⡩⠚⢅⣀⠔⠊⠒⢤⣔⠁⠈⡱⠪⢄⡀⡜⠑⠢⢤⣎⠈⠑⢲⠥⣀⡈⡏⠒⠢⢄⣏⠉⠒⢺|
+|     16.68 V       9.1 A       ── Plot 1 of 2, last 10 s ───────────────────────|
+| front_left  ████  556 rad/s    1 body/chassis/position/z 0.999 m               |
+| rear_left   ████  556 rad/s                                                    |
+| rear_right  ████  556 rad/s    1.000 ⡀                                         |
+| front_right ████  556 rad/s          ⢇                                         |
+|                                      ⢸                                         |
+|                                      ⠸⡀                                        |
+|                                0.999  ⠇ 1                                      |
+|                                                                                |
+|                                     0 s                 5 s               10 s |
+| Tab numbers  e another  Esc list  ? help  q quit                               |
+-- styles
+|ABBBBBBBBBBBBBAACCCCCCCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|DDBBBBBBBBDDDDDDDDDDDDDDDDDDDDADDBBBBBBBBBBBBBBBBBBDDDDDDDDDDDDDDDDDDDDDDDDDDDDD|
+|ADDDDDDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAABBBBADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAABBBBADDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAABBBBADDDAAAAAAAAAAAAAAAAAAAAAAAAAEEEEEEEAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAABBBADDDAAAAAAAAAAAAAAAAAAAAEEEEEEEEEEEEEEEEEEEEAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAABBBADDDAAAAAAAAAAAAAAAAAAEEAAAAAEEAEFEEEEEEEEEEAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAABBBADDDAAAAAAAAAAAAAAAAAAEEEEEEEEEEEAAAAEEEEAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAABBBADDDDDAAAAAAAAAAAAAADDDDDDDDDDEEDDDDDDDEEDDDDDDAAAAAAAAAAA|
+|AAAADDBBBBAAAAAADDBBBBAAAAAAAAAAAAAAAADDDDDDDDDDDDDDDEEEEEEEEEDDDDDDDDDDDDDAAAAA|
+|DDBBBBBBBBDDDDDDDDDDDDDDDDDDDDAAAADDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD|
+|AAAAAAAAAAAAAAAAAABBBBADDDDDDAADDDDDDDDDDDDDDADDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD|
+|AAAAABBBBBADAAAAAAABBBADAAAAAAADDBBBBBBBBBBBBBBBBBBBBBBBBDDDDDDDDDDDDDDDDDDDDDDD|
+|AAAAAAAAAAAAAEEEEAABBBADDDDDAAAEEAAAAAAAAAAAAAAAAAAAAAAAAABBBBBBBAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAEEEEAABBBADDDDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAEEEEAABBBADDDDDAAAADDDDDAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAEEEEAABBBADDDDDAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDAAEAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDAAAAAAAAAAAAAAAAADDDAAAAAAAAAAAAAAADDDDA|
+|AEEEAAAAAAAAAAEAAAAAAAAAAEEEAAAAAAAEAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+-- legend
+A fg=default bg=default
+B fg=default bg=default bold
+C fg=idx(2) bg=default
+D fg=default bg=default dim
+E fg=idx(6) bg=default
+F fg=idx(5) bg=default

@@ -94,7 +94,8 @@ impl<T> Exclusive<T> {
 }
 
 impl<T> Exclusive<T> {
-    fn is_forked(&self) -> bool {
+    /// Whether it belongs to the process from which this one was forked.
+    pub fn is_forked(&self) -> bool {
         self.process != std::process::id()
     }
 }

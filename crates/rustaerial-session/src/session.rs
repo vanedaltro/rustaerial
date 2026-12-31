@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::contact::Warned;
 use crate::fly::Hands;
+use crate::follow::Following;
 use crate::history::{Era, Remembering as Remembered};
 use crate::names::segment;
 use crate::record::Recording;
@@ -196,6 +197,8 @@ pub struct Session {
     pub(crate) remembering: Option<Remembered>,
     /// Who flies copy 0, if somebody does.
     pub(crate) hands: Option<Hands>,
+    /// Set if another program simulates this model.
+    pub(crate) following: Option<Following>,
     pub(crate) warned: Warned,
 }
 
@@ -309,6 +312,7 @@ impl Session {
             recording: None,
             remembering: None,
             hands: None,
+            following: None,
             warned: Warned::default(),
         };
         session.set_threads(request.threads)?;
@@ -497,6 +501,7 @@ impl Session {
         if changes.is_empty() {
             return Ok(());
         }
+        self.check_is_ours()?;
         let is_at_start = self.steps == 0;
         if is_at_start && self.recording.as_ref().is_some_and(Recording::has_rows) {
             let problem = "the recording has the start already; finish it before a change";
@@ -651,6 +656,7 @@ impl Session {
     ///
     /// While a recording is open, because its times would go back.
     pub fn reset(&mut self) -> Result<(), SessionError> {
+        self.check_is_ours()?;
         if self.recording.is_some() {
             return Err(SessionError::Request("finish the recording before a reset".into()));
         }

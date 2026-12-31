@@ -65,6 +65,19 @@ envs = gymnasium.make_vec("rustaerial/Hover-v0", num_envs=1024)
 - It returns copies, so that two observations in a row can be compared. `copy=False` gives the shared arrays.
 - `rustaerial.pettingzoo` has the same tasks with one agent for each vehicle: `pettingzoo.make("parallel", "rustaerial/Hover-v0")`. An episode is over for all agents at once, and `infos[agent]["caught"]` says who caused it. Tasks with several vehicles work only here and in `Batch`.
 
+## Watching a training
+
+```python
+broadcast = rustaerial.Broadcast("hover, seed 1")
+broadcast.show(batch)
+```
+
+From then on, `rustaerial tui --training` shows this training in another terminal of the same machine: steps in a second, returns, how long episodes are and why they end, and one environment as it flies.
+
+- Nothing is open to others unless you make a `Broadcast`. It is a local socket that only your own user can open, not a network port.
+- It only reads. Results are the same to the last bit, and whoever watches, stops reading or crashes does not hold up the training.
+- If the training goes on with another `Batch`, call `show` again. With `rustaerial.gymnasium`, the batch is `env.unwrapped.batch`.
+
 ## Rewards, observations and ends in Python
 
 [`examples/own_reward.py`](https://github.com/vanedaltro/rustaerial/blob/main/crates/rustaerial-python/examples/own_reward.py) has a complete one. The function gets all environments at once, as arrays [envs, agents, numbers], and is called once for each step:

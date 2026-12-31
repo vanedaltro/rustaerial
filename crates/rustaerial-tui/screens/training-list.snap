@@ -1,0 +1,60 @@
+termite snapshot v1 80x24
+-- text
+| Trainings on this machine                                                      |
+|                                                                                |
+|   name                      envs   steps/s    return  state                    |
+|   hover, seed 1            1 024   209 715    257.78  running                  |
+|   a race with a title…    65 536   209 715    257.78  no steps for 7 s         |
+|   hover, seed 1            1 024   209 715    257.78  ended                    |
+|   hover, seed 1            1 024   209 715    257.78  crashed or was stopped   |
+|   hover, seed 1            1 024   209 715    257.78  does not answer          |
+| > 6-0                          0         -         -  cannot be watched        |
+|   7-0                          0         -         -  connecting               |
+|                                                                                |
+|                                                                                |
+|                                                                                |
+|                                                                                |
+|                                                                                |
+|                                                                                |
+|                                                                                |
+|                                                                                |
+|                                                                                |
+|                                                                                |
+|                                                                                |
+|                                                                                |
+| it runs with a newer version of rustaerial                                     |
+| Enter watch  ? help  q quit                                                    |
+-- styles
+|ABBBBBBBBBBBBBBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAACCCCAAAAAAAAAAAAAAAAAAAAAACCCCAAACCCCCCCAAAACCCCCCAACCCCCAAAAAAAAAAAAAAAAAAAA|
+|ADAAAAAAAAAAAAAAAAAAAAAAAAAABBBBBAAABBBBBBBAAAABBBBBBAAEEEEEEEAAAAAAAAAAAAAAAAAA|
+|ADAAAAAAAAAAAAAAAAAAAAAAAAABBBBBBAAABBBBBBBAAAABBBBBBAADDDDDDDDDDDDDDDDAAAAAAAAA|
+|ADAAAAAAAAAAAAAAAAAAAAAAAAAABBBBBAAABBBBBBBAAAABBBBBBAADDDDDAAAAAAAAAAAAAAAAAAAA|
+|ADAAAAAAAAAAAAAAAAAAAAAAAAAABBBBBAAABBBBBBBAAAABBBBBBAAFFFFFFFFFFFFFFFFFFFFFFAAA|
+|ADAAAAAAAAAAAAAAAAAAAAAAAAAABBBBBAAABBBBBBBAAAABBBBBBAAGGGGGGGGGGGGGGGAAAAAAAAAA|
+|ADAHHHAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAABAAAAAAAAABAAFFFFFFFFFFFFFFFFFAAAAAAAA|
+|ADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAABAAAAAAAAABAACCCCCCCCCCAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|ADDDDDAAAAAAAADAAAAAAADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+-- legend
+A fg=default bg=default
+B fg=default bg=default bold
+C fg=default bg=default dim
+D fg=idx(6) bg=default
+E fg=idx(2) bg=default
+F fg=idx(1) bg=default bold
+G fg=idx(3) bg=default bold
+H fg=default bg=default reverse

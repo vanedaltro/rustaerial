@@ -6,7 +6,10 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::thread::{Builder, JoinHandle};
 use std::time::{Duration, Instant};
 
-use rustaerial_session::{Length, RunEnd, Session, SessionError, Speed};
+use rustaerial_session::{Length, RunEnd, RunSummary, Session, SessionError, Speed};
+
+/// The speeds that a program lets a person choose. 1 is real time.
+pub const SPEEDS: [f64; 8] = [0.1, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0];
 
 /// What a user can set about the run. It belongs to the simulation thread, and orders
 /// change it.
@@ -20,11 +23,13 @@ pub struct Controls {
     pub is_late: bool,
     /// Why it stopped by itself, or why the last order was not possible.
     pub problem: Option<String>,
+    /// Whether the simulation failed, so that it goes on only after a reset.
+    pub has_failed: bool,
 }
 
 impl Default for Controls {
     fn default() -> Self {
-        Self { is_running: false, speed: 1.0, is_late: false, problem: None }
+        Self { is_running: false, speed: 1.0, is_late: false, problem: None, has_failed: false }
     }
 }
 
@@ -37,6 +42,29 @@ impl Controls {
                 self.problem = Some(error.to_string());
                 None
             }
+        }
+    }
+}
+
+impl Controls {
+    /// Keeps how a run ended. After a failure, it is no longer running.
+    pub(crate) fn note_run(&mut self, result: Result<RunSummary, SessionError>) {
+        let Some(summary) = self.note(result) else {
+            self.is_running = false;
+            return;
+        };
+        self.has_failed = summary.end == RunEnd::Failed;
+        if self.has_failed {
+            self.is_running = false;
+            self.problem = summary.failures.first().map(|failure| {
+                let (time, quantity) = (failure.time, failure.quantity.to_lowercase());
+                format!(
+                    "The simulation failed after {time:.3} s: its {quantity} grew without limit. \
+                     This is the last valid moment. Reset to run again."
+                )
+            });
+        } else if let Some(warning) = summary.warnings.first() {
+            self.problem = Some(warning.clone());
         }
     }
 }
@@ -178,26 +206,7 @@ fn run(session: &mut Session, controls: &mut Controls, steps: u64) {
     let watch = &mut |_: &Session| {
         if started.elapsed() < TICK { ControlFlow::Continue(()) } else { ControlFlow::Break(()) }
     };
-    match session.run_watched(Length::Steps(steps), Speed::Fast, watch) {
-        Ok(summary) => {
-            if summary.end == RunEnd::Failed {
-                controls.is_running = false;
-                controls.problem = summary.failures.first().map(|failure| {
-                    let (time, quantity) = (failure.time, failure.quantity.to_lowercase());
-                    format!(
-                        "The simulation failed after {time:.3} s: its {quantity} grew without \
-                         limit. This is the last valid moment. Reset to run again."
-                    )
-                });
-            } else if let Some(warning) = summary.warnings.first() {
-                controls.problem = Some(warning.clone());
-            }
-        }
-        Err(error) => {
-            controls.problem = Some(error.to_string());
-            controls.is_running = false;
-        }
-    }
+    controls.note_run(session.run_watched(Length::Steps(steps), Speed::Fast, watch));
 }
 
 #[cfg(test)]

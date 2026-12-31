@@ -42,10 +42,13 @@ Everything a person or an assistant can do goes through the session layer, so th
 | `rustaerial-render` | Draws a scene into an image, without a window | model, dynamics for the poses of bodies |
 | `rustaerial-bridge` | PX4, ArduPilot, FlightGear | sim |
 | `rustaerial` | Public facade | all engine crates |
-| `rustaerial-session` | Commands shared by all interfaces: running, values, recordings, the moments of a run, flying by hand | facade with env, and behind features `render` and `cad` |
-| `rustaerial-cli` | The program `rustaerial`: command line, later the terminal app and MCP server | session |
-| `rustaerial-studio` | Desktop app, in a workspace of its own inside its folder | session, render, cad, model and math |
-| `rustaerial-python` | Python package | facade, session |
+| `rustaerial-session` | Commands shared by all interfaces: running, values, recordings, the moments of a run, flying by hand and with an autopilot | facade with env, and behind features `render` and `cad` |
+| `rustaerial-watch` | Lets other programs of the same user watch a training: a local socket, its format, and the reader of it | env, model and math |
+| `rustaerial-live` | What the apps for the desktop and the terminal share: an open model that is simulated while a person looks at it, with its threads, plots and camera. It knows no window and no terminal | session with `render`, render, cad, model and math |
+| `rustaerial-tui` | The terminal app | live, session, watch and math |
+| `rustaerial-cli` | The program `rustaerial`: command line, starts the terminal app, later the MCP server | session, tui |
+| `rustaerial-studio` | Desktop app, in a workspace of its own inside its folder | live, session, render, cad, model and math |
+| `rustaerial-python` | Python package | facade, session, watch |
 | `rustaerial-conformance`, `xtask` | Comparisons with other simulators, checks (not published) | engine crates, whose inner parts they compare |
 
 Physics crates never depend on a file format or an interface.
@@ -88,13 +91,15 @@ Physics crates never depend on a file format or an interface.
 | Desktop | GPUI and gpui-component; 3D drawn by our own wgpu renderer | GPUI has no 3D. The same renderer makes camera images without a window. |
 | Getting 3D into GPUI | Copy the image to GPUI everywhere | GPUI 0.3 takes foreign surfaces only on macOS and iOS. On an Apple M2, drawing and copying 1920 by 1080 pixels takes 5 ms of the 16.7 ms of a frame, so sharing would gain little. See the design of `add-viewer`. |
 | Workspace of the desktop app | Its own `Cargo.toml` and `Cargo.lock`, with the same checks | GPUI brings about 600 crates, which take longer to build than the engine. |
-| Threads of the desktop app | One simulates, one draws the newest state, and one has the window | Neither a slow picture nor a hidden window changes or slows a flight. |
+| Threads of the apps | One simulates, one draws the newest state, and one has the window or the terminal | Neither a slow picture, a hidden window nor a slow connection changes or slows a flight. |
 | Going back in time | The session keeps full states, every 10 ms of simulated time and in at most 256 MiB; when that is full, every second one goes. Pictures, plots and numbers are only made from such copies | The whole run can be seen again without computing it again, and nobody who looks can change it. |
 | Recordings in the app | Only numbers, shown with the model file that made them | The file stays the same as that of the command line. |
 | Flying by hand | An operation of the session, with the action levels and controllers of `rustaerial-env` | A person, a policy and later the other interfaces fly the same vehicle in the same way. |
 | Forces for people | Calculated again from the state that is shown, by `Reader::loads`, with the stages of the engine itself | The arrows are what the engine uses, and a run that nobody watches pays nothing. A recording has too little for them. |
 | Pictures from the command line | An operation of the session, behind a feature | The Python package shares the session and does not need a renderer. |
-| Terminal | [Termite](https://github.com/vanedaltro/termite) 1.0 (`termite-tui`) | Has the charts, tables and images this needs. |
+| Terminal | [Termite](https://github.com/vanedaltro/termite) 1.0 (`termite-tui`) | Has the charts, tables and images this needs. It adds about 8.5 MB to the program, with the app itself, and 0.5 ms to its start. |
+| Watching a training | A local socket that the training opens only when asked, with lines of JSON. The state of an environment is loaded into a session that never steps, by `Session::follow` | Nothing can reach it over a network, other programs can read it, and a policy that learns looks the same as a flight. The training only leaves copies for another thread, so it waits for nobody. |
+| Colours in the terminal | Those that the terminal has for its own text, unless somebody chooses a dark or light look | Nobody can ask every terminal whether it is light or dark, and these fit both. |
 | MCP | `rmcp`, the official Rust SDK | Maintained with the protocol. |
 | STEP files | `rustscape-step` | Reads assemblies and gives exact masses, in Rust alone. OpenCASCADE would add a large C++ library. Tried with 63 files, see [what it lacks](../openspec/changes/add-cad-import/rustscape-step.md). It adds 8 crates and about 0.7 MB. |
 | Import | Functions with plain data between them: file, assembly, suggestions, settings, plan, files. The command and the app only fill in the same settings | Both give the same model, a guess has its reason until somebody agrees, and an import can be repeated. The Python package does not have it, because it is about files and not about flying. |
@@ -106,7 +111,7 @@ Physics crates never depend on a file format or an interface.
 
 Detailed reasoning and alternatives are in each change's `design.md`.
 
-One workspace can hold Termite and gpui-component: version resolution was checked with `termite-tui` 1.0.0 (with `syntax`), `gpui` 0.3.0 and `gpui-component` 1.2.0. The desktop app has a workspace of its own now, so they need not be built together.
+One workspace can hold Termite and gpui-component: `termite-tui` 1.0.0, `gpui` 0.3.0 and `gpui-component` 1.2.0 resolve and compile together, tried on macOS. They need not be, because the desktop app has a workspace of its own.
 
 ## Rules that hold everywhere
 

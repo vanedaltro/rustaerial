@@ -15,6 +15,7 @@ use rustaerial::env::{
 use rustaerial::math::Real;
 use rustaerial_session::Problem;
 
+use crate::broadcast::{Broadcast, Shown};
 use crate::errors::{EngineError, RequestError, from_env, from_model};
 use crate::memory::{Flag, Memory, Number, SharedBatch};
 
@@ -31,6 +32,7 @@ pub struct Batch {
     engine: Engine,
     /// What a term raised.
     raised: Raised,
+    shown: Shown,
 }
 
 type Raised = Arc<Mutex<Option<PyErr>>>;
@@ -119,7 +121,7 @@ impl Batch {
         } else {
             make::<f32>(py, &task, &options, terms, &raised)
         }?;
-        Ok(Self { engine, raised })
+        Ok(Self { engine, raised, shown: Shown::default() })
     }
 
     /// All arrays.
@@ -170,8 +172,19 @@ impl Batch {
 
     /// Lets every environment carry out its action. Other Python threads run meanwhile.
     fn step(&self, py: Python<'_>) -> PyResult<()> {
-        let done = py.detach(|| with!(&self.engine, batch => batch.call(EnvBatch::step)));
+        let done = py.detach(|| {
+            with!(&self.engine, batch => batch.call(|batch| {
+                batch.step().inspect(|()| self.shown.note(batch))
+            }))
+        });
         self.check(py, done)
+    }
+
+    /// Lets the watchers of a broadcast see these environments from now on.
+    fn show_on(&self, py: Python<'_>, broadcast: &Broadcast) -> PyResult<()> {
+        py.detach(
+            || with!(&self.engine, batch => batch.call(|batch| self.shown.show(broadcast, batch)))?,
+        )
     }
 
     fn reset(&self, py: Python<'_>, seed: Option<u64>) -> PyResult<()> {

@@ -1,6 +1,6 @@
 //! What can be typed.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use rustaerial_session::{
@@ -116,6 +116,13 @@ Examples:
   rustaerial bench examples/quadrotor.xml --set simulation/integrator=euler \\
     --copies 1,1024 --threads 1,4")]
     Bench(Bench),
+
+    /// Watch and control a simulation in the terminal
+    ///
+    /// It needs a terminal of at least 80 by 24 characters, but no graphics card and no
+    /// display, so it also works on another computer. The key `?` shows all keys.
+    #[command(after_help = crate::tui::EXAMPLES)]
+    Tui(crate::tui::Tui),
 }
 
 #[derive(Debug, Args)]
@@ -127,11 +134,18 @@ pub struct Check {
     pub strict: bool,
 }
 
-/// How a model is loaded and starts.
+/// A model and how it starts.
 #[derive(Debug, Args)]
 pub struct Start {
     /// The model file. It is never changed
     pub model: PathBuf,
+    #[command(flatten)]
+    pub how: How,
+}
+
+/// How a model is loaded and starts.
+#[derive(Debug, Args)]
+pub struct How {
     /// Treat warnings about the model as errors
     #[arg(long)]
     pub strict: bool,
@@ -315,6 +329,12 @@ pub struct Bench {
 
 impl Start {
     pub fn request(&self) -> Result<LoadRequest, SessionError> {
+        self.how.request(&self.model)
+    }
+}
+
+impl How {
+    pub fn request(&self, model: &Path) -> Result<LoadRequest, SessionError> {
         let mut changes = Vec::new();
         // First, because an explicit `--set` should win.
         changes.extend(self.timestep.map(|step| Change::new("simulation/timestep", step)));
@@ -327,7 +347,7 @@ impl Start {
             keyframe: self.keyframe.clone(),
             changes,
             settle_rotors: self.settle_rotors,
-            ..LoadRequest::file(&self.model)
+            ..LoadRequest::file(model)
         })
     }
 }

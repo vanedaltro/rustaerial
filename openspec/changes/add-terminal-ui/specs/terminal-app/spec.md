@@ -20,6 +20,21 @@ The user SHALL be able to run, pause, step, reset, change values and choose the 
 - **WHEN** the user pauses, sets a wind of 5 m/s and continues
 - **THEN** the simulation uses the new wind
 
+### Requirement: Flying from the keyboard
+The app SHALL offer an autopilot that holds a vehicle still in the air or moves it at speeds that keys change by steps, so that no key has to be held or let go. It SHALL show whether the autopilot flies and which speeds it was told. The autopilot SHALL begin only when the user asks for it.
+
+#### Scenario: Fallen drone
+- **WHEN** a drone without control values has fallen to the floor and the user presses the key of the autopilot
+- **THEN** it takes off and hovers
+
+#### Scenario: Motors that are off
+- **WHEN** a model that can fly has all control values at zero and nobody flies it
+- **THEN** the app says so, and which key lets it hover
+
+#### Scenario: Vehicle that cannot fly
+- **WHEN** the user asks for the autopilot with a vehicle that it cannot fly
+- **THEN** the app says why, and nothing else changes
+
 ### Requirement: 3D in a terminal
 The app SHALL show the scene as an image if the terminal supports it, and otherwise as lines.
 

@@ -13,6 +13,8 @@ cargo install --locked --path crates/rustaerial-studio
 rustaerial-studio examples/race.xml
 ```
 
+Without a display, for example over SSH, use [the terminal app](terminal.md).
+
 There is no release to download yet, and the first build takes some minutes. On Linux it needs [a few packages](../CONTRIBUTING.md#getting-started).
 
 Without a file, the window asks for one. You can also drop files on it. A STEP, glTF, STL or OBJ file begins an [import](cad-import.md#in-the-app). A model opens paused: press Space, or the button *Run*. F1 shows all keys. Everything can be reached with Tab.

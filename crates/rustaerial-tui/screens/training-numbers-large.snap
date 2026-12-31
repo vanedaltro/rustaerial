@@ -1,0 +1,106 @@
+termite snapshot v1 160x48
+-- text
+| hover, seed 1  running                                                                                                                              task hover |
+|── Training ────────────────────── ── Return of an episode ─────────────────────────────────────────────────────────────────────────────────────────────────────|
+| Environments       1 024           300                                                                                                                         |
+| Threads                8                                                                                                        ⢀⣀⣀                            |
+| Watched for    2 min 0 s           250                                                                       ⣀⣀⣀⣀⣀⡠⠤⠤⠤⠤⠒⠒⠒⠒⠒⠒⠉⠉⠉⠁                              |
+| Steps         25 165 824                                                                     ⢀⣀⣀⣀⣀⣀⠤⠤⠔⠒⠒⠒⠉⠉⠉⠉                                                  |
+| Speed            209 715 steps/s   200                                             ⣀⣀⡠⠤⠤⠤⠔⠒⠉⠉⠁                                                                 |
+| Simulated          4 194 s/s                                              ⣀⣀⣀⠤⠔⠒⠒⠊⠉                                                                            |
+| Episodes           6 000           150                            ⣀⣀⣀⠤⠔⠒⠉⠉                                                                                     |
+| Return            257.78                                   ⢀⣀⠤⠤⠒⠊⠉                                                                                             |
+| Length               310 actions   100                 ⣀⡠⠔⠊⠁                                                                                                   |
+|                      6.2 s                        ⢀⡠⠔⠊⠉                                                                                                        |
+|                                     50        ⢀⡠⠒⠉⠁                                                                                                            |
+|                                            ⡠⠔⠊⠁                                                                                                                |
+|── Why episodes end ──────────────    0  ⡠⠔⠉                                                                                                                    |
+|                   lately  always      0 s           20 s            40 s            60 s           80 s            100 s           120 s          140 s        |
+| time              54.5 %  29.5 %  ── Actions in an episode ────────────────────────────────────────────────────────────────────────────────────────────────────|
+| crashed            5.5 %  30.5 %                                                                                                                               |
+| tilted            40.0 %  40.0 %   300                                                                                         ⣀⣀⣀⠤                            |
+|                                                                                                                        ⣀⣀⠤⠔⠒⠒⠉⠉                                |
+|                                                                                                               ⣀⣀⣀⠤⠔⠒⠒⠉⠉                                        |
+|                                                                                                      ⢀⣀⡠⠤⠒⠒⠒⠉⠉                                                 |
+|                                    200                                                       ⢀⣀⡠⠤⠔⠒⠉⠉⠁                                                         |
+|                                                                                     ⢀⣀⡠⠤⠒⠒⠒⠉⠉⠁                                                                 |
+|                                                                            ⢀⣀⣀⠤⠤⠒⠊⠉⠉⠁                                                                          |
+|                                                                    ⢀⣀⣀⠤⠤⠒⠒⠉⠁                                                                                   |
+|                                    100                    ⣀⣀⣀⠤⠤⠒⠊⠉⠉⠁                                                                                           |
+|                                                   ⢀⣀⠤⠤⠔⠒⠊⠉                                                                                                     |
+|                                          ⣀⣀⣀⠤⠔⠒⠉⠉⠉⠁                                                                                                            |
+|                                      0  ⠉                                                                                                                      |
+|                                       0 s           20 s            40 s            60 s           80 s            100 s           120 s          140 s        |
+|                                   ── Steps in a second ────────────────────────────────────────────────────────────────────────────────────────────────────────|
+|                                    300 000                                                                                                                     |
+|                                             ⣀⣀⣀⣀⣀  ⢀⣀⣀⣀⣀⡀  ⣀⣀⣀⣀⣀  ⢀⣀⣀⣀⣀⡀  ⣀⣀⣀⣀⣀  ⢀⣀⣀⣀⣀⡀  ⣀⣀⣀⣀⣀  ⢀⣀⣀⣀⣀⣀  ⢀⣀⣀⣀⣀⡀  ⣀⣀⣀⣀⣀  ⢀⣀⣀⣀⣀⡀  ⣀⣀⣀⣀⣀                           |
+|                                    250 000      ⢸  ⢸    ⡇  ⡇   ⢸  ⢸    ⡇  ⡇   ⢸  ⢸    ⡇  ⡇   ⢸  ⢸    ⢸  ⢸    ⡇  ⡇   ⢸  ⢸    ⡇  ⡇   ⢸                           |
+|                                                 ⠸⡀ ⢸    ⢇  ⡇   ⠸⡀ ⢸    ⢇  ⡇   ⠸⡀ ⢸    ⢇  ⡇   ⠸⡀ ⢸    ⠸⡀ ⢸    ⢇  ⡇   ⠸⡀ ⢸    ⢇  ⡇   ⠸⡀                          |
+|                                    200 000       ⡇ ⡇    ⢸ ⢸     ⡇ ⡇    ⢸ ⢸     ⡇ ⡇    ⢸ ⢸     ⡇ ⡇     ⡇ ⡇    ⢸ ⢸     ⡇ ⡇    ⢸ ⢸     ⡇                          |
+|                                                  ⡇ ⡇    ⢸ ⢸     ⡇ ⡇    ⢸ ⢸     ⡇ ⡇    ⢸ ⢸     ⡇ ⡇     ⡇ ⡇    ⢸ ⢸     ⡇ ⡇    ⢸ ⢸     ⡇                          |
+|                                    150 000       ⡇ ⡇    ⢸ ⢸     ⡇ ⡇    ⢸ ⢸     ⡇ ⡇    ⢸ ⢸     ⡇ ⡇     ⡇ ⡇    ⢸ ⢸     ⡇ ⡇    ⢸ ⢸     ⡇                          |
+|                                                  ⢇ ⡇    ⠸⡀⢸     ⢇ ⡇    ⠸⡀⢸     ⢇ ⡇    ⠸⡀⢸     ⢇ ⡇     ⢇ ⡇    ⠸⡀⢸     ⢇ ⡇    ⠸⡀⢸     ⢇                          |
+|                                                  ⢸⢸      ⡇⡇     ⢸⢸      ⡇⡇     ⢸⢸      ⡇⡇     ⢸⢸      ⢸⢸      ⡇⡇     ⢸⢸      ⡇⡇     ⢸                          |
+|                                    100 000       ⢸⢸      ⡇⡇     ⢸⢸      ⡇⡇     ⢸⢸      ⡇⡇     ⢸⢸      ⢸⢸      ⡇⡇     ⢸⢸      ⡇⡇     ⢸                          |
+|                                                  ⢸⢸      ⡇⡇     ⢸⢸      ⡇⡇     ⢸⢸      ⡇⡇     ⢸⢸      ⢸⢸      ⡇⡇     ⢸⢸      ⡇⡇     ⢸                          |
+|                                     50 000       ⠸⣸      ⢇⡇     ⠸⣸      ⢇⡇     ⠸⣸      ⢇⡇     ⠸⣸      ⠸⣸      ⢇⡇     ⠸⣸      ⢇⡇     ⠸⡀                         |
+|                                                   ⡇      ⢸       ⡇      ⢸       ⡇      ⢸       ⡇       ⡇      ⢸       ⡇      ⢸       ⡇                         |
+|                                          0        ⡇      ⢸       ⡇      ⢸       ⡇      ⢸       ⡇       ⡇      ⢸       ⡇      ⢸       ⡇                         |
+|                                           0 s           20 s           40 s           60 s           80 s           100 s           120 s          140 s       |
+| Tab one environment  e another  Esc list  ? help  q quit                                                                                                       |
+-- styles
+|ABBBBBBBBBBBBBAACCCCCCCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|DDBBBBBBBBBBDDDDDDDDDDDDDDDDDDDDDDADDBBBBBBBBBBBBBBBBBBBBBBDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD|
+|AAAAAAAAAAAAAAAAAAAABBBBBAAAAAAAAAAADDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAABBBBBBBBBAAAAAAAAAAADDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEEEEEEEEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAABBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEEEEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAABBBBBBBADDDDDDDAAADDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAABBBBBADDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAABBBBBAAAAAAAAAAADDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAABBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAABBBADDDDDDDAAADDDAAAAAAAAAAAAAAAAAEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAABBBADAAAAAAAAAAAAAAAAAAAAAAAAEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDAAAAAAAAEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|DDBBBBBBBBBBBBBBBBBBDDDDDDDDDDDDDDAAAADAAEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAADDDDDDAADDDDDDAAAAAADDDAAAAAAAAAAADDDDAAAAAAAAAAAADDDDAAAAAAAAAAAADDDDAAAAAAAAAAADDDDAAAAAAAAAAAADDDDDAAAAAAAAAAADDDDDAAAAAAAAAADDDDDAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAABBBBBBAABBBBBBAADDBBBBBBBBBBBBBBBBBBBBBBBDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD|
+|AAAAAAAAAAAAAAAAAAAABBBBBAABBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAABBBBBBAABBBBBBAAADDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFFFFAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFFFFFFFFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFFFFFFFFFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFFFFFFFFFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFFFFFFFFFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFFFFFFFFFFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFFFFFFFFFFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFFFFFFFFFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDAAAAAAAAAAAAAAAAAAAAFFFFFFFFFFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFFFFFFFFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFFFFFFFFFFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAAFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDAAAAAAAAAAADDDDAAAAAAAAAAAADDDDAAAAAAAAAAAADDDDAAAAAAAAAAADDDDAAAAAAAAAAAADDDDDAAAAAAAAAAADDDDDAAAAAAAAAADDDDDAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDBBBBBBBBBBBBBBBBBBBDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACCCCCAACCCCCCAACCCCCAACCCCCCAACCCCCAACCCCCCAACCCCCAACCCCCCAACCCCCCAACCCCCAACCCCCCAACCCCCAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDDDAAAAAACAACAAAACAACAAACAACAAAACAACAAACAACAAAACAACAAACAACAAAACAACAAAACAACAAACAACAAAACAACAAACAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACCACAAAACAACAAACCACAAAACAACAAACCACAAAACAACAAACCACAAAACCACAAAACAACAAACCACAAAACAACAAACCAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDDDAAAAAAACACAAAACACAAAAACACAAAACACAAAAACACAAAACACAAAAACACAAAAACACAAAACACAAAAACACAAAACACAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACACAAAACACAAAAACACAAAACACAAAAACACAAAACACAAAAACACAAAAACACAAAACACAAAAACACAAAACACAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDDDAAAAAAACACAAAACACAAAAACACAAAACACAAAAACACAAAACACAAAAACACAAAAACACAAAACACAAAAACACAAAACACAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACACAAAACCCAAAAACACAAAACCCAAAAACACAAAACCCAAAAACACAAAAACACAAAACCCAAAAACACAAAACCCAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACCAAAAAACCAAAAACCAAAAAACCAAAAACCAAAAAACCAAAAACCAAAAAACCAAAAAACCAAAAACCAAAAAACCAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDDDAAAAAAACCAAAAAACCAAAAACCAAAAAACCAAAAACCAAAAAACCAAAAACCAAAAAACCAAAAAACCAAAAACCAAAAAACCAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACCAAAAAACCAAAAACCAAAAAACCAAAAACCAAAAAACCAAAAACCAAAAAACCAAAAAACCAAAAACCAAAAAACCAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDDAAAAAAACCAAAAAACCAAAAACCAAAAAACCAAAAACCAAAAAACCAAAAACCAAAAAACCAAAAAACCAAAAACCAAAAAACCAAAAACCAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAACAAAAAAACAAAAAACAAAAAAACAAAAAACAAAAAAACAAAAAAACAAAAAACAAAAAAACAAAAAACAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAAAAAAAACAAAAAACAAAAAAACAAAAAACAAAAAAACAAAAAACAAAAAAACAAAAAAACAAAAAACAAAAAAACAAAAAACAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDAAAAAAAAAAADDDDAAAAAAAAAAADDDDAAAAAAAAAAADDDDAAAAAAAAAAADDDDAAAAAAAAAAADDDDDAAAAAAAAAAADDDDDAAAAAAAAAADDDDDAAAAAAA|
+|AEEEAAAAAAAAAAAAAAAAAAEAAAAAAAAAAEEEAAAAAAAEAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+-- legend
+A fg=default bg=default
+B fg=default bg=default bold
+C fg=idx(2) bg=default
+D fg=default bg=default dim
+E fg=idx(6) bg=default
+F fg=idx(5) bg=default

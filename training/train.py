@@ -9,6 +9,8 @@ that PPO is told, and what counts as a success. Into the folder `--out` go:
 - `settings.json`: the complete task and training, with the versions of the programs
 - `curve.csv`: how the training went
 - `evaluation.json`: how the policy flies in 1,000 other episodes
+
+With `--watch`, `rustaerial tui --training` shows the training while it runs.
 """
 
 from __future__ import annotations
@@ -43,8 +45,15 @@ from rustaerial.gymnasium import spaces
 class Environments(VecEnv):
     """A `rustaerial.Batch` in the form that Stable-Baselines3 asks for."""
 
-    def __init__(self, settings: dict[str, Any], seed: int, threads: int | None) -> None:
+    def __init__(
+        self,
+        settings: dict[str, Any],
+        seed: int,
+        threads: int | None,
+        broadcast: rustaerial.Broadcast | None = None,
+    ) -> None:
         self.settings, self.seed_of_all, self.threads = settings, seed, threads
+        self.broadcast = broadcast
         self.fly(taught(settings, stage(settings, 0)))
         self.render_mode = None
         super().__init__(settings["envs"], *spaces(self.batch))
@@ -55,6 +64,8 @@ class Environments(VecEnv):
         self.batch = rustaerial.Batch(
             task, self.settings["envs"], seed=self.seed_of_all, threads=self.threads
         )
+        if self.broadcast:
+            self.broadcast.show(self.batch)
 
     def reset(self) -> NDArray[Any]:
         self.batch.reset()
@@ -216,13 +227,18 @@ def schedule(settings: dict[str, Any]) -> dict[str, Any]:
 
 
 def train(
-    settings: dict[str, Any], seed: int, out: Path, steps: int, threads: int | None = None
+    settings: dict[str, Any],
+    seed: int,
+    out: Path,
+    steps: int,
+    threads: int | None = None,
+    broadcast: rustaerial.Broadcast | None = None,
 ) -> Policy:
     """Trains, and writes everything into the folder `out`."""
     out.mkdir(parents=True, exist_ok=True)
     if threads:
         torch.set_num_threads(threads)
-    environments = Environments(settings, seed, threads)
+    environments = Environments(settings, seed, threads, broadcast)
     normal = VecNormalize(environments, gamma=settings["ppo"].get("gamma", 0.99))
     model = PPO(
         "MlpPolicy",
@@ -274,10 +290,20 @@ def main(arguments: Sequence[str]) -> None:
     parser.add_argument(
         "--threads", type=int, help="fewer than there are cores help if other programs run"
     )
+    parser.add_argument(
+        "--watch", action="store_true", help="let `rustaerial tui --training` show the training"
+    )
     given = parser.parse_args(arguments)
     settings = tomllib.loads(given.settings.read_text("utf-8"))
     begin = time.perf_counter()
-    policy = train(settings, given.seed, given.out, given.steps or settings["steps"], given.threads)
+    steps = given.steps or settings["steps"]
+    broadcast = None
+    if given.watch:
+        broadcast = rustaerial.Broadcast(f"{given.settings.stem}, seed {given.seed}")
+        print("To watch, run in another terminal: rustaerial tui --training", flush=True)
+    policy = train(settings, given.seed, given.out, steps, given.threads, broadcast)
+    if broadcast:
+        broadcast.close()
     print(f"trained for {time.perf_counter() - begin:.0f} s")
     found = evaluate(policy, settings["task"], settings["success"], seed=TEST_SEED)
     (given.out / "evaluation.json").write_text(json.dumps(found, indent=2) + "\n", "utf-8")

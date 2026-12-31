@@ -10,10 +10,8 @@ use gpui_component::{ActiveTheme as _, Disableable as _, IconName, StyledExt as 
 use super::Studio;
 use super::help::{ChangeTheme, Fly, Help, Open, Record, Reset, Run, Step};
 use super::view::Drag;
+use crate::simulation::SPEEDS;
 use crate::{Gamepads, Level, Mark, Marks};
-
-/// How fast a run can be chosen to go, in simulated seconds for each real one.
-const SPEEDS: [f64; 8] = [0.1, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0];
 
 fn speed_text(speed: f64) -> SharedString {
     let mut text = format!("{speed:.3}");

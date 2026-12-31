@@ -39,11 +39,14 @@ rustaerial-env = { path = "crates/rustaerial-env", version = "0.0.0" }
 rustaerial-flight = { path = "crates/rustaerial-flight", version = "0.0.0" }
 rustaerial-cad = { path = "crates/rustaerial-cad", version = "0.0.0" }
 rustaerial-format = { path = "crates/rustaerial-format", version = "0.0.0" }
+rustaerial-live = { path = "crates/rustaerial-live", version = "0.0.0" }
 rustaerial-math = { path = "crates/rustaerial-math", version = "0.0.0" }
 rustaerial-model = { path = "crates/rustaerial-model", version = "0.0.0" }
 rustaerial-render = { path = "crates/rustaerial-render", version = "0.0.0" }
 rustaerial-session = { path = "crates/rustaerial-session", version = "0.0.0" }
 rustaerial-sim = { path = "crates/rustaerial-sim", version = "0.0.0" }
+rustaerial-tui = { path = "crates/rustaerial-tui", version = "0.0.0" }
+rustaerial-watch = { path = "crates/rustaerial-watch", version = "0.0.0" }
 # Reads STEP files. They are not on crates.io yet, and their interface can change with every
 # commit, so only `rustaerial-cad` uses them.
 # With versions, which `cargo deny` asks for in a crate that will be published.
@@ -51,8 +54,19 @@ rustscape-multibody = { git = "https://github.com/vanedaltro/rustscape", rev = "
 rustscape-step = { git = "https://github.com/vanedaltro/rustscape", rev = "4493996bbcbf7c14968573f35c75cf5e0c133c3d", version = "0.1.0" }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+# A terminal for tests, also on Windows, and what a terminal makes of the text.
+portable-pty = "0.9"
+vt100 = "0.16"
+# In the versions that Termite has as well, for what it leaves to its programs: signals, and
+# a terminal that goes away.
+rustix = { version = "1.1", features = ["event", "pipe", "stdio", "termios"] }
+signal-hook = "0.3"
 tempfile = "3"
+# Exact, because the stored screens depend on how it draws.
+termite-tui = "=1.0.0"
 toml = "1.1"
+# Local sockets on Windows, which the standard library has only on Unix.
+uds_windows = "1.2"
 # Exact, because it changes quickly. It is also the version of GPUI on Linux, so that
 # one program never has two.
 wgpu = { version = "=31.0.1", default-features = false, features = [
