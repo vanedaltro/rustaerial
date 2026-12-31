@@ -13,25 +13,14 @@ use super::Studio;
 use super::theme::curve_color;
 use super::view::Drag;
 use crate::document::number_text;
-use crate::plots::{Plot, share, ticks};
+use crate::plots::{Plot, SPANS, share, tick_text, ticks};
 
 /// Room for the numbers on the left.
 const LEFT: Pixels = px(64.0);
 const RIGHT: Pixels = px(12.0);
-/// How many seconds can be chosen, or all.
-const SPANS: [Option<f64>; 5] = [Some(2.0), Some(10.0), Some(30.0), Some(120.0), None];
 
 fn span_text(span: Option<f64>) -> String {
     span.map_or("Whole run".into(), |span| format!("Last {span} s"))
-}
-
-/// A tick that is exactly as long as it needs to be.
-fn tick_text(value: f64, decimals: usize) -> String {
-    if value.abs() >= 1e6 || (decimals > 6 && value != 0.0) {
-        format!("{value:.2e}")
-    } else {
-        format!("{value:.decimals$}")
-    }
 }
 
 /// The lines of a plot, ready to be painted.

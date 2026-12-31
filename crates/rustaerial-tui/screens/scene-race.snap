@@ -1,0 +1,58 @@
+termite snapshot v1 84x25
+-- text
+|── View with trails ────────────────────────────────────────────────────────────────|
+|                                                                      ⡏⢠⡇⡏⢸⠁        |
+|                                                                     ⢠⠃⢸⢱⠁⡟         |
+|                                                                     ⡸ ⡟⡜⢰⠃         |
+|                                                                     ⡇⢰⣗⣷⡾          |
+|                                                                    ⢰⡇⣾⠭⠊           |
+|⡄                                                                   ⠈⠉⠉             |
+|⢣                           ⣀⣀⠤⣔⣒⣒⣒⠶⠤⠤⠤⣀⣀⡀                                          |
+|⠈⡆                  ⢀⣀⡠⣤⣔⡒⠉⣙⡲⠶⠶⠮⢍⣉⣉⠭⠖⠒⠛⢥⣤⢬⣛⣋⠑⠒⢒⡢⠤⠤⢄⣀⣀⡀                              |
+| ⢱           ⢀⣀⠤⠤⠒⠒⠫⢥⣄⣤⡔⠒⠉⠉⢑⣒⠦⠴⠶⣉⣁⢀⣉⠭⠒⠚⠣⠤⠤⣀⣤⡛⠉⠉⠒⠒⣢⠴⠮⣁⣈⣉⠉⡱⠖⠒⠢⠤⠤⣀⣀⣀                   |
+|⡀ ⡇   ⣀⣀⠤⠔⠒⠊⠉⢉⣉⡲⠦⠶⣊⡉⠁⢀⣀⠬⠝⠓⠛⠥⠤⣀⣠⠤⠒⠉⠉⠉⡤⠶⠚⠛⠛⠛⠓⠶⢦⡀⠭⠒⠛⠤⠤⢄⣀⣠⠔⠉⠉⠑⠒⠒⢤⠤⢎⣀⣀⡉⠉⠉⢲⠒⠒⠤⠤⠤⣀⣀⣀       |
+|⢇ ⠸⡀⠉⠉ ⣀⣉⠵⠖⠶⢍⡁  ⣀⡠⠤⠚⠋⠑⠒⠤⣄⣠⠤⠒⠉⠁⣀⣀⣀⣀⣀⣀⣷⣦⣤⣤⣤⣤⣤⣴⡾⢃⡴⠶⠒⠛⠛⠓⠲⠶⣤⡀⠑⠒⢒⠴⠥⣀⣀⡀ ⠈⠉⡝⠓⠒⠢⠤⠤⢄⣀⣸ ⠉⠉⠑⠒⠒⠢⢤|
+|⠛⠒⠉⠁⢖⡊⠉   ⣀⡠⠤⠚⠋⠛⠢⢄⣀⣀⡠⠔⠒⠉  ⠉⣠⠖⠋⠉⠁   ⠉⣭⢳⡍⠉ ⠁  ⠈⢹⣥⣖⣀     ⣀⣽⡤⢖⣁⡀   ⠈⠉⡩⠚⠒⠢⠤⠤⣀⣀ ⡰⠁⠉⠉⠑⠒⠒⠢⠤⢼|
+|⠁   ⣀⡨⠵⠒⠮⣉    ⣀⠤⠔⠒⠉⠉⠑⠒⠤⣀⣀⠤⠔⢹⣦⣄⣀⣀⣀⣀⣠⣤⣴⣿⣑⣶⠶⠶⠛⡛⠟⠛⠾⠿⣿⡛⠿⠿⠟⠛⠛⠁   ⠈⠉⠉⠒⢒⠴⠥⣀⣀     ⢩⠋⠑⠒⠒⠤⠤⢄⣀⣀⢸|
+|⠤⠒⠊⠉     ⣀⠭⠖⠮⢍⡀    ⢀⡠⠤⠒⠉⠈⠉⠒⠤⠈⠉⠛⠛⠛⠛⠉⠉  ⡏          ⢹ ⢀⠔⠉⠉⠑⠒⠢⠤⢄⣀ ⡠⠊    ⠉⠉⠑⠒⢢⠧⢄⣀⣀      ⡏|
+|⠢⣀ ⢀⣀⠤⠔⠊⠉     ⠈⣑⡢⢔⡊⠁      ⢀⡠⠔⠊⠉⠑⠢⠤⣀⡀  ⠿⣶⣤⣄⣀⣀⣀⣀⣀⣤⣴⠟⢔⣁        ⢀⠝⠉⠒⠒⠤⠤⣀⡀  ⢀⠎    ⠉⠉⠒⠒⠤⠤⣇|
+|⡤⠒⠋⠓⢄⡀    ⢀⣀⠤⠒⠉   ⠈⠉⠒⠤⣀⡠⠔⠊⠁        ⡨⠝⠛⠤⢄⠉⠙⠛⠛⠛⠛⠛⠉⠁   ⠉⠑⠒⠢⠤⣀⡀⡠⠃       ⠈⠉⠑⡞⠢⠤⢄⣀       ⡇|
+|     ⠈⢑⡤⣔⠊⠁        ⣀⠤⠒⠉⠉⠒⠢⢄⡀    ⡠⠔⠉      ⠉⠒⠢⢤⣠⡊          ⢀⠜⠉⠒⠒⠤⢄⣀     ⡸     ⠉⠉⠒⠒⠤⠤⣀⣇|
+|  ⣀⠤⠒⠉⠁  ⠑⠢⢄   ⢀⡠⠒⠉        ⠈⠑⡢⠴⣉          ⢀⠔⠁ ⠈⠑⠒⠤⢄⡀    ⡰⠁       ⠉⠑⠒⠢⡴⣁⡀          ⢸ |
+|⠊⠉         ⢀⡩⠖⢎⡁          ⡠⠔⠉   ⠉⠒⠤⣀⡀   ⡠⠔⠁        ⠈⠉⠒⢢⠮⣀           ⢠⠃ ⠈⠉⠒⠢⠤⢄⣀    ⢸ |
+|        ⣀⠤⠊⠁   ⠈⠑⠤⣀    ⡠⠔⠉          ⠈⠑⡢⢎⡀            ⡔⠁  ⠉⠑⠒⠤⣀⡀    ⢀⠇         ⠉⠑⠒⠤⢼⣀|
+|    ⣀⠤⠒⠉           ⠑⢢⢤⠋            ⢀⠔⠊  ⠈⠉⠒⠤⣀      ⢠⠊         ⠈⠉⠒⠢⢄⣎              ⡜ |
+|⢣⡠⠔⠊             ⢀⠤⠊⠁ ⠉⠒⢄⡀       ⢀⠔⠁         ⠉⠒⠢⢄⡀⡔⠁              ⡜ ⠉⠑⠢⠤⣀⡀        ⡇ |
+|⠁⠈⠢⢄          ⢀⠤⠊⠁       ⠈⠑⠤⣀  ⡠⠊⠁              ⡠⠊⠑⠢⠤⣀           ⡸       ⠈⠉⠒⠤⢄⣀   ⡇ |
+|    ⠑⢄     ⢀⠤⠊⠁              ⡱⠪⢄              ⢀⠔⠁     ⠉⠒⠤⣀      ⡰⠁             ⠉⠑⠢⡧⣀|
+-- styles
+|AABBBBBBBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|CCCCCCCCCCCCCCCCCCCCCCCCCCCCAAAAAAAAAAAAAACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|CCCCCCCCCCCCCCCCCCCCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|CCCCCCCCCCCCCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACCCCCCCCCCCCCCCCCCC|
+|CCCCCCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDDDDDCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACCCCCCC|
+|CCCCAACAAAAAAACCAAAAAAAAAAAAAACCDDDCDDDDDDDDDDDDDDDDDDDCAAAAAAAACAAAAAAAAAAACAAAAAAA|
+|CCCCAAACCCAAAAAAAAAAAAAACCADDDDDCCCDDDDCCCCCCDDDCCCCCCCDAAAACCCAAAAAAAAAACAAAAAAAAAA|
+|ACCCAAAAAACCCCAAAAAAAAAAAAADDDCCCCDDDDDDDDDDDDDDDDDDDDDCCCCAAAAAAAAACCCCCAAAAAAAAAAA|
+|AAAACCCCCAAAAAACCCCAAAAAAAAACCDDDDDCCCDCCCCCCCCCCDCAAAAAAAAAACAACCCCAAAAAAAAACCCCCCA|
+|AACAAAAAACCCCCAAAAAACCCCCCAAAAAAAAAACCDDDDCCCCCDDDAACCCCCCCCAAAAAAAAACCAACCCCAAAAAAA|
+|AAAAAACCCCAAAAACCCAAAAAAAAACCCCCCCCAAAAACDDDDDDCCCCCAAAAAAAAACCCCCCCAAAAAAAACCCCCCCA|
+|CCCCCAAAAAACCCCCCCCAAAAAAAAACCCCAAACCCCCCAAAAAACCCCCCCCCCAAAAAAAACCCCCACCCCCAAAAAAAA|
+|CCAAAAACCAAACCCAAAACCCCCCCCAAAAACCCCCCCCCCAAACAAAAAACCCCAACCCCCCCAAAAAAACCCCCCCCCCAC|
+|AACCCCCCCCCAAAAACCCCCCCCCCAAACCCAAAAACCCAAACCCCCCCCAAAAAACCCCCCCCCCCAACAAAAAAACCCCAC|
+|CCCCCCCCAAAACCCAAAACCCCAAACCCCCCCCCCAAAAACCCCCCCCCCCCAACCAAAAAACCCCAACCCCCCCCCAAAAAA|
+|CCCCAAAACCCCCCCCCCCAAAACCCCCCCCCCCCAAACCAAAAACCCCCCAACCCCCCCCCAAAAAACCCCCCCCCCCCCCAC|
+|AAAACCCCCCCCCCCCCAAAACAAAACCCCCCCAAACCCCCCCCCAAAAAAACCCCCCCCCCCCCCACAAAAAACCCCCCCCAC|
+|AAAACCCCCCCCCCAAAACCCCCCCAAAACCAAACCCCCCCCCCCCCCAAAAAACCCCCCCCCCCACCCCCCCAAAAAACCCAC|
+|CCCCAACCCCCAAAACCCCCCCCCCCCCCAAACCCCCCCCCCCCCCAAACCCCCAAAACCCCCCAACCCCCCCCCCCCCAAAAA|
+-- legend
+A fg=default bg=default dim
+B fg=default bg=default bold
+C fg=default bg=default
+D fg=idx(6) bg=default

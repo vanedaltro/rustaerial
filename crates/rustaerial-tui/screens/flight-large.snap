@@ -1,0 +1,107 @@
+termite snapshot v1 160x48
+-- text
+| quadrotor.xml  paused                                                                                                                       0.10 of 0.20 s  x1 |
+|── Flight ──────────────────── ── View with trails ──────────────────────────────────────────────────────────────── ── Parts (15) ──────────────────────────────|
+| chassis                                                                                                             - world                               body |
+| Height           0.99 m                                                                                                 pack                           battery |
+| Speed            0.11 m/s                                                                                             - chassis                           body |
+| Climb           -0.11 m/s                                                                                                 @0                             joint |
+| Roll              0.0 deg                                                                                                 m1                          actuator |
+| Pitch             0.0 deg                                                                                                 m2                          actuator |
+| Heading           0.0 deg                                                                                                 m3                          actuator |
+| Turning           0.0 deg/s                                                                                               m4                          actuator |
+| At x 0.00      y 0.00                                            ⣀⡠⠤⠤⠤⠤⠤⠤⣄⣀                                               front_left                     rotor |
+|── Rotors ────────────────────                                 ⢠⡎⠉          ⠉⡢                                             rear_left                      rotor |
+| pack             99.8 % left                             ⣀⣀⣀   ⠑⠢⠤⢄⣀⣠⣔⣒⣒⡤⠤⣔⣒⠁ ⡠⠔⠒⠉⠉⠉⠉⠉⠉⠉⠒⠒⠢⢄⣀                             rear_right                     rotor |
+|     16.70 V       7.6 A                          ⢀⡠⠤⠒⠊⠉⠉⠉   ⠉⠉⠉⢒⡤⡔⠊⠁        ⠉⠙⡗⠒⢦⡄          ⠈⠑⡄                           front_right                    rotor |
+| front_left  ████  523 rad/s                    ⢠⠒⠉           ⠐⡮⠥⣀⡕            ⣈⠝⠣⣇⣀         ⢀⡠⠊                           accel                         sensor |
+| rear_left   ████  523 rad/s                    ⢣         ⢀⡠⠶⠮⣁⣇⣠⠚⠈⠉⠒⢢⣤⣠⣤⠤⠒⠒⢒⠖⠮⢤⠴⣊⡀ ⠉⠉⠉⠒⠒⠒⠒⠉⠉⠁                             gyro                          sensor |
+| rear_right  ████  523 rad/s                     ⠉⠒⠤⠤⠤⣀⣀⣀⡠⠤⠤⠒⠒⠉⠈⢑⠉⠑⡲⠮⣁⡀  ⠉⠑⡎⠁⡠⠒⠁⠒⡢⠈⠉⠒⢄                                     baro                          sensor |
+| front_right ████  523 rad/s                      ⢀⡠⠔⠊⠉⠒⣤⢔⡊⠁ ⢉⡱⠒⠥⢠⠋⢀⠤⠋⠈⠉⠒⠢⠤⡧⠊⠁⢑⠖⠭⢄⣀ ⡨⠋⠑⡄⠤⢄⣀                                                                     |
+|                                              ⢀⡠⠔⠊⠉⠒⢤⣠⠒⠉  ⢈⡱⠞⠥⣀ ⢀⢸⠊⠑⠒⠤⣀⡴⠁ ⠈⠉⣒⠶⠥⣀  ⡠⠋⠑⠒⠤⢸⣠⠃ ⠉⠉⠒⡦⠤⣀⡀                  ── Values (306) ────────────────────────────|
+|                                          ⢀⡠⠔⠊⠑⠢⢄⡠⠔⠊⠁ ⠉⢑⠦⢖⡁  ⢀⠤⠋⠑⠢⠳⡀⡠⠒⠁⠈⠑⠒⡤⢎⡀   ⡩⠛⠒⠤⢄⣀⡠⠇ ⠉⠑⠒⢤⢎⣀  ⠈⢉⠗⠒⠤⢄⣀             simulation/time               0.100 s      |
+|                                      ⢀⡠⠔⠪⢅⡀ ⣀⠤⠒⠉⠈⠑⠢⣄⠤⠊⠁  ⢈⠵⠪⢅⡀  ⢀⠔⠈⠑⠢⣀⡀⠤⠊  ⠈⠉⡲⠮⢄⡀ ⣀⠤⠒⠁⠒⠢⠤⣀⣠⠊  ⠉⠑⠒⡼⢄⣀   ⡹⠉⠒⠢⠤⣀⣀      simulation/time_rounding  3.469e-18 s      |
+|                                   ⣀⡔⠊⠁  ⢀⡠⠜⠚⢄⡀  ⡠⠔⠊ ⠉⠒⢤⣠⠒⠁   ⢈⡱⠪⢅⡀  ⢀⠔⠈⠉⠉⠒⠒⠒⠒⠒⠒⠊⠉⠉⢲⠮⢄⣀   ⡰⠉⠉⠒⠤⢄⣀⡜   ⠉⠑⢒⠧⢄⣀   ⢸⠉⠑⠒⠤  simulation/steps                 50        |
+|                               ⣀⠤⠒⠉ ⠈⠒⣄⠤⠒⠁   ⢀⡨⠓⠭⡀  ⢀⡠⠒⠁ ⠉⠢⣀⡠⠔⠁   ⠈⡱⠲⠥⣀   ⢀⠔⠉⠉⠒⠤⣀⣀⠔⠁   ⠉⠒⡶⢅⣀    ⡜⠉⠑⠒⠤⢄⡀⡜   ⠉⠑⠒⡺⠤⣀⡀   simulation/copy                   0        |
+|                                  ⢀⡠⠔⠉ ⠉⠢⣀⢀⠤⠒⠁   ⢈⡱⠲⣁    ⢀⠤⠊⠉⠒⠤⣀ ⡠⠊    ⠉⢒⠴⣁     ⡠⠊⠑⠢⠤⣀ ⢀⠎   ⠉⠒⠢⣼⣀     ⢨⠋⠒⠢⠤⣀⡀ ⡇  ⠈⠉  simulation/seed                   0        |
+|                               ⣑⢔⠊⠁    ⣀⠔⠊⠑⠤⡀ ⢀⡠⠒⠁   ⠑⠢⣤⠒⠁    ⢀⠔⠉⠢⢄⡀  ⢀⠔⠁  ⠉⠒⠤⣀⠜      ⢩⠚⠢⢄⡀   ⡰⠁ ⠉⠑⠢⠤⣀⡎     ⠈⢑⠗⠤⢄⣀   simulation/timestep           0.002 s      |
+|                               ⠁ ⠑⢄ ⡠⠔⠉     ⢈⠖⢅     ⢀⠔⠉ ⠉⠢⢄ ⢀⠔⠁    ⠈⠑⡢⢇      ⡰⠁⠉⠒⠤⣀  ⡰⠁   ⠈⠉⠒⡴⣁      ⢸⠉⠑⠢⠤⣀  ⢸    ⠉  simulation/gravity     0  0  -9.810 m/s2   |
+|                               ── Plots, last 10 s ────────────────────────────────────────────────────────────────  simulation/integrator           rk4        |
+|                                1 …hassis/position/z 0.988  2 …dy/chassis/position/x 0  3 …dy/chassis/position/y 0   simulation/implicit_damping    true        |
+|                                     │                                                                               simulation/actuation           true        |
+|── Contacts (0) ──────────────       │                                                                               air/wind                    0  0  0 m/s    |
+| Nothing touches.               1.0 ⢤⣀ 1                                                                             air/density                   1.225 kg/m3  |
+|                                     │                                                                               simulation/time                            |
+|                                     │                                                                               Simulated time (only at the start)         |
+|                                     │                                                                                                                          |
+|                                     │                                                                               = 0.1 s                                    |
+|                                     │                                                                              ── Sensors ─────────────────────────────────|
+|                                0.5  │                                                                               accel            0.168  0.196  10.27 m/s2  |
+|                                     │                                                                               gyro           -0.010  0.007  -0.006 rad/s |
+|                                     │                                                                               baro                          101313 Pa    |
+|                                     │                                                                                                                          |
+|                                     │                                                                                                                          |
+|                                     │                                                                                                                          |
+|                                     │ 3                                                                                                                        |
+|                                0.0 ⠒⠒ 2                                                                                                                        |
+|                                     │                                                                                                                          |
+|                                     │                                                                                                                          |
+|                                   0 s            2 s            4 s             6 s            8 s           10 s                                              |
+| Space run or pause  Tab panels  Enter change  / search  p plot  ? help  q quit                                                                                 |
+-- styles
+|ABBBBBBBBBBBBBAACCCCCCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|DDBBBBBBBBDDDDDDDDDDDDDDDDDDDDADDBBBBBBBBBBBBBBBBBBDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDADDBBBBBBBBBBBBDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD|
+|ADDDDDDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDA|
+|AAAAAAAAAAAAAAAAAABBBBADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDDDA|
+|AAAAAAAAAAAAAAAAAABBBBADDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDA|
+|AAAAAAAAAAAAAAAAABBBBBADDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDA|
+|AAAAAAAAAAAAAAAAAAABBBADDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDDDDA|
+|AAAAAAAAAAAAAAAAAAABBBADDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDDDDA|
+|AAAAAAAAAAAAAAAAAAABBBADDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDDDDA|
+|AAAAAAAAAAAAAAAAAAABBBADDDDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDDDDA|
+|AAAADDBBBBAAAAAADDBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACCCCCCCCCCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDA|
+|DDBBBBBBBBDDDDDDDDDDDDDDDDDDDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACCCAAAAAAAAAACCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDA|
+|AAAAAAAAAAAAAAAAAABBBBADDDDDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAACCCAAACCCCCCCCCCCCCCACCCCCCCCCCCCCCCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDA|
+|AAAAABBBBBADAAAAAAABBBADAAAAAAAAAAAAAAAAAAAAAAAAAACCCCCCCCAAACCCCCCAAAAAAAAAAACCAAAAAAAAAAAAACCCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDA|
+|AAAAAAAAAAAAACCCCAABBBADDDDDAAAAAAAAAAAAAAAAAAAACCCAAAAAAAAAAAAAAACAAAAAAAAAAAACCCCCAAAAAAAAACCCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDDA|
+|AAAAAAAAAAAAACCCCAABBBADDDDDAAAAAAAAAAAAAAAAAAAACAAAAAAAAADDDDDCCCAAACCCCCCCCCCCCCCACCCCCCCCCCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDDA|
+|AAAAAAAAAAAAACCCCAABBBADDDDDAAAAAAAAAAAAAAAAAAAAACCCCCCCCCCCCCCDDAACCCAAAAAAAAAADDCCCCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDDA|
+|AAAAAAAAAAAAACCCCAABBBADDDDDAAAAAAAAAAAAAAAAAAAAAADDDDDDDDDDADDDDCCDDDAAAAAAAADDDDDADDCCDDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDDDDDDAADDDDDADCDDDDDDDADDDDDDAADDDDDCDDADDDDDDDAAAAAAAAAAAAAAAAAACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDDDDDDDADDDDDAADDDDDCCDDDDDDDDDAAADDDDDDCCADDDDDDAADDDDDDDAAAAAAAAAAAAEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDDADDDDDDDDDDDAADDDDDAADDCCCCCDDAADDDDDDACCCCDDDDDDAADDDDDDAAADDDDDDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDDDDDADAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDAADDDDDDAADDDADDDDDDAAADDDDDAADDCCCCCCCCCCCCDDDDAAADDDDDDDDAAADDDDDDAAADDDDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDADDDDDDAAADDDDDAADDDDADDDDDDAAADDDDDAAADDDDDDDDDDAAADDDDDAAAADDDDDDDDAAADDDDDDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDADDDDDDDAAADDDDAAAADDDDDDDADDAAAADDDDAAAAADDDDDDADDAAADDDDDAAAAADDDDDDDADAADDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDAAAADDDDDDADDDDAAADDDDDAAAADDDDDDAADDDAADDDDDAAAAAADDDDDAAADDADDDDDDAAAAADDDDDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDADAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADADDADDDAAAAADDDAAAAADDDADDDADDDAAAADDDDAAAAAADDDDDDAADDAAADDDDDAAAAAADDDDDDAADAAAADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDBBBBBBBBBBBBBBBBBBDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACCAAAAAAAAAAAAAAAAAAAABBBBBAFFAAAAAAAAAAAAAAAAAAAAAAAABAGGAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|DDBBBBBBBBBBBBBBDDDDDDDDDDDDDDAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDAAAA|
+|ADDDDDDDDDDDDDDDDAAAAAAAAAAAAAAADDDACCACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDBBBBBBBBBDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBBADDDDAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBBBBADDDDDA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBBBBBADDAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDAGGAFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDAAAAAAAAAAAADDDAAAAAAAAAAAADDDAAAAAAAAAAAAADDDAAAAAAAAAAAADDDAAAAAAAAAAADDDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|ACCCCCAAAAAAAAAAAAAAACCCAAAAAAAAACCCCCAAAAAAAAACAAAAAAAAACAAAAAAACAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+-- legend
+A fg=default bg=default
+B fg=default bg=default bold
+C fg=idx(6) bg=default
+D fg=default bg=default dim
+E fg=default bg=default reverse
+F fg=idx(5) bg=default
+G fg=idx(2) bg=default

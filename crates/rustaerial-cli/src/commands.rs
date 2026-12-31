@@ -44,6 +44,8 @@ pub fn execute(command: &Command) -> Result<Answer, SessionError> {
         Command::Import(arguments) => import(arguments),
         Command::Inspect(arguments) => inspect(arguments),
         Command::Bench(arguments) => bench(arguments),
+        // It has no answer to print, so `main` runs it.
+        Command::Tui(_) => Err(SessionError::Request("tui is not a command with an answer".into())),
     }
 }
 

@@ -18,6 +18,8 @@ On Linux and Windows, add `--extra-index-url https://download.pytorch.org/whl/cp
 
 This trains a network of two layers with 64 numbers each to hold a quadrotor at a point by the thrust of its four rotors, with the PPO of [Stable-Baselines3](https://stable-baselines3.readthedocs.io). Now and then it says how the policy does without the noise of the training. At the end the policy flies 1,000 other episodes. It succeeds in one if it is never further than 0.1 m from the target after the first two seconds.
 
+To watch it while it learns, add `--watch`, and run `rustaerial tui --training` in another terminal of the same machine. It shows the returns, why episodes end, and how one of the environments flies. The training goes on as it would without, to the last bit. [The terminal app](terminal.md#watch-a-training) says more, also for programs of your own.
+
 The settings, curves and policies of all five tasks are published, see [below](#the-published-policies).
 
 The folder `hover-1` has everything to repeat it:
@@ -194,6 +196,6 @@ If the numbers of an environment are no longer finite, it ends with the reason `
 - The `inputs` of a term written in Python cannot have `history` or `scale`. Its function runs on one thread, and makes a step as slow as itself.
 - When other programs keep the processor busy, a small batch can be slower with all threads than with one, because every step waits for the last thread. Give `threads` (`--threads` of `train.py`) fewer than there are cores.
 - A function that refers to its own batch keeps both in memory for ever.
-- [The desktop app](viewer.md) shows models and recordings, but not a policy while it flies, and observations have no pictures of cameras. There is no changing wind and no GPU yet. [The roadmap](../ROADMAP.md) says when.
+- [The desktop app](viewer.md) shows models and recordings, but not a policy while it flies; [the terminal app](terminal.md) shows one while it learns. Observations have no pictures of cameras. There is no changing wind and no GPU yet. [The roadmap](../ROADMAP.md) says when.
 
 [Benchmarks](benchmarks.md#learning-environments) says how many steps these environments make in a second.

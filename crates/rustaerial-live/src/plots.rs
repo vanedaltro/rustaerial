@@ -8,6 +8,9 @@ use crate::kept::Kept;
 /// More curves in one plot cannot be told apart by their colours.
 pub const MOST_CURVES: usize = 8;
 
+/// How many seconds a program lets a person choose for the plots, or all.
+pub const SPANS: [Option<f64>; 5] = [Some(2.0), Some(10.0), Some(30.0), Some(120.0), None];
+
 /// The numbers of one path, one for each moment.
 #[derive(Clone, Debug)]
 pub struct Curve {
@@ -122,27 +125,35 @@ impl Plots {
     /// Whether this path, or all numbers of this value, have a curve.
     #[must_use]
     pub fn has(&self, info: &ValueInfo) -> bool {
-        let mut curves = self.list.iter().flat_map(|plot| &plot.curves);
-        paths(info).iter().all(|path| curves.any(|curve| curve.path == *path))
+        paths(info).iter().all(|path| self.has_path(path))
+    }
+
+    fn has_path(&self, path: &str) -> bool {
+        self.list.iter().any(|plot| plot.curves.iter().any(|curve| curve.path == path))
     }
 
     /// Adds a value, with a curve for each of its numbers, to a plot with its unit and enough
     /// room, or to a new one.
     pub fn add(&mut self, info: &ValueInfo) {
-        let mut paths = paths(info);
-        let is_known = |path: &String| {
-            self.list.iter().any(|plot| plot.curves.iter().any(|curve| curve.path == *path))
-        };
-        paths.retain(|path| !is_known(path));
+        self.add_paths(info.unit, paths(info));
+    }
+
+    /// Adds a single number, such as `body/chassis/position/z`, which has this unit.
+    pub fn add_path(&mut self, unit: &'static str, path: String) {
+        self.add_paths(unit, vec![path]);
+    }
+
+    fn add_paths(&mut self, unit: &'static str, mut paths: Vec<String>) {
+        paths.retain(|path| !self.has_path(path));
         if paths.is_empty() {
             return;
         }
         let fits =
-            |plot: &Plot| plot.unit == info.unit && plot.curves.len() + paths.len() <= MOST_CURVES;
+            |plot: &Plot| plot.unit == unit && plot.curves.len() + paths.len() <= MOST_CURVES;
         let place = self.list.iter().position(fits);
         let place = place.unwrap_or(self.list.len());
         if place == self.list.len() {
-            self.list.push(Plot { unit: info.unit, curves: Vec::new() });
+            self.list.push(Plot { unit, curves: Vec::new() });
         }
         let plot = &mut self.list[place];
         for path in paths {
@@ -178,7 +189,7 @@ impl Plots {
     }
 
     /// Reads what is missing, but only a certain number of moments, so that a long run does
-    /// not hold up the window. Returns whether nothing is missing any more.
+    /// not hold up the program. Returns whether nothing is missing any more.
     pub fn update(&mut self, timeline: &Timeline, reader: &mut Reader, most: usize) -> bool {
         let mut left = most;
         for curve in self.list.iter_mut().flat_map(|plot| &mut plot.curves) {
@@ -215,19 +226,47 @@ pub fn has_curve(reader: &mut Reader, moment: &Moment, info: &ValueInfo) -> bool
     paths(info).iter().any(|path| reader.number(moment, path).is_some())
 }
 
-/// Round numbers for the lines of an axis, about as many as wanted, and how many decimals
-/// they need.
-#[must_use]
-pub fn ticks([low, high]: [f64; 2], wanted: usize) -> (Vec<f64>, usize) {
+/// The distance between two round numbers on an axis.
+fn tick_step([low, high]: [f64; 2], wanted: usize) -> Option<f64> {
     let range = high - low;
     if range.is_nan() || range <= 0.0 || !range.is_finite() || wanted == 0 {
-        return (Vec::new(), 0);
+        return None;
     }
     #[allow(clippy::cast_precision_loss, reason = "nobody wants that many")]
     let rough = range / wanted as f64;
     let power = 10.0_f64.powf(rough.log10().floor());
     let steps = [1.0, 2.0, 5.0, 10.0].map(|factor| factor * power);
-    let step = steps.into_iter().find(|step| *step >= rough).unwrap_or(steps[3]);
+    // Rounding must not decide between two of them, or it could be another one elsewhere.
+    let is_enough = |step: &f64| *step * (1.0 + 1e-9) >= rough;
+    Some(steps.into_iter().find(is_enough).unwrap_or(steps[3]))
+}
+
+/// The same range, made larger until it begins and ends at round numbers. An axis that has
+/// it stays as it is while its curves move a little.
+#[must_use]
+pub fn rounded_out([low, high]: [f64; 2], wanted: usize) -> [f64; 2] {
+    let Some(step) = tick_step([low, high], wanted) else { return [low, high] };
+    // What is a round number but for rounding stays there.
+    let first = (low / step + 1e-9).floor() * step;
+    let last = (high / step - 1e-9).ceil() * step;
+    if first.is_finite() && last.is_finite() { [first + 0.0, last + 0.0] } else { [low, high] }
+}
+
+/// A number of an axis, exactly as long as it needs to be.
+#[must_use]
+pub fn tick_text(value: f64, decimals: usize) -> String {
+    if value.abs() >= 1e6 || (decimals > 6 && value != 0.0) {
+        format!("{value:.2e}")
+    } else {
+        format!("{value:.decimals$}")
+    }
+}
+
+/// Round numbers for the lines of an axis, about as many as wanted, and how many decimals
+/// they need.
+#[must_use]
+pub fn ticks([low, high]: [f64; 2], wanted: usize) -> (Vec<f64>, usize) {
+    let Some(step) = tick_step([low, high], wanted) else { return (Vec::new(), 0) };
     let first = (low / step).ceil();
     let count = ((high / step).floor() - first).max(-1.0) + 1.0;
     #[allow(
@@ -325,6 +364,19 @@ mod tests {
     }
 
     #[test]
+    fn a_single_number_and_its_value_go_together() {
+        let session = session();
+        let position = info(&session, "body/chassis/position");
+        let mut plots = Plots::default();
+        plots.add_path("m", "body/chassis/position/z".into());
+        plots.add_path("m", "body/chassis/position/z".into());
+        assert_eq!((plots.list[0].curves.len(), plots.has(&position)), (1, false));
+        // In whatever order its numbers came.
+        plots.add(&position);
+        assert_eq!((plots.list[0].curves.len(), plots.has(&position)), (3, true));
+    }
+
+    #[test]
     fn a_long_curve_keeps_its_peaks_and_gaps() {
         let mut curve = Curve::new("a".into(), 0);
         let points = (0..100_000_u32).map(|index| {
@@ -377,6 +429,17 @@ mod tests {
         // At the start there is nothing yet, but the axis is there.
         plots.span = Some(20.0);
         assert_eq!(plots.times(&timeline), [0.0, 20.0]);
+    }
+
+    #[test]
+    fn an_axis_begins_and_ends_at_round_numbers() {
+        assert_eq!(rounded_out([0.13, 9.2], 5), [0.0, 10.0]);
+        assert_eq!(rounded_out([0.0, 10.0], 5), [0.0, 10.0]);
+        assert_eq!(rounded_out([-0.3, 0.1 + 0.2], 3), [-0.4, 0.4]);
+        assert_eq!(rounded_out([1.0, 1.0], 5), [1.0, 1.0]);
+        let [low, high] = rounded_out([f64::MIN, f64::MAX / 2.0], 3);
+        assert!(low.is_finite() && high.is_finite());
+        assert_eq!([tick_text(0.25, 2), tick_text(2e7, 0)], ["0.25", "2.00e7"]);
     }
 
     #[test]

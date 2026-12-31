@@ -91,6 +91,11 @@
 //! forces act then. [`Session::read_recording`] gives
 //! the same for a file that was recorded, so programs show both alike.
 //!
+//! # What another program simulates
+//!
+//! After [`Session::follow`] a session makes no steps of its own, but takes the state of its
+//! model from somewhere else, such as a training. All that looks at a session then shows that.
+//!
 //! # Flying by hand
 //!
 //! [`Session::fly`] puts a controller of the learning environments before every step, and
@@ -119,6 +124,7 @@ mod convert;
 mod data;
 mod error;
 mod fly;
+mod follow;
 mod history;
 mod hover;
 #[cfg(feature = "cad")]
@@ -145,6 +151,7 @@ pub use convert::{ConvertRequest, ConvertSummary, ConvertTarget, ModelForm, conv
 pub use data::Data;
 pub use error::{Problem, SessionError};
 pub use fly::{FlyRequest, Flying};
+pub use follow::{Elsewhere, Inlet};
 pub use history::{History, Moment, Reader};
 #[cfg(feature = "cad")]
 pub use import::{

@@ -1,0 +1,33 @@
+termite snapshot v1 49x12
+-- text
+|── View with trails ─────────────────────────────|
+|                                                 |
+|                                                 |
+|                                                 |
+|                                                 |
+|                                                 |
+|                ____ ___|                        |
+|             _-+#_/--++.+\_______                |
+|         __-++-\-.-___+_#++|--+++---__           |
+|      _--\+__------_/-. | --++-#+++--\+++--_-__  |
+|  __--_+-_/.._+--__/\   .   |#--___--|-_+---+-_#+|
+|_-._+-+_/. /---_- ++#--__--+#--__|---/__ +--+--++|
+-- styles
+|AABBBBBBBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|CCCCCCCCCCCCCCCCAAAACDDDECCCCCCCCCCCCCCCCCCCCCCCC|
+|CCCCCCCCCCCCCAAAADDDDAADEDDAADDDDCCCCCCCCCCCCCCCC|
+|CCCCCCCCCAAAAAAAADDDDCDDEDDDDDAAADDDDACCCCCCCCCCC|
+|CCCCCCAAAAADDDDDDDDDDDDCECADDCAAAAAAADAAAAAAAAACC|
+|CCAAAAAAADDDAAAAAACCDCCCECCCCDDDDDDDDDAAAAAAAAAAA|
+|AAAAAAADDDCAAAAAACCCDCCCDDDDDDDDDAAAAAAACAAAAAAAA|
+-- legend
+A fg=default bg=default dim
+B fg=default bg=default bold
+C fg=default bg=default
+D fg=idx(6) bg=default
+E fg=idx(5) bg=default

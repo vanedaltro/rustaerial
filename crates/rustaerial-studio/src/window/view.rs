@@ -15,7 +15,7 @@ use rustaerial_session::Moment;
 
 use super::Studio;
 use super::help::key;
-use crate::{FlightKey, Gamepads, Level, Mark, Picture, Sticks};
+use crate::{FlightKey, Gamepads, Level, Mark, PIXELS, Picture, Sticks};
 
 /// The picture that is shown.
 pub(super) struct Seen {
@@ -107,7 +107,10 @@ impl Studio {
                     this.place = bounds;
                     match (&this.importing, &this.document) {
                         (Some(importing), _) => importing.set_size(size),
-                        (None, Some(document)) => document.set_size(size),
+                        (None, Some(document)) => {
+                            document.set_size(size);
+                            document.set_order(PIXELS);
+                        }
                         _ => {}
                     }
                 });

@@ -4,11 +4,12 @@
 mod arguments;
 mod commands;
 mod text;
+mod tui;
 
 use std::io::{self, ErrorKind, Write};
 use std::process::ExitCode;
 
-use arguments::Arguments;
+use arguments::{Arguments, Command};
 use clap::Parser;
 use commands::Answer;
 use rustaerial_session::{Problem, SessionError};
@@ -56,6 +57,9 @@ fn main() -> ExitCode {
         // The help and the version are what was asked for.
         Err(error) => return print(&error.to_string(), End::Success),
     };
+    if let Command::Tui(tui) = &arguments.command {
+        return tui::run(tui, arguments.json);
+    }
     match commands::execute(&arguments.command) {
         Ok(Answer { end, text, json, warnings }) => {
             for warning in &warnings {
@@ -63,25 +67,27 @@ fn main() -> ExitCode {
             }
             print(&if arguments.json { json } else { text }, end)
         }
-        Err(error) => {
-            let end = match &error {
-                SessionError::Model(_) => End::Model,
-                SessionError::UnknownValue { .. }
-                | SessionError::Value { .. }
-                | SessionError::Request(_) => End::Usage,
-                SessionError::Recording { .. }
-                | SessionError::File { .. }
-                | SessionError::Graphics(_)
-                | SessionError::Engine(_) => End::Other,
-            };
-            let (message, problems) = match &error {
-                // Each says itself that it is an error or a warning, and where.
-                SessionError::Model(problems) => (error.to_string(), &problems[..]),
-                _ => (format!("error: {error}"), &[][..]),
-            };
-            fail(end, &message, problems, arguments.json)
-        }
+        Err(error) => explain(&error, arguments.json),
     }
+}
+
+fn explain(error: &SessionError, is_json: bool) -> ExitCode {
+    let end = match error {
+        SessionError::Model(_) => End::Model,
+        SessionError::UnknownValue { .. }
+        | SessionError::Value { .. }
+        | SessionError::Request(_) => End::Usage,
+        SessionError::Recording { .. }
+        | SessionError::File { .. }
+        | SessionError::Graphics(_)
+        | SessionError::Engine(_) => End::Other,
+    };
+    let (message, problems) = match error {
+        // Each says itself that it is an error or a warning, and where.
+        SessionError::Model(problems) => (error.to_string(), &problems[..]),
+        _ => (format!("error: {error}"), &[][..]),
+    };
+    fail(end, &message, problems, is_json)
 }
 
 fn fail(end: End, message: &str, problems: &[Problem], is_json: bool) -> ExitCode {

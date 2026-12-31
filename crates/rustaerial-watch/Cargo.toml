@@ -1,0 +1,33 @@
+[package]
+name = "rustaerial-watch"
+description = "Lets other programs of the same user watch a training while it runs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+rustaerial-env.workspace = true
+rustaerial-math.workspace = true
+rustaerial-model.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+# To know who owns a folder.
+rustix = { workspace = true, features = ["process"] }
+
+[target.'cfg(windows)'.dependencies]
+uds_windows.workspace = true
+
+[dev-dependencies]
+rustaerial-format.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true
+
+[[bench]]
+name = "note"
+harness = false

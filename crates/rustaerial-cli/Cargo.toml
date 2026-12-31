@@ -16,11 +16,17 @@ doc = false
 [dependencies]
 clap.workspace = true
 rustaerial-session = { workspace = true, features = ["cad", "render"] }
+rustaerial-tui.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
+rustaerial-env.workspace = true
+rustaerial-format.workspace = true
+rustaerial-watch.workspace = true
+portable-pty.workspace = true
 tempfile.workspace = true
+vt100.workspace = true
 
 [lints]
 workspace = true

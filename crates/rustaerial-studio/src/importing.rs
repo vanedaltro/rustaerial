@@ -22,8 +22,8 @@ use rustaerial_cad::{
 use rustaerial_math::Vec3;
 use rustaerial_render::{Camera, Driver};
 
-use crate::Orbit;
 use crate::drawing::{Drawing, Picture};
+use crate::{Orbit, PIXELS};
 use fields::{Content, Field, Key};
 use preview::{Look, Preview};
 
@@ -897,7 +897,9 @@ impl Importing {
     /// The size of the picture in pixels. Also passes on where the camera is.
     pub fn set_size(&self, size: [u32; 2]) {
         if let Some(shown) = &self.loaded {
-            shown.drawing.look(|view| (view.size, view.orbit) = (size, shown.orbit));
+            shown.drawing.look(|view| {
+                (view.size, view.order, view.orbit) = (size, PIXELS, shown.orbit);
+            });
         }
     }
 

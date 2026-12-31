@@ -128,6 +128,9 @@ impl Session {
         speed: Speed,
         watch: &mut dyn FnMut(&Self) -> ControlFlow<()>,
     ) -> Result<RunSummary, SessionError> {
+        if self.following.is_some() {
+            return self.take_newest();
+        }
         let first = self.steps;
         let Plan { last, pace, most_at_once } = self.prepare(length, speed)?;
         self.refresh_recording()?;

@@ -5741,6 +5741,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "rustaerial-live"
+version = "0.0.0"
+dependencies = [
+ "rustaerial-cad",
+ "rustaerial-math",
+ "rustaerial-model",
+ "rustaerial-render",
+ "rustaerial-session",
+]
+
+[[package]]
 name = "rustaerial-math"
 version = "0.0.0"
 
@@ -5799,6 +5810,7 @@ dependencies = [
  "image",
  "png",
  "rustaerial-cad",
+ "rustaerial-live",
  "rustaerial-math",
  "rustaerial-model",
  "rustaerial-render",

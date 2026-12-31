@@ -20,6 +20,15 @@ The desktop app in `crates/rustaerial-studio` has a workspace of its own, becaus
 
 Tests of the app draw its window into memory. To see it, set `RUSTAERIAL_PICTURES` to a folder and run `cargo test --test window`: it writes pictures in light and in dark. One test opens a real window for some seconds, and only runs with `cargo test --test start -- --ignored`. CI does that on Linux, in a display in memory, and on Windows.
 
+The terminal app is `cargo run -p rustaerial-cli -- tui examples/quadrotor.xml`. What it shows is compared with the screens in `crates/rustaerial-tui/screens`. After a wanted change, store them again and look at what is different:
+
+```sh
+STORE_SCREENS=1 cargo test -p rustaerial-tui
+git diff crates/rustaerial-tui/screens
+```
+
+`crates/rustaerial-cli/tests/terminal.rs` runs the program in a real pseudo terminal and reads it through another terminal emulator. `trainings.rs` beside it does that with trainings in other processes. Real terminals differ, above all in how they show images, so try a change of those in the ones that you have.
+
 More than half of the time of `cargo xtask check` goes to the app. The [design of the change](openspec/changes/add-viewer/design.md#building) has the times.
 
 Work follows the changes in `openspec/changes/`, in the order given by [ROADMAP.md](ROADMAP.md). If a requirement needs to change, change the specification first.

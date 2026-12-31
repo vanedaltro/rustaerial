@@ -1,0 +1,27 @@
+[package]
+name = "rustaerial-tui"
+description = "The terminal app: watch and control simulations in a terminal"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+rustaerial-live.workspace = true
+rustaerial-math.workspace = true
+rustaerial-session.workspace = true
+rustaerial-watch.workspace = true
+termite-tui.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+rustix.workspace = true
+signal-hook.workspace = true
+
+[dev-dependencies]
+portable-pty.workspace = true
+tempfile.workspace = true
+vt100.workspace = true
+
+[lints]
+workspace = true

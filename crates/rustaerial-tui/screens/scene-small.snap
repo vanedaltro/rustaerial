@@ -1,0 +1,33 @@
+termite snapshot v1 49x12
+-- text
+|── View with trails ─────────────────────────────|
+|                                                 |
+|                                                 |
+|                                                 |
+|                                                 |
+|                                                 |
+|                   ⢀⣠⢀⣀⣀⣠⡀                       |
+|               ⢀⡠⢶⣮⣕⠸⡁⣛⢀⣸⢈⡇⢀⣀⠤⢄⣀⡀                |
+|           ⢀⣠⠔⢀⡠⠖⠒⠒⠓⢒⣬⠋⠉⢹⠉⠒⢗⡄⡚⠤⣝⠈⢳⡀⠤⣀⡀           |
+|       ⢀⡠⠔⢮⣡⠒⠉⡎⠴⣉⡩⠒⠥⢯⣞⠤⣄⣀⠤⡤⣺⡑⠢⠤⠤⠔⠊⣉⢲⠣⠬⣉⡖⠒⢤⢄⣀     |
+|   ⢀⣠⡔⠊⡩⠶⢎⢁⡠⠓⢫⠈⠓⠒⠒⠒⠊⠁⢠⠋⠑⠯⡯⠊⠒⠉⠲⡀⢱⠓⠤⣀⡏⠑⠒⡼⣈⡉⢺⠢⠤⣹⡉⠒⠢⣤|
+|⡠⡔⠊⢁⠤⠓⢍⢀⠤⠊⠑⢢⡔⠁ ⡩⠪⢅ ⡠⠋⢣⢤⡔⠁⠉⢲⠮⣀ ⡹⠑⠲⢄⡎⠈⠉⢲⠥⢄⠈⡏⠒⠢⠤⣏⠉⠒⢺|
+-- styles
+|AABBBBBBBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|CCCCCCCCCCCCCCCCCCCAADDDEDCCCCCCCCCCCCCCCCCCCCCCC|
+|CCCCCCCCCCCCCCCAAAAADDACEDDDDDDDDCCCCCCCCCCCCCCCC|
+|CCCCCCCCCCCAAADDDDDDDDDDEDCDCAAADDDAAACCCCCCCCCCC|
+|CCCCCCCAAAAAAADAAAAADDCDDDDDDDDDDDAAAAAAAAAACCCCC|
+|CCCAAAAAAAAAAADDDDDDDDDCCCCADDDAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAACAAACAADAAAAAAACDAAAAAAAAAAAAAAAAAA|
+-- legend
+A fg=default bg=default dim
+B fg=default bg=default bold
+C fg=default bg=default
+D fg=idx(6) bg=default
+E fg=idx(5) bg=default
