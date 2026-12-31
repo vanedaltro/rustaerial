@@ -21,6 +21,13 @@ allow = [
 ]
 unused-allowed-license = "allow"
 
+# Only for this crate and licence. `parquet` brings it for WebAssembly alone: it
+# is no part of the programs for Linux, macOS and Windows. CC0-1.0 puts it in the
+# public domain, but grants no patents, so it is not on the list above.
+[[licenses.exceptions]]
+crate = "tiny-keccak@2"
+allow = ["CC0-1.0"]
+
 # Crates that are never published are checked as well: their code is linked all
 # the same.
 [licenses.private]
