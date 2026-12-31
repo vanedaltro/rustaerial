@@ -11,7 +11,6 @@ use rustaerial::Simulation;
 use serde::{Deserialize, Serialize};
 
 use crate::run::whole;
-use crate::session::is_same_file;
 use crate::time::Clock;
 use crate::values::{Motions, Selected, Slots, Source, Values};
 use crate::{Session, SessionError};
@@ -184,11 +183,8 @@ impl Session {
         let motions =
             columns.iter().any(needs_motions).then(|| Motions::new(self.simulation.model()));
         let problem = |error: &io::Error| recording_error(&request.path, error);
-        if self.files_read.iter().any(|file| is_same_file(file, &request.path)) {
-            return Err(SessionError::Recording {
-                path: request.path.clone(),
-                problem: "this file belongs to the model, so it is not replaced".into(),
-            });
+        if let Some(problem) = self.belongs_to_model(&request.path) {
+            return Err(SessionError::Recording { path: request.path.clone(), problem });
         }
         let file = GrowingFile::create(&request.path, request.overwrite);
         let file = file.map_err(|error| problem(&error))?;
@@ -434,7 +430,7 @@ impl Drop for Recording {
     }
 }
 
-fn column_name(values: &Values, selected: Selected) -> String {
+pub(crate) fn column_name(values: &Values, selected: Selected) -> String {
     let path = values.path(selected);
     match values.entry(selected).info.unit {
         "" | "1" => path,
@@ -450,7 +446,7 @@ fn recording_error(path: &Path, error: &io::Error) -> SessionError {
     SessionError::Recording { path: path.to_owned(), problem }
 }
 
-fn format_of(path: &Path) -> Result<RecordFormat, SessionError> {
+pub(crate) fn format_of(path: &Path) -> Result<RecordFormat, SessionError> {
     let end = path.extension().and_then(|end| end.to_str()).unwrap_or_default();
     match end.to_ascii_lowercase().as_str() {
         "csv" => Ok(RecordFormat::Csv),

@@ -75,6 +75,7 @@ struct Values {
     surface: Surface,
     collision_type: i32,
     collision_affinity: i32,
+    casts_shadow: bool,
     group: i32,
     color: [f64; 4],
     fit_scale: f64,
@@ -173,6 +174,7 @@ fn read(layers: &Layers<'_>, settings: &Settings, report: &mut Report) -> Values
         surface: Surface::read(layers, report),
         collision_type: layers.integer("contype", report).unwrap_or(1),
         collision_affinity: layers.integer("conaffinity", report).unwrap_or(1),
+        casts_shadow: layers.boolean("castshadow", report).unwrap_or(true),
         group: layers.integer("group", report).unwrap_or(0),
         color: layers.numbers("rgba", report).unwrap_or(NO_COLOR),
         fit_scale: layers.number("fitscale", report).unwrap_or(1.0),
@@ -290,6 +292,7 @@ pub(super) fn compile<'a>(
         // A row of bits, whatever the sign.
         collision_type: values.collision_type.cast_unsigned(),
         collision_affinity: values.collision_affinity.cast_unsigned(),
+        casts_shadow: values.casts_shadow,
     };
     let mass = MassProperties { mass, center, principal, attitude };
     let Values { color: own_color, fluid, surface, .. } = values;

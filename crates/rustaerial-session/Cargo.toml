@@ -7,9 +7,14 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[features]
+# Pictures of a model, which need a graphics card.
+render = ["dep:rustaerial-render"]
+
 [dependencies]
 parquet.workspace = true
 rustaerial.workspace = true
+rustaerial-render = { workspace = true, optional = true }
 serde.workspace = true
 
 [dev-dependencies]

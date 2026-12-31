@@ -4,9 +4,10 @@
 mod field;
 mod mesh;
 mod read;
+mod texture;
 
 use rustaerial_math::{Quat, Vec3};
-use rustaerial_model::scene::{Material, Mesh};
+use rustaerial_model::scene::{Material, Mesh, TextureRole};
 
 use super::bodies::Item;
 use super::{Context, Scope, Source};
@@ -33,8 +34,6 @@ pub(super) struct Assets {
     /// The largest height that the size of each height field allows. Its own heights can
     /// all be zero.
     pub highest: Vec<f64>,
-    /// How many textures there are.
-    textures: usize,
 }
 
 pub(super) fn check_default(layers: &Layers<'_>, report: &mut Report) {
@@ -42,7 +41,9 @@ pub(super) fn check_default(layers: &Layers<'_>, report: &mut Report) {
     if is("mesh") {
         read_defaults(layers, report);
     } else if is("material") {
-        layers.numbers::<4>("rgba", report);
+        surface(layers, report);
+    } else if is("texture") {
+        texture::check_default(layers, report);
     }
 }
 
@@ -61,7 +62,7 @@ pub(super) fn compile(context: &mut Context<'_, '_>, scope: &Scope, assets: &mut
             }
             let item = Item { element, scope: scope.clone() };
             match kind {
-                "texture" => texture(context, &item, assets),
+                "texture" => texture::compile(context, &item),
                 "material" => material(context, &item),
                 "hfield" => field::compile(context, &item, assets),
                 _ => mesh(context, &item, assets),
@@ -77,46 +78,67 @@ fn name(element: Element<'_>) -> &str {
     if given.is_empty() { file.rfind('.').map_or(file, |dot| &file[..dot]) } else { given }
 }
 
-/// Pictures are not read, since nothing shows them yet. A missing one is still a
-/// mistake.
-fn texture(context: &mut Context<'_, '_>, item: &Item<'_>, assets: &mut Assets) {
-    const FILES: [&str; 7] =
-        ["file", "fileright", "fileleft", "fileup", "filedown", "filefront", "fileback"];
-    let Item { element, scope } = item;
-    let Source { settings, folder, .. } = &context.sources[scope.source];
-    for attribute in FILES {
-        let Some(file) = element.value(attribute).filter(|file| !file.is_empty()) else { continue };
-        let path = find(file, *element, folder, &settings.texture_folder, settings, context.files);
-        if !context.files.exists(&path) {
-            context.report.error_at(*element, attribute, format!("there is no file '{path}'"));
-        }
-    }
-    let (name, index) = (name(*element), assets.textures);
-    context.names.add_as(Kind::Texture, name, *element, scope, index, context.report);
-    assets.textures += 1;
-}
-
 fn material<'a>(context: &mut Context<'a, '_>, item: &Item<'a>) {
     let Item { element, scope } = item;
     let layers = context.layers(*element, scope);
     if element.value("name").is_none_or(str::is_empty) {
         context.report.error(*element, "a material needs a name");
     }
-    reference(context, item, &layers, Kind::Texture, "texture");
+    let mut textures = Vec::new();
+    let color = reference(context, item, &layers, Kind::Texture, "texture");
+    textures.extend(color.map(|texture| (TextureRole::Color, texture)));
     for layer in element.children_named("layer") {
         let layer = Layers::only(layer);
         layer.require(&["role", "texture"], context.report);
-        reference(context, item, &layer, Kind::Texture, "texture");
+        let role = layer.word("role", &ROLES, context.report);
+        let texture = reference(context, item, &layer, Kind::Texture, "texture");
+        if let (Some(role), Some(texture)) = (role, texture) {
+            // The last one of a role counts.
+            textures.retain(|(other, _)| *other != role);
+            textures.push((role, texture));
+        }
     }
     if element.value("texture").is_some()
         && let Some(layer) = element.children_named("layer").next()
     {
         context.report.error(layer, "a material has either 'texture' or layers");
     }
-    let color = layers.numbers("rgba", context.report).unwrap_or([1.0; 4]);
+    let surface = surface(&layers, context.report);
     let index = context.scene.materials.len();
     let name = context.names.add(Kind::Material, *element, scope, index, context.report);
-    context.scene.materials.push(Material { name, color });
+    context.scene.materials.push(Material { name, textures, ..surface });
+}
+
+/// The values of `role`.
+const ROLES: [(&str, TextureRole); 9] = [
+    ("rgb", TextureRole::Color),
+    ("normal", TextureRole::Normal),
+    ("occlusion", TextureRole::Occlusion),
+    ("roughness", TextureRole::Roughness),
+    ("metallic", TextureRole::Metallic),
+    ("opacity", TextureRole::Opacity),
+    ("emissive", TextureRole::Emissive),
+    ("orm", TextureRole::Packed),
+    ("rgba", TextureRole::ColorAndOpacity),
+];
+
+/// The attributes of a material that can also stand in a default class.
+fn surface(layers: &Layers<'_>, report: &mut Report) -> Material {
+    let usual = Material::default();
+    // A negative number means the same as none, as in MuJoCo.
+    let given = |value: f64| (value >= 0.0).then_some(value);
+    Material {
+        color: layers.numbers("rgba", report).unwrap_or(usual.color),
+        emission: layers.number("emission", report).unwrap_or(usual.emission),
+        specular: layers.number("specular", report).unwrap_or(usual.specular),
+        shininess: layers.number("shininess", report).unwrap_or(usual.shininess),
+        metallic: layers.number("metallic", report).and_then(given),
+        roughness: layers.number("roughness", report).and_then(given),
+        reflectance: layers.number("reflectance", report).unwrap_or(usual.reflectance),
+        texture_repeat: layers.numbers("texrepeat", report).unwrap_or(usual.texture_repeat),
+        is_texture_uniform: layers.boolean("texuniform", report).unwrap_or(false),
+        ..usual
+    }
 }
 
 /// The number of the asset that an attribute names.
@@ -215,15 +237,25 @@ fn compile_mesh(
             if !read.vertices.is_empty() && !given.vertices.is_empty() {
                 return Err("has vertices both in its file and in 'vertex'".into());
             }
-            let faces = if read.faces.is_empty() { given.faces } else { read.faces };
-            let vertices = if read.vertices.is_empty() { given.vertices } else { read.vertices };
-            Triangles { vertices, faces }
+            if !read.texture_points.is_empty() && !given.texture_points.is_empty() {
+                return Err("has places in a texture both in its file and in 'texcoord'".into());
+            }
+            Triangles {
+                vertices: either(read.vertices, given.vertices),
+                faces: either(read.faces, given.faces),
+                texture_points: either(read.texture_points, given.texture_points),
+                texture_faces: either(read.texture_faces, given.texture_faces),
+            }
         }
         None if given.vertices.is_empty() => return Err("needs 'file' or 'vertex'".into()),
         None => given,
     };
     let change = Change { origin, axes: axes.normalized(), scale };
     mesh::compile(surface.joined()?, method, &change).map(Some)
+}
+
+fn either<T>(first: Vec<T>, otherwise: Vec<T>) -> Vec<T> {
+    if first.is_empty() { otherwise } else { first }
 }
 
 /// The vertices and triangles that are written in the model itself.
@@ -239,7 +271,8 @@ fn in_xml(element: Element<'_>, report: &mut Report) -> Triangles {
     };
     let vertices = list("vertex", 3);
     list("normal", 3);
-    let texture = list("texcoord", 2).len() / 2;
+    let texture_points = list("texcoord", 2);
+    let texture = texture_points.len() / 2;
     let (corners, texture_corners) = (list("face", 3), list("facetexcoord", 3));
     let mut whole = |name: &str, corners: &[f64]| {
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "it is checked")]
@@ -271,9 +304,13 @@ fn in_xml(element: Element<'_>, report: &mut Report) -> Triangles {
         report.error_at(element, "texcoord", text);
     }
     #[allow(clippy::cast_possible_truncation, reason = "MuJoCo keeps 32 bits too")]
-    let vertices: Vec<f32> = vertices.into_iter().map(|value| value as f32).collect();
-    let (vertices, faces) = (vertices.as_chunks().0.to_vec(), faces.as_chunks().0.to_vec());
-    Triangles { vertices, faces }
+    let short = |values: Vec<f64>| values.into_iter().map(|value| value as f32).collect::<Vec<_>>();
+    Triangles {
+        vertices: short(vertices).as_chunks().0.to_vec(),
+        faces: faces.as_chunks().0.to_vec(),
+        texture_points: short(texture_points).as_chunks().0.to_vec(),
+        texture_faces: texture_faces.as_chunks().0.to_vec(),
+    }
 }
 
 fn read_file(context: &Context<'_, '_>, item: &Item<'_>, file: &str) -> Result<Triangles, String> {

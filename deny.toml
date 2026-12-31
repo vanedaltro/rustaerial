@@ -28,6 +28,42 @@ unused-allowed-license = "allow"
 crate = "tiny-keccak@2"
 allow = ["CC0-1.0"]
 
+# The next seven come with GPUI and gpui-component, for the desktop app alone. The
+# owner approved each for this crate and licence only.
+#
+# MPL-2.0 asks to publish changes to its files, and to say where their source is
+# when a program with them is released. We use them unchanged.
+[[licenses.exceptions]]
+crate = "cbindgen@0.28"
+allow = ["MPL-2.0"]
+
+[[licenses.exceptions]]
+crate = "dwrote@0.11"
+allow = ["MPL-2.0"]
+
+[[licenses.exceptions]]
+crate = "option-ext@0.2"
+allow = ["MPL-2.0"]
+
+# 0BSD has no conditions.
+[[licenses.exceptions]]
+crate = "enum-iterator@2"
+allow = ["0BSD"]
+
+[[licenses.exceptions]]
+crate = "enum-iterator-derive@1"
+allow = ["0BSD"]
+
+# Public domain without a grant of patents, as above.
+[[licenses.exceptions]]
+crate = "notify@9"
+allow = ["CC0-1.0"]
+
+# A permissive licence, much like MIT.
+[[licenses.exceptions]]
+crate = "xxhash-rust@0.8"
+allow = ["BSL-1.0"]
+
 # Crates that are never published are checked as well: their code is linked all
 # the same.
 [licenses.private]

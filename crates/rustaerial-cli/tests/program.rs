@@ -8,7 +8,7 @@ use std::path::Path;
 use std::process::Stdio;
 use std::time::{Duration, Instant};
 
-use common::{EXAMPLE, HOVER, Outcome, finish, folder, program, run, words};
+use common::{EXAMPLE, HOVER, Outcome, can_draw, finish, folder, program, run, words};
 use rustaerial_session::{Change, Length, LoadRequest, RecordRate, RecordRequest, Session, Speed};
 use serde_json::{Value, json};
 
@@ -142,6 +142,12 @@ fn every_kind_of_end_has_its_exit_code() {
         (&["run", EXAMPLE, "--record", "there.csv"], 1, Some("other")),
         (&["run", EXAMPLE, "--record", "no/such/folder.csv"], 1, Some("other")),
         (&["bench", EXAMPLE, "--rounds", "0"], 2, Some("usage")),
+        (&["render", EXAMPLE], 2, Some("usage")),
+        (&["render", EXAMPLE, "--output", "a.png", "--size", "640"], 2, Some("usage")),
+        (&["render", EXAMPLE, "--output", "a.png", "--size", "0x5"], 2, Some("usage")),
+        (&["render", EXAMPLE, "--output", "a.png", "--camera", "eye"], 2, Some("usage")),
+        (&["render", EXAMPLE, "--output", "a.png", "--camera", "@7"], 2, Some("usage")),
+        (&["render", EXAMPLE, "--output", "there.csv"], 1, Some("other")),
         (&[&["run", EXAMPLE][..], &fails].concat(), 4, None),
         (&[&["run", EXAMPLE, "--copies", "2"][..], &fails].concat(), 4, None),
     ] {
@@ -159,6 +165,7 @@ fn every_kind_of_end_has_its_exit_code() {
     }
     assert_eq!(fs::read_to_string(folder.path().join("there.csv")).unwrap(), "mine");
     assert!(!folder.path().join("a.csv").exists() && !folder.path().join("a.txt").exists());
+    assert!(!folder.path().join("a.png").exists());
 }
 
 #[test]
@@ -431,11 +438,15 @@ fn a_model_is_converted_there_and_back() {
 fn the_examples_in_the_help_work() {
     let folder = folder();
     let mut count = 0;
-    for command in ["check", "run", "convert", "inspect", "bench"] {
+    for command in ["check", "run", "render", "convert", "inspect", "bench"] {
         let help = run(folder.path(), &[command, "--help"]);
         assert_eq!((help.code, &*help.err), (0, ""));
         let (_, examples) = help.out.split_once("Examples:").unwrap();
         let examples = examples.replace("\\\n", "");
+        if command == "render" && !can_draw(folder.path()) {
+            count += 2;
+            continue;
+        }
         for line in examples.lines().map(str::trim).filter(|line| line.starts_with("rustaerial ")) {
             let mut words = words(line);
             if command == "bench" {
@@ -448,11 +459,59 @@ fn the_examples_in_the_help_work() {
             count += 1;
         }
     }
-    assert_eq!(count, 14);
+    assert_eq!(count, 16);
     let help = run(folder.path(), &["--help"]).out;
     for (code, meaning) in [(0, "Success"), (2, "Wrong use"), (3, "The model"), (4, "The sim")] {
         assert!(help.contains(&format!("\n  {code}  {meaning}")), "{help}");
     }
+}
+
+/// The width and height in the head of a PNG file.
+fn png_size(path: &Path) -> [u32; 2] {
+    let bytes = fs::read(path).unwrap();
+    assert_eq!(&bytes[..8], b"\x89PNG\r\n\x1a\n");
+    [16, 20].map(|at| u32::from_be_bytes(bytes[at..at + 4].try_into().unwrap()))
+}
+
+/// It needs something that draws, but no display.
+#[test]
+fn a_picture_is_drawn_as_the_model_is_at_that_moment() {
+    let folder = folder();
+    if !can_draw(folder.path()) {
+        return;
+    }
+    let at = |name: &str| folder.path().join(name);
+    let draw = |name: &str, more: &[&str]| {
+        let command = ["render", EXAMPLE, "--output", name, "--size", "160x120"];
+        run(folder.path(), &[&command[..], more].concat())
+    };
+    let outcome = draw("start.png", &[]);
+    assert_eq!((outcome.code, &*outcome.err), (0, ""), "{outcome:?}");
+    assert!(outcome.out.starts_with("Drew start.png with 160 by 120 pixels, after 0 s\n"));
+    assert_eq!(png_size(&at("start.png")), [160, 120]);
+
+    // Nothing is replaced without being asked.
+    let before = fs::read(at("start.png")).unwrap();
+    let outcome = draw("start.png", &["--seconds", "0.3"]);
+    assert_eq!(outcome.code, 1, "{outcome:?}");
+    assert!(outcome.err.contains("exists"), "{outcome:?}");
+    assert_eq!(fs::read(at("start.png")).unwrap(), before);
+
+    // The picture follows the simulation, and the same state gives the same picture.
+    let turned = ["--set", "body/chassis/angular_velocity/z=2", "--seconds", "0.2", "--json"];
+    let answer = draw("later.png", &turned).json();
+    assert_eq!((&answer["time"], &answer["picture"]["width"]), (&json!(0.2), &json!(160)));
+    assert!(!answer["picture"]["device"].as_str().unwrap().is_empty(), "{answer}");
+    draw("again.png", &turned);
+    let later = fs::read(at("later.png")).unwrap();
+    assert_ne!(later, before);
+    assert_eq!(fs::read(at("again.png")).unwrap(), later);
+
+    // After a failure, the picture is that of the last valid state.
+    let fails = ["--set", "body/chassis/velocity/x=1e200", "--seconds", "0.1"];
+    let outcome = draw("failed.png", &fails);
+    assert_eq!(outcome.code, 4, "{outcome:?}");
+    assert!(outcome.out.contains("failed") && at("failed.png").exists(), "{outcome:?}");
 }
 
 #[test]

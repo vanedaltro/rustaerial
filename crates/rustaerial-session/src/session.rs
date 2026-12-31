@@ -4,12 +4,14 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use rustaerial::format::{Disk, Files};
-use rustaerial::model::scene::Keyframe;
+use rustaerial::model::scene::{Keyframe, Scene};
 use rustaerial::model::{BatchState, ModelBuilder, Quantity, StateError};
 use rustaerial::{Loader, Model, Simulation, State};
 use serde::{Deserialize, Serialize};
 
 use crate::contact::Warned;
+use crate::fly::Hands;
+use crate::history::{Era, Remembering as Remembered};
 use crate::names::segment;
 use crate::record::Recording;
 use crate::threads;
@@ -176,28 +178,32 @@ pub struct Session {
     file: Option<PathBuf>,
     /// Everything that was read from the disk, which a recording must not replace.
     pub(crate) files_read: Vec<PathBuf>,
-    name: String,
     warnings: Vec<Problem>,
-    keyframes: Vec<Keyframe>,
+    scene: Scene,
     /// The present parameters.
-    pub(crate) builder: ModelBuilder,
-    pub(crate) values: Values,
+    pub(crate) builder: Arc<ModelBuilder>,
+    pub(crate) values: Arc<Values>,
+    /// The model with these two, for moments that outlive a change.
+    pub(crate) era: Arc<Era>,
     pub(crate) simulation: Simulation<f64>,
-    start: Start,
+    pub(crate) start: Start,
     /// Steps since the start, of the copies that did not fail.
     pub(crate) steps: u64,
     pub(crate) clock: Clock,
     /// The number that was asked for.
     pub(crate) threads: Option<usize>,
     pub(crate) recording: Option<Recording>,
+    pub(crate) remembering: Option<Remembered>,
+    /// Who flies copy 0, if somebody does.
+    pub(crate) hands: Option<Hands>,
     pub(crate) warned: Warned,
 }
 
 /// How the copies start, besides what the model says.
 #[derive(Clone, Debug, Default)]
-struct Start {
+pub(crate) struct Start {
     copies: usize,
-    seed: u64,
+    pub(crate) seed: u64,
     keyframe: Option<Keyframe>,
     settle_rotors: bool,
     states: Vec<StateChange>,
@@ -272,9 +278,9 @@ impl Session {
         };
         let loaded = loaded.map_err(|error| SessionError::Model(problems(&error.report)))?;
         let mut builder = loaded.builder;
-        let keyframes = loaded.scene.keyframes;
+        let scene = loaded.scene;
         let keyframe = match &request.keyframe {
-            Some(name) => Some(find_keyframe(&keyframes, name)?.clone()),
+            Some(name) => Some(find_keyframe(&scene.keyframes, name)?.clone()),
             None => None,
         };
         let start = Start {
@@ -286,12 +292,13 @@ impl Session {
         };
         let values = Values::new(&mut builder, &loaded.model);
         let simulation = start.simulation(&Arc::new(loaded.model))?;
+        let (builder, values) = (Arc::new(builder), Arc::new(values));
         let mut session = Self {
+            era: Era::new(simulation.model(), &builder, &values),
             file,
             files_read: files.into_files(),
-            name: loaded.scene.name,
             warnings: problems(&loaded.warnings),
-            keyframes,
+            scene,
             clock: Clock::new(0.0, builder.options.timestep),
             builder,
             values,
@@ -300,6 +307,8 @@ impl Session {
             steps: 0,
             threads: None,
             recording: None,
+            remembering: None,
+            hands: None,
             warned: Warned::default(),
         };
         session.set_threads(request.threads)?;
@@ -319,7 +328,7 @@ impl Session {
     pub fn info(&self) -> SessionInfo {
         let model = self.simulation.model();
         SessionInfo {
-            model: self.name.clone(),
+            model: self.scene.name.clone(),
             file: self.file.clone(),
             bodies: model.bodies().len() - 1,
             joints: model.joints().len(),
@@ -328,7 +337,7 @@ impl Session {
             batteries: model.batteries().len(),
             sensors: model.sensors().len(),
             mass: model.bodies().iter().map(|body| body.mass.mass).sum(),
-            keyframes: self.keyframes.iter().enumerate().map(keyframe_name).collect(),
+            keyframes: self.scene.keyframes.iter().enumerate().map(keyframe_name).collect(),
             timestep: self.builder.options.timestep,
             copies: self.start.copies,
             seed: self.start.seed,
@@ -347,6 +356,13 @@ impl Session {
     #[must_use]
     pub fn model(&self) -> &Arc<Model<f64>> {
         self.simulation.model()
+    }
+
+    /// The shapes, cameras and lights of the model, for programs that draw them. They stay
+    /// as the file has them.
+    #[must_use]
+    pub fn scene(&self) -> &Scene {
+        &self.scene
     }
 
     /// The states of all copies, for programs that draw them.
@@ -437,6 +453,12 @@ impl Session {
         Ok(values)
     }
 
+    /// Why a file cannot be written: it is one of those that the model was read from.
+    pub(crate) fn belongs_to_model(&self, path: &Path) -> Option<String> {
+        let is_read = self.files_read.iter().any(|file| is_same_file(file, path));
+        is_read.then(|| "this file belongs to the model, so it is not replaced".into())
+    }
+
     pub(crate) fn check_copy(&self, copy: usize) -> Result<(), SessionError> {
         let copies = self.start.copies;
         if copy < copies {
@@ -453,39 +475,14 @@ impl Session {
         copy: usize,
         motions: &mut Option<Motions>,
     ) -> Result<Data, SessionError> {
-        let entry = self.values.entry(selected);
-        let data = match entry.source {
-            Source::Parameter(owner, field) => {
-                let data = self.values.read_parameter(&self.builder, owner, field);
-                data.unwrap_or(Data::Nothing)
-            }
-            Source::Seed => Data::Integer(self.start.seed),
-            Source::Copy => Data::Integer(copy as u64),
-            _ => {
-                let model = self.simulation.model();
-                let view = self.simulation.states().copy(copy);
-                let view = view.ok_or_else(|| SessionError::Engine("no such copy".into()))?;
-                if matches!(entry.source, Source::Motion { .. }) && motions.is_none() {
-                    let motions = motions.insert(Motions::new(model));
-                    motions.look_at(model, &view);
-                }
-                if entry.source == Source::Steps {
-                    Data::Integer(view.steps())
-                } else {
-                    let mut numbers = Vec::with_capacity(4);
-                    let read = |number| numbers.push(number);
-                    entry.source.read_copy(model, &view, motions.as_ref(), read);
-                    match entry.source {
-                        Source::State { slots, .. } => slots.data(&numbers),
-                        _ => Data::from_numbers(&numbers),
-                    }
-                }
-            }
-        };
-        let Some(component) = selected.component else { return Ok(data) };
-        // A limit that is not set has no components.
-        let number = data.numbers().and_then(|numbers| numbers.get(component).copied());
-        Ok(number.map_or(Data::Nothing, Data::Number))
+        let model = self.simulation.model();
+        let view = self.simulation.states().copy(copy);
+        let view = view.ok_or_else(|| SessionError::Engine("no such copy".into()))?;
+        if self.values.needs_motions(selected) && motions.is_none() {
+            motions.insert(Motions::new(model)).look_at(model, &view);
+        }
+        let who = (&view, self.start.seed, copy);
+        Ok(self.values.read(selected, &self.builder, model, who, motions.as_ref()))
     }
 
     /// Changes values, all of them or none. The crate documentation says what a
@@ -517,7 +514,7 @@ impl Session {
                 let problem = |problem: String| SessionError::value(&path, problem);
                 let entry = self.values.entry(selected);
                 let mut write = |place: (Owner, usize)| {
-                    let builder = builder.get_or_insert_with(|| self.builder.clone());
+                    let builder = builder.get_or_insert_with(|| (*self.builder).clone());
                     let to = &change.to;
                     self.values.write_parameter(builder, place, selected.component, to)
                 };
@@ -584,14 +581,21 @@ impl Session {
             simulation.restore(&copies).map_err(|error| SessionError::Engine(error.to_string()))?;
             simulation
         };
+        // Gains follow from parameters too.
+        let hands = if builder.is_some() { self.hands_for(&model)? } else { None };
         self.simulation = self.with_same_threads(simulation)?;
         self.start = start;
         if let (Some(builder), Some(values)) = (builder, values) {
-            self.builder = builder;
-            self.values = values;
+            self.builder = Arc::new(builder);
+            self.values = Arc::new(values);
+            self.era = Era::new(&model, &self.builder, &self.values);
+            self.hands = hands;
         }
         if is_at_start {
             self.restart_clock();
+            self.begin_history_again();
+        } else {
+            self.remember_change();
         }
         Ok(())
     }
@@ -653,6 +657,8 @@ impl Session {
         let simulation = self.start.simulation(self.simulation.model())?;
         self.simulation = self.with_same_threads(simulation)?;
         self.restart_clock();
+        self.restart_flying();
+        self.begin_history_again();
         Ok(())
     }
 
@@ -681,7 +687,7 @@ impl Session {
 
 impl Start {
     /// The copies at the start.
-    fn simulation(&self, model: &Arc<Model<f64>>) -> Result<Simulation<f64>, SessionError> {
+    pub fn simulation(&self, model: &Arc<Model<f64>>) -> Result<Simulation<f64>, SessionError> {
         let engine = |error: StateError| SessionError::Engine(error.to_string());
         let mut simulation = Simulation::new(Arc::clone(model), self.copies)?.with_seed(self.seed);
         let states = simulation.states_mut();

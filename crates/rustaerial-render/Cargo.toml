@@ -1,0 +1,32 @@
+[package]
+name = "rustaerial-render"
+description = "Draws models of rustaerial into images, with or without a window"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+bytemuck.workspace = true
+png.workspace = true
+pollster.workspace = true
+rustaerial-dynamics.workspace = true
+rustaerial-math.workspace = true
+rustaerial-model.workspace = true
+wgpu.workspace = true
+
+[dev-dependencies]
+rustaerial-format.workspace = true
+tempfile.workspace = true
+
+[[test]]
+name = "render"
+path = "tests/render/main.rs"
+
+[lints]
+workspace = true
+
+[[bench]]
+name = "drawing"
+harness = false

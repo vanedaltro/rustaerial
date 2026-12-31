@@ -1,7 +1,7 @@
 use rustaerial_math::{Real, SpatialForce, Vec3};
 use rustaerial_model::{
-    BodyMotion, ConstraintRecord, Forces, Integrator, Joint, JointKind, Model, StageInput,
-    StageKind, Stages, State, StateError,
+    BodyLoad, BodyMotion, ConstraintRecord, Forces, Integrator, Joint, JointKind, Model,
+    StageInput, StageKind, Stages, State, StateError,
 };
 
 use crate::actuation::{Actuation, Drive};
@@ -112,6 +112,15 @@ impl<T: Real> Workspace<T> {
     #[must_use]
     pub fn contacts(&self) -> &[Contact<T>] {
         &self.contacts.found
+    }
+
+    /// The forces on each body from the last calculation, in body axes: those of all stages,
+    /// of actuators on bodies, and those in the state. Weight, contacts and what acts along
+    /// joints are not among them. [`rotor_accelerations`](Self::rotor_accelerations) belong to
+    /// the same moment.
+    #[must_use]
+    pub fn body_loads(&self) -> &[BodyLoad<T>] {
+        self.forces.bodies()
     }
 
     /// The force of all contacts, joint limits and friction loss along each velocity,

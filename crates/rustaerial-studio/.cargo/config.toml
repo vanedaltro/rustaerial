@@ -1,0 +1,3 @@
+# Beside what the engine builds, so that `cargo clean` and .gitignore there hold for both.
+[build]
+target-dir = "../../target/studio"

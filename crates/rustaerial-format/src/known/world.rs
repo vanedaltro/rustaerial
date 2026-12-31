@@ -67,9 +67,8 @@ const GEOM: Known = Known::new(
         used(
             "type size fromto pos quat axisangle xyaxes zaxis euler mesh fitscale mass density \
              shellinertia fluidshape fluidcoef contype conaffinity group rgba material hfield \
-             condim priority friction solref solimp margin gap",
+             condim priority friction solref solimp margin gap castshadow",
         ),
-        quiet(reason::DISPLAY, "castshadow"),
         quiet("MuJoCo 4.2.0 does not use it either", "solmix"),
         attributes(Status::NotPlanned, "surfacevel adhesion").unless("0"),
         quiet(reason::USER, "user"),
@@ -97,9 +96,9 @@ const CAMERA_CONST: Known = Known::new(
         used("name class target").not_in_defaults(),
         used(
             "mode pos quat axisangle xyaxes zaxis euler fovy resolution focal focalpixel principal \
-             principalpixel sensorsize",
+             principalpixel sensorsize projection distortion",
         ),
-        quiet(reason::DISPLAY, "projection ipd output distortion"),
+        quiet(reason::DISPLAY, "ipd output"),
         quiet(reason::USER, "user"),
     ],
 );
@@ -111,8 +110,7 @@ const LIGHT_CONST: Known = Known::new(
     &[
         used("name class target texture").not_in_defaults(),
         used("mode pos dir directional type"),
-        quiet(
-            reason::DISPLAY,
+        used(
             "castshadow active bulbradius intensity range attenuation cutoff softness exponent \
              ambient diffuse specular",
         ),

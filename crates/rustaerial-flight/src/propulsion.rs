@@ -108,31 +108,90 @@ fn share<T: Real>(state: &RotorState<T>) -> T {
     share.select_less(T::ZERO, T::ZERO, share)
 }
 
+/// What a rotor does to its body at one moment, in the axes of the body. [`Propulsion`] has
+/// the formulas.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RotorLoad<T> {
+    /// The force at the centre of the rotor, along its axis.
+    pub thrust: T,
+    /// The torque against its turning and speeding up, along its axis.
+    pub reaction: Vec3<T>,
+    /// The torque because its axis turns with the body.
+    pub gyroscopic: Vec3<T>,
+}
+
+impl<T: Real> RotorLoad<T> {
+    /// `rate` is how fast the body turns.
+    #[inline]
+    fn new(
+        rotor: &Rotor<T>,
+        state: &RotorState<T>,
+        acceleration: T,
+        air: &Air<'_, T>,
+        rate: Vec3<T>,
+    ) -> Self {
+        let share = share(state);
+        let along = rotor.axis * (rotor.spin * share);
+        let torque = air.torque(state.speed) + rotor.inertia * acceleration;
+        Self {
+            thrust: air.thrust(state.speed) * share,
+            reaction: -along * torque,
+            gyroscopic: (along * (rotor.inertia * state.speed)).cross(rate),
+        }
+    }
+}
+
+/// What each rotor does by itself, in their order, for programs that show it.
+pub fn rotor_loads<'a, T: Real>(
+    input: &'a StageInput<'_, T>,
+) -> impl Iterator<Item = RotorLoad<T>> + 'a {
+    turning(input).map(|turning| turning.load)
+}
+
+/// A rotor of a copy.
+struct Turning<'a, T> {
+    rotor: &'a Rotor<T>,
+    state: &'a RotorState<T>,
+    acceleration: T,
+    air: Air<'a, T>,
+    /// How fast its body turns.
+    rate: Vec3<T>,
+    load: RotorLoad<T>,
+}
+
+/// All rotors, in their order.
+#[inline]
+fn turning<'a, T: Real>(input: &'a StageInput<'_, T>) -> impl Iterator<Item = Turning<'a, T>> + 'a {
+    let (variation, wind) = (&input.state.variation, input.state.wind(input.model));
+    let rotors = input.model.rotors().iter().zip(&input.state.rotors).zip(&variation.rotors);
+    rotors.zip(input.rotor_accelerations).map(move |(((rotor, state), factors), acceleration)| {
+        let airspeed = airspeed(rotor, input.bodies, wind);
+        let air = Air::new(input.model, rotor, airspeed, variation.density, factors);
+        let (rate, acceleration) = (input.bodies[rotor.body].velocity.angular, *acceleration);
+        let load = RotorLoad::new(rotor, state, acceleration, &air, rate);
+        Turning { rotor, state, acceleration, air, rate, load }
+    })
+}
+
 impl<T: Real> ForceStage<T> for Propulsion {
     fn apply(&self, input: &StageInput<'_, T>, forces: &mut Forces<T>) {
         let wants_damping = forces.wants_damping();
         let timestep = input.model.options().timestep;
-        let (variation, wind) = (&input.state.variation, input.state.wind(input.model));
-        let rotors = input.model.rotors().iter().zip(&input.state.rotors).zip(&variation.rotors);
-        let rotors = rotors.zip(input.rotor_accelerations).zip(&self.is_implicit);
-        for ((((rotor, state), factors), acceleration), is_implicit) in rotors {
-            let airspeed = airspeed(rotor, input.bodies, wind);
-            let air = Air::new(input.model, rotor, airspeed, variation.density, factors);
-            let (thrust, torque) = (air.thrust(state.speed), air.torque(state.speed));
-            let share = share(state);
-            let along = rotor.axis * (rotor.spin * share);
-            let momentum = along * (rotor.inertia * state.speed);
+        for (turning, is_implicit) in turning(input).zip(&self.is_implicit) {
+            let Turning { rotor, state, acceleration, air, rate, load } = turning;
             let body = &mut forces.bodies_mut()[rotor.body];
             let push = SpatialForce::at_point(rotor.axis, rotor.position);
-            body.force += push * (thrust * share);
-            body.add_torque(-along * (torque + rotor.inertia * *acceleration));
-            let rate = input.bodies[rotor.body].velocity.angular;
-            body.add_torque(momentum.cross(rate));
+            body.force += push * load.thrust;
+            body.add_torque(load.reaction);
+            body.add_torque(load.gyroscopic);
             if wants_damping {
+                let share = share(state);
+                let along = rotor.axis * (rotor.spin * share);
+                let momentum = along * (rotor.inertia * state.speed);
                 if *is_implicit {
                     // Then it is the torque at the end of the step, where the rotor has
                     // another speed. The damping takes care of the other rate.
-                    let change = along * (rotor.inertia * *acceleration * timestep);
+                    let change = along * (rotor.inertia * acceleration * timestep);
                     body.add_torque(change.cross(rate));
                 }
                 // That of the torque of the air is left out, since it is much smaller.

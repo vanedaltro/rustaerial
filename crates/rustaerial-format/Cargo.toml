@@ -8,6 +8,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+png.workspace = true
 roxmltree.workspace = true
 rustaerial-dynamics.workspace = true
 rustaerial-math.workspace = true

@@ -51,7 +51,7 @@ static QUALITY: Known = display(
     &[quiet(reason::DISPLAY, "numquads numslices numstacks offsamples shadowsize")],
 );
 static HEADLIGHT: Known =
-    display("headlight", &[quiet(reason::DISPLAY, "active ambient diffuse specular")]);
+    Known::new("headlight", Status::Used, &[used("active ambient diffuse specular")]).once();
 static MAP: Known = display(
     "map",
     &[quiet(

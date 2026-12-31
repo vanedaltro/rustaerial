@@ -21,7 +21,7 @@ pub(super) const MESH: Known = Known::new(
         .not_in_defaults(),
         attributes(Status::NotPlanned, "builtin").unless("none").not_in_defaults(),
         quiet("it only matters with `builtin`", "params").not_in_defaults(),
-        quiet(reason::DISPLAY, "smoothnormal").not_in_defaults(),
+        quiet("edges that are flatter than 37 degrees are always smooth", "smoothnormal").not_in_defaults(),
         used("inertia scale maxhullvert"),
     ],
 );
@@ -36,12 +36,12 @@ pub(super) const TEXTURE: Known = Known::new(
     &[
         used("name class file fileback filedown filefront fileleft fileright fileup")
             .not_in_defaults(),
-        quiet(reason::DISPLAY, "content_type").not_in_defaults(),
-        quiet(
-            reason::DISPLAY,
-            "builtin colorspace embed gridlayout gridsize height hflip mark markrgb nchannel \
-             random rgb1 rgb2 type vflip width",
+        used("content_type").not_in_defaults(),
+        used(
+            "builtin colorspace gridlayout gridsize height hflip mark markrgb nchannel random \
+             rgb1 rgb2 type vflip width",
         ),
+        quiet(reason::MUJOCO, "embed"),
     ],
 );
 
@@ -50,10 +50,9 @@ pub(super) const MATERIAL: Known = Known::new(
     Status::Used,
     &[
         used("name class").not_in_defaults(),
-        used("rgba texture"),
-        quiet(
-            reason::DISPLAY,
-            "emission metallic reflectance roughness shininess specular texrepeat texuniform",
+        used(
+            "rgba emission metallic reflectance roughness shininess specular texrepeat texture \
+             texuniform",
         ),
     ],
 );

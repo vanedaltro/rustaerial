@@ -11,7 +11,7 @@
 </mujoco>
 > main.xml:4:5: error: <mesh>: the mesh 'a' cannot be read from 'a.obj': no such file
 > main.xml:5:5: error: <mesh>: the mesh 'b' must be an STL, OBJ or MSH file
-> main.xml:6:23: error: <texture>: there is no file 't.png'
+> main.xml:6:23: error: <texture>: the texture 't' cannot be read: there is no file 't.png'
 > main.xml:7:21: error: <model>: there is no file 'm.xml'
 # Meshes without a surface
 <mujoco>

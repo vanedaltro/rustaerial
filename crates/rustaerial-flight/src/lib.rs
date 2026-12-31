@@ -5,7 +5,8 @@
 //!   simple models of MuJoCo.
 //! - [`AreaDrag`] is the drag of bodies by areas along their axes.
 //! - [`Propulsion`] is the force of rotors. It also moves their speeds and the charge
-//!   of the batteries on. [`propeller_load`] is what a single propeller does.
+//!   of the batteries on. [`propeller_load`] is what a single propeller does,
+//!   and [`rotor_loads`] what each rotor of a model does in a state.
 //! - [`EarthField`] is the magnetic field of the Earth.
 //! - [`Surroundings`] adds no force. It tells the sensors of a model the pressure of the
 //!   air and that field.
@@ -33,5 +34,5 @@ pub use drag::AreaDrag;
 pub use fluid::SimpleFluid;
 pub use magnetic::EarthField;
 pub use propeller::{PropellerLoad, propeller_load};
-pub use propulsion::Propulsion;
+pub use propulsion::{Propulsion, RotorLoad, rotor_loads};
 pub use surroundings::Surroundings;

@@ -2,13 +2,13 @@
 //! and once for programs.
 
 use rustaerial_session::{
-    BenchRequest, ContactInfo, ConvertRequest, ConvertTarget, Length, LoadRequest, Problem,
-    Reading, RecordRate, RecordRequest, RecordingSummary, RunSummary, Session, SessionError,
-    SessionInfo, Speed, TouchInfo,
+    BenchRequest, ContactInfo, ConvertRequest, ConvertTarget, CopyFailure, Length, LoadRequest,
+    Problem, Reading, RecordRate, RecordRequest, RecordingSummary, RenderRequest, RenderSummary,
+    RunSummary, Session, SessionError, SessionInfo, Speed, TouchInfo,
 };
 use serde::Serialize;
 
-use crate::arguments::{Bench, Check, Command, Convert, Inspect, Run};
+use crate::arguments::{Bench, Check, Command, Convert, Inspect, Render, Run};
 use crate::{End, text};
 
 /// What a command has to say.
@@ -39,6 +39,7 @@ pub fn execute(command: &Command) -> Result<Answer, SessionError> {
     match command {
         Command::Check(arguments) => check(arguments),
         Command::Run(arguments) => run(arguments),
+        Command::Render(arguments) => render(arguments),
         Command::Convert(arguments) => convert(arguments),
         Command::Inspect(arguments) => inspect(arguments),
         Command::Bench(arguments) => bench(arguments),
@@ -142,6 +143,47 @@ fn usual_rate(timestep: f64) -> RecordRate {
     let fewer = (0.01 / timestep).floor().max(1.0);
     let steps = if miss(fewer + 1.0) < miss(fewer) { fewer + 1.0 } else { fewer };
     RecordRate::EverySteps(steps as u64)
+}
+
+#[derive(Serialize)]
+pub struct Drawn<'s> {
+    #[serde(flatten)]
+    loaded: Loaded<'s>,
+    pub picture: &'s RenderSummary,
+    /// If the simulation failed before, the picture shows the last valid state.
+    pub failures: &'s [CopyFailure],
+    pub time: f64,
+}
+
+fn render(arguments: &Render) -> Result<Answer, SessionError> {
+    let mut session = Session::load(&arguments.start.request()?)?;
+    let mut failures = Vec::new();
+    // A run of no length is refused.
+    if arguments.seconds != 0.0 {
+        failures = session.run(Length::Seconds(arguments.seconds), Speed::Fast)?.failures;
+    }
+    let [width, height] = arguments.size;
+    let picture = session.render(&RenderRequest {
+        width,
+        height,
+        camera: arguments.camera.clone(),
+        software: arguments.software,
+        overwrite: arguments.overwrite,
+        ..RenderRequest::file(&arguments.output)
+    })?;
+    let answer = Drawn {
+        loaded: Loaded::from(&session),
+        picture: &picture,
+        failures: &failures,
+        time: session.time(),
+    };
+    let text = text::render(&answer);
+    let mut result = Answer::new(text, &answer, session.warnings())?;
+    if !failures.is_empty() {
+        result.end = End::Simulation;
+    }
+    result.warnings.extend(picture.warnings.iter().map(|text| format!("warning: {text}")));
+    Ok(result)
 }
 
 fn convert(arguments: &Convert) -> Result<Answer, SessionError> {

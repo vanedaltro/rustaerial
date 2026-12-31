@@ -33,8 +33,14 @@ jobs:
           - { platform: linux, runner: ubuntu-24.04 }
           - { platform: windows, runner: windows-latest }
     # A test that never ends must not keep the runner for hours.
-    timeout-minutes: 45
+    timeout-minutes: 90
     env:
+      # Tests that draw are not left out here: Mesa draws with the processor on Linux, and
+      # WARP, a part of Windows, does there.
+      REQUIRE_GPU: 1
+      # Nobody debugs here. Without this the two target folders would not fit into the cache.
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
       CARGO_DENY_VERSION: 0.22.0
       OPENSPEC_VERSION: 2.0.0
     steps:
@@ -61,19 +67,38 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git/db
             target
-          key: check-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.lock') }}
+          key: check-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.lock', 'crates/rustaerial-studio/Cargo.lock') }}
           restore-keys: check-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-
-      # A test compares the schema of the aerial block with the reader.
+      # A test compares the schema of the aerial block with the reader. The other packages are
+      # for drawing without a graphics card, what GPUI and the gamepads are linked with, and
+      # a display in memory.
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libxml2-utils
+          sudo apt-get install -y libxml2-utils libvulkan1 mesa-vulkan-drivers \
+            clang cmake pkg-config libfontconfig-dev libwayland-dev libx11-xcb-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev libudev-dev xvfb
           echo "REQUIRE_XMLLINT=1" >> "$GITHUB_ENV"
       - run: cargo xtask check
+      # What the tests drew, to compare it with the stored pictures.
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pictures-${{ matrix.platform }}
+          path: target/tmp/*.png
+          if-no-files-found: ignore
       # What takes too long for the check: the installation as in docs/tutorial.md,
       # and a flight of 10 s in real time.
       - run: cargo test --locked -p rustaerial-cli --test tutorial -- --ignored
       - run: cargo test --locked -p rustaerial-session --test runs -- --ignored
+      # The desktop app itself: it opens its window, and on Linux it says what is wrong when
+      # nothing can draw.
+      - if: runner.os == 'Linux'
+        run: xvfb-run -a cargo test --locked --test start -- --ignored
+        working-directory: crates/rustaerial-studio
+      - if: runner.os == 'Windows'
+        run: cargo test --locked --test start -- --ignored
+        working-directory: crates/rustaerial-studio
 
   msrv:
     name: minimum Rust version
@@ -97,6 +122,10 @@ jobs:
             target
           key: msrv-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.lock') }}
           restore-keys: msrv-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libvulkan1 mesa-vulkan-drivers
+          echo "REQUIRE_GPU=1" >> "$GITHUB_ENV"
       # Not xtask: it only runs on the current Rust, and its tests need the
       # tools that the check job installs.
       - run: cargo test --workspace --exclude xtask --locked
@@ -128,6 +157,14 @@ jobs:
       - run: python crates/rustaerial-format/tests/data/meshes.py --check
       - run: python crates/rustaerial-format/tests/data/saved.py --check
       - run: python crates/rustaerial-format/tests/data/schema.py --check
+      - run: python crates/rustaerial-render/tests/data/cameras.py --check
+      # MuJoCo draws with OpenGL. Mesa has one that needs neither a card nor a display.
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgl1 libopengl0 libgl1-mesa-dri
+          python crates/rustaerial-render/tests/data/views.py --check
+        env:
+          MUJOCO_GL: egl
       - run: python crates/rustaerial-session/tests/data/arm.py --check
       # Public models at fixed commits. They stay outside of the repository.
       - run: |

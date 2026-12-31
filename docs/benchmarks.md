@@ -2,7 +2,7 @@
 
 How long a step takes on one machine. The numbers say nothing about other machines, and they change with the code.
 
-The first parts are from before there were rotors. [A later one](#quadcopter-with-rotors) is about a quadcopter, beside MuJoCo, JSBSim and our targets, [the next](#when-threads-gain) is about threads, [another](#contact) about contact, and [one](#learning-environments) about learning environments in Python. [The last](#your-own-machine) tells how to measure your own model and machine.
+The first parts are from before there were rotors. [A later one](#quadcopter-with-rotors) is about a quadcopter, beside MuJoCo, JSBSim and our targets, [the next](#when-threads-gain) is about threads, [another](#contact) about contact, [one](#learning-environments) about learning environments in Python, and [one](#drawing) about pictures. [The last](#your-own-machine) tells how to measure your own model and machine.
 
 ## Setup
 
@@ -578,6 +578,56 @@ These flew with an earlier controller for turn rates, and in the race with a dro
 **`landing` depends strongly on the seed, and one of its three published seeds misses the goal of 90 %.** With the present controller we tried twelve variants. Eight were trained to the end, two of them with only two seeds: single seeds reached 72.2 to 98.2 %, and in none of the eight did all seeds that we trained reach 90 %. The table has all of them; numbers of stopped ones are from tests of 200 episodes on the way. We chose by looking at the same 1,000 episodes that the table of results shows, and then stopped the search: going on until three seeds pass would only have found luck. How to train landing reliably is an open point.
 
 `trajectory` worked with the first settings. Those of `hover` are from an earlier step of this change. A few more trainings, not listed, were stopped only because we changed the form of the settings file, or to free a core. We chose settings by their success in the published episodes, so for those the numbers may be too kind; [the policies also flew 1,000 fresh ones](learning.md#the-published-policies).
+
+## Drawing
+
+Measured at change `add-viewer` on 31 December 2026, on the machine and system of above, with Metal:
+
+```sh
+cargo bench -p rustaerial-render --bench drawing
+```
+
+**The machine was not idle**: the load average fell from 31 to 19 on eight cores, and other programs may have used the graphics card. These are the later of two runs with the same code. The medians of the earlier one were between 37 % lower and 64 % higher, the least times between 29 % lower and 17 % higher. Each number is from 40 rounds, in which all lines take turns.
+
+A time is that of a whole call: placing things, drawing, and copying the picture back into memory. Showing it in a window comes on top; [the design of the app](../openspec/changes/add-viewer/design.md#copying-pictures-into-gpui) has that.
+
+### One large picture
+
+Terrain with 20,000 triangles, a floor with a texture, 200 obstacles and a drone, with two lights, one shadow and four samples per pixel:
+
+| Picture | What | Least ms | Median ms | Greatest ms | Pictures/s |
+|---|---|---|---|---|---|
+| 640 x 480 | colours | 2.31 | 2.74 | 4.35 | 364 |
+| 640 x 480 | distances | 0.90 | 1.09 | 6.47 | 917 |
+| 1280 x 720 | colours | 2.97 | 3.49 | 6.54 | 286 |
+| 1280 x 720 | distances | 1.05 | 1.22 | 1.77 | 820 |
+| 1920 x 1080 | colours | 4.44 | 5.25 | 8.64 | 190 |
+| 1920 x 1080 | distances | 1.31 | 1.61 | 2.16 | 622 |
+| 3840 x 2160 | colours | 10.86 | 13.12 | 20.69 | 76 |
+| 3840 x 2160 | distances | 2.82 | 3.21 | 4.69 | 312 |
+
+The target is 60 pictures per second at 1920 by 1080 on a graphics card that is part of the processor. This one is, and here the slowest picture took half of the 16.7 ms. In a run on a still busier machine, one of 40 took 20.5 ms. On cards by Intel and AMD nothing is measured.
+
+### Many small cameras
+
+One camera in each copy of a room with 20 obstacles and a drone, by `Renderer::draw_copies`. "Numbers" are those of bodies and shapes.
+
+| Copies | Picture | What | Least ms | Median ms | Greatest ms | Pictures/s |
+|---|---|---|---|---|---|---|
+| 64 | 64 x 64 | colours | 5.26 | 10.26 | 17.50 | 6236 |
+| 64 | 64 x 64 | distances | 2.22 | 3.88 | 7.74 | 16489 |
+| 64 | 64 x 64 | numbers | 2.44 | 4.44 | 8.07 | 14422 |
+| 64 | 64 x 64 | all | 7.43 | 13.74 | 52.05 | 4657 |
+| 1024 | 64 x 64 | colours | 83.44 | 142.93 | 187.19 | 7164 |
+| 1024 | 64 x 64 | distances | 31.09 | 49.58 | 84.98 | 20651 |
+| 1024 | 64 x 64 | numbers | 36.91 | 57.23 | 101.02 | 17892 |
+| 1024 | 64 x 64 | all | 124.78 | 199.86 | 299.36 | 5124 |
+| 1024 | 128 x 128 | colours | 101.36 | 154.84 | 255.38 | 6613 |
+| 1024 | 128 x 128 | distances | 37.13 | 58.76 | 83.82 | 17427 |
+| 1024 | 128 x 128 | numbers | 60.86 | 90.65 | 148.95 | 11296 |
+| 1024 | 128 x 128 | all | 180.29 | 303.36 | 392.64 | 3376 |
+
+Four times as many pixels cost little, so most of the time goes into each copy, not each pixel. Colours cost most because every camera needs a shadow of its own. This is far behind the physics, which makes millions of steps per second: training with cameras will wait for the pictures. We did not compare it with other simulators.
 
 ## Your own machine
 

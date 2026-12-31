@@ -1,0 +1,87 @@
+# Builtin textures without what they need
+<mujoco>
+  <asset>
+    <texture name="a" type="2d" builtin="check" width="8" height="8"/>
+    <texture name="b" type="2d" builtin="checker" width="8"/>
+    <texture name="c" builtin="flat"/>
+    <texture name="d" type="2d" builtin="flat" width="8" height="8" nchannel="4"/>
+    <texture name="e" type="2d"/>
+    <texture name="f"/>
+    <texture name="g" type="2d" builtin="flat" mark="corner" width="8" height="8"/>
+    <texture type="2d" builtin="flat" width="8" height="8"/>
+  </asset>
+</mujoco>
+> main.xml:3:33: error: <texture>: attribute 'builtin' must be 'none' or 'gradient' or 'checker' or 'flat'
+> main.xml:4:5: error: <texture>: the texture 'b' needs a 'height' above zero, because it is a builtin one
+> main.xml:5:5: error: <texture>: the texture 'c' needs a 'width' above zero, because it is a builtin one
+> main.xml:6:69: error: <texture>: the texture 'd' must have 3 channels, because it is a builtin one
+> main.xml:7:23: error: <texture>: the texture 'e' needs 'file' or 'builtin' for the type '2d'
+> main.xml:8:5: error: <texture>: the texture 'f' needs a file or 'builtin'
+> main.xml:9:48: error: <texture>: attribute 'mark' must be 'none' or 'edge' or 'cross' or 'random'
+> main.xml:10:5: error: <texture>: a texture needs a name or a file
+# Broken picture
+<mujoco>
+  <asset>
+    <texture name="a" type="2d" file="a.png"/>
+  </asset>
+</mujoco>
+@ a.png
+this is no picture
+> main.xml:3:33: error: <texture>: the texture 'a' cannot be used: the file 'a.png' is no PNG file that can be read: Invalid PNG signature.
+# Pictures in other formats
+<mujoco>
+  <asset>
+    <texture name="a" type="2d" file="a.jpg"/>
+    <texture name="b" type="2d" file="b" content_type="image/webp"/>
+  </asset>
+</mujoco>
+@ a.jpg
+nothing
+@ b
+nothing
+> main.xml:3:33: error: <texture>: the texture 'a' must be a PNG file
+> main.xml:4:33: error: <texture>: the texture 'b' must be a PNG file
+# Wrong grid
+<mujoco>
+  <asset>
+    <texture name="a" file="a.png" gridsize="3 5"/>
+    <texture name="b" file="a.png" gridsize="0 1"/>
+    <texture name="c" file="a.png" gridsize="2 1" gridlayout="RLU"/>
+    <texture name="d" file="a.png" gridsize="2 1" gridlayout="RX"/>
+  </asset>
+</mujoco>
+@ a.png
+nothing
+> main.xml:3:36: error: <texture>: 'gridsize' needs two numbers above zero with a product up to 12
+> main.xml:4:36: error: <texture>: 'gridsize' needs two numbers above zero with a product up to 12
+> main.xml:5:51: error: <texture>: 'gridlayout' needs 2 letters, one of .RLUDFB for each part of 'gridsize'
+> main.xml:6:51: error: <texture>: 'gridlayout' needs 2 letters, one of .RLUDFB for each part of 'gridsize'
+# Roles of layers
+<mujoco>
+  <asset>
+    <texture name="t" type="2d" builtin="flat" width="8" height="8"/>
+    <material name="m"><layer role="colour" texture="t"/></material>
+  </asset>
+</mujoco>
+> main.xml:4:31: error: <layer>: attribute 'role' must be 'rgb' or 'normal' or 'occlusion' or 'roughness' or 'metallic' or 'opacity' or 'emissive' or 'orm' or 'rgba'
+# Values of lights
+<mujoco>
+  <visual><headlight active="maybe" ambient="1 1"/></visual>
+  <worldbody><light diffuse="1" active="no" cutoff="wide"/></worldbody>
+</mujoco>
+> main.xml:2:22: error: <headlight>: attribute 'active' must be 'false' or 'true' or 'auto' or '0' or '1' or '2'
+> main.xml:2:37: error: <headlight>: attribute 'ambient' needs 3 numbers, not 2
+> main.xml:3:21: error: <light>: attribute 'diffuse' needs 3 numbers, not 1
+> main.xml:3:33: error: <light>: attribute 'active' must be 'true' or 'false'
+> main.xml:3:45: error: <light>: attribute 'cutoff' has 'wide', which is not a number
+# Other projection of a camera
+<mujoco>
+  <worldbody><camera projection="flat"/></worldbody>
+</mujoco>
+> main.xml:2:22: error: <camera>: attribute 'projection' must be 'perspective' or 'orthographic' or 'fisheye'
+# Wrong texture in a class
+<mujoco>
+  <default><texture builtin="gradiant" width="8" rgb1="1 1"/></default>
+</mujoco>
+> main.xml:2:21: error: <texture>: attribute 'builtin' must be 'none' or 'gradient' or 'checker' or 'flat'; did you mean 'gradient'?
+> main.xml:2:50: error: <texture>: attribute 'rgb1' needs 3 numbers, not 2

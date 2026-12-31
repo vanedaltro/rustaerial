@@ -40,9 +40,11 @@ SOFTWARE.
 
 The true values of sensors follow `engine_sensor.c`. In `crates/rustaerial-dynamics/src/sensors`, `truth.rs` and `subtree.rs` follow what each sensor means there, `touch.rs` the rules of the sensors `touch` and `contact`, `load.rs` the function `mj_rnePostConstraint` from `engine_core_smooth.c`, and `ray.rs` the rules of `engine_ray.c` on which shapes a ray meets and which it ignores; the ways to find the points are our own.
 
+`crates/rustaerial-render/src/views.rs` follows `mj_camlight` from `engine_core_smooth.c`: how cameras and lights follow bodies. The pictures in `crates/rustaerial-render/tests/data/mujoco` were drawn by MuJoCo from our own scenes.
+
 Contact follows it closely. `crates/rustaerial-model/src/contact/choose.rs` adapts `mj_collision`, `filterBodyPair` and `mj_maxContact` from `engine_collision_driver.c`: which shapes can touch, and at how many points. `crates/rustaerial-model/src/contact/mix.rs` adapts `mj_contactParam`, `mj_mixFriction`, `mj_mixSolRef`, `mj_mixSolImp` and `mj_assignFriction` from `engine_core_constraint.c`: what holds for two shapes together. In `crates/rustaerial-dynamics/src`, `collision/plane.rs` and `collision/round.rs` adapt `engine_collision_primitive.c`, `mjc_PlaneConvex` from `engine_collision_convex.c` and `mjc_segWeights` from `engine_util_misc.c`, `collision/boxes.rs` adapts `engine_collision_box.c`, `collision/convex.rs` and `collision/faces.rs` parts of `engine_collision_gjk.c`, `collision/height_field.rs` the rules of `engine_collision_nonconvex.c`, `collision/point.rs` the function `mju_makeFrame` from `engine_util_spatial.c`, and `constraint/softness.rs`, `constraint/weights.rs` and `constraint/cost.rs` how `engine_core_constraint.c` and `engine_setconst.c` turn contacts, joint limits and friction loss into constraints, and their costs. `constraint/newton.rs` and `constraint/cost.rs` adapt `mj_solNewton` and `primalConeFactor` from `engine_solver.c`: the search for the forces, and how the cost of an elliptic cone bends.
 
-`crates/rustaerial-format` follows its reader: `src/pose.rs` adapts `ResolveOrientation` and `mjuu_z2quat` from `user_objects.cc` and `user_util.cc`, `src/paths.rs` the class `FilePath` from `user_util.cc`, `src/compile/joints.rs` the checks of `mjCJoint::Compile`, `src/compile/mass.rs` those of `mjCBody::Compile` and the function `mjuu_eig3`, `src/compile/shapes.rs`, `src/compile/sites.rs` and `src/compile/views.rs` the formulas and checks of `mjCGeom`, `mjCSite`, `mjCCamera` and `mjCLight`, `src/compile/assets.rs` and `src/compile/assets/mesh.rs` those of `mjCMesh` in `user_mesh.cc`, `src/compile/assets/field.rs` those of `mjCHField`, `src/compile/contact.rs` those of `mjCPair` and `mjCBodyPair`, `src/compile/sensors.rs` those of `mjCSensor` and of `mjXReader::Sensor` in `xml_native_reader.cc`, and from `mjCModel::CopyList` which sensors are copied, `src/compile/bodies/reduce.rs` the functions `mjCModel::DiscardVisual` and `mjCModel::FuseStatic`, `src/compile/actuators.rs` the function `OneActuator`, `xml_shortcut.cc` and the checks of `mjCActuator::Compile`, `src/compile/tuning.rs` the functions `AutoSpringDamper` and `setDampRatio`, `src/urdf` follows `xml_urdf.cc` in what a URDF file means, and the names in `src/known` are those of its schema.
+`crates/rustaerial-format` follows its reader: `src/pose.rs` adapts `ResolveOrientation` and `mjuu_z2quat` from `user_objects.cc` and `user_util.cc`, `src/paths.rs` the class `FilePath` from `user_util.cc`, `src/compile/joints.rs` the checks of `mjCJoint::Compile`, `src/compile/mass.rs` those of `mjCBody::Compile` and the function `mjuu_eig3`, `src/compile/shapes.rs`, `src/compile/sites.rs` and `src/compile/views.rs` the formulas and checks of `mjCGeom`, `mjCSite`, `mjCCamera` and `mjCLight`, `src/compile/assets.rs` and `src/compile/assets/mesh.rs` those of `mjCMesh` in `user_mesh.cc`, `src/compile/assets/field.rs` those of `mjCHField`, `src/compile/assets/texture.rs` and the files in `src/compile/assets/texture` those of `mjCTexture`, with its formulas for `builtin` and `mark`, `src/compile/contact.rs` those of `mjCPair` and `mjCBodyPair`, `src/compile/sensors.rs` those of `mjCSensor` and of `mjXReader::Sensor` in `xml_native_reader.cc`, and from `mjCModel::CopyList` which sensors are copied, `src/compile/bodies/reduce.rs` the functions `mjCModel::DiscardVisual` and `mjCModel::FuseStatic`, `src/compile/actuators.rs` the function `OneActuator`, `xml_shortcut.cc` and the checks of `mjCActuator::Compile`, `src/compile/tuning.rs` the functions `AutoSpringDamper` and `setDampRatio`, `src/urdf` follows `xml_urdf.cc` in what a URDF file means, and the names in `src/known` are those of its schema.
 
 ```text
 Copyright 2021 DeepMind Technologies Limited
@@ -107,3 +109,51 @@ J.B. Brandt, R.W. Deters, G.K. Ananda, O.D. Dantsker, and M.S. Selig (29 Decembe
 ## APC propeller data
 
 A test in `crates/rustaerial-format/src/aerial/curves.rs` quotes a few numbers from five rows of `PER3_10x5E.dat`, dated 22 September 2022, of the [performance files of APC Propellers](https://www.apcprop.com/technical-information/performance-data/), to show that we read this form. The site names no licence, so no file of it is stored here.
+
+## Lucide icons
+
+The desktop app in `crates/rustaerial-studio` shows icons of [Lucide](https://lucide.dev), version 1.43.0. They are not in this repository: Cargo downloads them with `gpui-kit-assets` 1.2.0, and they are part of the program that it builds. Whoever passes that program on has to pass on these notices too.
+
+```text
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+```
+
+Some of them, such as `moon`, `search` and `x`, come from [Feather](https://feathericons.com):
+
+```text
+The MIT License (MIT)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

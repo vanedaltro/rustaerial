@@ -305,6 +305,7 @@ pub(crate) fn compile(
     };
     check_defaults(&mut context);
     options::compile(&mut context);
+    views::headlight(&mut context);
     bodies::compile(&mut context);
     contact::compile(&mut context);
     actuators::compile(&mut context);

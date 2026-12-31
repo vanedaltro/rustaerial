@@ -9,7 +9,9 @@ mod units;
 use std::collections::HashMap;
 
 use rustaerial::Model;
-use rustaerial::model::{BodyHandle, JointKind, ModelBuilder, Quantity, SensorMemory, Variation};
+use rustaerial::model::{
+    BodyHandle, CopyRef, JointKind, ModelBuilder, Quantity, SensorMemory, Variation,
+};
 use serde::Serialize;
 
 use crate::SessionError;
@@ -240,6 +242,45 @@ impl Values {
             Source::State { slots, .. } => Some(slots),
             _ => None,
         }
+    }
+
+    /// Whether [`read`](Self::read) needs the motion of bodies for this value.
+    pub fn needs_motions(&self, selected: Selected) -> bool {
+        matches!(self.entry(selected).source, Source::Motion { .. })
+    }
+
+    /// What a value, or one of its components, is in a copy with this seed and number.
+    /// `builder` and `model` must be
+    /// those that these values were made of, and `motions` must look at the copy if they
+    /// are [needed](Self::needs_motions).
+    pub fn read(
+        &self,
+        selected: Selected,
+        builder: &ModelBuilder,
+        model: &Model<f64>,
+        (copy, seed, number): (&CopyRef<'_, f64>, u64, usize),
+        motions: Option<&Motions>,
+    ) -> Data {
+        let data = match self.entry(selected).source {
+            Source::Parameter(owner, field) => {
+                self.read_parameter(builder, owner, field).unwrap_or(Data::Nothing)
+            }
+            Source::Seed => Data::Integer(seed),
+            Source::Copy => Data::Integer(number as u64),
+            Source::Steps => Data::Integer(copy.steps()),
+            source => {
+                let mut numbers = Vec::with_capacity(4);
+                source.read_copy(model, copy, motions, |number| numbers.push(number));
+                match source {
+                    Source::State { slots, .. } => slots.data(&numbers),
+                    _ => Data::from_numbers(&numbers),
+                }
+            }
+        };
+        let Some(component) = selected.component else { return data };
+        // A limit that is not set has no components.
+        let number = data.numbers().and_then(|numbers| numbers.get(component).copied());
+        number.map_or(Data::Nothing, Data::Number)
     }
 
     /// What a parameter is in this description.
