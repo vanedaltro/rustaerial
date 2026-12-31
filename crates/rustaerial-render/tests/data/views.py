@@ -29,6 +29,11 @@ COLOR_SIZE = (320, 240)
 # Cards may see something else at the edges of shapes.
 EDGES = 0.02
 HIDDEN = 5
+# Metres. Farther away the depth buffer of MuJoCo is too coarse to compare: on macOS, where it
+# lacks ARB_clip_control, a floor 40 m away is wrong by 29 mm in the median, and below 20 m by
+# less than 1 mm. The exact distances of a floor are in "places.rs" of the tests.
+FARTHEST = 20
+FAR_AWAY = 65535
 # The kinds of numbers in a PNG file: greys and red, green and blue.
 GREY, COLORS = 0, 2
 
@@ -86,8 +91,9 @@ def pictures():
                 renderer.disable_segmentation_rendering()
                 renderer.enable_depth_rendering()
                 renderer.update_scene(data, camera)
-                # Millimetres. The last number is all that is farther away.
-                distances = np.minimum(np.rint(renderer.render() * 1000), 65535)
+                # Millimetres. The last number is all that is far away.
+                distances = renderer.render()
+                distances = np.where(distances < FARTHEST, np.rint(distances * 1000), FAR_AWAY)
                 yield f"{path.stem}-{camera}-distances", distances.astype(np.uint16), 2
                 renderer.disable_depth_rendering()
 

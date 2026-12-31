@@ -162,9 +162,11 @@ fn reflected(normal: vec3<f32>, to_eye: vec3<f32>, to_light: vec3<f32>,
     // Below this, a highlight is smaller than a pixel and flickers.
     let alpha = pow(max(surface.y, 0.05), 2.0);
     let half_way = normalize(to_eye + to_light);
-    let nh = max(dot(normal, half_way), 0.0);
-    let nv = max(dot(normal, to_eye), 1e-4);
-    let vh = max(dot(to_eye, half_way), 0.0);
+    // Rounding can make these a little larger than 1. A power of the negative number that
+    // follows is undefined: some cards make it 0, and others draw a black pixel.
+    let nh = clamp(dot(normal, half_way), 0.0, 1.0);
+    let nv = clamp(dot(normal, to_eye), 1e-4, 1.0);
+    let vh = clamp(dot(to_eye, half_way), 0.0, 1.0);
     let head_on = mix(vec3(0.08 * surface.w), color, metallic);
     let fresnel = head_on + (1.0 - head_on) * pow(1.0 - vh, 5.0);
     let a2 = alpha * alpha;

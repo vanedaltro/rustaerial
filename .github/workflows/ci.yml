@@ -80,6 +80,13 @@ jobs:
             libxkbcommon-dev libxkbcommon-x11-dev libudev-dev xvfb
           echo "REQUIRE_XMLLINT=1" >> "$GITHUB_ENV"
       - run: cargo xtask check
+      # What the tests drew, to compare it with the stored pictures.
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pictures-${{ matrix.platform }}
+          path: target/tmp/*.png
+          if-no-files-found: ignore
       # What takes too long for the check: the installation as in docs/tutorial.md,
       # and a flight of 10 s in real time.
       - run: cargo test --locked -p rustaerial-cli --test tutorial -- --ignored
