@@ -1,7 +1,7 @@
 # python-package Specification
 
 ## Purpose
-Makes the simulator available to Python.
+Makes the simulator available to Python and its learning libraries.
 
 ## Requirements
 

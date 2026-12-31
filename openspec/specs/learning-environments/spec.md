@@ -1,7 +1,7 @@
 # learning-environments Specification
 
 ## Purpose
-Turns models into tasks that a policy can learn.
+Turns models of vehicles into tasks that a policy can learn on many copies at once.
 
 ## Requirements
 

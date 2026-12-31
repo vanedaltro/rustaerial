@@ -1,15 +1,16 @@
 # GPU trial
 
-Can the engine run on graphics cards through WebGPU, fast and accurately enough? This is the report of the change [`prove-gpu-backend`](../openspec/changes/prove-gpu-backend/design.md), measured on 30 December 2026.
+Can the engine run on graphics cards through WebGPU, fast and accurately enough? This is the report of the change [`prove-gpu-backend`](../openspec/changes/prove-gpu-backend/design.md), measured on 30 and 31 December 2026.
 
 ## The answer
 
-**The decision is open.** The limit for speed is about a desktop NVIDIA card. We have none, so it is not measured, and nothing here is an estimate for it. No shader has run on Vulkan either.
+**The decision is open.** The limit for speed is about a desktop NVIDIA card. We have none, so it is not measured, and nothing here is an estimate for it.
 
 What the trial shows on an Apple M2:
 
 - The GPU steps 16,384 quadcopters about 24 times as fast as all CPU cores, and 16,384 trees of ten bodies about 12 times.
 - The example quadcopter and the tree stay within 1e-4 m of the CPU. Some variants of them do not.
+- The same shaders run on Vulkan, with a driver that imitates a card on the processor. No real card with Vulkan was tried.
 - The storage of the core suits the GPU as it is.
 - For learning, the gain is much smaller as long as PyTorch chooses each action through the CPU: 2 times instead of 24.
 
@@ -17,7 +18,7 @@ What the trial shows on an Apple M2:
 |---|---|---|
 | At least 10 times the speed of all CPU cores, on a desktop NVIDIA card with 16,384 copies | **Not measured** | **Open** |
 | Within 1e-4 m of the 32-bit CPU after 1 s | On Metal: example quadcopter 8.1e-5 m, tree of ten 2.1e-5 m, the worst of 4,096 copies in wild flight. Three variants of the motors and three undamped trees miss it, see [accuracy](#accuracy). On NVIDIA: not measured | **Open.** Met by the two models of the trial, missed by variants |
-| The same shaders on Metal and Vulkan | They run on Metal. For Vulkan and DX12 they were only translated | **Open** |
+| The same shaders on Metal and Vulkan | Without any change, they pass all accuracy tests on Metal and on Vulkan with the software driver llvmpipe. For DX12 they were only translated | **Met,** though not on a real card with Vulkan |
 
 The design does not say for which models the second limit holds. Read strictly, for all of them, it is missed. Whoever decides has to settle this as well; we did not change the limit.
 
@@ -90,6 +91,8 @@ Bold numbers miss the limit. ImplicitFast gives the same picture. What we know a
 
 A drone with arms was also tried with starting rates up to 30 rad/s, where one of 1,024 copies missed the limit (1.4e-4), and with arms of 0.01 to 100 times their mass, where none did.
 
+**On Vulkan** the tests ran on Linux with llvmpipe of Mesa 25.2.8, in the [run of 31 December 2026](https://github.com/vanedaltro/rustaerial/actions/runs/52890677556). Over 256 copies, all quadcopters stay within 2.8e-5 m, also those with a throttle, a commanded speed or a weak battery, and the drone with arms within 1.5e-5 m. The three undamped trees miss the limit there too, with 1.3e-3 to 5.2e-3 m in wild flight. This is a sixteenth of the copies in the table, and more copies find worse cases, so the two cannot be compared line by line. It says nothing about speed.
+
 ## Passing data to PyTorch
 
 The task `hover` without contact, five steps for each action, a policy with two layers of 64. All three ways end with the same tensors of a rollout in PyTorch. Million actions per second, medians, with a load average of 17 to 23:
@@ -148,11 +151,11 @@ So no change to the core is proposed before 0.3.
 
 ## How to repeat it
 
-The trial is not part of the project. It is in the folder `trial-gpu` of a branch of its own, with these results in `trial-gpu/results`.
+The trial is not part of the project. It is in the folder `trial-gpu` of the branch [`gpu-trial`](https://github.com/vanedaltro/rustaerial/tree/gpu-trial), with these results in `trial-gpu/results`.
 
 ```sh
 python measure.py             # on Linux or Windows with an NVIDIA card
 python measure.py --any-gpu   # on this Mac: 17 minutes
 ```
 
-It builds everything, compares with the CPU, measures GPU and CPU, and writes one file, `results/this-machine.json`, with each limit beside what was measured. For accuracy it gives both readings of the limit, for the two models of the trial and for all 16, and names those that miss it. `trial-gpu/INSTRUCTIONS.md` is for somebody who has never seen the project. It also fixes in advance how the numbers are read. The command ran completely on this Mac. For Linux and Windows, only the Rust code was checked by the compiler, not the script.
+It builds everything, compares with the CPU, measures GPU and CPU, and writes one file, `results/this-machine.json`, with each limit beside what was measured. For accuracy it gives both readings of the limit, for the two models of the trial and for all 16, and names those that miss it. `trial-gpu/INSTRUCTIONS.md` is for somebody who has never seen the project. It also fixes in advance how the numbers are read. The command ran completely on this Mac. On Linux only the Rust part ran, with Vulkan in CI, and on Windows nothing did.
