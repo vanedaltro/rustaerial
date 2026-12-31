@@ -32,5 +32,5 @@ Limits found in the source of `wgpu` 31.0.1:
 
 ## Risks / Trade-offs
 
-- [No NVIDIA machine at hand] → rent one for the measurements.
+- [No NVIDIA machine at hand] → rent one for the measurements. Until somebody approves that or runs the trial on their own card, the decision stays open: `docs/gpu-trial.md` has the command.
 - [Copying to PyTorch takes most of the time] → the report compares two remedies: running the policy in a shader and copying once per rollout, or sharing memory between Vulkan and CUDA.

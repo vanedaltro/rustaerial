@@ -2,6 +2,7 @@
 
 ## 1. Physics
 
+- [ ] 1.0 In the core, search the battery voltage closer in 32 bit, and verify against 64 bit and that the CPU does not get slower
 - [ ] 1.1 Port bodies, joints and integrators, and verify against the CPU
 - [ ] 1.2 Port air, rotors, wings, functions and control systems, and verify each against the CPU
 - [ ] 1.3 Port sensors and random numbers, and verify distributions
