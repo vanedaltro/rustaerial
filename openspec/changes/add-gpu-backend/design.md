@@ -2,7 +2,7 @@
 
 ## Context
 
-This change starts only if the trial in `prove-gpu-backend` said go. That is open: the speed on an NVIDIA card is not measured. That design lists the limits of WebGPU, and `docs/gpu-trial.md` has the results behind the decisions below. The CPU backend is the reference, and 0.5 has settled the physics.
+This change starts only if the trial in `prove-gpu-backend` said go. That is open: the speed on an NVIDIA card is measured first, at the start of release 0.6. That design lists the limits of WebGPU, and `docs/gpu-trial.md` has the results behind the decisions below. The CPU backend is the reference, and 0.5 has settled the physics.
 
 ## Goals / Non-Goals
 
