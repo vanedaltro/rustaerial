@@ -1,6 +1,6 @@
 //! The connection to a graphics card.
 
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
 use wgpu::{
     Adapter, Backends, Device, DeviceDescriptor, DeviceType, Features, Instance,
@@ -54,6 +54,32 @@ fn lock(faults: &Mutex<Faults>) -> MutexGuard<'_, Faults> {
     faults.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// The way to all drivers. One is enough for the whole program.
+fn instance() -> &'static Instance {
+    static INSTANCE: OnceLock<Instance> = OnceLock::new();
+    INSTANCE.get_or_init(|| {
+        let mut description = InstanceDescriptor::new_without_display_handle();
+        // OpenGL is left out: its drivers differ most, and where it is the only one, the
+        // drivers in software are there too.
+        description.backends = Backends::METAL | Backends::VULKAN | Backends::DX12;
+        Instance::new(description)
+    })
+}
+
+/// Whether WARP draws, the driver in software of Windows.
+fn is_warp(info: &DeviceInfo) -> bool {
+    info.is_software && info.interface == "dx12"
+}
+
+/// Waits until no other renderer draws with WARP, and keeps them waiting until the result is
+/// dropped. Its compiler for shaders crashes the program if several threads need it at the same
+/// time. It draws one picture with all processors, so little is lost.
+fn turn(info: &DeviceInfo) -> Option<MutexGuard<'static, ()>> {
+    static TURN: Mutex<()> = Mutex::new(());
+    // It guards no data that a thread could leave half changed.
+    is_warp(info).then(|| TURN.lock().unwrap_or_else(PoisonError::into_inner))
+}
+
 impl Gpu {
     /// Opens a graphics card.
     ///
@@ -61,12 +87,7 @@ impl Gpu {
     ///
     /// [`RenderError::NoDevice`] if there is none of this kind.
     pub fn open(driver: Driver) -> Result<Self, RenderError> {
-        let mut description = InstanceDescriptor::new_without_display_handle();
-        // OpenGL is left out: its drivers differ most, and where it is the only one, the
-        // drivers in software are there too.
-        description.backends = Backends::METAL | Backends::VULKAN | Backends::DX12;
-        let instance = Instance::new(description);
-        let adapter = pollster::block_on(instance.request_adapter(&RequestAdapterOptions {
+        let adapter = pollster::block_on(instance().request_adapter(&RequestAdapterOptions {
             power_preference: PowerPreference::HighPerformance,
             force_fallback_adapter: driver == Driver::Software,
             ..RequestAdapterOptions::default()
@@ -82,6 +103,8 @@ impl Gpu {
             interface: found.backend.to_str().into(),
             name: found.name,
         };
+        // Opening it compiles shaders of `wgpu`.
+        let _turn = turn(&info);
         let able = adapter.limits();
         let required_limits = Limits {
             max_buffer_size: able.max_buffer_size,
@@ -110,6 +133,12 @@ impl Gpu {
             lock(&losses).lost.get_or_insert(why);
         });
         Ok(Self { device, queue, info, faults })
+    }
+
+    /// To be held while the card has something to do. Whoever holds it must not wait for
+    /// another one, and must not call functions of the user.
+    pub(crate) fn turn(&self) -> Option<MutexGuard<'static, ()>> {
+        turn(&self.info)
     }
 
     /// What draws.

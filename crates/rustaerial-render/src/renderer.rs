@@ -104,6 +104,7 @@ impl Renderer {
     /// one place, so only with 1 do they draw small and steep textures alike.
     #[doc(hidden)]
     pub fn with_sharpness(gpu: Gpu, sharpness: u16) -> Result<Self, RenderError> {
+        let _turn = gpu.turn();
         let loader = Loader::new(&gpu, sharpness);
         let (frame_layout, shadow_layout) = (frame_layout(&gpu), shadow_layout(&gpu));
         let pipelines = Pipelines::new(&gpu, &frame_layout, &shadow_layout, &loader.layout);
@@ -155,6 +156,7 @@ impl Renderer {
         order: PixelOrder,
         image: &mut Image,
     ) -> Result<(), RenderError> {
+        let _turn = self.gpu.turn();
         self.prepare(world, camera, overlay, size, order)?;
         Target::ensure(&mut self.target, &self.gpu, size, Purpose::Color);
         let Some(target) = &self.target else { return Ok(()) };
@@ -285,6 +287,7 @@ impl Renderer {
         let round = Round { request, columns, rows: rows.min(views.div_ceil(columns)) };
 
         if request.color && self.small_shadows.is_none() {
+            let _turn = self.gpu.turn();
             self.small_shadows = Some(ShadowMap::new(&self.gpu, &self.shadow_layout, map));
         }
         let overlay = Overlay::new();
@@ -333,6 +336,7 @@ impl Renderer {
         round: &Round<'_>,
         images: &mut CameraImages,
     ) -> Result<(), RenderError> {
+        let _turn = self.gpu.turn();
         self.send(world)?;
         let request = round.request;
         let size = [request.width, request.height];
@@ -384,6 +388,7 @@ impl Renderer {
         purpose: Purpose,
         take: &mut dyn FnMut(&Planned, &Bytes<'_>),
     ) -> Result<(), RenderError> {
+        let _turn = self.gpu.turn();
         self.prepare(world, camera, &Overlay::new(), size, PixelOrder::Rgba)?;
         Target::ensure(&mut self.measured, &self.gpu, size, purpose);
         let Some(target) = &self.measured else { return Ok(()) };
