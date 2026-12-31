@@ -106,6 +106,18 @@ fn screens_are_as_stored() {
     stored(&mut flight, "flight-large", LARGE);
 }
 
+/// As it opens, and with the autopilot.
+#[test]
+fn screens_of_a_beginner_are_as_stored() {
+    let mut flight = flight("quadrotor.xml", 0);
+    stored(&mut flight, "flight-start", SMALLEST);
+    for key in "F88u99".chars() {
+        flight.press(Key::Char(key));
+    }
+    go_on(&mut flight, 500);
+    stored(&mut flight, "flight-autopilot", SMALLEST);
+}
+
 /// The scenario of the specification.
 #[test]
 fn a_small_terminal_shows_what_matters_most() {
@@ -337,7 +349,7 @@ fn a_recording_is_played_and_cannot_be_changed() {
         panic!()
     };
     assert_eq!(flight.document.number("body/chassis/position/z"), Some(height));
-    for key in ['w', 's'] {
+    for key in ['w', 's', 'F', '8', '5'] {
         flight.press(Key::Char(key));
         assert!(flight.prompt.is_none());
         assert_eq!(flight.document.problem(), Some("Nothing in a recording can be changed."));
@@ -621,9 +633,149 @@ fn the_last_line_has_room_for_its_keys() {
     for page in [Page::View, Page::Parts, Page::Values, Page::Sensors] {
         let theme = theme();
         let size = Size::new(80, 1);
-        let mut paper = Paper::new(size, &theme);
-        message::foot(page, &mut paper);
-        let text = lines(paper.node(0), size).remove(0);
-        assert!(text.contains("q quit") && !text.contains('\u{2026}'), "{text}");
+        for (is_flying, are_motors_off) in [(false, false), (false, true), (true, false)] {
+            let mut paper = Paper::new(size, &theme);
+            message::foot(page, is_flying, are_motors_off, &mut paper);
+            let text = lines(paper.node(0), size).remove(0);
+            assert!(text.contains("q quit") && !text.contains('\u{2026}'), "{text}");
+        }
     }
+}
+
+const EXAMPLES: [&str; 4] = ["quadrotor.xml", "race.xml", "race_drone.xml", "hexarotor.xml"];
+
+/// The number behind a name in the panel of the flight.
+fn panel(flight: &mut Flight, name: &str) -> f64 {
+    let text = shown(flight, SMALLEST);
+    let line = text.lines().find(|line| line.starts_with(&format!(" {name}"))).unwrap();
+    line[name.len() + 1..].split_whitespace().next().unwrap().parse().unwrap()
+}
+
+/// Makes so many steps, by hundreds.
+fn go_on(flight: &mut Flight, steps: u64) {
+    let end = steps_of(flight) + steps;
+    for _ in 0..steps / 100 {
+        flight.press(Key::Char('>'));
+    }
+    wait(flight, |flight| steps_of(flight) == end);
+}
+
+/// The first thing that a new user wants: it does not only fall.
+#[test]
+fn one_key_hovers_from_the_start_and_from_the_ground() {
+    for name in EXAMPLES {
+        for fallen in [0, 1500] {
+            let mut flight = flight(name, fallen);
+            let start = panel(&mut flight, "Height");
+            flight.press(Key::Char('F'));
+            // From the ground it climbs a metre.
+            go_on(&mut flight, 3000);
+            let height = panel(&mut flight, "Height");
+            let wanted = if fallen == 0 { start } else { start + 1.0 };
+            assert!((height - wanted).abs() < 0.25, "{name} after {fallen}: {height}");
+            for _ in 0..5 {
+                go_on(&mut flight, 500);
+                let now = panel(&mut flight, "Height");
+                assert!((now - height).abs() < 0.05, "{name} after {fallen}: {height} to {now}");
+            }
+            assert!(shown(&mut flight, SMALLEST).contains("Autopilot hovers"), "{name}");
+        }
+    }
+}
+
+#[test]
+fn keys_change_the_speed_by_steps() {
+    let mut flight = flight("quadrotor.xml", 0);
+    flight.press(Key::Char('8'));
+    assert!(flight.document.problem().unwrap().contains("F makes it hover"));
+    flight.press(Key::Char('F'));
+    let speed = |flight: &mut Flight| {
+        ["velocity/x", "velocity/y", "velocity/z", "angular_velocity/z"]
+            .map(|name| flight.document.number(&format!("body/chassis/{name}")).unwrap())
+    };
+    let half_turn = std::f64::consts::FRAC_PI_6;
+    // First up, away from the ground.
+    for (keys, words, wanted) in [
+        ("uu", "up 1.0 m/s", [0.0, 0.0, 1.0, 0.0]),
+        ("ddd", "down 0.5 m/s", [0.0, 0.0, -0.5, 0.0]),
+        ("588", "ahead 1.0 m/s", [1.0, 0.0, 0.0, 0.0]),
+        ("222", "back 0.5 m/s", [-0.5, 0.0, 0.0, 0.0]),
+        ("54", "left 0.5 m/s", [0.0, 0.5, 0.0, 0.0]),
+        ("66", "right 0.5 m/s", [0.0, -0.5, 0.0, 0.0]),
+        ("57", "turn L 30 deg/s", [0.0, 0.0, 0.0, half_turn]),
+        ("99", "turn R 30 deg/s", [0.0, 0.0, 0.0, -half_turn]),
+        ("5", "Autopilot hovers", [0.0; 4]),
+    ] {
+        for key in keys.chars() {
+            flight.press(Key::Char(key));
+        }
+        let text = shown(&mut flight, SMALLEST);
+        assert!(text.contains(words), "{keys}: {text}");
+        go_on(&mut flight, 1500);
+        let is = speed(&mut flight);
+        let is_right = is.iter().zip(wanted).all(|(is, wanted)| (is - wanted).abs() < 0.05);
+        assert!(is_right, "{keys}: {is:?}");
+    }
+    // They end where the autopilot can still follow, and all fits in the panel.
+    for key in "2222222266666666dddddddd99999999".chars() {
+        flight.press(Key::Char(key));
+    }
+    let text = shown(&mut flight, SMALLEST);
+    assert!(text.contains(" back 3.0 m/s  right 3.0 m/s"), "{text}");
+    assert!(text.contains(" down 2.0 m/s  turn R 90 deg/s"), "{text}");
+}
+
+#[test]
+fn it_lets_go_and_a_reset_does_not() {
+    let mut flight = flight("quadrotor.xml", 0);
+    flight.press(Key::Char('F'));
+    flight.press(Key::Char('u'));
+    go_on(&mut flight, 100);
+    flight.press(Key::Char('r'));
+    wait(&mut flight, |flight| steps_of(flight) == 0);
+    assert!(shown(&mut flight, SMALLEST).contains("up 0.5 m/s"));
+    go_on(&mut flight, 100);
+    flight.press(Key::Char('F'));
+    wait(&mut flight, |flight| flight.document.flying().is_none());
+    let text = shown(&mut flight, SMALLEST);
+    // The motors go on as they were.
+    assert!(!text.contains("Autopilot") && !text.contains("motors are off"), "{text}");
+    // Pressed twice at once it is as before.
+    flight.press(Key::Char('F'));
+    flight.press(Key::Char('F'));
+    go_on(&mut flight, 100);
+    assert!(flight.document.flying().is_none());
+}
+
+#[test]
+fn motors_that_are_off_are_told() {
+    const HINT: &str = "motors are off: F hovers";
+    for name in EXAMPLES {
+        let mut flight = flight(name, 0);
+        let text = shown(&mut flight, SMALLEST);
+        assert!(text.contains(&format!("{name}  paused, {HINT}")), "{text}");
+        assert!(text.contains("F hover "), "{text}");
+        // While it falls, too.
+        flight.press(Key::Char(' '));
+        wait(&mut flight, |flight| steps_of(flight) > 0);
+        assert!(shown(&mut flight, SMALLEST).contains(&format!("running, {HINT}")));
+        flight.press(Key::Char('F'));
+        wait(&mut flight, |flight| flight.document.flying().is_some());
+        assert!(!shown(&mut flight, SMALLEST).contains("motors are off"));
+    }
+    // Somebody who gives control values knows how to fly.
+    let mut flight = flight("quadrotor.xml", 0);
+    flight.press(Key::Char('s'));
+    enter(&mut flight, "actuator/m1/control=1");
+    wait(&mut flight, |flight| flight.document.done().is_some());
+    assert!(!shown(&mut flight, SMALLEST).contains("motors are off"));
+    // What has no motors gets no advice, but an answer.
+    let mut ball = of_text(
+        "<mujoco><worldbody><body name='b'><freejoint/><geom size='.1'/></body></worldbody></mujoco>",
+    );
+    assert!(!shown(&mut ball, SMALLEST).contains("motors are off"));
+    ball.press(Key::Char('F'));
+    wait(&mut ball, |ball| ball.document.problem().is_some());
+    let text = shown(&mut ball, SMALLEST);
+    assert!(text.contains("it cannot be flown") && !text.contains("Autopilot"), "{text}");
 }

@@ -7,11 +7,11 @@ termite snapshot v1 49x12
 |                                                 |
 |                                                 |
 |                ____ ___|                        |
-|             _-+#_/--++.+\_______                |
-|         __-++-\-.-___+_#++|--+++---__           |
-|      _--\+__------_/-. | --++-#+++--\+++--_-__  |
-|  __--_+-_/.._+--__/\   .   |#--___--|-_+---+-_#+|
-|_-._+-+_/. /---_- ++#--__--+#--__|---/__ +--+--++|
+|             _-+#_---++.+-_______                |
+|         __-+#-\-.-___+_#++|--+++---__           |
+|      _--\-__------_/-. | --++-#+++--\+++--____  |
+|   _--\+-_-..|+--_+|\   .   |#--___--.-_#---+-_#+|
+|_--_+-+_/- /--_+/ ++#--__--+#--__|---/-__+--+-__#|
 -- styles
 |AABBBBBBBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
 |CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
@@ -23,8 +23,8 @@ termite snapshot v1 49x12
 |CCCCCCCCCCCCCAAAADDDDAADEDDAADDDDCCCCCCCCCCCCCCCC|
 |CCCCCCCCCAAAAAAAADDDDCDDEDDDDDAAADDDDACCCCCCCCCCC|
 |CCCCCCAAAAADDDDDDDDDDDDCECADDCAAAAAAADAAAAAAAAACC|
-|CCAAAAAAADDDAAAAAACCDCCCECCCCDDDDDDDDDAAAAAAAAAAA|
-|AAAAAAADDDCAAAAAACCCDCCCDDDDDDDDDAAAAAAACAAAAAAAA|
+|CCCAAAAAADDDAAAAAACCDCCCECCCCDDDDDDDDDAAAAAAAAAAA|
+|AAAAAAADDACAAAAAACCDDCCCDDDDDDDDDAAAAAAAAAAAAAAAA|
 -- legend
 A fg=default bg=default dim
 B fg=default bg=default bold

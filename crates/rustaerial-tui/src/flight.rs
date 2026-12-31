@@ -5,6 +5,7 @@
 //! are for.
 
 pub mod contacts;
+mod fly;
 pub mod keys;
 pub mod layout;
 pub mod message;
@@ -52,6 +53,9 @@ pub struct Flight {
     contacts: Contacts,
     /// The value of each sensor, and its name.
     readings: Vec<(usize, String)>,
+    /// The paths of all control values.
+    controls: Vec<String>,
+    are_motors_off: bool,
     /// What is typed now.
     prompt: Option<Prompt>,
     /// Why the simulation failed. The message can be hidden before the end.
@@ -71,6 +75,8 @@ impl Flight {
             sensors.filter_map(|part| Some((reading(&part.path)?, part.name.clone()))).collect();
         Self {
             tree: Tree::new(document.parts()),
+            controls: fly::controls(&document),
+            are_motors_off: false,
             document,
             scene: Scene::default(),
             page: Page::default(),
@@ -116,6 +122,9 @@ impl Flight {
                     self.prompt = Some(Prompt::new(Wanted::Set, label, String::new()));
                 }
             }
+            Action::Hover => fly::hover_or_not(document),
+            Action::Course(way) => fly::change(document, Some(way)),
+            Action::Stop => fly::change(document, None),
             Action::Earlier => self.look(-STRIDE),
             Action::Later => self.look(STRIDE),
             Action::Start => document.timeline_mut().look_at_share(0.0),
@@ -240,8 +249,10 @@ impl Flight {
         }
         let mut paper = Paper::new(size, theme);
         let document = &mut self.document;
+        let is_flying = document.course().is_some();
         match place {
-            Place::Head => message::head(document, &mut paper),
+            Place::Head => message::head(document, self.are_motors_off, &mut paper),
+            Place::Autopilot => fly::write(document, &mut paper),
             Place::Status => status::write(document, &mut paper),
             Place::Rotors => rotors::write(document, &mut paper),
             Place::Plots => self.plots.write(document, &mut paper),
@@ -251,7 +262,7 @@ impl Flight {
             Place::Sensors => sensors::write(document, &self.readings, &mut paper),
             Place::Foot => match &self.prompt {
                 Some(prompt) => prompt.write(&mut paper, 0),
-                None => message::foot(self.page, &mut paper),
+                None => message::foot(self.page, is_flying, self.are_motors_off, &mut paper),
             },
             Place::Scene => {}
         }
@@ -358,7 +369,8 @@ impl Screen for Flight {
 
     fn node(&mut self, size: Size, theme: &Theme) -> Node {
         self.size = size;
-        self.places = Layout::new(size, self.page).places;
+        self.places = Layout::new(size, self.page, self.document.course().is_some()).places;
+        self.are_motors_off = fly::has_motors_off(&mut self.document, &self.controls);
         if !self.document.is_running() || self.drawn.is_old() {
             self.drawn.forget();
         }

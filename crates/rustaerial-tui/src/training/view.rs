@@ -12,6 +12,7 @@ use super::remote::Remote;
 use super::{Entry, recent, recent_speed};
 use crate::chart::Chart;
 use crate::drawn::Drawn;
+use crate::flight::keys::FLY;
 use crate::flight::layout::{Layout, Page, Place};
 use crate::flight::{message, plots, rotors, status};
 use crate::keys::{Key, find, hints};
@@ -135,9 +136,14 @@ impl View {
         let Some(action) = find(VIEW, key) else {
             // The keys of the scene do nothing where it is not seen.
             let open = self.remote.as_mut().filter(|_| self.is_env);
-            return open
-                .and_then(|remote| remote.open().ok())
-                .is_some_and(|open| open.scene.press(key, &mut open.document));
+            return open.and_then(|remote| remote.open().ok()).is_some_and(|open| {
+                if find(FLY, key).is_some() {
+                    // It is refused, with the reason.
+                    open.document.hover();
+                    return true;
+                }
+                open.scene.press(key, &mut open.document)
+            });
         };
         let open = self.remote.as_mut().and_then(|remote| remote.open().ok());
         match action {
@@ -180,7 +186,7 @@ impl View {
     /// The panels in a terminal of this size.
     fn places(&self, size: Size) -> Vec<(Place, Rect)> {
         if self.is_env {
-            return Layout::new(size, Page::View).places;
+            return Layout::new(size, Page::View, false).places;
         }
         let Size { columns, rows } = size;
         let height = rows - 2;

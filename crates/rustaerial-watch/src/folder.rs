@@ -215,8 +215,8 @@ mod tests {
         }
     }
 
-    /// Without the program `touch`: a new process can keep a socket of a test beside this one
-    /// open for a moment.
+    /// Not with the program `touch`: on macOS, one that starts can get a copy of a socket that
+    /// another test opens at that moment, and then somebody still listens after its end.
     #[cfg(unix)]
     fn make_old(path: &Path) {
         use rustix::fs::{AtFlags, CWD, Timespec, Timestamps, utimensat};

@@ -6,13 +6,13 @@ termite snapshot v1 80x24
 | Height           1.00 m                                                        |
 | Speed            0.17 m/s                                                      |
 | Climb            0.17 m/s                         ⢀⣀⠤⠤⠤⣀⡀                      |
-| Roll              0.0 deg                    ⣀⣀⡠⠤⣀⣓⢤⡤⠴⠤⠴⢞⣤⡒⠒⠒⠒⠢⠤⡀              |
-| Pitch             0.0 deg                  ⡖⠉    ⢰⣪⠵⢄⣀⣐⣀⣠⣕⡻⠤⠤⢄⡠⠤⠜              |
-| Heading           0.0 deg                  ⠉⠒⠒⠒⠒⠒⠉⠉⡵⠚⠥⠭⡯⠔⠁⠈⠑⠢⡀                 |
-| Turning           0.0 deg/s              ⢀⣠⠔⣚⠥⣊⡱⠶⢮⣩⠧⡀⠬⣋⡲⠶⠭⣱⡚⢠⠇⣑⡒⡦⠤⣀⡀           |
-| At x 0.00      y 0.00                ⢀⡠⠔⢮⣡⠒⠉⣒⠶⣉⡩⠒⠣⣤⡛⠈⠉⠒⠒⠒⠒⠒⠋⠁⠒⢤⢎⣉⢲⠣⠬⣉⡗⠒⢤⢄⣀     |
-|── Rotors ────────────────────    ⢀⡠⡔⠊⡩⠶⢎⢁⡠⠕⢫⣠⠒⠉⢑⠶⢎⡀⡨⠓⠣⢄⡔⠉⠒⡴⢅⡈⢱⠓⠤⢄⡏⠑⠒⡼⣈⡉⢺⠢⠤⣙⡍⠒⠢⡤|
-| pack             99.8 % left  ⡠⡔⠊⢁⠤⠓⢍⢀⠤⠒⠑⢢⡒⠁ ⡩⠪⢅ ⡠⠊⠒⢤⡔⠁⠈⢲⠮⣀ ⡸⠑⠒⢤⣎⠈⠉⢲⠥⢄⡈⡏⠒⠢⠤⣏⠉⠒⢺|
+| Roll              0.0 deg                    ⣀⣀⡠⠤⣀⣓⢤⡤⠴⠤⠤⢞⣤⡒⠒⠒⠒⠢⠤⡀              |
+| Pitch             0.0 deg                  ⡖⠉    ⢰⣪⠷⢄⣀⣐⣀⣀⣕⡺⠤⠤⢄⡠⠤⠜              |
+| Heading           0.0 deg                  ⠉⠒⠒⠒⠒⠒⠉⠉⡕⠛⠥⢍⣏⠔⠉⠈⠉⠢⡀                 |
+| Turning           0.0 deg/s              ⢀⣠⠔⣚⠥⣚⣙⠖⠮⣩⠧⡀⠬⣋⢒⠶⠭⣩⠚⢀⠇⣑⣒⠤⠤⣀⡀           |
+| At x 0.00      y 0.00                ⢀⡠⠔⢪⣡⠔⢋⡲⢔⡉⡩⠖⠭⣠⠝⠈⠉⠒⠒⠒⠒⠒⠋⠁⠒⢤⢎⣉⢲⠣⠬⣩⡒⠢⢤⢄⣀     |
+|── Rotors ────────────────────    ⢀⣠⠔⠊⣉⠶⢎⢁⡠⠛⠣⣤⠔⠉⢑⠶⢎⡀⡩⠚⠤⢄⡜⠉⢒⠴⣁⡈⡱⠓⠤⣀⡏⠒⠢⡮⣈⡉⢺⠢⠤⣙⡕⠒⠢⡤|
+| pack             99.8 % left  ⡠⢔⠊⢁⡠⠓⠭⣀⠤⠊⠉⣢⣔⠉ ⡩⠚⢅⣀⠔⠊⠒⢤⣔⠁⠈⡱⠪⢄⡀⡜⠑⠢⢤⣎⠈⠑⢲⠥⣀⡈⡏⠒⠢⢄⣏⠉⠒⢺|
 |     16.68 V       9.1 A       ── Plot 1 of 2, last 10 s ───────────────────────|
 | front_left  ████  556 rad/s    1 body/chassis/position/z 0.999 m               |
 | rear_left   ████  556 rad/s                                                    |
@@ -37,7 +37,7 @@ termite snapshot v1 80x24
 |AAAAAAAAAAAAAAAAAAABBBADDDDDAAAAAAAAAAAAAADDDDDDDDDDEEDDDDDDDEEDDDDDDAAAAAAAAAAA|
 |AAAADDBBBBAAAAAADDBBBBAAAAAAAAAAAAAAAADDDDDDDDDDDDDDDEEEEEEEEEDDDDDDDDDDDDDAAAAA|
 |DDBBBBBBBBDDDDDDDDDDDDDDDDDDDDAAAADDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD|
-|AAAAAAAAAAAAAAAAAABBBBADDDDDDAADDDDDDDDDDDDDDADDDADDDDDDDDDDADDDDDDDDDDDDDDDDDDD|
+|AAAAAAAAAAAAAAAAAABBBBADDDDDDAADDDDDDDDDDDDDDADDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD|
 |AAAAABBBBBADAAAAAAABBBADAAAAAAADDBBBBBBBBBBBBBBBBBBBBBBBBDDDDDDDDDDDDDDDDDDDDDDD|
 |AAAAAAAAAAAAAEEEEAABBBADDDDDAAAEEAAAAAAAAAAAAAAAAAAAAAAAAABBBBBBBAAAAAAAAAAAAAAA|
 |AAAAAAAAAAAAAEEEEAABBBADDDDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|

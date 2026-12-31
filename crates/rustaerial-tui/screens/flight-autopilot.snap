@@ -1,0 +1,57 @@
+termite snapshot v1 80x24
+-- text
+| quadrotor.xml  paused                                               1.00 s  x1 |
+|── Flight ──────────────────── ── View with trails ─────────────────────────────|
+| chassis                                                                        |
+| Height           1.26 m                                                        |
+| Speed            1.03 m/s                                                      |
+| Climb            0.44 m/s                                                      |
+| Roll              4.1 deg                     ⠠⡴⠒⠊⠉⢉⣑⡲⠤⠶⣭⣍⣉⣉⣉⡱⠆                |
+| Pitch            -2.1 deg                    ⣀⠤⠬⠛⠛⢻⣫⣤⣀⣀⣀⡴⢾⡖⠒⠒⠒⠒⠤⢄              |
+| Heading         -55.8 deg                  ⢰⠉    ⢀⠸⣒⠶⠓⠒⠚⠶⣒⣋⠉⠒⠒⠲⣤⣤⠇             |
+| Turning          60.5 deg/s                 ⠉⠑⠒⠒⠒⠉⠉⣱⠪⡭⣓⣒⠤⢄⡀⠉⠉⠉⠉                |
+| At x 0.52      y -0.19                    ⢀⡠⣒⣉⠖⢮⣨⠓⢣⢔⡋⡲⠮⢌⡕⠓⡬⣋⣒⠦⠤⣀               |
+|── Autopilot flies ───────────          ⣀⠤⠊⣓⢔⡊⡩⠖⢅⡠⠋⢓⡤⣊⢉⠖⠥⣈⠝⠒⢤⣊⡑⡲⠥⣉⡕⠒⠤⣄⣀         |
+| ahead 1.0 m/s left 0.0 m/s         ⢀⡠⢔⠊⡠⠝⠫⣀⠔⠉⣒⢔⡉⢈⠕⠣⣀⠔⠉⢒⠴⣁⠉⡖⠥⢄⡸⠑⠢⡴⣉⠉⢺⠤⢄⣹⠒⠢⢤⣀⡀   |
+| up 0.5 m/s    turn R 60 deg/s ── Plots, last 10 s ─────────────────────────────|
+|── Rotors ────────────────────  1 body/chassis/position/z 1.258 m               |
+| pack             99.7 % left           ⡀ 1                                     |
+|     16.70 V       7.2 A        1.2    ⢠⠃                                       |
+| front_left  ████  512 rad/s           ⡞                                        |
+| rear_left   ████  517 rad/s          ⣸⠁                                        |
+| rear_right  ████  513 rad/s         ⣰⠃                                         |
+| front_right ████  516 rad/s    1.0 ⠓⠃                                          |
+|                                                                                |
+|                                   0 s                  5 s                10 s |
+| Space run  F let go  8 2 4 6 move  u d height  7 9 turn  5 stop  ? help  q quit|
+-- styles
+|ABBBBBBBBBBBBBAACCCCCCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|DDBBBBBBBBDDDDDDDDDDDDDDDDDDDDADDBBBBBBBBBBBBBBBBBBDDDDDDDDDDDDDDDDDDDDDDDDDDDDD|
+|ADDDDDDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAABBBBADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAABBBBADDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAABBBBADDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAABBBADDDAAAAAAAAAAAAAAAAAAAAACCCCCCCCACCCCCCCCAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAABBBBADDDAAAAAAAAAAAAAAAAAAAACCCCCCCCCACCECCCCCCCAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAABBBBBADDDAAAAAAAAAAAAAAAAAACCAAAADACCCACCCEEEEEEECAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAABBBBADDDDDAAAAAAAAAAAAAAAAACCCCCCCDDDDDDDDCCCCAAAAAAAAAAAAAAAA|
+|AAAADDBBBBAAAAAADDBBBBBAAAAAAAAAAAAAAAAAAAADDDDDDDDDDDDDDDDDDDDDDAAAAAAAAAAAAAAA|
+|CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCAAAAAAAAAADDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAAAAAAAAA|
+|AAAAAAABBBADDDAAAAAABBBADDDAAAAAAAAADDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAAA|
+|AAAABBBADDDAAAAAAAAAAABBADDDDDADDBBBBBBBBBBBBBBBBBBDDDDDDDDDDDDDDDDDDDDDDDDDDDDD|
+|DDBBBBBBBBDDDDDDDDDDDDDDDDDDDDACCAAAAAAAAAAAAAAAAAAAAAAAAABBBBBBBAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAABBBBADDDDDDAAAAAAAAAAACACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAABBBBBADAAAAAAABBBADAAAAAAAADDDAAAACCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAACCCCAABBBADDDDDAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAACCCCAABBBADDDDDAAAAAAAAAACCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAACCCCAABBBADDDDDAAAAAAAAACCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAACCCCAABBBADDDDDAAAADDDACCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDAAAAAAAAAAAAAAAAAADDDAAAAAAAAAAAAAAAADDDDA|
+|ACCCCCAAAAAACAAAAAAAAACCCCCCCAAAAAAACCCAAAAAAAAACCCAAAAAAACAAAAAAACAAAAAAACAAAAA|
+-- legend
+A fg=default bg=default
+B fg=default bg=default bold
+C fg=idx(6) bg=default
+D fg=default bg=default dim
+E fg=idx(5) bg=default

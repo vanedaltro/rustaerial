@@ -188,6 +188,36 @@ fn a_recording_is_looked_at_again() {
     assert_eq!(pty.end(), Ok(0));
 }
 
+/// Somebody who opens the example and runs it sees it fall, reads what to press, and flies.
+#[test]
+fn one_key_lifts_what_has_fallen() {
+    let folder = folder();
+    let mut pty = example(folder.path());
+    pty.wait_for("motors are off: F hovers");
+    pty.send(" ");
+    pty.wait_for("running, motors are off: F hovers");
+    pty.wait_for("Height           0.02 m");
+    pty.send("F");
+    pty.wait_for("Autopilot takes off");
+    assert!(!pty.text().contains("motors are off"));
+    pty.wait_for("Autopilot hovers");
+    let height = |pty: &Pty| {
+        let text = pty.text();
+        let (_, rest) = text.split_once("Height ")?;
+        rest.split_whitespace().next()?.parse::<f64>().ok()
+    };
+    pty.wait("height of a metre", |pty| height(pty).is_some_and(|it| (it - 1.02).abs() < 0.1));
+    pty.send("8u");
+    pty.wait_for("ahead 0.5 m/s");
+    pty.wait_for("Height           2.");
+    pty.send("5");
+    pty.wait_for("Autopilot hovers");
+    pty.send("F");
+    pty.wait("end of the autopilot", |pty| !pty.text().contains("Autopilot"));
+    pty.send("q");
+    assert_eq!(pty.end(), Ok(0));
+}
+
 /// Letters that are two columns wide do not push away what is beside them.
 #[test]
 fn wide_names_stay_in_their_panel() {
@@ -199,8 +229,9 @@ fn wide_names_stay_in_their_panel() {
     pty.wait_for("無人機.xml  paused");
     pty.send("\t\x1b[B\x1b[B");
     pty.wait_for("of 無人機");
-    let text = pty.text();
-    let line = |number: usize| text.lines().nth(number).unwrap().trim_end();
+    let rows = pty.rows();
+    let text = rows.join("\n");
+    let line = |number: usize| rows[number].trim_end();
     assert!(line(2).starts_with(" 無人機      ") && line(2).ends_with("body"), "{text}");
     assert!(line(3).ends_with("body"), "{text}");
     // Both end in the same column.
@@ -221,9 +252,7 @@ fn a_run_goes_on_while_the_terminal_changes_its_size() {
         pty.wait_for(wanted);
     }
     // The last line is at the end of the new size.
-    pty.wait("keys at the end", |pty| {
-        pty.text().lines().nth(39).is_some_and(|line| line.contains("q quit"))
-    });
+    pty.wait("keys at the end", |pty| pty.rows().get(39).is_some_and(|row| row.contains("q quit")));
     pty.send("q");
     assert_eq!(pty.end(), Ok(0));
 }
@@ -372,9 +401,8 @@ mod unix {
         let folder = folder();
         let mut pty = example(folder.path());
         let ends_with = |pty: &Pty, size: [u16; 2], text: &str| {
-            let screen = pty.text();
-            let last = screen.lines().nth(usize::from(size[1]) - 1);
-            last.is_some_and(|line| line.contains(text))
+            let rows = pty.rows();
+            rows.get(usize::from(size[1]) - 1).is_some_and(|row| row.contains(text))
         };
         // Which of the two gets lost is chance, and seldom the input.
         for _ in 0..20 {

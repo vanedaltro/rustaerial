@@ -58,7 +58,7 @@ pub fn lines(node: Node, size: Size) -> Vec<String> {
 fn the_page_has_the_stored_screens() {
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
     let page = std::fs::read_to_string(format!("{root}/docs/terminal.md")).unwrap();
-    for name in ["flight-small", "training-numbers"] {
+    for name in ["flight-small", "flight-autopilot", "training-numbers"] {
         let path = format!("{root}/crates/rustaerial-tui/screens/{name}.snap");
         let stored = std::fs::read_to_string(path).unwrap();
         let (_, screen) = stored.split_once("-- text\n").unwrap();

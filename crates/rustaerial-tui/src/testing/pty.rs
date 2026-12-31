@@ -119,9 +119,21 @@ impl Pty {
         writer.flush().unwrap();
     }
 
-    /// The characters that are in the terminal now.
+    /// The characters that are in the terminal now. A long line that the terminal wrapped is one
+    /// line here. See [`rows`](Self::rows) for where something is.
     pub fn text(&self) -> String {
         self.seen().parser.screen().contents()
+    }
+
+    /// The same row by row, as a person sees them.
+    ///
+    /// The console of Windows draws a picture by itself. It writes a row that is full and the
+    /// next one without moving the cursor between them, so the emulator takes both for one line
+    /// that was wrapped, and [`text`](Self::text) has them as one.
+    pub fn rows(&self) -> Vec<String> {
+        let seen = self.seen();
+        let screen = seen.parser.screen();
+        screen.rows(0, screen.size().1).collect()
     }
 
     /// Everything that the program sent.

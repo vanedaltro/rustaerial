@@ -6,12 +6,12 @@ termite snapshot v1 49x12
 |                                                 |
 |                                                 |
 |                                                 |
-|                   ⢀⣠⢀⣀⣀⣠⡀                       |
-|               ⢀⡠⢶⣮⣕⠸⡁⣛⢀⣸⢈⡇⢀⣀⠤⢄⣀⡀                |
-|           ⢀⣠⠔⢀⡠⠖⠒⠒⠓⢒⣬⠋⠉⢹⠉⠒⢗⡄⡚⠤⣝⠈⢳⡀⠤⣀⡀           |
-|       ⢀⡠⠔⢮⣡⠒⠉⡎⠴⣉⡩⠒⠥⢯⣞⠤⣄⣀⠤⡤⣺⡑⠢⠤⠤⠔⠊⣉⢲⠣⠬⣉⡖⠒⢤⢄⣀     |
-|   ⢀⣠⡔⠊⡩⠶⢎⢁⡠⠓⢫⠈⠓⠒⠒⠒⠊⠁⢠⠋⠑⠯⡯⠊⠒⠉⠲⡀⢱⠓⠤⣀⡏⠑⠒⡼⣈⡉⢺⠢⠤⣹⡉⠒⠢⣤|
-|⡠⡔⠊⢁⠤⠓⢍⢀⠤⠊⠑⢢⡔⠁ ⡩⠪⢅ ⡠⠋⢣⢤⡔⠁⠉⢲⠮⣀ ⡹⠑⠲⢄⡎⠈⠉⢲⠥⢄⠈⡏⠒⠢⠤⣏⠉⠒⢺|
+|                   ⢀⣤⢀⣀⣀⣠⡀                       |
+|               ⢀⡠⠶⣮⣕⠸⡁⣛⢀⣸⢈⡇⢀⣀⠤⢄⣀⡀                |
+|           ⢀⣠⠔⢀⡠⠖⠒⠊⠓⢒⣬⠋⠉⢹⠉⠒⡧⡄⠚⠤⡽⠈⠱⡀⢄⣀⡀           |
+|       ⢀⡠⠔⢪⣡⠔⠋⡎⢔⡉⡩⠖⠭⢯⣞⠤⣀⡠⠤⡤⣺⡑⠢⠤⠤⠴⠊⣉⢲⠣⠬⣩⡒⠢⢤⢄⣀     |
+|   ⢀⣠⠔⠊⣉⠶⢎⢁⡠⠛⠫⠈⠓⠒⠒⠒⠊⠁⢠⠋⠒⠬⡯⠊⢒⠈⠲⡀⡱⠓⠤⣀⡏⠒⠢⡮⣈⡉⢺⠢⠤⣹⡑⠒⠤⡤|
+|⡠⢔⠊⢁⡠⠕⠭⣀⠤⠊⠉⣢⣔⠉ ⡩⠒⢅⣀⠔⠋⢣⢤⣔⠁⠈⡱⠪⢄⡀⡹⠑⠢⢤⣎⠈⠑⢲⠥⣀⡈⡏⠒⠤⢄⣏⠉⠒⢺|
 -- styles
 |AABBBBBBBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
 |CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
@@ -24,7 +24,7 @@ termite snapshot v1 49x12
 |CCCCCCCCCCCAAADDDDDDDDDDEDCDCAAADDDAAACCCCCCCCCCC|
 |CCCCCCCAAAAAAADAAAAADDCDDDDDDDDDDDAAAAAAAAAACCCCC|
 |CCCAAAAAAAAAAADDDDDDDDDCCCCADDDAAAAAAAAAAAAAAAAAA|
-|AAAAAAAAAAAAAACAAACAADAAAAAAACDAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAACAAAAAADAAAAAAAADAAAAAAAAAAAAAAAAAA|
 -- legend
 A fg=default bg=default dim
 B fg=default bg=default bold

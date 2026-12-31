@@ -194,6 +194,23 @@ fn an_environment_is_chosen_with_keys() {
     assert!(shown(&mut one, SMALLEST).contains("Trainings on this machine"));
 }
 
+/// A training flies by itself. Keys that would do it instead say so.
+#[test]
+fn a_training_cannot_be_flown() {
+    let mut one = trainings(vec![entry("1-0", seen())]);
+    one.press(Key::Enter);
+    one.press(Key::Tab);
+    one.entries[0].seen.state = Some(Arc::new(state(0, 3, 0)));
+    wait_for(&mut one, "position/z");
+    for key in ['F', '8'] {
+        assert!(one.press(Key::Char(key)));
+        wait_for(&mut one, "simulated by another program, so here it can only be watched");
+        assert!(!shown(&mut one, SMALLEST).contains("Autopilot"));
+        one.press(Key::Escape);
+        assert!(!shown(&mut one, SMALLEST).contains("only be watched"));
+    }
+}
+
 #[test]
 fn what_cannot_be_shown_is_explained() {
     let with = |change: &dyn Fn(&mut Training)| {

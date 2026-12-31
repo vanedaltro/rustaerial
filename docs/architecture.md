@@ -42,7 +42,7 @@ Everything a person or an assistant can do goes through the session layer, so th
 | `rustaerial-render` | Draws a scene into an image, without a window | model, dynamics for the poses of bodies |
 | `rustaerial-bridge` | PX4, ArduPilot, FlightGear | sim |
 | `rustaerial` | Public facade | all engine crates |
-| `rustaerial-session` | Commands shared by all interfaces: running, values, recordings, the moments of a run, flying by hand | facade with env, and behind features `render` and `cad` |
+| `rustaerial-session` | Commands shared by all interfaces: running, values, recordings, the moments of a run, flying by hand and with an autopilot | facade with env, and behind features `render` and `cad` |
 | `rustaerial-watch` | Lets other programs of the same user watch a training: a local socket, its format, and the reader of it | env, model and math |
 | `rustaerial-live` | What the apps for the desktop and the terminal share: an open model that is simulated while a person looks at it, with its threads, plots and camera. It knows no window and no terminal | session with `render`, render, cad, model and math |
 | `rustaerial-tui` | The terminal app | live, session, watch and math |

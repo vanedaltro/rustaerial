@@ -4,6 +4,8 @@
 use crate::keys::{Binding, Key};
 use crate::list::Move;
 
+use super::fly::Way;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
     Run,
@@ -16,6 +18,12 @@ pub enum Action {
     Faster,
     Wind,
     Set,
+    /// Lets the autopilot fly, or no longer.
+    Hover,
+    /// Changes a speed that the autopilot shall have, by so many steps.
+    Course((Way, i8)),
+    /// Sets all of them to zero.
+    Stop,
     Earlier,
     Later,
     Start,
@@ -55,6 +63,32 @@ pub const RUN: &[Binding<Action>] = &[
     key(&[Key::Char('s')], Action::Set, "Set values by path=value, where * is any name"),
 ];
 
+/// The autopilot. The numbers are where the arrows are on a number pad.
+pub const FLY: &[Binding<Action>] = &[
+    hinted(
+        &[Key::Char('F')],
+        Action::Hover,
+        "Hover, or let go of the controls as they are",
+        "hover",
+    ),
+    key(&[Key::Char('8')], Action::Course((Way::Ahead, 1)), "Ahead: 0.5 m/s more"),
+    key(&[Key::Char('2')], Action::Course((Way::Ahead, -1)), "Back: 0.5 m/s more"),
+    key(&[Key::Char('4')], Action::Course((Way::Left, 1)), "To the left: 0.5 m/s more"),
+    key(&[Key::Char('6')], Action::Course((Way::Left, -1)), "To the right: 0.5 m/s more"),
+    key(&[Key::Char('u')], Action::Course((Way::Up, 1)), "Up: 0.5 m/s more"),
+    key(&[Key::Char('d')], Action::Course((Way::Up, -1)), "Down: 0.5 m/s more"),
+    key(&[Key::Char('7')], Action::Course((Way::Turn, 1)), "Turn to the left: 30 deg/s more"),
+    key(&[Key::Char('9')], Action::Course((Way::Turn, -1)), "Turn to the right: 30 deg/s more"),
+    hinted(&[Key::Char('5')], Action::Stop, "Stop, and hover there", "stop"),
+];
+
+/// The key of an action, for a text about it.
+pub fn key_of(action: Action) -> String {
+    let mut all = TABLES.iter().flat_map(|(_, table)| *table);
+    let binding = all.find(|binding| binding.action == action);
+    binding.and_then(|binding| binding.keys.first()).map_or(String::new(), ToString::to_string)
+}
+
 /// The time that is shown.
 pub const TIME: &[Binding<Action>] = &[
     key(&[Key::Left], Action::Earlier, "Look at an earlier moment; the run goes on"),
@@ -83,5 +117,5 @@ pub const PANELS: &[Binding<Action>] = &[
 ];
 
 /// All of them, with what they are about.
-pub const TABLES: [(&str, &[Binding<Action>]); 3] =
-    [("Run", RUN), ("Time", TIME), ("Panels", PANELS)];
+pub const TABLES: [(&str, &[Binding<Action>]); 4] =
+    [("Run", RUN), ("Fly", FLY), ("Time", TIME), ("Panels", PANELS)];
