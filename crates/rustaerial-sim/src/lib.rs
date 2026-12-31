@@ -56,7 +56,9 @@
 mod backend;
 mod cpu;
 mod simulation;
+mod team;
 
 pub use backend::{Backend, Failure, SimulationError, Snapshot};
-pub use cpu::CpuBackend;
+pub use cpu::{CpuBackend, with_model_stages};
 pub use simulation::Simulation;
+pub use team::Team;

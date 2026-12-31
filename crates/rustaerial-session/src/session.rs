@@ -700,8 +700,10 @@ impl Start {
         // A battery that is not full has another voltage before the first step too.
         if self.states.iter().any(|change| change.slots.quantity == Quantity::Batteries) {
             for_copies(states, None, |copy| {
-                for (number, battery) in model.batteries().iter().enumerate() {
-                    if let Some(mut state) = copy.as_ref().battery(number)
+                for number in 0..model.batteries().len() {
+                    let view = copy.as_ref();
+                    if let Some(mut state) = view.battery(number)
+                        && let Some(battery) = view.varied_battery(model, number)
                         && state.charge_used > 0.0
                     {
                         state.voltage = battery.open_voltage(&state);

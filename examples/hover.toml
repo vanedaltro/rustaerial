@@ -1,0 +1,55 @@
+# Hold a quadrotor at a point, by the thrust of its four rotors.
+#
+# How a policy could cheat, and why it does not pay:
+# - Fall or fly away at once, to be done with the penalty for turning. Near the target every
+#   action earns more than calm flight costs, so a longer episode is worth more.
+# - Lie on the ground, which is safe and not very far from the target. To touch it ends the
+#   episode.
+# - Turn on the spot, which the position does not show. The penalty for turning is for all axes.
+name = "hover"
+model = "quadrotor.xml"
+# The model asks for Runge-Kutta 4, which takes 2.5 times as long.
+integrator = "euler"
+# To touch anything ends the episode, so nobody has to calculate how it would bounce.
+contact = "detect"
+# The policy sees the true state. Without the sensors of the model a step is much faster.
+sensors = false
+# Of 2 ms each: the policy acts 100 times a second.
+steps_per_action = 5
+time_limit = 5
+observation = ["target_offset", "velocity", "attitude", "turn_rate"]
+
+[action]
+term = "motor"
+# About the thrust that carries the drone: 1.2 kg * 9.81 m/s^2 / 4 of the 8 N of a rotor.
+start = -0.264
+
+[[command]]
+term = "position"
+position = [0, 0, 1]
+
+[[random]]
+term = "start_position"
+spread = [0.5, 0.5, 0.5]
+
+[[reward]]
+term = "closeness"
+width = 0.5
+
+# The wide one shows the way from far, but 5 cm beside the target it is still 0.995.
+[[reward]]
+term = "closeness"
+name = "precision"
+width = 0.1
+weight = 0.5
+
+[[reward]]
+term = "turning"
+weight = -0.01
+
+[[end]]
+term = "too_far"
+distance = 2
+
+[[end]]
+term = "touching"

@@ -87,7 +87,7 @@ These are targets, not results. The baseline was measured on an Apple M2 with JS
 | Target | Value | So far |
 |---|---|---|
 | The JSBSim F450 model, one core | 5 times JSBSim | That model does not load yet. Our own quadcopter, without controller and sensors, is 11 times as fast with Euler and 4.6 times with Runge-Kutta 4 |
-| A quadcopter with rotors and sensors but no contact, all cores of the same machine | 5 million environment steps per second | Without sensors: 9.0 million steps of 2 ms with Euler, 3.9 million with Runge-Kutta 4. An accelerometer and a gyroscope with noise in every step make it 2.5 times slower, which misses the target |
+| A quadcopter with rotors and sensors but no contact, all cores of the same machine | 5 million environment steps per second | Without sensors: 9.0 million steps of 2 ms with Euler, 3.9 million with Runge-Kutta 4. An accelerometer and a gyroscope with noise in every step make it 2.5 times slower, which misses the target. As learning environments in Python, with observations, rewards and resets, in 32 bit and with Euler: 7.6 million steps of 2 ms without sensors, 4.3 million with them. That is 1.5 and 0.86 million actions of five steps |
 | GPU | Set by `prove-gpu-backend`, from measurements | |
 
 [docs/benchmarks.md](docs/benchmarks.md#quadcopter-with-rotors) has the measurements behind the last column. On another day the same machine ran the F450 with 157,000 to 208,000 steps per second, and the comparison uses the fastest of these.

@@ -1,0 +1,88 @@
+# Hold a hexarotor at a point while one of its six rotors fails without a warning.
+#
+# It may turn about the vertical, because five rotors cannot always prevent that.
+#
+# How a policy could cheat, and why it does not pay:
+# - Fall before the failure comes. It comes after at least one second, and every action near the
+#   target earns something, so that would lose most of the reward.
+# - Always fly as if a certain rotor had failed. Which one it is, and when, is drawn for every
+#   episode, and in some none fails.
+# - Look up which rotor failed. The observation does not say so; it has to be seen in how the
+#   drone moves, for which it shows the last few turn rates and actions.
+name = "motor_failure"
+model = "hexarotor.xml"
+integrator = "euler"
+# To touch anything ends the episode, so nobody has to calculate how it would bounce.
+contact = "detect"
+# The policy sees the true state. Without the sensors of the model a step is much faster.
+sensors = false
+steps_per_action = 5
+time_limit = 8
+observation = [
+  "target_offset",
+  "velocity",
+  "attitude",
+  { term = "turn_rate", scale = 0.2, history = 4 },
+  { term = "last_action", history = 4 },
+]
+
+[action]
+term = "motor"
+# About the thrust that carries the drone: 2.4 kg * 9.81 m/s^2 / 6 of the 10 N of a rotor.
+start = -0.215
+
+[[command]]
+term = "position"
+position = [0, 0, 1.5]
+
+[[random]]
+term = "start_place"
+places = [[0, 0, 1.5, 0]]
+
+[[random]]
+term = "start_position"
+spread = [0.3, 0.3, 0.3]
+
+[[random]]
+term = "start_attitude"
+
+[[random]]
+term = "mass"
+factor = [0.95, 1.05]
+
+[[random]]
+term = "rotor_failure"
+chance = 0.9
+time = [1, 4]
+health = 0
+
+[[reward]]
+term = "closeness"
+width = 0.5
+
+# After a failure the drone is often more than a metre away, where the narrow one pays nothing.
+[[reward]]
+term = "closeness"
+name = "nearness"
+width = 1.5
+weight = 0.5
+
+[[reward]]
+term = "upright"
+weight = 0.2
+
+[[reward]]
+term = "turning"
+axes = [1, 1, 0.1]
+weight = -0.01
+
+[[reward]]
+term = "action_change"
+weight = -0.02
+
+[[end]]
+term = "too_far"
+distance = 2
+
+[[end]]
+term = "touching"

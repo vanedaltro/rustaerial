@@ -1,0 +1,47 @@
+# How the task `race` is trained. `hover.toml` says what the settings mean.
+task = "race"
+envs = 1024
+steps = 45_000_000
+# The logarithm of the noise is at most this at the beginning and at the end. In the last third
+# this is less than PPO would choose. Without the limit, policies flew better with noise than
+# without it; with one that is low from the beginning, they never found the second gate.
+most_log_std = [1.5, -3.0]
+
+[ppo]
+n_steps = 64
+batch_size = 4096
+n_epochs = 8
+# What comes in 3.3 s still counts a third. With 0.99 that is 1 s, about the time from gate to
+# gate, and policies flew through the first one too fast for the second.
+gamma = 0.997
+gae_lambda = 0.97
+learning_rate = [1e-3, 1e-4]
+clip_range = 0.2
+ent_coef = 0.0
+vf_coef = 0.5
+max_grad_norm = 0.5
+
+# First in thicker air. The drone is then too slow to earn much by rushing to a gate and crashing
+# there, which is where two of three seeds got stuck without this. The least is real air.
+[[lesson]]
+until = 0.4
+time_limit = 5
+
+[[lesson.random]]
+term = "air"
+drag = { mean = 1, deviation = 25, limits = [0.8, 80] }
+
+# The first seconds are the hardest: from standing still, at any place between two gates. Shorter
+# episodes have more of them.
+[[lesson]]
+time_limit = 5
+
+[policy]
+net_arch = [64, 64]
+log_std_init = -0.5
+
+# At least 12 gates in the right order, which is three rounds, in the 15 s of an episode and
+# without touching anything. That needs about 4 m/s on average. The goal is 90 % of the episodes.
+[success]
+reward = "gate_passed"
+at_least = 12

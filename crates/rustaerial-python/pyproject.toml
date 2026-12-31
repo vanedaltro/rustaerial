@@ -1,0 +1,62 @@
+[build-system]
+requires = ["maturin==1.17.3"]
+build-backend = "maturin"
+
+[project]
+name = "rustaerial"
+description = "A simulator for robots that fly, for reinforcement learning"
+readme = "README.md"
+license = "MIT"
+# From 3.11 on, the stable interface of Python has the buffers that share arrays.
+requires-python = ">=3.11"
+dependencies = ["numpy>=2.0"]
+dynamic = ["version"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Rust",
+    "Topic :: Scientific/Engineering",
+    "Typing :: Typed",
+]
+
+[project.optional-dependencies]
+# AutoresetMode is there since 1.1.
+gymnasium = ["gymnasium>=1.1"]
+# Its registry is there since 1.28.
+pettingzoo = ["pettingzoo>=1.28", "gymnasium>=1.1"]
+
+[project.urls]
+Repository = "https://github.com/vanedaltro/rustaerial"
+
+[tool.maturin]
+module-name = "rustaerial._engine"
+python-source = "python"
+# `build.rs` puts files of the repository there.
+include = [
+    { path = "examples/**/*", from = "out-dir", to = "rustaerial/" },
+    { path = "licenses/**/*", from = "out-dir", to = "rustaerial/" },
+]
+
+[tool.mypy]
+strict = true
+
+# mypy 2.5 needs minutes for the wrappers of Gymnasium 1.4, which we do not use, and these are
+# large libraries that Gymnasium can use.
+[[tool.mypy.overrides]]
+module = [
+    "gymnasium.wrappers",
+    "gymnasium.wrappers.*",
+    "jax.*",
+    "matplotlib.*",
+    "moviepy.*",
+    "pygame.*",
+    "torch.*",
+]
+follow_imports = "skip"
+
+# It has no types.
+[[tool.mypy.overrides]]
+module = ["pettingzoo.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

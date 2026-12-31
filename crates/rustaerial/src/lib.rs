@@ -78,6 +78,7 @@
 //! | [`format`](mod@format) | Reading, checking and writing model files |
 //! | [`model`] | Descriptions, compiled models, states, the interface for own forces |
 //! | [`sim`] | Stepping one or many copies |
+//! | [`mod@env`] | Learning environments: tasks, observations, rewards, resets |
 //! | [`dynamics`] | The parts of a step: motion, accelerations, integrators |
 //! | [`flight`] | Air, drag, propellers |
 //! | [`math`] | Vectors, attitudes, frames, random numbers |
@@ -88,6 +89,7 @@
 //! first. [`model`] says more about this.
 
 pub use rustaerial_dynamics as dynamics;
+pub use rustaerial_env as env;
 pub use rustaerial_flight as flight;
 pub use rustaerial_format as format;
 pub use rustaerial_math as math;

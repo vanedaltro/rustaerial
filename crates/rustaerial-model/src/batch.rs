@@ -19,8 +19,8 @@ use rustaerial_math::{Real, SpatialForce, Vec3};
 
 use crate::state::{FORCE_SIZE, check_sizes};
 use crate::{
-    BatteryState, ConstraintRecord, MassProperties, Model, Quantity, RandomKey, RotorState, Sensor,
-    SensorFault, SensorStatus, State, StateError,
+    Battery, BatteryState, BatteryVariation, ConstraintRecord, MassProperties, Model, Quantity,
+    RandomKey, RotorState, Sensor, SensorFault, SensorStatus, State, StateError, Variation,
 };
 
 const N: usize = Quantity::COUNT;
@@ -235,8 +235,7 @@ impl<T: Real> BatchState<T> {
     ///
     /// # Errors
     ///
-    /// When there is no such copy, the state has other sizes, or no body can have
-    /// one of its masses.
+    /// When there is no such copy, and as [`CopyMut::store`].
     pub fn store(&mut self, copy: usize, state: &State<T>) -> Result<(), StateError> {
         let copies = self.copies;
         self.copy_mut(copy).ok_or(StateError::NoSuchCopy { copy, copies })?.store(state)
@@ -550,6 +549,17 @@ impl<'a, T: Real> CopyRef<'a, T> {
         self.quantity(Quantity::Batteries).group(battery).map(BatteryState::from_array)
     }
 
+    /// The battery that this copy has, which its [`Variation`] makes
+    /// different from that of the model.
+    #[must_use]
+    pub fn varied_battery(&self, model: &Model<T>, battery: usize) -> Option<Battery<T>> {
+        let first = Variation::places(model)[1];
+        let numbers = self.quantity(Quantity::Variation).iter().skip(first);
+        let mut numbers = numbers.skip(battery * 3);
+        let factors = [numbers.next()?, numbers.next()?, numbers.next()?];
+        Some(BatteryVariation::from_array(factors).of(model.batteries().get(battery)?))
+    }
+
     /// What it remembers of its contacts and of the solver, as in [`State::record`].
     #[must_use]
     pub fn record(&self) -> Option<ConstraintRecord> {
@@ -596,6 +606,7 @@ impl<'a, T: Real> CopyRef<'a, T> {
             sensor_values,
             sensor_memory,
             sensor_faults,
+            variation,
         } = state;
         *time = self.time();
         *time_carry = self.quantity(Quantity::TimeCarry).get(0).unwrap_or_default();
@@ -622,6 +633,9 @@ impl<'a, T: Real> CopyRef<'a, T> {
             refill(sensor_memory, self.quantity(Quantity::SensorMemory).iter());
             refill(sensor_faults, faults.groups().map(SensorFault::from_array));
         }
+        let numbers = self.quantity(Quantity::Variation);
+        let counts = [rotors.len(), batteries.len(), sensor_faults.len()];
+        variation.read(numbers.iter(), numbers.len(), counts);
     }
 }
 
@@ -751,11 +765,14 @@ impl<'a, T: Real> CopyMut<'a, T> {
     ///
     /// # Errors
     ///
-    /// When the state has other sizes, or no body can have one of its masses.
-    /// Nothing is changed then.
+    /// When the state has other sizes, no body can have one of its masses, or a factor of
+    /// its [`Variation`] is not above zero. Nothing is changed then.
     pub fn store(&mut self, state: &State<T>) -> Result<(), StateError> {
         self.check(state)?;
         state.masses.iter().try_for_each(MassProperties::check).map_err(StateError::Mass)?;
+        if !state.variation.is_possible() {
+            return Err(StateError::Variation);
+        }
         self.write_motion(state);
         let State { controls, joint_forces, body_forces, masses, sensor_faults, .. } = state;
         self.controls_mut().write(0, controls.iter().copied());
@@ -766,6 +783,7 @@ impl<'a, T: Real> CopyMut<'a, T> {
         self.quantity_mut(Quantity::Masses).write(0, masses);
         let faults = sensor_faults.iter().flat_map(|fault| fault.to_array());
         self.quantity_mut(Quantity::SensorFaults).write(0, faults);
+        self.quantity_mut(Quantity::Variation).write(0, state.variation.numbers());
         Ok(())
     }
 

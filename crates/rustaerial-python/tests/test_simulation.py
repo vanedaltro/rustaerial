@@ -1,0 +1,129 @@
+"""A model without a task."""
+
+from __future__ import annotations
+
+import csv
+import signal
+import sys
+import threading
+import time
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+import rustaerial
+from rustaerial import Simulation
+
+QUADROTOR = rustaerial.example("quadrotor.xml")
+HOVER = {"actuator/*/control": 1.2 * 9.81 / 4}
+HEIGHT = "body/chassis/position/z"
+
+
+def test_hover() -> None:
+    simulation = Simulation(QUADROTOR, HOVER, settle_rotors=True)
+    summary = simulation.run(2.0)
+    assert (summary.end, summary.steps, summary.failures) == ("completed", 1000, [])
+    assert simulation.time == 2.0
+    assert simulation[HEIGHT] == pytest.approx(1, abs=1e-3)
+    position = simulation["body/chassis/position"]
+    assert isinstance(position, np.ndarray) and position.shape == (3,)
+    assert simulation.info["rotors"] == 4
+    assert "quadrotor" in repr(simulation)
+
+
+def test_values_have_names_and_can_be_changed() -> None:
+    simulation = Simulation(QUADROTOR, copies=3)
+    assert any(info.path == "battery/pack/charge_left" for info in simulation.search("battery"))
+    assert len(simulation.read_all("rotor/*/speed")) == 4
+    simulation["body/chassis/mass"] = np.float32(1.5)
+    assert simulation["body/chassis/mass"] == 1.5
+    simulation.change({HEIGHT: 3}, copy=1)
+    assert simulation.read_copies(HEIGHT).tolist() == [1, 3, 1]
+    simulation["body/chassis/position"] = np.array([0, 0, 2])
+    assert simulation.read_copies("body/chassis/position").tolist() == [[0, 0, 2]] * 3
+    simulation.step(10)
+    simulation.reset()
+    assert simulation.time == 0 and simulation[HEIGHT] == 2
+
+
+def test_contact_and_touch() -> None:
+    simulation = Simulation(QUADROTOR)
+    assert simulation.first_touch() is None
+    simulation.run(1.5)
+    touch = simulation.first_touch()
+    assert touch is not None and touch["bodies"] == ["body/world", "body/chassis"]
+    assert sum(contact["force"][2] for contact in simulation.contacts()) == pytest.approx(
+        1.2 * 9.81, rel=0.05
+    )
+
+
+def test_recording(tmp_path: Path) -> None:
+    simulation = Simulation(QUADROTOR, HOVER)
+    path = tmp_path / "flight.csv"
+    simulation.start_recording(path, [HEIGHT], hertz=100)
+    simulation.run(1)
+    summary = simulation.finish_recording()
+    assert summary["rows"] == 101
+    with path.open() as file:
+        rows = list(csv.DictReader(file))
+    assert float(rows[-1][f"{HEIGHT} [m]"]) == simulation[HEIGHT]
+    with pytest.raises(OSError, match=r"flight\.csv"):
+        simulation.start_recording(path, [HEIGHT])
+
+
+def test_mistakes(tmp_path: Path) -> None:
+    simulation = Simulation(QUADROTOR)
+    with pytest.raises(KeyError) as unknown:
+        simulation["body/chasis/mass"]
+    assert str(unknown.value).endswith("did you mean 'body/chassis/mass'?")
+    derived = next(info.path for info in simulation.search() if info.change == "never")
+    for wrong in ({"body/chassis/mass": -1}, {derived: 1}, {HEIGHT: "high"}, {HEIGHT: object()}):
+        with pytest.raises(ValueError):
+            simulation.change(wrong)
+    with pytest.raises(ValueError, match="duration"):
+        simulation.run(-1)
+    with pytest.raises(FileNotFoundError):
+        Simulation("nix.xml")
+    with pytest.raises(ValueError, match="list of paths"):
+        simulation.start_recording(tmp_path / "a.csv", HEIGHT)
+    with pytest.raises(rustaerial.ModelError, match="did you mean") as model:
+        Simulation("<mujoco>\n<worldbdy/>\n</mujoco>", text_folder=".")
+    assert model.value.problems[0]["line"] == 2
+
+
+def test_warnings_become_those_of_python() -> None:
+    text = (
+        "<mujoco><size njmax='5'/><visual/><worldbody/><tendon><fixed name='t'/></tendon></mujoco>"
+    )
+    with pytest.warns(rustaerial.SimulationWarning):
+        Simulation(text, text_folder=".")
+    simulation = Simulation(QUADROTOR, {"body/chassis/velocity/x": 1e200})
+    with pytest.warns(rustaerial.SimulationWarning, match="copies stopped"):
+        summary = simulation.step(3)
+    assert summary.end == "failed"
+
+
+def test_other_threads_run_meanwhile() -> None:
+    simulation = Simulation(QUADROTOR, HOVER)
+    thread = threading.Thread(target=simulation.run, args=(0.3,), kwargs={"speed": 1.0})
+    thread.start()
+    time.sleep(0.05)
+    with pytest.raises(RuntimeError, match="another call is still running"):
+        simulation.step()
+    thread.join()
+    assert simulation.time == pytest.approx(0.3)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="there a program cannot send itself Ctrl-C")
+def test_ctrl_c_ends_a_long_run_and_it_can_go_on() -> None:
+    simulation = Simulation(QUADROTOR, HOVER)
+    signal.setitimer(signal.ITIMER_REAL, 0.2)
+    old = signal.signal(signal.SIGALRM, signal.default_int_handler)
+    try:
+        with pytest.raises(KeyboardInterrupt):
+            simulation.run(1000, speed=1)
+    finally:
+        signal.signal(signal.SIGALRM, old)
+    assert 0.1 < simulation.time < 5
+    assert simulation.step().steps == 1

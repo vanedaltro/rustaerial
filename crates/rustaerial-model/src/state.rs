@@ -1,4 +1,4 @@
-use rustaerial_math::{Random, Real, SpatialForce};
+use rustaerial_math::{Random, Real, SpatialForce, Vec3};
 
 use crate::contact::RECORD_SIZE;
 use crate::mass::MASS_SIZE;
@@ -6,7 +6,7 @@ use crate::propulsion::{BATTERY_SIZE, ROTOR_SIZE};
 use crate::sensor::FAULT_SIZE;
 use crate::{
     BatteryState, ConstraintRecord, MassProperties, Model, RotorState, Sensor, SensorFault,
-    SensorStatus, StateError,
+    SensorStatus, StateError, Variation,
 };
 
 /// The stream of random numbers that belongs to sensors.
@@ -69,6 +69,9 @@ pub struct State<T> {
     pub sensor_memory: Vec<T>,
     /// What is wrong with each sensor. It stays until changed.
     pub sensor_faults: Vec<SensorFault<T>>,
+    /// How the copy differs from the model in what a step does not change, such as wind and
+    /// motors. It stays until changed.
+    pub variation: Variation<T>,
 }
 
 impl<T: Real> State<T> {
@@ -102,6 +105,7 @@ impl<T: Real> State<T> {
             sensor_values: vec![T::ZERO; model.sensor_value_count()],
             sensor_memory: model.sensor_memory().to_vec(),
             sensor_faults: vec![SensorFault::None; model.sensors().len()],
+            variation: Variation::new(model),
         }
     }
 
@@ -120,7 +124,8 @@ impl<T: Real> State<T> {
     }
 
     /// The random numbers of this step for one purpose. Force stages that need some must
-    /// each have their own `stream`, but not [`SENSOR_STREAM`]. All calls within a step get
+    /// each have their own `stream`, but not [`SENSOR_STREAM`],
+    /// nor 254, which belongs to the episodes of `rustaerial-env`. All calls within a step get
     /// the same numbers, also when the integrator calls a stage several times.
     #[must_use]
     pub fn random(&self, stream: u8) -> Random {
@@ -132,6 +137,13 @@ impl<T: Real> State<T> {
     pub fn sensor_status(&self, sensor: &Sensor<T>) -> SensorStatus {
         let memory = |at| self.sensor_memory.get(at).copied().unwrap_or_default();
         SensorStatus::new(sensor, self.steps, memory)
+    }
+
+    /// The velocity of the air in world axes, that of the model and that of the copy together.
+    #[inline]
+    #[must_use]
+    pub fn wind(&self, model: &Model<T>) -> Vec3<T> {
+        model.options().wind + self.variation.wind
     }
 
     /// Sets the time, but not the number of steps.
@@ -183,6 +195,7 @@ impl<T: Real> State<T> {
             Quantity::SensorFaults => {
                 self.sensor_faults.iter().all(|fault| list(&fault.to_array()))
             }
+            Quantity::Variation => self.variation.numbers().all(Real::is_finite),
             // Whole numbers always are.
             Quantity::Record => true,
         })
@@ -220,6 +233,7 @@ impl<T: Real> State<T> {
             self.sensor_values.len(),
             self.sensor_memory.len(),
             self.sensor_faults.len() * FAULT_SIZE,
+            self.variation.size(),
         ]
     }
 }
@@ -291,13 +305,17 @@ pub enum Quantity {
     /// For each sensor 4 numbers, those of its [`SensorFault`]: 0 for none, 1 for frozen,
     /// 2 for dropped or 3 for biased, and the bias.
     SensorFaults,
+    /// How the copy differs from the model, the numbers of [`Variation`] in the order of its
+    /// fields: the wind, the factor of the density, 4 factors for each rotor, 3 for each
+    /// battery, and one for each drag area and for the delay of each sensor.
+    Variation,
 }
 
 impl Quantity {
     /// How many there are.
     pub const COUNT: usize = Self::ALL.len();
     /// All of them, in the order in which they are stored.
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 17] = [
         Self::Time,
         Self::TimeCarry,
         Self::Positions,
@@ -314,6 +332,7 @@ impl Quantity {
         Self::SensorValues,
         Self::SensorMemory,
         Self::SensorFaults,
+        Self::Variation,
     ];
 
     /// How many numbers each copy of this model has.
@@ -338,6 +357,7 @@ impl Quantity {
             Self::SensorValues => model.sensor_value_count(),
             Self::SensorMemory => model.sensor_memory().len(),
             Self::SensorFaults => model.sensors().len() * FAULT_SIZE,
+            Self::Variation => Variation::size_in(model),
         }
     }
 }

@@ -166,6 +166,8 @@ pub enum StateError {
     },
     /// No body can have this mass.
     Mass(MassError),
+    /// A factor of a [`Variation`](crate::Variation) is not above zero.
+    Variation,
     /// The batch has fewer copies.
     NoSuchCopy {
         /// The copy asked for.
@@ -209,6 +211,7 @@ impl Display for StateError {
                 write!(f, "there is no sensor {sensor}: the model has {sensors}, counted from 0")
             }
             Self::Mass(error) => error.fmt(f),
+            Self::Variation => f.write_str("every factor of the variation must be above zero"),
             Self::NoSuchCopy { copy, copies } => {
                 write!(f, "there is no copy {copy}: the batch has {copies}, counted from 0")
             }

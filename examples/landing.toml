@@ -1,0 +1,106 @@
+# Land a quadrotor softly on a place on the ground, and stay there.
+#
+# How a policy could cheat, and why it does not pay:
+# - Hover just above the ground, where it is already close. Standing earns three
+#   times as much.
+# - Touch the ground without standing, for example rocking on an edge. That earns half as much
+#   as standing.
+# - Put off the landing because the episode would be over then. It goes on, and every action on
+#   the ground earns the same, so an early landing is worth the most.
+# - Drop onto the place. Hitting the ground costs, and ends the episode if it is faster than
+#   1 m/s, which loses all that standing would have earned.
+# - Jump and land again. Nothing is paid for the moment of landing, only for standing.
+# - Lie there upside down, or slide. Standing means upright, slow and near the place.
+name = "landing"
+model = "quadrotor.xml"
+integrator = "euler"
+# The policy sees the true state. Without the sensors of the model a step is much faster.
+sensors = false
+steps_per_action = 5
+time_limit = 8
+observation = [
+  "target_offset",
+  "velocity",
+  "attitude",
+  { term = "turn_rate", scale = 0.2 },
+  "touching",
+  "last_action",
+]
+
+[action]
+term = "attitude"
+most_tilt = 0.4
+
+[[command]]
+term = "landing"
+# The middle of the drone is 2 cm above the ground when it stands.
+position = [0, 0, 0.02]
+radius = 0.3
+
+[[random]]
+term = "start_position"
+spread = [1, 1, 0.4]
+
+[[random]]
+term = "start_attitude"
+
+[[random]]
+term = "start_motion"
+
+[[random]]
+term = "mass"
+
+[[random]]
+term = "motor"
+
+[[random]]
+term = "wind"
+speed = [0, 1.5]
+
+[[reward]]
+term = "closeness"
+width = 0.7
+weight = 0.5
+
+# The wide one hardly tells the middle of the place from its edge.
+[[reward]]
+term = "closeness"
+name = "precision"
+width = 0.2
+weight = 0.5
+
+# Standing pays only after half a second. This leads there; without it, a policy can learn to
+# hover a centimetre above the place for ever.
+[[reward]]
+term = "touching"
+what = "world"
+weight = 0.5
+
+[[reward]]
+term = "landed"
+weight = 1.5
+
+[[reward]]
+term = "impact"
+weight = -2
+
+[[reward]]
+term = "turning"
+weight = -0.1
+
+# Whoever stands has to stop steering, or the drone rocks.
+[[reward]]
+term = "action_change"
+weight = -0.05
+
+[[end]]
+term = "impact"
+speed = 1
+
+[[end]]
+term = "tilted"
+angle = 1.2
+
+[[end]]
+term = "too_far"
+distance = 4

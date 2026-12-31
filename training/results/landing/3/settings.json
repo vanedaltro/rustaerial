@@ -1,0 +1,246 @@
+{
+  "seed": 3,
+  "steps": 30000000,
+  "training": {
+    "task": "landing",
+    "envs": 1024,
+    "steps": 30000000,
+    "most_log_std": [
+      -1.0,
+      -3.5
+    ],
+    "ppo": {
+      "n_steps": 32,
+      "batch_size": 2048,
+      "n_epochs": 8,
+      "gamma": 0.995,
+      "gae_lambda": 0.95,
+      "learning_rate": [
+        0.001,
+        0.0001
+      ],
+      "clip_range": 0.2,
+      "ent_coef": 0.0,
+      "vf_coef": 0.5,
+      "max_grad_norm": 0.5
+    },
+    "policy": {
+      "net_arch": [
+        64,
+        64
+      ],
+      "log_std_init": -1.0
+    },
+    "success": {
+      "reward": "landed",
+      "at_least": 1,
+      "after": 5.0
+    }
+  },
+  "full_task": {
+    "name": "landing",
+    "model": "quadrotor.xml",
+    "timestep": 0.002,
+    "integrator": "euler",
+    "contact": "solve",
+    "sensors": false,
+    "steps_per_action": 5,
+    "time_limit": 8,
+    "vehicles": [
+      "chassis"
+    ],
+    "action": {
+      "term": "attitude",
+      "attitude_gain": 7.5,
+      "controller_rate": 500,
+      "most_rate": [
+        5,
+        5,
+        2
+      ],
+      "most_thrust": 2.71,
+      "most_tilt": 0.4,
+      "rate_gain": 30,
+      "yaw_gain": 18.4
+    },
+    "command": [
+      {
+        "term": "landing",
+        "from": "world",
+        "hold": 0.5,
+        "most_speed": 0.1,
+        "most_tilt": 0.2,
+        "most_turn_rate": 0.2,
+        "position": [
+          0,
+          0,
+          0.02
+        ],
+        "radius": 0.3
+      }
+    ],
+    "random": [
+      {
+        "term": "start_position",
+        "spread": [
+          1,
+          1,
+          0.4
+        ]
+      },
+      {
+        "term": "start_attitude",
+        "heading": 0,
+        "tilt": [
+          0,
+          0.2
+        ]
+      },
+      {
+        "term": "start_motion",
+        "turn_rate": [
+          -0.5,
+          0.5
+        ],
+        "velocity": [
+          -0.5,
+          0.5
+        ]
+      },
+      {
+        "term": "mass",
+        "factor": [
+          0.9,
+          1.1
+        ]
+      },
+      {
+        "term": "motor",
+        "resistance": 1,
+        "speed_constant": 1,
+        "thrust": [
+          0.9,
+          1.1
+        ],
+        "torque": [
+          0.9,
+          1.1
+        ]
+      },
+      {
+        "term": "wind",
+        "climb": 0,
+        "speed": [
+          0,
+          1.5
+        ]
+      }
+    ],
+    "observation": [
+      {
+        "term": "target_offset",
+        "axes": "world",
+        "history": 1,
+        "scale": 1,
+        "target": "landing"
+      },
+      {
+        "term": "velocity",
+        "axes": "world",
+        "history": 1,
+        "scale": 1
+      },
+      {
+        "term": "attitude",
+        "history": 1,
+        "scale": 1
+      },
+      {
+        "term": "turn_rate",
+        "history": 1,
+        "scale": 0.2
+      },
+      {
+        "term": "touching",
+        "history": 1,
+        "scale": 1,
+        "what": "anything"
+      },
+      {
+        "term": "last_action",
+        "history": 1,
+        "scale": 1
+      }
+    ],
+    "reward": [
+      {
+        "term": "closeness",
+        "target": "landing",
+        "weight": 0.5,
+        "width": 0.7
+      },
+      {
+        "term": "closeness",
+        "name": "precision",
+        "target": "landing",
+        "weight": 0.5,
+        "width": 0.2
+      },
+      {
+        "term": "touching",
+        "weight": 0.5,
+        "what": "world"
+      },
+      {
+        "term": "landed",
+        "target": "landing",
+        "weight": 1.5
+      },
+      {
+        "term": "impact",
+        "weight": -2
+      },
+      {
+        "term": "turning",
+        "axes": [
+          1,
+          1,
+          1
+        ],
+        "weight": -0.1
+      },
+      {
+        "term": "action_change",
+        "weight": -0.05
+      }
+    ],
+    "end": [
+      {
+        "term": "impact",
+        "speed": 1
+      },
+      {
+        "term": "tilted",
+        "angle": 1.2
+      },
+      {
+        "term": "too_far",
+        "distance": 4,
+        "target": "landing"
+      }
+    ]
+  },
+  "versions": {
+    "rustaerial": "0.0.0",
+    "stable-baselines3": "2.9.2",
+    "torch": "2.16.0",
+    "numpy": "2.6.0",
+    "gymnasium": "1.4.0"
+  },
+  "machine": "Darwin arm64, 1 threads",
+  "seconds": 1540,
+  "load_average": [
+    19.5,
+    24.6
+  ]
+}

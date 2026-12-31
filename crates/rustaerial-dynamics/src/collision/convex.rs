@@ -10,7 +10,7 @@
 //! more exact. This and the meaning of the options follow `mjc_ccd` in
 //! `engine_collision_gjk.c` of MuJoCo 4.2.0, see THIRD-PARTY.md.
 //!
-//! Why this is not `parry3d` is in `openspec/changes/add-contact/design.md`.
+//! Why this is not `parry3d` is in `openspec/changes/archive/2026-12-30-add-contact/design.md`.
 
 use rustaerial_math::{Frame, Real, Vec3};
 use rustaerial_model::{Form, MeshFace, Model};

@@ -157,8 +157,9 @@ impl<T: Real> Sensors<T> {
     #[inline(never)]
     pub fn finish(&mut self, model: &Model<T>, state: &mut State<T>) {
         let (seed, copy, step) = (state.key.seed, state.key.copy, state.steps);
-        let State { sensor_values, sensor_memory, sensor_faults, .. } = state;
-        for (sensor, fault) in model.sensors().iter().zip(sensor_faults) {
+        let State { sensor_values, sensor_memory, sensor_faults, variation, .. } = state;
+        let faults = sensor_faults.iter().zip(&variation.sensor_delays);
+        for (sensor, (fault, delay)) in model.sensors().iter().zip(faults) {
             let memory = &mut sensor_memory[sensor.memory.clone()];
             let shown = &mut sensor_values[sensor.values.clone()];
             let measured = &mut self.values[sensor.values.clone()];
@@ -171,7 +172,8 @@ impl<T: Real> Sensors<T> {
                 let moment = chain::Moment { seed, copy, step };
                 chain::apply(sensor, *fault, moment, memory, measured);
             }
-            delay::pass_on(sensor, *fault, step, memory, is_due.then_some(measured), shown);
+            let link = delay::Link { delay: sensor.chain.delay * *delay, fault: *fault };
+            delay::pass_on(sensor, link, step, memory, is_due.then_some(measured), shown);
             if is_due {
                 delay::wait_for_next(sensor, memory);
             }

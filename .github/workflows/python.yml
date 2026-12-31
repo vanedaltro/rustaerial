@@ -1,0 +1,140 @@
+name: Python
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  # Only by hand, because it also builds for macOS: GitHub had no hosted runner for that in
+  # two attempts, and a pull request must not wait for one for ever.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  PIP_DISABLE_PIP_VERSION_CHECK: 1
+
+defaults:
+  run:
+    shell: bash
+
+# Nothing here publishes anything. The wheels can be downloaded from the page of the run.
+jobs:
+  platforms:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      list: ${{ steps.list.outputs.list }}
+    steps:
+      - id: list
+        run: |
+          list='{"platform":"linux","runner":"ubuntu-24.04"},{"platform":"windows","runner":"windows-latest"}'
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            list="$list,{\"platform\":\"macos\",\"runner\":\"macos-15\"}"
+          fi
+          echo "list=[$list]" >> "$GITHUB_OUTPUT"
+
+  wheel:
+    name: wheel (${{ matrix.platform }})
+    needs: platforms
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.platforms.outputs.list) }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git/db
+          key: wheel-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+      # Zig links against an old C library, so that the wheel also runs on older systems.
+      - if: runner.os == 'Linux'
+        run: |
+          python -m pip install "maturin[zig]==1.17.3" ziglang==0.17.1
+          echo "OLD_LINUX=--zig --compatibility manylinux_2_17" >> "$GITHUB_ENV"
+      - if: runner.os != 'Linux'
+        run: python -m pip install maturin==1.17.3
+      - run: maturin build --release --locked $OLD_LINUX -m crates/rustaerial-python/Cargo.toml -o wheels
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wheel-${{ matrix.platform }}
+          path: wheels/*.whl
+          if-no-files-found: error
+
+  # A machine without Rust and without this repository's Rust code: the first example runs with
+  # NumPy alone. The oldest Python shows that one wheel fits all versions.
+  install:
+    name: install (${{ matrix.platform }})
+    needs: [platforms, wheel]
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.platforms.outputs.list) }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: crates/rustaerial-python
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: actions/download-artifact@v8
+        with:
+          name: wheel-${{ matrix.platform }}
+          path: wheels
+      - name: Remove Rust
+        run: |
+          rm -rf ~/.cargo ~/.rustup
+          hash -r
+          if command -v cargo || command -v rustc; then exit 1; fi
+      - run: |
+          python -m pip install --only-binary :all: wheels/*.whl
+          python -m pip list
+          python crates/rustaerial-python/examples/first_flight.py
+
+  test:
+    name: test (${{ matrix.platform }})
+    needs: [platforms, wheel]
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.platforms.outputs.list) }}
+    timeout-minutes: 30
+    env:
+      # PyTorch without CUDA, which is much smaller.
+      PIP_EXTRA_INDEX_URL: https://download.pytorch.org/whl/cpu
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: crates/rustaerial-python/tests/requirements.txt
+      - uses: actions/download-artifact@v8
+        with:
+          name: wheel-${{ matrix.platform }}
+          path: wheels
+      - run: python -m pip install wheels/*.whl -r crates/rustaerial-python/tests/requirements.txt
+      # From another folder, so that Python takes the installed package.
+      - run: python -m pytest "$GITHUB_WORKSPACE/crates/rustaerial-python/tests"
+        working-directory: ${{ runner.temp }}
+      # Every published policy in all episodes of both sets, against the published numbers, which
+      # are from an Apple M2.
+      - run: python training/evaluate.py --check --other-processor training/results/*/*

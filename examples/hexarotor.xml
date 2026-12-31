@@ -1,0 +1,50 @@
+<!-- A hexarotor that can hold its place with five of its six rotors, but not its heading. -->
+<mujoco model="hexarotor">
+  <option timestep="0.002"/>
+  <custom>
+    <text name="rustaerial"><![CDATA[
+<aerial version="1">
+  <battery name="pack" cells="6" capacity="5 Ah" resistance="0.015"/>
+  <default>
+    <rotor diameter="0.28" inertia="8e-5" ct="0.11" cp="0.045" battery="pack">
+      <motor kv="450 rpm/V" resistance="0.1" no_load_current="0.5"/>
+    </rotor>
+  </default>
+  <!-- Opposite rotors turn against each other. So when one fails, the one across from it can
+       stop too, and what is left still carries the drone level and does not turn it. -->
+  <rotor name="r1" actuator="m1" spin="cw"/>
+  <rotor name="r2" actuator="m2" spin="ccw"/>
+  <rotor name="r3" actuator="m3" spin="cw"/>
+  <rotor name="r4" actuator="m4" spin="ccw"/>
+  <rotor name="r5" actuator="m5" spin="cw"/>
+  <rotor name="r6" actuator="m6" spin="ccw"/>
+  <drag body="chassis" area="0.02 0.02 0.06" cd="1.1"/>
+</aerial>
+    ]]></text>
+  </custom>
+  <worldbody>
+    <light pos="0 0 3"/>
+    <geom name="floor" type="plane" size="5 5 0.1"/>
+    <body name="chassis" pos="0 0 1">
+      <freejoint/>
+      <!-- Mostly the motors, 120 g each at 0.3 m from the middle. -->
+      <inertial pos="0 0 0" mass="2.4" diaginertia="0.04 0.04 0.07"/>
+      <geom type="cylinder" size="0.15 0.04"/>
+      <site name="s1" pos=" 0.2598  0.15 0.04"/>
+      <site name="s2" pos=" 0       0.3  0.04"/>
+      <site name="s3" pos="-0.2598  0.15 0.04"/>
+      <site name="s4" pos="-0.2598 -0.15 0.04"/>
+      <site name="s5" pos=" 0      -0.3  0.04"/>
+      <site name="s6" pos=" 0.2598 -0.15 0.04"/>
+    </body>
+  </worldbody>
+  <actuator>
+    <!-- Control is thrust in newtons. -->
+    <motor name="m1" site="s1" gear="0 0 1 0 0  0.018" ctrlrange="0 10"/>
+    <motor name="m2" site="s2" gear="0 0 1 0 0 -0.018" ctrlrange="0 10"/>
+    <motor name="m3" site="s3" gear="0 0 1 0 0  0.018" ctrlrange="0 10"/>
+    <motor name="m4" site="s4" gear="0 0 1 0 0 -0.018" ctrlrange="0 10"/>
+    <motor name="m5" site="s5" gear="0 0 1 0 0  0.018" ctrlrange="0 10"/>
+    <motor name="m6" site="s6" gear="0 0 1 0 0 -0.018" ctrlrange="0 10"/>
+  </actuator>
+</mujoco>

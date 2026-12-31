@@ -419,6 +419,11 @@ impl Numbers {
         for fault in sensor_faults {
             *fault = SensorFault::Biased(self.vec3());
         }
+        // Any numbers above zero.
+        let size = state.variation.numbers().count();
+        let factors: Vec<T> = (0..size).map(|_| self.next::<T>() + T::ONE).collect();
+        let counts = [state.rotors.len(), state.batteries.len(), state.sensor_faults.len()];
+        state.variation.read(factors.into_iter(), size, counts);
         for battery in &mut state.batteries {
             let Vec3 { x, y, z } = self.vec3();
             *battery =
@@ -449,6 +454,10 @@ fn copies_equal_single_states<T: Real>() {
             batch.load(copy, &mut read).unwrap();
             let key = key(u32::try_from(copy).unwrap());
             assert_eq!(read, State { key, ..state.clone() });
+            // That of another model takes the sizes of this one.
+            let mut other = State::new(&ModelBuilder::new().build().unwrap());
+            batch.load(copy, &mut other).unwrap();
+            assert_eq!(other, read);
 
             let view = batch.copy(copy).unwrap();
             assert_eq!((view.time(), view.steps()), (state.time, state.steps));

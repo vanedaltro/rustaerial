@@ -44,6 +44,7 @@ mod propulsion;
 pub mod scene;
 mod sensor;
 mod state;
+mod variation;
 
 #[cfg(test)]
 mod tests;
@@ -78,3 +79,4 @@ pub use sensor::{
     ZoneSpec,
 };
 pub use state::{Quantity, RandomKey, SENSOR_STREAM, State};
+pub use variation::{BatteryVariation, RotorVariation, Variation};

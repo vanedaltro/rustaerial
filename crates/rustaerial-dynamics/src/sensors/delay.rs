@@ -69,10 +69,18 @@ fn split<'m, T: Real>(
     (Ring { stamps, values, newest, now: clock(step) }, head)
 }
 
+/// How the readings of a sensor of one copy travel.
+#[derive(Clone, Copy)]
+pub(super) struct Link<T> {
+    /// In steps.
+    pub delay: T,
+    pub fault: SensorFault<T>,
+}
+
 /// Takes a measurement, if this step made one, and shows what has arrived by its start.
 pub(super) fn pass_on<T: Real>(
     sensor: &Sensor<T>,
-    fault: SensorFault<T>,
+    Link { delay, fault }: Link<T>,
     step: u64,
     memory: &mut [T],
     measured: Option<&mut [T]>,
@@ -102,12 +110,12 @@ pub(super) fn pass_on<T: Real>(
         }
     } else {
         let pending = index(head[SensorMemory::PENDING], slots + 1);
-        let (arrived, rest) = ring.arrived(sensor.chain.delay, pending);
+        let (arrived, rest) = ring.arrived(delay, pending);
         if rest < pending {
             head[SensorMemory::STAMP] = ring.stamps[ring.slot(rest)];
             count(head, whole(pending - rest));
         }
-        ring.read(arrived, sensor.chain.delay, sensor.chain.interpolation, shown);
+        ring.read(arrived, delay, sensor.chain.interpolation, shown);
         let mut waiting = rest;
         if let Some(measured) = measured {
             if fault == SensorFault::Frozen {

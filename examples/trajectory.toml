@@ -1,0 +1,94 @@
+# Follow a point that flies a figure eight, with another size, speed and direction every time.
+#
+# How a policy could cheat, and why it does not pay:
+# - Wait in the middle of the curve, through which the point flies again and again. The curve is
+#   larger than the width of the reward, and an episode ends far from the point.
+# - Remember one curve. Size, speed, direction and phase are drawn for every episode.
+# - End the episode early to be done with penalties. Every action earns something for being
+#   there, which is more than calm flight costs.
+# - Shake the action to be on average right. The change of the action costs.
+name = "trajectory"
+model = "quadrotor.xml"
+integrator = "euler"
+# To touch anything ends the episode, so nobody has to calculate how it would bounce.
+contact = "detect"
+# The policy sees the true state. Without the sensors of the model a step is much faster.
+sensors = false
+steps_per_action = 5
+time_limit = 10
+observation = [
+  { term = "target_offset", axes = "body" },
+  { term = "velocity_offset", axes = "body", scale = 0.5 },
+  { term = "targets_ahead", axes = "body" },
+  "attitude",
+  { term = "turn_rate", scale = 0.2 },
+  "last_action",
+]
+
+[action]
+term = "rates"
+most_rate = [6, 6, 2]
+
+[[command]]
+term = "trajectory"
+shape = "figure_eight"
+position = [0, 0, 1.5]
+radius = [1, 2]
+speed = [0.5, 2.5]
+ahead = 5
+spacing = 0.1
+
+[[random]]
+term = "start_place"
+places = [[0, 0, 1.5, 0]]
+
+[[random]]
+term = "start_position"
+spread = [0.3, 0.3, 0.3]
+
+[[random]]
+term = "start_attitude"
+
+[[random]]
+term = "start_motion"
+
+[[random]]
+term = "mass"
+
+[[random]]
+term = "motor"
+
+[[random]]
+term = "air"
+
+[[random]]
+term = "wind"
+speed = [0, 2]
+
+[[reward]]
+term = "closeness"
+width = 0.3
+
+[[reward]]
+term = "velocity_match"
+width = 1
+weight = 0.3
+
+[[reward]]
+term = "alive"
+weight = 0.2
+
+[[reward]]
+term = "turning"
+weight = -0.005
+
+[[reward]]
+term = "action_change"
+weight = -0.05
+
+[[end]]
+term = "too_far"
+distance = 1.5
+
+[[end]]
+term = "touching"

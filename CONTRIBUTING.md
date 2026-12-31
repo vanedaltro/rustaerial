@@ -46,6 +46,22 @@ cargo test -p rustaerial-cli --test tutorial -- --ignored   # installs the progr
 cargo test -p rustaerial-session --test runs -- --ignored   # 10 s in real time
 ```
 
+## The Python package
+
+`cargo xtask check` also builds and checks the Rust code of `crates/rustaerial-python`, and needs no Python for it: `.cargo/config.toml` tells PyO3 not to look for one. The tests of the package are in Python and are not part of the check. After a change of the package, or of what it uses, run them in a virtual environment outside of the repository:
+
+```sh
+python -m venv ~/rustaerial-venv && . ~/rustaerial-venv/bin/activate
+pip install -r crates/rustaerial-python/tests/requirements.txt
+maturin build --release -m crates/rustaerial-python/Cargo.toml -o /tmp/wheels
+pip install --force-reinstall --no-deps /tmp/wheels/*.whl
+pytest crates/rustaerial-python/tests
+```
+
+They run on every task in `examples/`, with the checkers of Gymnasium, PettingZoo and Stable-Baselines3. The versions are fixed in `tests/requirements.txt`.
+
+The workflow *Python* does the same on Linux and Windows: it builds a wheel, installs it on a machine without Rust, runs the first example there, and runs the tests. It publishes nothing. macOS is built only when somebody starts the workflow by hand, because GitHub had no runner for it before and a pull request would wait for ever. So run the commands above on a Mac before a release.
+
 ## Fuzzing
 
 The normal tests load 5000 damaged models. After a change of a reader, try more:

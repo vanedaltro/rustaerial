@@ -1,0 +1,19 @@
+{
+  "episodes": 1000,
+  "seed": 58204000,
+  "success": 0.982,
+  "return": 116.03269958496094,
+  "return_deviation": 13.170987129211426,
+  "seconds": 14.82351,
+  "rewards": {
+    "gate_progress": 98.29264831542969,
+    "gate_passed": 20.51099967956543,
+    "turning": -2.6809799671173096,
+    "touching": -0.09000000357627869,
+    "outside": 0.0
+  },
+  "reasons": {
+    "time_limit": 982,
+    "touching": 18
+  }
+}
