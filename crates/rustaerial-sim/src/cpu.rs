@@ -1,17 +1,14 @@
-use std::any::Any;
 use std::fmt::{self, Debug, Formatter};
 use std::mem;
-use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
+use std::panic::resume_unwind;
 use std::sync::Arc;
-use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 
-use rayon_core::{ThreadPool, ThreadPoolBuilder};
 use rustaerial_dynamics::{Contact, Workspace, forward, measure, settle_rotors, step};
 use rustaerial_flight::{AreaDrag, Propulsion, SimpleFluid, Surroundings};
 use rustaerial_math::Real;
 use rustaerial_model::{BlocksMut, CopyMut, CopyRef, Model, StageKind, Stages, State, StateError};
 
-use crate::{Backend, Failure, SimulationError, Snapshot};
+use crate::{Backend, Failure, SimulationError, Snapshot, Team};
 
 /// Steps copies on the processor.
 ///
@@ -21,7 +18,7 @@ pub struct CpuBackend<T: Real> {
     physics: Physics<T>,
     parts: Vec<Part<T>>,
     /// Only for more than one thread.
-    team: Option<Team<T>>,
+    team: Option<Team<Work<T>>>,
 }
 
 impl<T: Real> CpuBackend<T> {
@@ -75,11 +72,11 @@ impl<T: Real> CpuBackend<T> {
     }
 
     pub(crate) fn threads(&self) -> usize {
-        self.team.as_ref().map_or(1, |team| team.pool.current_num_threads())
+        self.team.as_ref().map_or(1, Team::threads)
     }
 
     pub(crate) fn set_threads(&mut self, threads: usize) -> Result<(), SimulationError> {
-        self.team = if threads <= 1 { None } else { Some(Team::new(threads)?) };
+        self.team = if threads <= 1 { None } else { Some(Team::new(threads, Work::share)?) };
         // With more parts than threads, a thread that is done early finds more
         // work. The pool has an upper limit for threads.
         let parts = if self.team.is_some() { 4 * self.threads() } else { 1 };
@@ -114,8 +111,11 @@ impl<T: Real> Backend<T> for CpuBackend<T> {
     }
 }
 
-/// Adds the stages for what is in the model itself.
-fn with_model_stages<T: Real>(model: &Model<T>, mut stages: Stages<T>) -> Stages<T> {
+/// Adds the stages for what is in the model itself: the simple fluid forces, drag areas,
+/// rotors, and what sensors measure of the air. For programs that step a state with
+/// `rustaerial_dynamics` themselves; a [`Simulation`](crate::Simulation) does it always.
+#[must_use]
+pub fn with_model_stages<T: Real>(model: &Model<T>, mut stages: Stages<T>) -> Stages<T> {
     if let Some(fluid) = SimpleFluid::new(model) {
         stages.add(StageKind::Air, fluid);
     }
@@ -131,20 +131,6 @@ fn with_model_stages<T: Real>(model: &Model<T>, mut stages: Stages<T>) -> Stages
     stages
 }
 
-/// The threads. One of them, the lead, waits for work and shares it with the
-/// others.
-///
-/// The usual way would be `ThreadPool::install` from the thread of the caller.
-/// But that puts each call into a queue that allocates memory now and then. The
-/// lead belongs to the pool, so what it shares goes through memory that is there
-/// already. It can only take what lives as long as itself, hence the work moves
-/// to it and back.
-struct Team<T: Real> {
-    to_lead: SyncSender<Work<T>>,
-    from_lead: Receiver<Done<T>>,
-    pool: ThreadPool,
-}
-
 struct Work<T: Real> {
     physics: Physics<T>,
     parts: Vec<Part<T>>,
@@ -152,40 +138,9 @@ struct Work<T: Real> {
     steps: usize,
 }
 
-/// The work, and the panic of a force stage if there was one.
-type Done<T> = (Work<T>, Result<(), Box<dyn Any + Send>>);
-
-impl<T: Real> Team<T> {
-    fn new(threads: usize) -> Result<Self, SimulationError> {
-        let pool = ThreadPoolBuilder::new()
-            .num_threads(threads)
-            .thread_name(|number| format!("rustaerial-{number}"))
-            .build()
-            .map_err(|error| {
-                SimulationError::Backend(format!("cannot start {threads} threads: {error}"))
-            })?;
-        let (to_lead, work) = sync_channel::<Work<T>>(1);
-        let (done, from_lead) = sync_channel(1);
-        // Ends when the team is dropped, because that closes the channels.
-        pool.spawn(move || {
-            for mut work in work {
-                let result = catch_unwind(AssertUnwindSafe(|| {
-                    let Work { physics, parts, copies, steps } = &mut work;
-                    physics.step(parts, copies, *steps);
-                }));
-                if done.send((work, result)).is_err() {
-                    break;
-                }
-            }
-        });
-        Ok(Self { to_lead, from_lead, pool })
-    }
-
-    fn run(&self, work: Work<T>) -> Done<T> {
-        let sent = self.to_lead.send(work);
-        let done = sent.ok().and_then(|()| self.from_lead.recv().ok());
-        // The lead catches every panic, so it answers as long as `self` exists.
-        done.expect("the lead of the threads always answers")
+impl<T: Real> Work<T> {
+    fn share(&mut self) {
+        self.physics.step(&mut self.parts, &mut self.copies, self.steps);
     }
 }
 

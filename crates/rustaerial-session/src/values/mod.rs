@@ -9,7 +9,7 @@ mod units;
 use std::collections::HashMap;
 
 use rustaerial::Model;
-use rustaerial::model::{BodyHandle, JointKind, ModelBuilder, Quantity, SensorMemory};
+use rustaerial::model::{BodyHandle, JointKind, ModelBuilder, Quantity, SensorMemory, Variation};
 use serde::Serialize;
 
 use crate::SessionError;
@@ -143,12 +143,15 @@ impl Values {
             list.actuator(model, number);
         }
         for (number, path) in paths.rotors.iter().enumerate() {
-            list.rotor(number, path);
+            list.rotor(model, number, path);
         }
         for number in 0..model.batteries().len() {
-            list.battery(number);
+            list.battery(model, number);
         }
         for number in 0..model.drags().len() {
+            let place = Variation::places(model)[2] + number;
+            let description = "Its area, as a share of what the model says";
+            list.factor(format!("drag/@{number}/area_factor"), place, description);
             list.parameters(Owner::Drag(number), &format!("drag/@{number}/"));
         }
         for (number, path) in paths.shapes.iter().enumerate() {
@@ -434,6 +437,23 @@ impl List<'_> {
             Source::Seed,
         );
         self.parameters(Owner::Options, "");
+        self.state(
+            "air/added_wind".into(),
+            ValueKind::Input,
+            "m/s",
+            (Quantity::Variation, 0),
+            THREE,
+            "Velocity of the air that this copy has in addition to `air/wind`",
+        );
+        let description = "How much denser the air of this copy is for all forces";
+        self.factor("air/density_factor".into(), 3, description);
+    }
+
+    /// A factor by which a copy differs from the model.
+    fn factor(&mut self, path: String, place: usize, description: &'static str) {
+        let shape = Shape(&[], Check::AboveZero, 1);
+        let place = (Quantity::Variation, place);
+        self.state(path, ValueKind::Input, "1", place, shape, description);
     }
 
     fn body(&mut self, model: &Model<f64>, number: usize, handle: BodyHandle, path: &str) {
@@ -645,7 +665,7 @@ impl List<'_> {
         self.parameters(Owner::Actuator(number), &name(""));
     }
 
-    fn rotor(&mut self, number: usize, path: &str) {
+    fn rotor(&mut self, model: &Model<f64>, number: usize, path: &str) {
         let place = |offset| (Quantity::Rotors, 3 * number + offset);
         let state = ValueKind::State;
         self.state(
@@ -672,10 +692,23 @@ impl List<'_> {
             Shape(&[], Check::NotNegative, 1),
             "Steps in which its advance ratio was outside of its table",
         );
+        for (offset, name, description) in [
+            (0, "thrust_factor", "Its thrust, as a share of what the model says"),
+            (1, "torque_factor", "Its torque and power, as a share of what the model says"),
+            (2, "speed_constant_factor", "The speed constant of its motor, in the same way"),
+            (
+                3,
+                "resistance_factor",
+                "The resistance of its motor, or else its time constant, in the same way",
+            ),
+        ] {
+            let place = Variation::places(model)[0] + 4 * number + offset;
+            self.factor(format!("{path}/{name}"), place, description);
+        }
         self.parameters(Owner::Rotor(number), &format!("{path}/"));
     }
 
-    fn battery(&mut self, number: usize) {
+    fn battery(&mut self, model: &Model<f64>, number: usize) {
         let path = self.paths.batteries[number].clone();
         let state = ValueKind::State;
         let name = |name: &str| format!("{path}/{name}");
@@ -710,6 +743,14 @@ impl List<'_> {
             Source::ChargeLeft(number),
             "Share of its charge that is left, from 0 to 1",
         );
+        for (offset, factor, description) in [
+            (0, "voltage_factor", "Its voltage without current, as a share of the model's"),
+            (1, "capacity_factor", "The charge that it holds, in the same way"),
+            (2, "resistance_factor", "Its internal resistance, in the same way"),
+        ] {
+            let place = Variation::places(model)[1] + 3 * number + offset;
+            self.factor(name(factor), place, description);
+        }
         self.parameters(Owner::Battery(number), &format!("{path}/"));
     }
 
@@ -788,6 +829,11 @@ impl List<'_> {
             slots(Quantity::SensorMemory, sensor.memory.start, sensor.memory.len()),
             "All that it remembers, such as readings on their way; its length depends on the \
              settings",
+        );
+        self.factor(
+            name("delay_factor"),
+            Variation::places(model)[3] + number,
+            "Its delay, as a share of the model's; at most 1 has an effect",
         );
         self.parameters(Owner::Sensor(number), &format!("{path}/"));
     }

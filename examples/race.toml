@@ -1,0 +1,91 @@
+# Fly a quadrotor through four gates, round after round, as fast as possible.
+#
+# How a policy could cheat, and why it does not pay:
+# - Fly around a gate. Only the next gate counts, and only if the way between two actions goes
+#   through its opening.
+# - Fly through one gate again and again, or backwards. After a pass the next gate is another
+#   one, and the wrong direction is no pass.
+# - Fly back and forth before a gate to collect progress. Progress is the difference of two
+#   distances to the same gate, so whatever is gained is lost on the way back.
+# - Save way by flying the rotors through a bar. The drone in race_drone.xml has a shape for
+#   each, so that is a crash.
+# - Wait in front of a gate. That earns nothing at all.
+# - Crash at once to be done with the penalty for turning. A crash costs more than all of it.
+# - Fly away through the first gate and out of the box, which ends an episode without a crash.
+#   That costs as much as a crash.
+name = "race"
+model = "race.xml"
+integrator = "euler"
+# To touch anything ends the episode, so nobody has to calculate how it would bounce.
+contact = "detect"
+# The policy sees the true state. Without the sensors of the model a step is much faster.
+sensors = false
+steps_per_action = 5
+time_limit = 15
+observation = [
+  { term = "gates", axes = "body", scale = 0.2 },
+  { term = "velocity", axes = "body", scale = 0.2 },
+  "attitude",
+  { term = "turn_rate", scale = 0.2 },
+  "last_action",
+]
+
+[action]
+term = "rates"
+
+[[command]]
+term = "gates"
+# The middle in m and the direction of flight in degrees, as in the model.
+gates = [[4, 0, 1.5, 90], [0, 3, 2, 180], [-4, 0, 1.5, 270], [0, -3, 1.2, 0]]
+size = [1.2, 1.2]
+
+# Between any two gates, so that every part of the round is learned from the beginning.
+[[random]]
+term = "start_place"
+places = [[2.6, -2.3, 1.3, 50], [2.6, 2.3, 1.7, 130], [-2.6, 2.3, 1.7, 230], [-2.6, -2.3, 1.3, 310]]
+
+[[random]]
+term = "start_position"
+spread = [0.3, 0.3, 0.3]
+
+[[random]]
+term = "start_attitude"
+
+[[random]]
+term = "mass"
+
+[[random]]
+term = "motor"
+
+[[random]]
+term = "air"
+
+[[reward]]
+term = "gate_progress"
+weight = 1
+
+[[reward]]
+term = "gate_passed"
+weight = 1
+
+[[reward]]
+term = "turning"
+weight = -0.0002
+
+[[reward]]
+term = "touching"
+weight = -5
+
+[[reward]]
+term = "outside"
+low = [-7, -6, 0]
+high = [7, 6, 5]
+weight = -5
+
+[[end]]
+term = "touching"
+
+[[end]]
+term = "outside"
+low = [-7, -6, 0]
+high = [7, 6, 5]

@@ -1,0 +1,37 @@
+# How the task `motor_failure` is trained. `hover.toml` says what the settings mean.
+task = "motor_failure"
+envs = 1024
+steps = 30_000_000
+
+[ppo]
+n_steps = 32
+batch_size = 2048
+n_epochs = 8
+gamma = 0.99
+gae_lambda = 0.95
+learning_rate = [1e-3, 1e-4]
+clip_range = 0.2
+ent_coef = 0.0
+vf_coef = 0.5
+max_grad_norm = 0.5
+
+# For the first part of the training, a rotor that fails keeps between none and all of its thrust.
+# So the policy learns to live with a weak one, and then without it. With total failures alone, it
+# never learned more than to hover until then.
+[[lesson]]
+until = 0.4
+
+[[lesson.random]]
+term = "rotor_failure"
+health = [0, 1]
+
+[policy]
+net_arch = [128, 128]
+log_std_init = -1.0
+
+# From the second second on, and also while a rotor fails, every moment is within 0.5 m of the
+# target. The goal is 90 % of the episodes.
+[success]
+observation = "target_offset"
+at_most = 0.5
+after = 2.0

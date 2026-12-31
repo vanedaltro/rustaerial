@@ -250,7 +250,7 @@ impl<T: Real> Seen<'_, T> {
 
     fn airspeed(&self) -> T {
         let point = self.site.frame.position;
-        let wind = self.model.options().wind;
+        let wind = self.state.wind(self.model);
         let through_air = self.bodies[self.site.body].air_velocity(point, wind);
         self.site.frame.rotation.transpose_mul(through_air).x
     }

@@ -1,2 +1,7 @@
 [alias]
 xtask = "run --quiet --locked --package xtask --"
+
+# The Python package builds without Python, whichever version a machine has or has not.
+[env]
+PYO3_NO_PYTHON = "1"
+PYO3_BUILD_EXTENSION_MODULE = "1"

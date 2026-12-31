@@ -126,8 +126,8 @@ rustaerial inspect examples/quadrotor.xml battery
 ...
 battery/pack/charge_left ... Share of its charge that is left, from 0 to 1 (read only)
 ...
-battery/pack/capacity         5400          C    How much charge it holds
-battery/pack/resistance       0.012         Ohm  Its internal resistance
+battery/pack/capacity           5400          C    How much charge it holds
+battery/pack/resistance         0.012         Ohm  Its internal resistance
 ```
 
 ## Record a flight
@@ -190,6 +190,7 @@ You get the file, the line, the position in the line, the element, and what was 
 ## Next
 
 - `rustaerial run --help` shows everything that a flight can have, with examples.
+- [Learning to fly](learning.md) trains a policy in Python.
 - [Model format](model-format.md) explains the `<aerial>` block of the example, for a drone of your own.
 - The same file opens in [MuJoCo](https://mujoco.org), and hovers there with the same control values.
 - `rustaerial bench examples/quadrotor.xml` measures how fast your machine is. [Benchmarks](benchmarks.md) has our numbers.

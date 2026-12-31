@@ -9,6 +9,7 @@ repository.workspace = true
 
 [dependencies]
 rustaerial-dynamics.workspace = true
+rustaerial-env.workspace = true
 rustaerial-flight.workspace = true
 rustaerial-format.workspace = true
 rustaerial-math.workspace = true

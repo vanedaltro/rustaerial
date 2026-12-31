@@ -1,0 +1,210 @@
+{
+  "seed": 3,
+  "steps": 30000000,
+  "training": {
+    "task": "motor_failure",
+    "envs": 1024,
+    "steps": 30000000,
+    "ppo": {
+      "n_steps": 32,
+      "batch_size": 2048,
+      "n_epochs": 8,
+      "gamma": 0.99,
+      "gae_lambda": 0.95,
+      "learning_rate": [
+        0.001,
+        0.0001
+      ],
+      "clip_range": 0.2,
+      "ent_coef": 0.0,
+      "vf_coef": 0.5,
+      "max_grad_norm": 0.5
+    },
+    "lesson": [
+      {
+        "until": 0.4,
+        "random": [
+          {
+            "term": "rotor_failure",
+            "health": [
+              0,
+              1
+            ]
+          }
+        ]
+      }
+    ],
+    "policy": {
+      "net_arch": [
+        128,
+        128
+      ],
+      "log_std_init": -1.0
+    },
+    "success": {
+      "observation": "target_offset",
+      "at_most": 0.5,
+      "after": 2.0
+    }
+  },
+  "full_task": {
+    "name": "motor_failure",
+    "model": "hexarotor.xml",
+    "timestep": 0.002,
+    "integrator": "euler",
+    "contact": "detect",
+    "sensors": false,
+    "steps_per_action": 5,
+    "time_limit": 8,
+    "vehicles": [
+      "chassis"
+    ],
+    "action": {
+      "term": "motor",
+      "start": -0.215
+    },
+    "command": [
+      {
+        "term": "position",
+        "from": "world",
+        "position": [
+          0,
+          0,
+          1.5
+        ]
+      }
+    ],
+    "random": [
+      {
+        "term": "start_place",
+        "places": [
+          [
+            0,
+            0,
+            1.5,
+            0
+          ]
+        ]
+      },
+      {
+        "term": "start_position",
+        "spread": [
+          0.3,
+          0.3,
+          0.3
+        ]
+      },
+      {
+        "term": "start_attitude",
+        "heading": 0,
+        "tilt": [
+          0,
+          0.2
+        ]
+      },
+      {
+        "term": "mass",
+        "factor": [
+          0.95,
+          1.05
+        ]
+      },
+      {
+        "term": "rotor_failure",
+        "chance": 0.9,
+        "health": 0,
+        "rotor": "any",
+        "time": [
+          1,
+          4
+        ]
+      }
+    ],
+    "observation": [
+      {
+        "term": "target_offset",
+        "axes": "world",
+        "history": 1,
+        "scale": 1,
+        "target": "position"
+      },
+      {
+        "term": "velocity",
+        "axes": "world",
+        "history": 1,
+        "scale": 1
+      },
+      {
+        "term": "attitude",
+        "history": 1,
+        "scale": 1
+      },
+      {
+        "term": "turn_rate",
+        "history": 4,
+        "scale": 0.2
+      },
+      {
+        "term": "last_action",
+        "history": 4,
+        "scale": 1
+      }
+    ],
+    "reward": [
+      {
+        "term": "closeness",
+        "target": "position",
+        "weight": 1,
+        "width": 0.5
+      },
+      {
+        "term": "closeness",
+        "name": "nearness",
+        "target": "position",
+        "weight": 0.5,
+        "width": 1.5
+      },
+      {
+        "term": "upright",
+        "weight": 0.2
+      },
+      {
+        "term": "turning",
+        "axes": [
+          1,
+          1,
+          0.1
+        ],
+        "weight": -0.01
+      },
+      {
+        "term": "action_change",
+        "weight": -0.02
+      }
+    ],
+    "end": [
+      {
+        "term": "too_far",
+        "distance": 2,
+        "target": "position"
+      },
+      {
+        "term": "touching",
+        "what": "anything"
+      }
+    ]
+  },
+  "versions": {
+    "rustaerial": "0.0.0",
+    "stable-baselines3": "2.9.2",
+    "torch": "2.16.0",
+    "numpy": "2.6.0",
+    "gymnasium": "1.4.0"
+  },
+  "machine": "Darwin arm64, 1 threads",
+  "seconds": 2654,
+  "load_average": [
+    32.0,
+    39.9
+  ]
+}

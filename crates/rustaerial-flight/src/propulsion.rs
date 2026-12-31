@@ -1,7 +1,7 @@
 use rustaerial_math::{Mat3, Real, SpatialForce, SpatialInertia, SpatialMatrix, Vec3};
 use rustaerial_model::{
-    BodyMotion, ForceStage, Forces, JointKind, Model, Rotor, RotorDrive, RotorState, RotorsMut,
-    StageInput,
+    BodyMotion, ForceStage, Forces, JointKind, Model, Motor, Rotor, RotorDrive, RotorState,
+    RotorsMut, StageInput,
 };
 
 use crate::drivetrain::{Demand, Electric, follow, share_voltage};
@@ -37,7 +37,8 @@ const PREPARED: usize = 8;
 ///
 /// The density of the air is the
 /// [`air_density`](rustaerial_model::Options::air_density) of the model, and wind
-/// counts.
+/// counts. The [`Variation`](rustaerial_model::Variation) of a copy changes both, and its
+/// rotors, motors and batteries.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Propulsion {
     /// The rotors with motors, those of each battery together.
@@ -111,11 +112,12 @@ impl<T: Real> ForceStage<T> for Propulsion {
     fn apply(&self, input: &StageInput<'_, T>, forces: &mut Forces<T>) {
         let wants_damping = forces.wants_damping();
         let timestep = input.model.options().timestep;
-        let rotors = input.model.rotors().iter().zip(&input.state.rotors);
+        let (variation, wind) = (&input.state.variation, input.state.wind(input.model));
+        let rotors = input.model.rotors().iter().zip(&input.state.rotors).zip(&variation.rotors);
         let rotors = rotors.zip(input.rotor_accelerations).zip(&self.is_implicit);
-        for (((rotor, state), acceleration), is_implicit) in rotors {
-            let airspeed = airspeed(rotor, input.bodies, input.model.options().wind);
-            let air = Air::new(input.model, rotor, airspeed);
+        for ((((rotor, state), factors), acceleration), is_implicit) in rotors {
+            let airspeed = airspeed(rotor, input.bodies, wind);
+            let air = Air::new(input.model, rotor, airspeed, variation.density, factors);
             let (thrust, torque) = (air.thrust(state.speed), air.torque(state.speed));
             let share = share(state);
             let along = rotor.axis * (rotor.spin * share);
@@ -152,15 +154,19 @@ impl<T: Real> ForceStage<T> for Propulsion {
         next: &mut RotorsMut<'_, T>,
     ) {
         let (model, now) = (input.model, &input.state.rotors);
-        let wind = model.options().wind;
-        let air = |rotor: &Rotor<T>| Air::new(model, rotor, airspeed(rotor, input.bodies, wind));
+        let (variation, wind) = (&input.state.variation, input.state.wind(model));
+        let air = |number: usize, rotor: &Rotor<T>| {
+            let airspeed = airspeed(rotor, input.bodies, wind);
+            Air::new(model, rotor, airspeed, variation.density, &variation.rotors[number])
+        };
         // Where a comparison would hide a value that is not a number.
         let is_valid = |number: usize, air: &Air<'_, T>| {
             commands[number].is_finite() && now[number].speed.is_finite() && air.is_finite()
         };
         for (number, rotor) in model.rotors().iter().enumerate() {
             if let RotorDrive::Lag(time) = rotor.drive {
-                let air = air(rotor);
+                let air = air(number, rotor);
+                let time = time * variation.rotors[number].resistance;
                 let speed = match Demand::new(rotor, commands[number], &air) {
                     Demand::Speed(target) => follow(now[number].speed, target, time, step),
                     // Refused when the model is built.
@@ -174,7 +180,13 @@ impl<T: Real> ForceStage<T> for Propulsion {
         let prepare = |number: usize| {
             let rotor = &model.rotors()[number];
             let RotorDrive::Motor { motor, .. } = rotor.drive else { return None };
-            let (air, speed) = (air(rotor), now[number].speed);
+            let (air, speed) = (air(number, rotor), now[number].speed);
+            let factors = &variation.rotors[number];
+            let motor = Motor {
+                speed_constant: motor.speed_constant * factors.speed_constant,
+                resistance: motor.resistance * factors.resistance,
+                ..motor
+            };
             is_valid(number, &air).then(|| Electric {
                 air,
                 motor,
@@ -186,14 +198,15 @@ impl<T: Real> ForceStage<T> for Propulsion {
         };
         let mut waiting = &self.electric[..];
         let batteries = model.batteries().iter().zip(next.batteries.iter_mut());
-        for ((battery, state), count) in batteries.zip(&self.counts) {
+        let batteries = batteries.zip(&variation.batteries);
+        for (((battery, state), factors), count) in batteries.zip(&self.counts) {
             let (own, others) = waiting.split_at(*count);
             waiting = others;
             let mut prepared = [None; PREPARED];
             for (slot, &number) in prepared.iter_mut().zip(own) {
                 *slot = prepare(number);
             }
-            share_voltage(battery, state, |voltage| {
+            share_voltage(&factors.of(battery), state, |voltage| {
                 let (mut current, mut slope) = (T::ZERO, T::ZERO);
                 for (at, &number) in own.iter().enumerate() {
                     let electric = prepared.get(at).copied().unwrap_or_else(|| prepare(number));
@@ -211,8 +224,10 @@ impl<T: Real> ForceStage<T> for Propulsion {
             });
             state.take(state.current * step);
         }
-        for (rotor, state) in model.rotors().iter().zip(next.rotors.iter_mut()) {
-            if air(rotor).is_outside(state.speed) {
+        for (number, (rotor, state)) in
+            model.rotors().iter().zip(next.rotors.iter_mut()).enumerate()
+        {
+            if air(number, rotor).is_outside(state.speed) {
                 state.steps_outside += T::ONE;
             }
         }

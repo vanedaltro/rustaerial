@@ -1,0 +1,16 @@
+{
+  "episodes": 1000,
+  "seed": 1000000,
+  "success": 1.0,
+  "return": 689.0778198242188,
+  "return_deviation": 18.420473098754883,
+  "seconds": 5.0,
+  "rewards": {
+    "closeness": 483.7149353027344,
+    "precision": 207.20484924316406,
+    "turning": -1.8422173261642456
+  },
+  "reasons": {
+    "time_limit": 1000
+  }
+}

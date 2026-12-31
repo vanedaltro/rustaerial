@@ -53,7 +53,9 @@ impl<T: Real> SimpleFluid<T> {
 impl<T: Real> ForceStage<T> for SimpleFluid<T> {
     fn apply(&self, input: &StageInput<'_, T>, forces: &mut Forces<T>) {
         let options = input.model.options();
-        let fluid = Fluid { density: options.density, viscosity: options.viscosity };
+        let density = options.density * input.state.variation.density;
+        let (fluid, wind) =
+            (Fluid { density, viscosity: options.viscosity }, input.state.wind(input.model));
         let wants_damping = forces.wants_damping();
         let bodies = input.model.bodies().iter().zip(&input.state.masses).zip(input.bodies);
         let loads = forces.bodies_mut().iter_mut().zip(&self.is_replaced);
@@ -63,7 +65,7 @@ impl<T: Real> ForceStage<T> for SimpleFluid<T> {
             }
             // The velocity through the air, in the axes of the frame.
             let through_air = |frame: &Frame<T>| {
-                let linear = motion.air_velocity(frame.position, options.wind);
+                let linear = motion.air_velocity(frame.position, wind);
                 let turn = |v| frame.rotation.transpose_mul(v);
                 SpatialMotion::new(turn(motion.velocity.angular), turn(linear))
             };

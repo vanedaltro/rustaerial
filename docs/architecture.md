@@ -17,6 +17,7 @@ graph LR
   SES --> MCP[MCP server]
   SES --> APP[Desktop app]
   S --> PY[Python and RL environments]
+  SES --> PY
   S --> AP[PX4 and ArduPilot]
 ```
 
@@ -36,7 +37,7 @@ Everything a person or an assistant can do goes through the session layer, so th
 | `rustaerial-sim` | Stepping, batches, the backend interface, the CPU backend | dynamics, flight |
 | `rustaerial-gpu` | GPU backend | sim |
 | `rustaerial-analysis` | Trim, linearisation, sweeps | sim |
-| `rustaerial-env` | Learning tasks, rewards, randomisation | sim |
+| `rustaerial-env` | Learning tasks, rewards, randomisation | sim, dynamics, flight |
 | `rustaerial-cad` | Meshes, STEP, mass properties, convex pieces | model |
 | `rustaerial-render` | Draws a scene into an image, without a window | model |
 | `rustaerial-bridge` | PX4, ArduPilot, FlightGear | sim |
@@ -44,7 +45,7 @@ Everything a person or an assistant can do goes through the session layer, so th
 | `rustaerial-session` | Commands shared by all interfaces | facade |
 | `rustaerial-cli` | The program `rustaerial`: command line, later the terminal app and MCP server | session |
 | `rustaerial-studio` | Desktop app | session, render |
-| `rustaerial-python` | Python package | facade |
+| `rustaerial-python` | Python package | facade, session |
 | `rustaerial-conformance`, `xtask` | Comparisons with other simulators, checks (not published) | engine crates, whose inner parts they compare |
 
 Physics crates never depend on a file format or an interface.
@@ -71,6 +72,17 @@ Physics crates never depend on a file format or an interface.
 | Place on Earth | One optional `Place` in the options: latitude, longitude, altitude, heading and year. The magnetic field is that of the World Magnetic Model at the start, with its gradient | The world stays flat, and a step costs a few multiplications. A year for which the model does not hold is refused. |
 | Time of a sensor | Rates and delays never change the step. A measurement is made by the first step at or after its time, and arrives with the first step at least the delay later. The times are fractions of whole numbers of steps | MuJoCo's rule for `interval` and `delay`; no step has to end between two others. |
 | Noise of sensors | Density and bias instability as in IEEE Std 952; the instability is a sum of four processes with time constants from 1 to 1000 s | A sum of a few numbers for each axis can run on a GPU; exact 1/f noise needs the whole past. |
+| A step of learning environments | One call does everything for a copy on one thread: several engine steps, observations, rewards, ends, and the start of the next episode. Whole-batch terms of a caller split it in two | The copy stays in the fastest memory, and threads are woken once or twice for each action. |
+| Automatic reset | In the same call as the end, in the next, or by the caller, as Gymnasium has them. The last observation is always kept, and an end and the time limit are never reported together | Learning values the last state differently in the two cases. |
+| Random numbers of episodes | From seed, copy, episode and purpose. An episode begins at engine step `episode * 2^32`, so the engine's own numbers follow the same rule | An episode does not depend on how long others were, and can be repeated alone. |
+| How copies differ | Every state has a `Variation`: a wind, and factors for density, rotors, batteries, drag areas and delays of sensors. Masses and faults of sensors have their own places | Copies share one model, so a thousand different drones need little memory. A factor of one is exactly the model. |
+| Randomised values | Each has a least and a largest value. Mass scales inertia too, and inertia is changed by how the mass is spread along each axis | No draw is impossible, and a term can check all of them before the first step. |
+| Controllers of action levels | Position, velocity, attitude and turn rate, each using the next. Gains come from mass, inertia, rotor layout and the measured delay of the rotors, by fixed ratios; a task can replace them. Observers learn what the model does not know | Another vehicle flies without tuning, and gains mean the same for all sizes. |
+| Too much for the rotors | Roll and pitch come first, then thrust as near as they allow, then yaw with what is left | A vehicle rather sinks or turns about its own axis than falls over. |
+| Contact in a task | Whether a vehicle touched the world or another vehicle during an action, and how fast they met, from the contacts of every engine step | A short touch between two actions is not missed, and both vehicles are told the same. |
+| Contact and sensors in a task | A task can choose whether contact acts, is only noticed or is left out, and can leave out the sensors of its model | The tasks that end at a touch and see the true state need neither, and are up to twice as fast. |
+| Training | Programs in `training/`, outside of the package, with a PPO that others maintain. Their results are plain numbers that NumPy can fly | We have no learning algorithm to keep, and a saved policy does not depend on a library or its version. |
+| Terms of a task | Found by name in lists. Their settings are read by one reader, which knows the defaults and prints the complete task | A task needs no Rust, and what a policy was trained with is written down in full. |
 | Sensors in a session | Readings, bias, failures and all errors are values with a path, like everything else. What decides how much a copy remembers, such as a delay, can change only at the start | One way to read, search, record and change. For learning, the readings of all copies are one array in blocks of 8, or a plain table by `BatchState::write_table`. |
 | GPU | WebGPU compute through `wgpu`, with physics in WGSL, after a measured trial | Runs on Apple, NVIDIA and AMD, and the renderer already needs `wgpu`. The price is a second version of the physics, tested against the CPU. |
 | Desktop | GPUI and gpui-component; 3D drawn by our own wgpu renderer | GPUI has no 3D. The same renderer makes camera images without a window. |
@@ -78,7 +90,10 @@ Physics crates never depend on a file format or an interface.
 | Terminal | [Termite](https://github.com/vanedaltro/termite) 1.0 (`termite-tui`) | Has the charts, tables and images this needs. |
 | MCP | `rmcp`, the official Rust SDK | Maintained with the protocol. |
 | STEP files | `rustscape-step` | Reads assemblies and gives exact masses, in Rust alone. OpenCASCADE would add a large C++ library. |
-| Python | PyO3, arrays shared without copying | Learning libraries live in Python. |
+| Python | PyO3, arrays shared without copying | Learning libraries live in Python. Use without a task goes through the session, so names and rules are those of the command line. |
+| Python wheels | The stable interface (abi3) from Python 3.11, built by maturin | One wheel for each platform fits all later versions. 3.11 is the first with the buffer protocol in it, through which arrays are shared, so no binding to NumPy is needed. |
+| Shared arrays | The arrays of a batch never move, and each array in Python keeps the batch. Only actions and commands are for writing. Results are read-only for NumPy, and what the simulator continues from is shared as a copy | An array can outlive its batch. PyTorch ignores the mark for read-only, so everything shared has a type that allows every pattern of bits, and nothing written there changes a flight. The unsafe code is one file, which has the argument. |
+| Environments of Gymnasium | The next episode begins in the step after the end, and arrays are copies, unless asked otherwise | Both are what Gymnasium's own do. A learner that keeps two observations in a row would otherwise find them equal. |
 | Units and axes | SI; x forward, y left, z up, as in MuJoCo | JSBSim's feet, pounds and z-down axes are converted at the boundary and its property names still answer in its own units. |
 
 Detailed reasoning and alternatives are in each change's `design.md`.

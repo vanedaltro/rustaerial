@@ -1,0 +1,13 @@
+# What the tests of the Python package need, at fixed versions. Development tools only.
+#
+# On Linux and Windows, take PyTorch without CUDA, which is much smaller:
+#   pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.txt
+gymnasium==1.4.0
+matplotlib==3.11.2
+maturin==1.17.3
+mypy==2.5.0
+numpy==2.6.0
+pettingzoo==1.28.0
+pytest==9.2.0
+stable-baselines3==2.9.2
+torch==2.16.0

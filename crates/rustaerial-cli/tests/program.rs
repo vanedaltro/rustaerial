@@ -293,7 +293,7 @@ fn several_threads_are_used_when_they_gain_and_the_output_says_so() {
 fn a_search_lists_values_with_units() {
     let folder = folder();
     let outcome = run(folder.path(), &["inspect", EXAMPLE, "battery"]);
-    let capacity = outcome.out.lines().find(|line| line.starts_with("battery/pack/capacity"));
+    let capacity = outcome.out.lines().find(|line| line.starts_with("battery/pack/capacity "));
     let columns: Vec<_> = capacity.unwrap().split_whitespace().take(3).collect();
     // 1.5 Ah.
     assert_eq!(columns, ["battery/pack/capacity", "5400", "C"]);

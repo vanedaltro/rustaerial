@@ -15,6 +15,7 @@ use crate::data::Data;
 pub(crate) enum Check {
     Finite,
     NotNegative,
+    AboveZero,
     /// From 0 to 1.
     Share,
     /// Four numbers that get length one.
@@ -60,6 +61,9 @@ impl Slots {
             Check::Attitude => return Ok(attitude(&numbers)?.to_array().to_vec()),
             Check::NotNegative if !fits(|number| *number >= 0.0) => {
                 return Err("it must not be negative".into());
+            }
+            Check::AboveZero if !fits(|number| *number > 0.0) => {
+                return Err("it must be above 0".into());
             }
             Check::Share if !fits(|number| (0.0..=1.0).contains(number)) => {
                 return Err("it must be from 0 to 1".into());
@@ -151,7 +155,7 @@ impl Source {
             }
             Self::ChargeLeft(number) => {
                 if let (Some(battery), Some(state)) =
-                    (model.batteries().get(number), copy.battery(number))
+                    (copy.varied_battery(model, number), copy.battery(number))
                 {
                     with(battery.charge_left(&state));
                 }

@@ -4,9 +4,10 @@
 
 use rustaerial_math::{Random, Real, SpatialMotion, Vec3};
 use rustaerial_model::{
-    ActuatorSpec, BatterySpec, BodyHandle, BodyMotion, BodySpec, CoefficientSpec, DragSpec,
-    ForceStage, Forces, JointKind, JointSpec, MassProperties, Model, ModelBuilder, Motor,
-    MountSpec, RotorCommand, RotorDrive, RotorSpec, RotorsMut, Spin, StageInput, State,
+    ActuatorSpec, BatterySpec, BatteryVariation, BodyHandle, BodyMotion, BodySpec, CoefficientSpec,
+    DragSpec, ForceStage, Forces, JointKind, JointSpec, MassProperties, Model, ModelBuilder, Motor,
+    MountSpec, RotorCommand, RotorDrive, RotorSpec, RotorVariation, RotorsMut, Spin, StageInput,
+    State, Variation,
 };
 
 use crate::{AreaDrag, Propulsion, propeller_load};
@@ -311,4 +312,98 @@ fn damping_is_the_derivative_of_the_force() {
             assert!((slope.angular + ours.angular).norm() < limit, "{axis}: {slope:?} {ours:?}");
         }
     }
+}
+
+/// A copy with factors is the same as a model that was written with other numbers. Only what a
+/// commanded thrust means stays that of the model, so this commands a speed and a throttle.
+#[test]
+fn a_varied_copy_flies_like_another_model() {
+    let factors = RotorVariation { thrust: 0.9, torque: 1.2, speed_constant: 1.1, resistance: 0.8 };
+    let pack = BatteryVariation { voltage: 0.95, capacity: 0.7, resistance: 1.5 };
+    let (density, area, wind) = (0.85, 1.3, Vec3::new(2.0, -1.0, 0.5));
+    for (command, control) in [(RotorCommand::Speed, 700.0), (RotorCommand::Throttle, 0.6)] {
+        let varied = builder(command);
+        let mut written = varied.clone();
+        written.options.wind = wind;
+        written.options.air_density *= density;
+        let scaled = |table: &CoefficientSpec, factor: f64| match table {
+            CoefficientSpec::Table(points) => {
+                CoefficientSpec::Table(points.iter().map(|[x, y]| [*x, y * factor]).collect())
+            }
+            CoefficientSpec::Constant(value) => CoefficientSpec::Constant(value * factor),
+        };
+        for rotor in written.rotors_mut() {
+            rotor.thrust = scaled(&rotor.thrust, factors.thrust);
+            rotor.power = scaled(&rotor.power, factors.torque);
+            let RotorDrive::Motor { motor, .. } = &mut rotor.drive else { unreachable!() };
+            motor.speed_constant *= factors.speed_constant;
+            motor.resistance *= factors.resistance;
+        }
+        for battery in written.batteries_mut() {
+            battery.full_voltage *= pack.voltage;
+            battery.empty_voltage *= pack.voltage;
+            battery.capacity *= pack.capacity;
+            battery.resistance *= pack.resistance;
+        }
+        let (varied, written) = (varied.build::<f64>().unwrap(), written.build::<f64>().unwrap());
+        let mut state = State::new(&varied);
+        state.controls[0] = control;
+        state.rotors[0].speed = 500.0;
+        state.batteries[0].charge_used = 1500.0;
+        let plain = state.clone();
+        state.variation = Variation {
+            wind,
+            density,
+            rotors: vec![factors],
+            batteries: vec![pack],
+            drags: vec![area],
+            sensor_delays: Vec::new(),
+        };
+        let velocity = SpatialMotion::new(Vec3::new(0.5, -1.5, 0.8), Vec3::new(3.0, -4.0, 6.0));
+        let motion = BodyMotion { velocity, ..BodyMotion::default() };
+        let ours = advance(&varied, &state, &motion, 0.002);
+        let expected = advance(&written, &plain, &motion, 0.002);
+        close(ours.0, expected.0, 1e-12);
+        close(ours.1, expected.1, 1e-12);
+        close(ours.2, expected.2, 1e-9);
+        // It is not what the model alone would do.
+        assert!((ours.0 - advance(&varied, &plain, &motion, 0.002).0).abs() > 0.1);
+
+        let bodies = [BodyMotion::default(), motion];
+        let force = |stage: &dyn ForceStage<f64>, model: &Model<f64>, state: &State<f64>| {
+            let input = StageInput { model, state, bodies: &bodies, rotor_accelerations: &[0.0] };
+            let mut forces = Forces::new(model);
+            forces.reset(false);
+            stage.apply(&input, &mut forces);
+            forces.bodies()[1].force
+        };
+        let ours = force(&Propulsion::new(&varied).unwrap(), &varied, &state);
+        let expected = force(&Propulsion::new(&written).unwrap(), &written, &plain);
+        assert!((ours.linear - expected.linear).norm() < 1e-12 * expected.linear.norm());
+        assert!((ours.angular - expected.angular).norm() < 1e-12 * expected.angular.norm());
+        // Drag grows with the area.
+        let ours = force(&AreaDrag::new(&varied).unwrap(), &varied, &state);
+        let expected = force(&AreaDrag::new(&written).unwrap(), &written, &plain).linear * area;
+        assert!((ours.linear - expected).norm() < 1e-12 * expected.norm());
+    }
+}
+
+/// Whoever commands a thrust gets it only from a rotor like that of the model.
+#[test]
+fn a_commanded_thrust_counts_for_the_rotor_of_the_model() {
+    let model = builder(RotorCommand::Thrust).build::<f64>().unwrap();
+    let mut state = State::new(&model);
+    state.controls[0] = 3.0;
+    let still = BodyMotion::default();
+    let mut speed_after = |factor: f64| {
+        state.variation.rotors[0].thrust = factor;
+        state.rotors[0].speed = 0.0;
+        for _ in 0..500 {
+            state.rotors[0].speed = advance(&model, &state, &still, 0.002).0;
+        }
+        state.rotors[0].speed
+    };
+    let speed = speed_after(1.0);
+    close(propeller_load(&model, &model.rotors()[0], speed, 0.0).thrust, 3.0, 1e-9);
+    close(speed_after(0.8), speed, 1e-9);
 }

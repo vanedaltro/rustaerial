@@ -1,0 +1,39 @@
+<!-- A round of four gates for a quadrotor. The task race.toml repeats their places. -->
+<mujoco model="race">
+  <option timestep="0.002"/>
+  <asset><model name="drone" file="race_drone.xml"/></asset>
+  <default>
+    <default class="bar"><geom type="box" rgba="0.9 0.4 0.1 1"/></default>
+  </default>
+  <worldbody>
+    <light pos="0 0 6"/>
+    <geom name="floor" type="plane" size="8 8 0.1"/>
+    <attach model="drone" body="chassis" prefix="drone_"/>
+    <!-- Each has an opening of 1.2 m by 1.2 m, and is flown through along its x axis.
+         They are frames and not bodies, because a model whose only body is free is faster. -->
+    <frame name="gate1" pos="4 0 1.5" euler="0 0 90">
+      <geom class="bar" size="0.05 0.05 0.7" pos="0  0.65 0"/>
+      <geom class="bar" size="0.05 0.05 0.7" pos="0 -0.65 0"/>
+      <geom class="bar" size="0.05 0.6 0.05" pos="0 0  0.65"/>
+      <geom class="bar" size="0.05 0.6 0.05" pos="0 0 -0.65"/>
+    </frame>
+    <frame name="gate2" pos="0 3 2" euler="0 0 180">
+      <geom class="bar" size="0.05 0.05 0.7" pos="0  0.65 0"/>
+      <geom class="bar" size="0.05 0.05 0.7" pos="0 -0.65 0"/>
+      <geom class="bar" size="0.05 0.6 0.05" pos="0 0  0.65"/>
+      <geom class="bar" size="0.05 0.6 0.05" pos="0 0 -0.65"/>
+    </frame>
+    <frame name="gate3" pos="-4 0 1.5" euler="0 0 270">
+      <geom class="bar" size="0.05 0.05 0.7" pos="0  0.65 0"/>
+      <geom class="bar" size="0.05 0.05 0.7" pos="0 -0.65 0"/>
+      <geom class="bar" size="0.05 0.6 0.05" pos="0 0  0.65"/>
+      <geom class="bar" size="0.05 0.6 0.05" pos="0 0 -0.65"/>
+    </frame>
+    <frame name="gate4" pos="0 -3 1.2" euler="0 0 0">
+      <geom class="bar" size="0.05 0.05 0.7" pos="0  0.65 0"/>
+      <geom class="bar" size="0.05 0.05 0.7" pos="0 -0.65 0"/>
+      <geom class="bar" size="0.05 0.6 0.05" pos="0 0  0.65"/>
+      <geom class="bar" size="0.05 0.6 0.05" pos="0 0 -0.65"/>
+    </frame>
+  </worldbody>
+</mujoco>

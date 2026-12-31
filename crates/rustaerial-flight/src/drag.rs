@@ -27,13 +27,15 @@ impl AreaDrag {
 impl<T: Real> ForceStage<T> for AreaDrag {
     fn apply(&self, input: &StageInput<'_, T>, forces: &mut Forces<T>) {
         let options = input.model.options();
-        let half_density = options.air_density * T::HALF;
+        let variation = &input.state.variation;
+        let wind = input.state.wind(input.model);
+        let half_density = options.air_density * variation.density * T::HALF;
         let wants_damping = forces.wants_damping();
-        for drag in input.model.drags() {
+        for (drag, factor) in input.model.drags().iter().zip(&variation.drags) {
             let center = input.state.masses[drag.body].center;
-            let velocity = input.bodies[drag.body].air_velocity(center, options.wind);
+            let velocity = input.bodies[drag.body].air_velocity(center, wind);
             let speed = velocity.norm();
-            let scale = drag.area * half_density;
+            let scale = drag.area * (half_density * *factor);
             let load = &mut forces.bodies_mut()[drag.body];
             load.add_force(-scale.component_mul(velocity) * speed, center);
             if wants_damping && speed > T::ZERO {

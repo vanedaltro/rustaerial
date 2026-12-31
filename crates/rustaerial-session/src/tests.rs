@@ -42,6 +42,7 @@ fn every_number_of_the_state_has_a_name() {
         sensor_values: _,
         sensor_memory: _,
         sensor_faults: _,
+        variation: _,
     } = State::new(&model);
     for path in ["simulation/steps", "simulation/seed", "simulation/copy"] {
         session.read(path, 0).unwrap();

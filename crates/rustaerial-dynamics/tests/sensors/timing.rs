@@ -105,6 +105,28 @@ fn a_step_input_appears_after_the_delay() {
     assert_eq!(copy.age(0), Some(11));
 }
 
+/// The same with a copy that has another delay than its model. The sensor remembers no more
+/// than the model needs, so it cannot be later than that.
+#[test]
+fn each_copy_can_have_its_own_delay() {
+    for (factor, steps) in [(0.5, 5), (0.1, 1), (1.0, 10), (3.0, 10)] {
+        let (mut builder, body) = wheel(0.0, 0.002);
+        let mut spec = sensor(SensorKind::Gyroscope, origin(body));
+        spec.timing.delay = 0.02;
+        builder.add_sensor(spec);
+        let mut copy = Copy::<f64>::new(&builder);
+        copy.state.variation.sensor_delays[0] = factor;
+        for _ in 0..50 {
+            copy.step();
+        }
+        copy.state.velocities[0] = 1.0;
+        for step in 0..steps {
+            assert_eq!(copy.step()[2], 0.0, "{factor}: {step}");
+        }
+        assert_eq!(copy.step()[2], 1.0, "{factor}");
+    }
+}
+
 #[test]
 fn a_new_reading_can_be_told_from_an_old_one() {
     let builder = timed(SensorTiming {

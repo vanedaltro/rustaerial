@@ -2,7 +2,7 @@
 
 How long a step takes on one machine. The numbers say nothing about other machines, and they change with the code.
 
-The first parts are from before there were rotors. [A later one](#quadcopter-with-rotors) is about a quadcopter, beside MuJoCo, JSBSim and our targets, [the next](#when-threads-gain) is about threads, and [another](#contact) about contact. [The last](#your-own-machine) tells how to measure your own model and machine.
+The first parts are from before there were rotors. [A later one](#quadcopter-with-rotors) is about a quadcopter, beside MuJoCo, JSBSim and our targets, [the next](#when-threads-gain) is about threads, [another](#contact) about contact, and [one](#learning-environments) about learning environments in Python. [The last](#your-own-machine) tells how to measure your own model and machine.
 
 ## Setup
 
@@ -293,7 +293,7 @@ JSBSim has no batches. Eight programs at the same time made 0.83 to 0.99 million
 | Target | So far |
 |---|---|
 | The JSBSim F450 model, one core: 5 times JSBSim | Not measurable yet. Our own quadcopter takes 441 ns with Euler and 1059 ns with Runge-Kutta 4, against 4819 ns of the F450 (least times): 10.9 and 4.6 times as fast, but without controller, sensors and gear |
-| A quadcopter with rotors and sensors but no contact, all cores: 5 million environment steps per second | 9.0 million steps of 2 ms with Euler, 3.9 million with Runge-Kutta 4 (medians, 16,384 copies, 64 bit), both without sensors. **Missed with noisy sensors**: on a slower day they allowed 2.8 million steps with Euler in 64 bit and 3.1 million in 32 bit, exact ones 5.0 and 5.4 million, and none 6.8 and 7.4 million. An environment step of several physics steps divides this |
+| A quadcopter with rotors and sensors but no contact, all cores: 5 million environment steps per second | 9.0 million steps of 2 ms with Euler, 3.9 million with Runge-Kutta 4 (medians, 16,384 copies, 64 bit), both without sensors. **Missed with noisy sensors**: on a slower day they allowed 2.8 million steps with Euler in 64 bit and 3.1 million in 32 bit, exact ones 5.0 and 5.4 million, and none 6.8 and 7.4 million. An environment step of several physics steps divides this. [As learning environments](#learning-environments), with observations, rewards and resets, it is 7.6 million without and 4.3 million with noisy sensors, which misses it by 15 % |
 | A quadcopter costs little more than a free body (the first goal of `add-rotor-propulsion`) | **Missed**, and replaced by the target above. With Euler it takes 3.7 times as long: 441 ns against 120 ns. The four rotors, their motors, the battery and the drag area cost about 320 ns |
 
 What else this shows:
@@ -405,6 +405,179 @@ What this shows:
 - A step in which a drone lies on the floor costs several times as much as one in the air. A task that ends with the first touch avoids this with `contact/mode=detect`.
 
 The code for contact also changed the time of models that have no shapes at all: when it was new, the quadcopter took up to 11 % longer than before, although it runs none of that code. The compiler arranges the main loop differently. With the build setting `codegen-units = 1` the difference was gone. That setting is not used so far.
+
+## Learning environments
+
+How many steps of learning environments Python gets in a second. A step here is one action: five engine steps of 2 ms with Euler, then observations, rewards and ends, and a new episode where one is over. So the engine makes five times as many steps.
+
+```sh
+python crates/rustaerial-python/benches/environments.py
+```
+
+On 30 December 2026 at change `add-rl-environments`, with the machine and versions of above, Python 3.13.5, NumPy 2.6.0 and the released wheel, in 32 bit. Actions are random around those that hover, so episodes end by crashing, by flying away and by time. The time is that of `batch.step(actions)`, which copies the actions; the results are arrays on the memory of the simulator. There are 15 rounds, in which every line is measured in turn for 0.05 s. **The machine was not idle**: the load average was about 10 on eight cores. The numbers are thousand steps in a second.
+
+The task `hover`, which has 18 observations and three rewards, with and without contact and sensors. *Noticed* is `contact = "detect"`, as the task comes. *Acts* is `solve`; few drones touch the ground, and their episode ends there. The sensors are the accelerometer and gyroscope of the model, with noise in every engine step.
+
+| Contact | Sensors | 1 copy, 1 thread | 64, 1 | 1,024, 1 | 1,024, 8 | 4,096, 8 | 16,384, 8 |
+|---|---|---|---|---|---|---|---|
+| off | no | 255 | 316 | 317 | 1,131 | 1,409 | 1,511 |
+| noticed | no | 250 | 310 | 311 | 1,112 | 1,358 | 1,543 |
+| acts | no | 244 | 298 | 300 | 1,072 | 1,344 | 1,477 |
+| off | yes | 156 | 177 | 177 | 707 | 843 | 855 |
+| acts | yes | 151 | 171 | 171 | 675 | 806 | 839 |
+
+These are medians. The middle half of the rounds is within 2 % of them with one thread, and within 4 % with eight.
+
+The five tasks as they come:
+
+| Task | 1,024 copies, 1 thread | Middle half | 4,096 copies, 8 threads | Middle half |
+|---|---|---|---|---|
+| `hover` | 299 | 290 to 308 | 1,164 | 1,116 to 1,209 |
+| `landing` | 233 | 223 to 236 | 917 | 886 to 941 |
+| `motor_failure` | 225 | 219 to 227 | 875 | 814 to 900 |
+| `race` | 242 | 234 to 247 | 949 | 902 to 957 |
+| `trajectory` | 239 | 235 to 254 | 970 | 959 to 988 |
+
+**Three of them are slower since.** After these tables were made, the controller for turn rates was corrected, and the drone of the race got a shape for each rotor. We compared a build from before with the present one, in turn and three times, with 1,024 copies, one thread and random actions. The load average was about 25, so these are the fastest of 150 steps, not medians, and compare only within this table:
+
+| Task | Before | Now | Change |
+|---|---|---|---|
+| `hover`, `motor_failure` | 339 to 346, 247 to 249 | 344 to 346, 251 to 252 | None |
+| `trajectory` | 283 to 287 | 243 to 244 | 14 to 15 % fewer |
+| `landing` | 264 to 266 | 224 to 233 | 12 to 15 % fewer |
+| `race` | 275 to 277 | 197 to 198 | 28 to 29 % fewer |
+
+The other tables of this section, also those of single parts and beside other simulators, have not been measured again.
+
+**A busy machine changes this completely.** In two runs while other programs used all cores, 1,024 copies made 81 and 116 thousand steps with eight threads, less than half of what one thread makes on a calmer one. Every step waits for the last thread, which may not have a core. Use fewer threads than there are free cores.
+
+### Where the time goes
+
+The same program measures actions of 5 and of 25 engine steps with 256 copies and one thread. The difference is engine steps; the rest is what an action costs besides: reading and writing the state, observations, rewards, ends and new episodes. These are least times.
+
+| Task | Engine step ns | Rest of an action ns | Part of the engine at 5 steps |
+|---|---|---|---|
+| `hover` | 522 | 578 | 82 % |
+| `landing` | 702 | 593 | 86 % |
+| `motor_failure` | 663 | 1087 | 75 % |
+| `race` | 685 | 558 | 86 % |
+| `trajectory` | 612 | 827 | 79 % |
+
+The controller of an action level works in every engine step, and is counted there. Samples of the running program, taken with the tool `sample` of macOS, show for `hover` that about 36 % of all time goes into rotors, motors and battery, 16 % into actuators and joints, and roughly 10 % into the environment itself. In `trajectory` the controller for turn rates takes 12 %.
+
+The profile led to three changes. The published tasks leave out sensors that no policy sees, and only notice contact. The gates of the race hang on the world and not on bodies of their own, so that the drone is a single free body again, for which the engine has a shorter way. On a busy machine, one thread then made 171 to 284 thousand steps of `hover`, and 96 to 175 of `race`.
+
+### Beside other simulators
+
+Two others install from PyPI and run on the CPU of this machine: MuJoCo 4.2.0 and [Crazyflow](https://github.com/learnsyslab/crazyflow) 0.4.0, a drone simulator for JAX.
+
+```sh
+pip install crazyflow==0.4.0 mujoco==4.2.0
+python crates/rustaerial-python/benches/other_simulators.py
+```
+
+All fly one quadrotor in each copy with 500 steps of Euler's method and 100 actions in a second, with episodes of 5 s, without contact and sensors. Numbers are 32 bit, except in MuJoCo, which has only 64. Thousand actions in a second:
+
+| Simulator | Action | Copies | Threads | Median | Middle half | Most |
+|---|---|---|---|---|---|---|
+| rustaerial | motors | 1 | 1 | 243 | 240 to 245 | 253 |
+| rustaerial | attitude | 1 | 1 | 206 | 204 to 208 | 213 |
+| MuJoCo | motors | 1 | 1 | 21 | 20 to 21 | 22 |
+| Crazyflow, rotor physics | attitude | 1 | 1 | 1.8 | 1.8 to 1.8 | 2.1 |
+| Crazyflow, fitted model | attitude | 1 | 1 | 1.9 | 1.9 to 2.0 | 2.2 |
+| rustaerial | attitude | 1,024 | 1 | 244 | 237 to 246 | 252 |
+| MuJoCo | motors | 1,024 | 1 | 138 | 136 to 139 | 143 |
+| rustaerial | motors | 1,024 | 8 | 767 | 714 to 778 | 824 |
+| rustaerial | attitude | 1,024 | 8 | 664 | 627 to 698 | 732 |
+| MuJoCo | motors | 1,024 | 8 | 507 | 492 to 526 | 578 |
+| Crazyflow, rotor physics | attitude | 1,024 | about 2 | 578 | 565 to 634 | 674 |
+| Crazyflow, fitted model | attitude | 1,024 | about 2 | 485 | 472 to 531 | 606 |
+| rustaerial | motors | 16,384 | 8 | 1,241 | 1,204 to 1,268 | 1,373 |
+| rustaerial | attitude | 16,384 | 8 | 995 | 948 to 1,022 | 1,088 |
+| MuJoCo | motors | 16,384 | 8 | 604 | 582 to 624 | 643 |
+| Crazyflow, rotor physics | attitude | 16,384 | about 3 | 1,173 | 1,151 to 1,226 | 1,396 |
+| Crazyflow, fitted model | attitude | 16,384 | about 3 | 1,177 | 1,146 to 1,209 | 1,396 |
+
+**With many copies Crazyflow is faster on this machine**: by 18 % with 16,384, and with fewer threads. With 1,024 it takes 13 % longer than we do with eight threads, but uses about two. Its calculations for all copies are compiled into one program that works on several copies at once in each core; ours takes one after the other. With few copies it is the other way round, because each call of JAX has a fixed cost.
+
+What is not the same:
+
+- The machine was busier than for the tables above, with a load average between 26 and 41 that fell during the run. So compare only within this table. In two runs before, other programs took even more, and our numbers with eight threads fell further than the others: with 16,384 copies and attitude to 432 and 535, those of Crazyflow to between 570 and 612. We show the calmest of the three.
+- Crazyflow flies its own drone in its own task, `ReachPosEnv`: a similar reward and observation, no penalty for turning, and the next episode begins one step later. Its rotor physics have a speed for each rotor as ours, but no battery and no motor current. JAX chooses its threads by itself; the table has the processor time that it used for each second.
+- MuJoCo has no rotors, so the same drone flies on plain motors. Its own `rollout` makes the steps, and observations, rewards and new episodes are those of `hover`, written in NumPy. That part runs on one thread.
+
+Not measured: gym-pybullet-drones, mujoco-drones-gym and Aerial Gym are not on PyPI. PyFlyt needs PyBullet, which has no wheel for this Mac and Python 3.13. Aerial Gym also needs a graphics card of NVIDIA, which this machine does not have.
+
+### Trainings
+
+What it cost to train [the published policies](learning.md#the-published-policies) on 30 December 2026, with the machine and versions of above, PyTorch 2.16.0 and Stable-Baselines3 2.9.2. Each training used one thread, and up to seven ran at the same time. **The machine was busy** with these and with other programs, so the times say little: alone and with three threads, `hover` took 131 s. The load is the average of one minute, on eight cores. The tests on the way are 200 episodes each, 20 times in a training.
+
+| Task | Seed | Million steps | Minutes | Load at the start and end | First above its goal in the tests, million steps |
+|---|---|---|---|---|---|
+| `hover` | 1 | 8 | 8 | 39, 109 | 4.5 |
+| `hover` | 2 | 8 | 8 | 39, 109 | 4.8 |
+| `hover` | 3 | 8 | 7 | 114, 40 | 4.1 |
+| `trajectory` | 1 | 12 | 20 | 49, 73 | 5.5 |
+| `trajectory` | 2 | 12 | 20 | 48, 74 | 5.5 |
+| `trajectory` | 3 | 12 | 20 | 48, 73 | 10.4 |
+| `race` | 1 | 45 | 33 | 31, 21 | 41.1 |
+| `race` | 2 | 45 | 33 | 31, 20 | 36.8 |
+| `race` | 3 | 45 | 33 | 31, 20 | 25.2 |
+| `landing` | 1 | 30 | 25 | 20, 28 | 18.2 |
+| `landing` | 2 | 30 | 26 | 20, 26 | 22.6 |
+| `landing` | 3 | 30 | 26 | 20, 25 | 18.2, but 89.8 % at the end |
+| `motor_failure` | 1 | 30 | 44 | 32, 40 | 18.2 |
+| `motor_failure` | 2 | 30 | 44 | 31, 39 | 25.6 |
+| `motor_failure` | 3 | 30 | 44 | 32, 40 | 19.7 |
+
+One thread was about as fast as three on this busy machine, since the networks are small. `hover` was trained twice with each seed, once with three threads and once with one, and gave the same policy to the last bit.
+
+The attempts before these settings, all on the same day. Those without a result at the end were stopped, because others did better:
+
+| Task | What was tried | Million steps, minutes, load | Result |
+|---|---|---|---|
+| `race` | Leaving the box is free: PPO as for `hover`; larger batches; a penalty for speed; less thrust and slower turns | 5 to 10, 4 to 7, 25 to 58 | No round. In the one that we took apart, nearly all flew away after the first gate |
+| `race` | Leaving costs 10, `gamma = 0.99`: two settings | 6 to 11, 4 to 8, 52 to 84 | No round, but longer and longer flights |
+| `race` | A crash and leaving cost 3 or 5, `gamma` 0.99 or 0.995: four settings | 2 to 5, 4 to 6, 59 to 84 | They crash after about a second |
+| `race` | `gamma = 0.997`, costs of 5, no limit for the noise | 24, 27, 84 to 57 | 85.3 % |
+| `race` | The same with less noise at the beginning; costs of 10 | 12, 12, 76 to 48; 1, 2, 84 to 69 | No round; stopped too early to tell |
+| `race` | Limits for the noise that are low early, three seeds | 12 to 17, 9 to 12, 133 to 25 | No round |
+| `race` | Limits for the noise that are low late | 30, 18, 25 to 22 | Seed 1: 81.9 %. Seeds 2 and 3 crash after one or two gates, also with costs of 10 |
+| `race` | Training with episodes of 5 s | 30, 17, 26 to 29 | Seed 1: 98.7 %. Seeds 2 and 3 stopped as before |
+| `race` | Seeds 2 and 3, first without contact | 5, 3, 30 | No better |
+| `race` | Seeds 2 and 3, first in air of 20 to 100 times the drag | 21, 12, 31 to 37 | Good rounds in thick air, none in the real one |
+| `landing` | PPO as for `hover`, `gamma = 0.99` | 10, 11, 29 to 34 | 64.0 %, still rising |
+| `landing` | More noise | 10, 12, 52 to 65 | 26 % |
+| `landing` | Little noise from the beginning, `gamma = 0.995` | 16, 25, 65 to 68; 9, 8, 68 to 25 | Seed 1: 92.9 %. Seed 2 hovers for ever |
+| `landing` | A limit for the noise, without the narrow `closeness` | 16, 14, 25 to 35; 14, 11, 35 to 39 | Seed 2: 74.3 %. Seed 1 had 90 % when it was stopped |
+| `motor_failure` | Total failures only: PPO as for `hover`; six more settings | 16, 18, 38 to 43; 2 to 8, 6 to 18, 37 to 142 | 11.0 %, which are the episodes without a failure; none better |
+| `motor_failure` | The same with a wide `closeness` | 11, 11, 65 to 30 | 12 % |
+| `motor_failure` | Rotors that lose a random part, to the end | 16, 16, 35 to 26 | 17 % with total failures. In a test with random parts like in its training, another reached 99 % |
+| `landing` | A limit for the noise, with both terms of `closeness` | 16, 13 to 17, 39 to 22 | 96.0, 88.4 and 86.1 % |
+| `landing` | The same, longer | 30, 21 to 22, 25 to 13 | 94.4, 96.4 and 94.4 % |
+
+These flew with an earlier controller for turn rates, and in the race with a drone whose rotors had no shapes. After both were corrected we trained `trajectory`, `race` and `landing` again:
+
+| Task | What was tried | Million steps, minutes, load | Seeds 1, 2 and 3 |
+|---|---|---|---|
+| all three | A controller for the heading that answered to every change of thrust; dropped | 12 to 30, 14 to 41, 13 to 77 | `trajectory` 99.2, 79.4 and 75.1 %; `race` 78.4, 68.9 and 86.7 %; `landing` 0, 92.6 and 80.5 % |
+| `race` | The settings from before | 30, 23, 16 to 56 | 86.3, 94.4 and 87.6 % |
+| `landing` | The settings from before | 30, 38 to 40, 16 to 135 | 78.9, 90.8 and 72.2 % |
+| `landing` | A reward for touching the ground | 30, 31, 31 to 33 | 82.2 %, not trained, 92.6 % |
+| `landing` | Also a higher price for turning | 30, 30 to 33, 31 to 37 | 79.0 %, not trained, 95.8 % |
+| `landing` | **Also a price for changing commands: published** | 30, 25 to 26, 20 to 28 | 97.2, 96.4 and 89.8 % |
+| `landing` | The published one without the reward for touching | 30, 24 to 25, 20 to 34 | 87.5, 95.0 and 77.4 % |
+| `landing` | The published one, longer | 45, 27 to 28, 23 to 10 | 95.8, 88.2 and 98.2 % |
+| `landing` | The same with larger batches | 45, 48 to 50, 12 to 74 | 92.5, 94.3 and 75.2 % |
+| `landing` | The same with a still higher price for turning | 38 to 41 of 45 | Stopped at 64, 94 and 20 % |
+| `landing` | Larger batches, and first from every height | 18 to 20 of 45 | Stopped at 71, 14 and 47 % |
+| `landing` | The settings from before, with a heading rate of 0.15 instead of 2 rad/s | 30, 29 to 30, 54 to 25 | 84.6, 94.1 and 93.3 % |
+| `landing` | The same, longer | 20 of 45 | Stopped at 60, 19 and 94 % |
+| `landing` | The published one with a heading rate of 0.15 instead of 2 rad/s | 17 of 30 | Stopped at 40, 8 and 64 % |
+
+**`landing` depends strongly on the seed, and one of its three published seeds misses the goal of 90 %.** With the present controller we tried twelve variants. Eight were trained to the end, two of them with only two seeds: single seeds reached 72.2 to 98.2 %, and in none of the eight did all seeds that we trained reach 90 %. The table has all of them; numbers of stopped ones are from tests of 200 episodes on the way. We chose by looking at the same 1,000 episodes that the table of results shows, and then stopped the search: going on until three seeds pass would only have found luck. How to train landing reliably is an open point.
+
+`trajectory` worked with the first settings. Those of `hover` are from an earlier step of this change. A few more trainings, not listed, were stopped only because we changed the form of the settings file, or to free a core. We chose settings by their success in the published episodes, so for those the numbers may be too kind; [the policies also flew 1,000 fresh ones](learning.md#the-published-policies).
 
 ## Your own machine
 

@@ -23,10 +23,13 @@ clap = { version = "4.6", default-features = false, features = [
 ] }
 # Without its default features it brings no Arrow and no compression.
 parquet = { version = "60.3", default-features = false }
+# The stable interface of Python 3.11, so that one wheel fits all later versions.
+pyo3 = { version = "0.30", features = ["abi3-py311"] }
 rayon-core = "1.13"
 roxmltree = "0.21"
 rustaerial = { path = "crates/rustaerial", version = "0.0.0" }
 rustaerial-dynamics = { path = "crates/rustaerial-dynamics", version = "0.0.0" }
+rustaerial-env = { path = "crates/rustaerial-env", version = "0.0.0" }
 rustaerial-flight = { path = "crates/rustaerial-flight", version = "0.0.0" }
 rustaerial-format = { path = "crates/rustaerial-format", version = "0.0.0" }
 rustaerial-math = { path = "crates/rustaerial-math", version = "0.0.0" }

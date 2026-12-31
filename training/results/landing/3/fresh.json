@@ -1,0 +1,21 @@
+{
+  "episodes": 1000,
+  "seed": 58204000,
+  "success": 0.892,
+  "return": 1594.4302978515625,
+  "return_deviation": 324.8465270996094,
+  "seconds": 7.90145,
+  "rewards": {
+    "closeness": 342.0325012207031,
+    "precision": 217.1641845703125,
+    "touching": 298.1044921875,
+    "landed": 746.12548828125,
+    "impact": -4.40638542175293,
+    "turning": -4.427048683166504,
+    "action_change": -0.16305750608444214
+  },
+  "reasons": {
+    "time_limit": 985,
+    "impact": 15
+  }
+}

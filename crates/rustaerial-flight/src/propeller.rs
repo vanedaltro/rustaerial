@@ -1,7 +1,7 @@
 //! Thrust and torque of a propeller, from its coefficients.
 
 use rustaerial_math::Real;
-use rustaerial_model::{CurvePoint, Model, Rotor};
+use rustaerial_model::{CurvePoint, Model, Rotor, RotorVariation};
 
 /// What the air does to a healthy propeller.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -36,7 +36,7 @@ pub fn propeller_load<T: Real>(
     speed: T,
     airspeed: T,
 ) -> PropellerLoad<T> {
-    Air::new(model, rotor, airspeed).load(speed)
+    Air::new(model, rotor, airspeed, T::ONE, &RotorVariation::default()).load(speed)
 }
 
 /// A propeller in air of a certain speed.
@@ -50,6 +50,8 @@ pub(crate) struct Air<'a, T> {
     power: &'a [CurvePoint<T>],
     /// Thrust and torque for a coefficient of one and one turn per second.
     thrust_scale: T,
+    /// The same thrust as the model has it. Who commands a thrust knows no other.
+    model_thrust_scale: T,
     torque_scale: T,
     /// The airspeed in diameters per second.
     flow: T,
@@ -57,17 +59,25 @@ pub(crate) struct Air<'a, T> {
 
 impl<'a, T: Real> Air<'a, T> {
     #[inline]
-    pub fn new(model: &'a Model<T>, rotor: &Rotor<T>, airspeed: T) -> Self {
+    pub fn new(
+        model: &'a Model<T>,
+        rotor: &Rotor<T>,
+        airspeed: T,
+        density: T,
+        variation: &RotorVariation<T>,
+    ) -> Self {
         let square = rotor.diameter * rotor.diameter;
-        let thrust_scale = model.options().air_density * square * square;
+        let model_thrust_scale = model.options().air_density * square * square;
+        let scale = model_thrust_scale * density;
         let points = model.curve_points();
         // A rotor of another model could name other points.
         let curve = |range: &std::ops::Range<usize>| points.get(range.clone()).unwrap_or_default();
         Self {
             thrust: curve(&rotor.thrust),
             power: curve(&rotor.power),
-            thrust_scale,
-            torque_scale: thrust_scale * rotor.diameter / (T::TWO * T::PI),
+            thrust_scale: scale * variation.thrust,
+            model_thrust_scale,
+            torque_scale: scale * variation.torque * rotor.diameter / (T::TWO * T::PI),
             flow: airspeed / rotor.diameter,
         }
     }
@@ -121,10 +131,10 @@ impl<'a, T: Real> Air<'a, T> {
         -self.thrust_scale * slope * turns / diameter
     }
 
-    /// The speed that gives this thrust in still air. Zero if none does.
+    /// The speed that gives this thrust in still air by the model. Zero if none does.
     #[inline]
     pub fn speed_for(&self, thrust: T, still_coefficient: T) -> T {
-        let per_square = self.thrust_scale * still_coefficient;
+        let per_square = self.model_thrust_scale * still_coefficient;
         // NaN has to pass, so that a wrong control value is noticed.
         if thrust <= T::ZERO || per_square <= T::ZERO {
             return T::ZERO;

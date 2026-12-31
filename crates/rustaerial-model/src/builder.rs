@@ -243,6 +243,11 @@ impl ModelBuilder {
         &mut self.sensors
     }
 
+    /// Takes all sensors away. A simulation without them is faster.
+    pub fn clear_sensors(&mut self) {
+        self.sensors.clear();
+    }
+
     /// The shapes so far.
     #[must_use]
     pub fn shapes(&self) -> &[ShapeSpec] {

@@ -1,0 +1,32 @@
+# How the task `landing` is trained. `hover.toml` says what the settings mean.
+task = "landing"
+envs = 1024
+steps = 30_000_000
+# The logarithm of the noise is at most this at the beginning and at the end. Little noise from
+# the beginning can end in a policy that hovers for ever, and much at the end shakes a drone that
+# should stand.
+most_log_std = [-1.0, -3.5]
+
+[ppo]
+n_steps = 32
+batch_size = 2048
+n_epochs = 8
+gamma = 0.995
+gae_lambda = 0.95
+learning_rate = [1e-3, 1e-4]
+clip_range = 0.2
+ent_coef = 0.0
+vf_coef = 0.5
+max_grad_norm = 0.5
+
+[policy]
+net_arch = [64, 64]
+log_std_init = -1.0
+
+# From the fifth second on, the drone stands on the place at every moment: it touches the ground,
+# upright, slow, and at most 0.3 m from the middle. It never met the ground with more than 1 m/s,
+# which ends an episode. The goal is 90 % of the episodes.
+[success]
+reward = "landed"
+at_least = 1
+after = 5.0
