@@ -1,0 +1,105 @@
+# Settings of `rustaerial import` for quadcopter.step. Lengths are in m, masses in kg and
+# densities in kg/m3. Positions and directions are those of the CAD file.
+file = "quadcopter.step"
+name = "quadcopter"
+
+[battery]
+cells = 4
+capacity = 1.5
+resistance = 0.012
+
+[motor]
+kv = 2400
+resistance = 0.08
+no_load_current = 0.8
+
+[[part]]
+path = "frame"
+density = 1600 # carbon fibre
+
+[[part]]
+path = "battery"
+role = "battery"
+mass = 0.19
+
+[[part]]
+path = "motor front left"
+role = "motor"
+mass = 0.032
+
+[[part]]
+path = "motor rear left"
+role = "motor"
+mass = 0.032
+
+[[part]]
+path = "motor rear right"
+role = "motor"
+mass = 0.032
+
+[[part]]
+path = "motor front right"
+role = "motor"
+mass = 0.032
+
+[[part]]
+path = "propeller front left"
+role = "propeller"
+mass = 0.004
+
+[[part]]
+path = "propeller rear left"
+role = "propeller"
+mass = 0.004
+
+[[part]]
+path = "propeller rear right"
+role = "propeller"
+mass = 0.004
+
+[[part]]
+path = "propeller front right"
+role = "propeller"
+mass = 0.004
+
+[[rotor]]
+name = "front_left"
+part = "propeller front left"
+position = [0.08, 0.08, 0.025]
+axis = [0, 0, 1]
+spin = "cw"
+diameter = 0.127
+inertia = 6e-6
+
+[[rotor]]
+name = "rear_left"
+part = "propeller rear left"
+position = [-0.08, 0.08, 0.025]
+axis = [0, 0, 1]
+spin = "ccw"
+diameter = 0.127
+inertia = 6e-6
+
+[[rotor]]
+name = "rear_right"
+part = "propeller rear right"
+position = [-0.08, -0.08, 0.025]
+axis = [0, 0, 1]
+spin = "cw"
+diameter = 0.127
+inertia = 6e-6
+
+[[rotor]]
+name = "front_right"
+part = "propeller front right"
+position = [0.08, -0.08, 0.025]
+axis = [0, 0, 1]
+spin = "ccw"
+diameter = 0.127
+inertia = 6e-6
+
+[[sensor]]
+name = "imu"
+kind = "imu"
+part = "frame"
+position = [0, 0, 0.004]

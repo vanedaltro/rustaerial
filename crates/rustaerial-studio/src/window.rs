@@ -4,6 +4,7 @@
 
 mod controls;
 mod help;
+mod import;
 mod opening;
 mod parts;
 mod plots;
@@ -26,8 +27,9 @@ use gpui_component::resizable::{h_resizable, resizable_panel, v_resizable};
 use gpui_component::tree::TreeState;
 use gpui_component::{ActiveTheme as _, StyledExt as _};
 
+use crate::window::import::Forms;
 use crate::window::view::{Drag, Seen};
-use crate::{Document, Gamepads, Hands, PadButton, Sticks};
+use crate::{Document, Gamepads, Hands, Importing, PadButton, Sticks};
 
 /// So often the hands are looked at while somebody flies.
 const HANDS: Duration = Duration::from_millis(10);
@@ -35,6 +37,9 @@ const HANDS: Duration = Duration::from_millis(10);
 /// Everything that the window shows.
 pub struct Studio {
     document: Option<Document>,
+    /// An import, in front of the document.
+    importing: Option<Importing>,
+    forms: Forms,
     /// The name of the file that is being opened.
     opening: Option<String>,
     /// Why a file could not be opened: its name, and what is wrong.
@@ -141,6 +146,7 @@ impl Studio {
         ];
         // The system ends the program without dropping anything, but a recording needs its end.
         cx.on_app_quit(|this, _| {
+            this.importing = None;
             this.document = None;
             async {}
         })
@@ -148,6 +154,8 @@ impl Studio {
         view_focus.focus(window, cx);
         Self {
             document: None,
+            importing: None,
+            forms: Forms::new(cx),
             opening: None,
             refused: None,
             attempt: 0,
@@ -202,8 +210,9 @@ impl Studio {
     #[must_use]
     pub fn problem(&self) -> Option<&str> {
         let refused = self.refused.as_ref().map(|(_, problem)| problem.as_str());
-        let document = self.document.as_ref().and_then(Document::problem);
-        refused.or(self.no_picture.as_deref()).or(document)
+        let import = self.importing.as_ref().and_then(Importing::problem);
+        let document = self.active().and_then(Document::problem);
+        refused.or(import).or(self.no_picture.as_deref()).or(document)
     }
 
     /// Where the 3D view is in the window: left, top, width and height in points.
@@ -226,7 +235,9 @@ impl Studio {
 
     /// Passes on what the keys and the gamepad want, if somebody flies.
     fn look_at_hands(&mut self, cx: &mut Context<Self>) -> bool {
-        let Some(document) = &mut self.document else { return false };
+        let Some(document) = self.document.as_mut().filter(|_| self.importing.is_none()) else {
+            return false;
+        };
         let Some(level) = document.level() else {
             self.sticks = Sticks::default();
             return false;
@@ -259,6 +270,9 @@ impl Studio {
         // After a pause of the machine, a recording does not jump.
         let time = self.drawn.elapsed().as_secs_f64().min(0.1);
         self.drawn = Instant::now();
+        if self.refresh_import(window, cx) {
+            return;
+        }
         let Some(document) = &mut self.document else { return };
         document.update(time);
         if document.is_running() {
@@ -271,6 +285,23 @@ impl Studio {
     }
 
     fn body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> gpui::AnyElement {
+        if self.importing.is_some() {
+            return h_resizable("import-columns")
+                .child(
+                    resizable_panel()
+                        .size(px(240.0))
+                        .size_range(px(140.0)..px(500.0))
+                        .child(self.import_parts(window, cx)),
+                )
+                .child(resizable_panel().child(self.view(window, cx)))
+                .child(
+                    resizable_panel()
+                        .size(px(400.0))
+                        .size_range(px(360.0)..px(700.0))
+                        .child(self.import_steps(cx)),
+                )
+                .into_any_element();
+        }
         if self.document.is_none() {
             return self.empty(cx).into_any_element();
         }

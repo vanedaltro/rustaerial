@@ -15,7 +15,7 @@ doc = false
 
 [dependencies]
 clap.workspace = true
-rustaerial-session = { workspace = true, features = ["render"] }
+rustaerial-session = { workspace = true, features = ["cad", "render"] }
 serde.workspace = true
 serde_json.workspace = true
 

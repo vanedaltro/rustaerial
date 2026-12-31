@@ -54,10 +54,12 @@ impl Studio {
 
     /// Chooses a part, or none.
     pub fn choose(&mut self, part: Option<usize>, cx: &mut Context<Self>) {
-        if let Some(document) = &mut self.document {
+        if let Some(importing) = &mut self.importing {
+            importing.choose_part(part);
+        } else if let Some(document) = &mut self.document {
             document.choose(part);
-            cx.notify();
         }
+        cx.notify();
     }
 
     /// The view has another choice, so the tree gets it too.

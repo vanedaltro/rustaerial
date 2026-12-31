@@ -2,13 +2,13 @@
 //! and once for programs.
 
 use rustaerial_session::{
-    BenchRequest, ContactInfo, ConvertRequest, ConvertTarget, CopyFailure, Length, LoadRequest,
-    Problem, Reading, RecordRate, RecordRequest, RecordingSummary, RenderRequest, RenderSummary,
-    RunSummary, Session, SessionError, SessionInfo, Speed, TouchInfo,
+    BenchRequest, ContactInfo, ConvertRequest, ConvertTarget, CopyFailure, ImportRequest, Length,
+    LoadRequest, Problem, Reading, RecordRate, RecordRequest, RecordingSummary, RenderRequest,
+    RenderSummary, RunSummary, Session, SessionError, SessionInfo, Speed, TouchInfo,
 };
 use serde::Serialize;
 
-use crate::arguments::{Bench, Check, Command, Convert, Inspect, Render, Run};
+use crate::arguments::{Bench, Check, Command, Convert, Import, Inspect, Render, Run};
 use crate::{End, text};
 
 /// What a command has to say.
@@ -41,6 +41,7 @@ pub fn execute(command: &Command) -> Result<Answer, SessionError> {
         Command::Run(arguments) => run(arguments),
         Command::Render(arguments) => render(arguments),
         Command::Convert(arguments) => convert(arguments),
+        Command::Import(arguments) => import(arguments),
         Command::Inspect(arguments) => inspect(arguments),
         Command::Bench(arguments) => bench(arguments),
     }
@@ -197,6 +198,22 @@ fn convert(arguments: &Convert) -> Result<Answer, SessionError> {
         target,
     })?;
     Answer::new(text::convert(&arguments.model, &summary), &summary, &summary.warnings)
+}
+
+fn import(arguments: &Import) -> Result<Answer, SessionError> {
+    let summary = rustaerial_session::import_cad(&ImportRequest {
+        file: arguments.file.clone(),
+        output: arguments.output.clone(),
+        overwrite: arguments.overwrite,
+        accept: arguments.accept,
+        unit: arguments.unit,
+        name: arguments.name.clone(),
+        weighed: arguments.weighed,
+        density: arguments.density,
+        battery: arguments.battery,
+        motor: arguments.motor,
+    })?;
+    Answer::new(text::import(&arguments.file, &summary), &summary, &summary.warnings)
 }
 
 #[derive(Serialize)]

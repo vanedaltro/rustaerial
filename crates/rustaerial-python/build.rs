@@ -26,7 +26,8 @@ fn main() -> io::Result<()> {
         }
         copy(&from, &to)?;
     }
-    Ok(())
+    // The package does not import drawings.
+    fs::remove_dir_all(Path::new(&out).join("examples/cad"))
 }
 
 /// Copies a file, or a folder with all that is in it.

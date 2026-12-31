@@ -54,6 +54,7 @@ gpui_platform = { version = "=0.3.0", default-features = false, features = [
     "x11",
 ] }
 image = { version = "0.25", default-features = false }
+rustaerial-cad = { path = "../rustaerial-cad", version = "0.0.0" }
 rustaerial-math = { path = "../rustaerial-math", version = "0.0.0" }
 rustaerial-model = { path = "../rustaerial-model", version = "0.0.0" }
 rustaerial-render = { path = "../rustaerial-render", version = "0.0.0" }
@@ -67,6 +68,9 @@ gpui_platform = { version = "=0.3.0", default-features = false, features = [
 ] }
 # For looking at the window without a screen.
 png = "0.18"
+# The command, which has to make the same model.
+rustaerial-session = { path = "../rustaerial-session", version = "0.0.0", features = ["cad"] }
+tempfile = "3"
 
 # The same as in the workspace of the engine.
 [lints.rust]

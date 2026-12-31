@@ -8,7 +8,7 @@ use std::path::Path;
 use std::process::Stdio;
 use std::time::{Duration, Instant};
 
-use common::{EXAMPLE, HOVER, Outcome, can_draw, finish, folder, program, run, words};
+use common::{DRAWING, EXAMPLE, HOVER, Outcome, can_draw, finish, folder, program, run, words};
 use rustaerial_session::{Change, Length, LoadRequest, RecordRate, RecordRequest, Session, Speed};
 use serde_json::{Value, json};
 
@@ -438,7 +438,7 @@ fn a_model_is_converted_there_and_back() {
 fn the_examples_in_the_help_work() {
     let folder = folder();
     let mut count = 0;
-    for command in ["check", "run", "render", "convert", "inspect", "bench"] {
+    for command in ["check", "run", "render", "convert", "import", "inspect", "bench"] {
         let help = run(folder.path(), &[command, "--help"]);
         assert_eq!((help.code, &*help.err), (0, ""));
         let (_, examples) = help.out.split_once("Examples:").unwrap();
@@ -459,11 +459,140 @@ fn the_examples_in_the_help_work() {
             count += 1;
         }
     }
-    assert_eq!(count, 16);
+    assert_eq!(count, 19);
     let help = run(folder.path(), &["--help"]).out;
     for (code, meaning) in [(0, "Success"), (2, "Wrong use"), (3, "The model"), (4, "The sim")] {
         assert!(help.contains(&format!("\n  {code}  {meaning}")), "{help}");
     }
+}
+
+/// What somebody knows about the drone of the drawing: its mass, and what is written on its
+/// battery and motors.
+const KNOWN: [&str; 7] =
+    ["--accept", "--weighed", "0.45", "--battery", "4,1.5,0.012", "--motor", "2400,0.08,0.8"];
+
+/// From the drawing to a flight, by doing what the program says.
+#[test]
+fn a_drawing_becomes_a_model_that_hovers() {
+    let folder = folder();
+    let made =
+        run(folder.path(), &[&["import", DRAWING, "--output", "new drone"], &KNOWN[..]].concat());
+    assert_eq!(made.code, 0, "{made:?}");
+    let model = folder.path().join("new drone/quadcopter.xml");
+    let text = fs::read_to_string(&model).unwrap();
+    // What nobody measured is said to be an estimate.
+    let estimate =
+        text.lines().position(|line| line.contains("<!-- Estimated: the areas are")).unwrap();
+    assert!(text.lines().nth(estimate + 1).unwrap().contains("<drag body=\"quadcopter\" area="));
+
+    let (_, fly) =
+        made.out.split_once("To let it hover 1 m above the floor:\n  rustaerial ").unwrap();
+    let arguments = words(fly.trim());
+    let arguments: Vec<_> = arguments.iter().map(String::as_str).collect();
+    let end = run(folder.path(), &[&arguments[..], &["--seconds", "5", "--json"]].concat());
+    assert_eq!(end.code, 0, "{end:?}");
+    let end = end.json();
+    assert_eq!(end["warnings"], json!([]), "a model without problems");
+    let position = final_value(&end, "body/quadcopter/position");
+    for (own, wanted) in [0.0, 0.0, 1.0].into_iter().enumerate() {
+        let found = position[own].as_f64().unwrap();
+        assert!((found - wanted).abs() < 1e-3, "{position}");
+    }
+    let mass = &end["model"]["mass"];
+    assert!((mass.as_f64().unwrap() - 0.45).abs() < 1e-8, "{mass}");
+    assert_eq!(fs::read_to_string(&model).unwrap(), text, "nobody edited it");
+}
+
+/// All files in a folder with their names.
+fn content(folder: &Path) -> Vec<(String, Vec<u8>)> {
+    let mut files = Vec::new();
+    for entry in fs::read_dir(folder).unwrap().map(Result::unwrap) {
+        let name = entry.file_name().into_string().unwrap();
+        if entry.path().is_dir() {
+            let inner = content(&entry.path());
+            files.extend(inner.into_iter().map(|(own, bytes)| (format!("{name}/{own}"), bytes)));
+        } else {
+            files.push((name, fs::read(entry.path()).unwrap()));
+        }
+    }
+    files.sort();
+    files
+}
+
+#[test]
+fn an_import_can_be_repeated() {
+    let folder = folder();
+    let at = |arguments: &[&str]| run(folder.path(), &[&["import"], arguments].concat());
+
+    // Without an output it only looks. Whoever wants the numbers gets all of them.
+    let looked = at(&[DRAWING, "--json"]).json();
+    assert_eq!(fs::read_dir(folder.path()).unwrap().count(), 1);
+    assert_eq!(looked["parts"].as_array().unwrap().len(), 11);
+    let rotor = &looked["settings"]["rotor"][0];
+    assert_eq!((&rotor["name"], &rotor["confirmed"]), (&json!("front_left"), &json!(false)));
+    assert!(rotor["reason"].as_str().unwrap().contains("propeller"), "{rotor}");
+    assert_eq!((&looked["vehicle"]["rotors"], &looked["model"]), (&json!([]), &Value::Null));
+
+    let made = at(&[&[DRAWING, "--output", "one"], &KNOWN[..]].concat());
+    assert_eq!(made.code, 0, "{made:?}");
+    let first = content(&folder.path().join("one"));
+    assert_eq!(first.len(), 10);
+    // The settings are all that a second one needs, in a folder that is as deep.
+    let again = at(&["one/quadcopter.import.toml", "--output", "two", "--json"]);
+    assert_eq!(content(&folder.path().join("two")), first);
+    let again = again.json();
+    // The sum of the parts, whose last digit depends on how the program was built. The file has
+    // fewer digits.
+    let mass = again["vehicle"]["mass"].as_f64().unwrap();
+    assert!((mass - 0.45).abs() < 1e-15, "{mass}");
+    assert_eq!(again["model"]["files"].as_array().unwrap().len(), 10);
+
+    // Files are only replaced by who asks for that.
+    let refused = at(&[DRAWING, "--accept", "--output", "one"]);
+    assert_eq!((refused.code, refused.err.contains("already there")), (1, true), "{refused:?}");
+    assert_eq!(content(&folder.path().join("one")), first);
+    let replaced =
+        at(&["one/quadcopter.import.toml", "--weighed", "0.6", "--output", "one", "--overwrite"]);
+    assert_eq!(replaced.code, 0, "{replaced:?}");
+    let settings = fs::read_to_string(folder.path().join("one/quadcopter.import.toml")).unwrap();
+    assert!(settings.contains("weighed = 0.6"), "{settings}");
+}
+
+#[test]
+fn an_import_says_what_is_wrong_and_what_to_do() {
+    let folder = folder();
+    let drawing = fs::read_to_string(folder.path().join(DRAWING)).unwrap();
+    let wavy = drawing.replacen("CYLINDRICAL_SURFACE", "WAVY_SURFACE", 1);
+    fs::write(folder.path().join("wavy.step"), wavy).unwrap();
+    // Two triangles, which have no unit and no volume.
+    let sheet = "solid a\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 9 0 0\n\
+                 vertex 9 9 0\nendloop\nendfacet\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\n\
+                 vertex 9 9 0\nvertex 0 9 0\nendloop\nendfacet\nendsolid a\n";
+    fs::write(folder.path().join("sheet.stl"), sheet).unwrap();
+    for (arguments, code, parts) in [
+        (&["wavy.step"][..], 3, &["part `frame`", "WAVY_SURFACE"][..]),
+        (&["sheet.stl", "--output", "a"], 3, &["does not say its unit", "'unit' in the settings"]),
+        (&["sheet.stl", "--unit", "mm", "--output", "a"], 3, &["no part has a known volume"]),
+        (&["missing.step"], 3, &["missing.step: cannot be read"]),
+        (&["drone.sldprt"], 3, &["export it as STEP"]),
+        (&[DRAWING, "--unit", "yard"], 2, &["mm, cm, m, inch or ft"]),
+        (&[DRAWING, "--weighed", "0"], 2, &["'weighed' in 'mass' must be above zero"]),
+        (&[DRAWING, "--motor", "2400", "--output", "a"], 2, &["two or three numbers"]),
+        (&[DRAWING, "--motor", "2400,0.1", "--output", "a"], 3, &["needs a 'battery'"]),
+        (&[DRAWING, "--overwrite"], 2, &["--output"]),
+    ] {
+        let outcome = run(folder.path(), &[&["import"], arguments].concat());
+        assert_eq!(outcome.code, code, "{outcome:?}");
+        for part in parts {
+            assert!(outcome.err.contains(part), "{part}: {outcome:?}");
+        }
+    }
+    assert!(!folder.path().join("a").exists());
+    // Looking is possible before the unit is known.
+    let looked = run(folder.path(), &["import", "sheet.stl"]);
+    assert_eq!(looked.code, 0);
+    assert!(looked.out.contains("There can be no model yet"), "{looked:?}");
+    assert!(looked.out.contains("the whole is 9 mm x 9 mm x 0 mm"), "{looked:?}");
 }
 
 /// The width and height in the head of a PNG file.

@@ -5,7 +5,7 @@
 - [ ] 1.1 Measure copying images into GPUI at three sizes on macOS, Windows and Linux, and record the decision
   - macOS is measured, and the decision is made for all three. Windows and Linux are open, see [For the owner](#for-the-owner)
 - [x] 1.2 Implement shapes, meshes, height fields, materials, lights and shadows, and verify against stored pictures
-- [ ] 1.3 Implement drawing without a window, and verify in CI
+- [x] 1.3 Implement drawing without a window, and verify in CI
   - Implemented, and the jobs are written. CI has not run yet
 - [x] 1.4 Implement depth and segmentation for many cameras, and verify distances
 
@@ -71,9 +71,9 @@ Only a person can say whether these are right:
 
 ## Open
 
-- CI has not run with this change. The software drivers of Linux and Windows, the build of the app there, the display in memory, and MuJoCo's pictures with Mesa are therefore unproven. The stored pictures were made on an Apple M2; whether other drivers stay within 1 % is open.
+- CI draws with the drivers in software of Linux (llvmpipe) and Windows (WARP), and opens the app there. The stored pictures, made on an Apple M2, stay within 1 % on both. No graphics card other than Apple's was tried.
+- WARP crashes when several threads draw, so renderers take turns there. A rare end of the tests on Windows with exit code 2173 was seen three times before that, only with the checks of DirectX, and not in 448 runs since; its cause is not proven.
 - On Windows, the tests of the whole window say that they test nothing, because GPUI cannot draw there without a window. CI opens the real one for some seconds.
-- The minimum Rust version of the engine crates is only tested in CI.
 - What a file can have and is not drawn is in [MuJoCo support](../../../docs/mjcf-support.md#what-is-drawn): one shadow, no mirrors, no normal maps, no KTX files, only straight cameras. The app says so when it opens such a model.
 - The images of `Renderer::draw_copies` are not yet an observation of the learning environments, and the app shows only copy 0.
 - Recordings from the app always have about 100 rows per second.

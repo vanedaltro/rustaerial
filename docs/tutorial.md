@@ -208,6 +208,7 @@ You get the file, the line, the position in the line, the element, and what was 
 
 - `rustaerial run --help` shows everything that a flight can have, with examples.
 - [Learning to fly](learning.md) trains a policy in Python.
+- [From CAD to a model](cad-import.md) makes a model of your own drone from a STEP, glTF, STL or OBJ file.
 - [Model format](model-format.md) explains the `<aerial>` block of the example, for a drone of your own.
 - The same file opens in [MuJoCo](https://mujoco.org), and hovers there with the same control values.
 - `rustaerial bench examples/quadrotor.xml` measures how fast your machine is. [Benchmarks](benchmarks.md) has our numbers.

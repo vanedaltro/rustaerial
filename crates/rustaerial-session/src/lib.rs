@@ -103,6 +103,11 @@
 //! by default, because the renderer is large and a program like the Python package can do
 //! without it.
 //!
+//! # CAD files
+//!
+//! With the feature `cad`, `import_cad` makes a model of a CAD file. It is not on by default,
+//! for the same reason.
+//!
 //! # Same results
 //!
 //! A run gives the same result to the last bit for any number of threads, at any
@@ -116,6 +121,8 @@ mod error;
 mod fly;
 mod history;
 mod hover;
+#[cfg(feature = "cad")]
+mod import;
 mod loads;
 mod machine;
 mod names;
@@ -139,6 +146,10 @@ pub use data::Data;
 pub use error::{Problem, SessionError};
 pub use fly::{FlyRequest, Flying};
 pub use history::{History, Moment, Reader};
+#[cfg(feature = "cad")]
+pub use import::{
+    AxesGuess, ImportPart, ImportRequest, ImportSummary, ImportedVehicle, MadeModel, import_cad,
+};
 pub use loads::{BodyAction, ContactAction, Loads, RotorAction, Vehicle};
 pub use machine::Machine;
 pub use outline::{Part, PartKind};
@@ -147,5 +158,7 @@ pub use record::{DEFAULT_RECORDING, RecordFormat, RecordRate, RecordRequest, Rec
 pub use render::{RenderRequest, RenderSummary};
 pub use replay::{Replay, ReplayRequest};
 pub use run::{CopyFailure, Length, RunEnd, RunSummary, Speed};
+#[cfg(feature = "cad")]
+pub use rustaerial_cad::{BatterySettings, Confidence, MotorSettings, Settings, Unit};
 pub use session::{Change, LoadRequest, ModelSource, Reading, Session, SessionInfo};
 pub use values::{ValueInfo, ValueKind, When};

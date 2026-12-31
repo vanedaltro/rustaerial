@@ -98,7 +98,7 @@ More things to know:
 
 - Sensors stand in the order of MuJoCo's `sensordata`, also those that `replicate` and `attach` copy. Two things differ. A sensor that is left out has no place, so the readings behind it begin earlier. And MuJoCo repeats a sensor of the whole model, such as `clock` or `e_kinetic`, with every copy that these elements make; here each attached model brings it once. Both give a warning.
 - `<flag sensor="disable"/>` leaves all sensors out. MuJoCo keeps their places and shows zeros.
-- Rays of `rangefinder` see a mesh without its hollows, as contacts do. MuJoCo sees its triangles. A mesh that is not convex gives a warning if there are such sensors.
+- Rays of `rangefinder` see a mesh without its hollows, as contacts do. MuJoCo sees its triangles. A mesh that is not convex gives a warning if there is such a sensor on another body, because rays never meet their own.
 
 An actuator without effect keeps its place, so that control values have the same order as in MuJoCo.
 

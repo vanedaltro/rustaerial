@@ -940,6 +940,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "19b30a45b0cd0bcca8037f3d0dc3421eaf95327a17cad11964fb8179b4fc4832"
 
 [[package]]
+name = "robust"
+version = "1.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4e27ee8bb91ca0adcf0ecb116293afa12d393f9c2b9b9cd54d33e8078fe19839"
+
+[[package]]
 name = "roxmltree"
 version = "0.21.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -959,6 +965,22 @@ dependencies = [
  "rustaerial-math",
  "rustaerial-model",
  "rustaerial-sim",
+]
+
+[[package]]
+name = "rustaerial-cad"
+version = "0.0.0"
+dependencies = [
+ "rayon-core",
+ "rustaerial-format",
+ "rustaerial-math",
+ "rustaerial-model",
+ "rustscape-multibody",
+ "rustscape-step",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "toml",
 ]
 
 [[package]]
@@ -1077,6 +1099,7 @@ version = "0.0.0"
 dependencies = [
  "parquet",
  "rustaerial",
+ "rustaerial-cad",
  "rustaerial-render",
  "serde",
  "serde_json",
@@ -1111,6 +1134,68 @@ dependencies = [
  "libc",
  "linux-raw-sys",
  "windows-sys 0.101.0",
+]
+
+[[package]]
+name = "rustscape-ir"
+version = "0.1.0"
+source = "git+https://github.com/vanedaltro/rustscape?rev=4493996bbcbf7c14968573f35c75cf5e0c133c3d#4493996bbcbf7c14968573f35c75cf5e0c133c3d"
+dependencies = [
+ "libm",
+ "rustscape-units",
+ "serde",
+]
+
+[[package]]
+name = "rustscape-lang"
+version = "0.1.0"
+source = "git+https://github.com/vanedaltro/rustscape?rev=4493996bbcbf7c14968573f35c75cf5e0c133c3d#4493996bbcbf7c14968573f35c75cf5e0c133c3d"
+dependencies = [
+ "rustscape-ir",
+ "rustscape-units",
+]
+
+[[package]]
+name = "rustscape-multibody"
+version = "0.1.0"
+source = "git+https://github.com/vanedaltro/rustscape?rev=4493996bbcbf7c14968573f35c75cf5e0c133c3d#4493996bbcbf7c14968573f35c75cf5e0c133c3d"
+dependencies = [
+ "libm",
+ "roxmltree",
+ "rustscape-ir",
+ "rustscape-units",
+ "rustscape-waves",
+ "serde_json",
+]
+
+[[package]]
+name = "rustscape-step"
+version = "0.1.0"
+source = "git+https://github.com/vanedaltro/rustscape?rev=4493996bbcbf7c14968573f35c75cf5e0c133c3d#4493996bbcbf7c14968573f35c75cf5e0c133c3d"
+dependencies = [
+ "libm",
+ "rustscape-ir",
+ "rustscape-lang",
+ "rustscape-multibody",
+ "spade",
+]
+
+[[package]]
+name = "rustscape-units"
+version = "0.1.0"
+source = "git+https://github.com/vanedaltro/rustscape?rev=4493996bbcbf7c14968573f35c75cf5e0c133c3d#4493996bbcbf7c14968573f35c75cf5e0c133c3d"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "rustscape-waves"
+version = "0.1.0"
+source = "git+https://github.com/vanedaltro/rustscape?rev=4493996bbcbf7c14968573f35c75cf5e0c133c3d#4493996bbcbf7c14968573f35c75cf5e0c133c3d"
+dependencies = [
+ "flate2",
+ "libm",
+ "rustscape-ir",
 ]
 
 [[package]]
@@ -1210,6 +1295,18 @@ name = "smallvec"
 version = "1.16.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a45c9b37f353e2af7d6d19bee9af91fb0c46dec0cdf92fa014e882ee916cb56b"
+
+[[package]]
+name = "spade"
+version = "2.15.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9699399fd9349b00b184f5635b074f9ec93afffef30c853f8c875b32c0f8c7fa"
+dependencies = [
+ "hashbrown 0.16.1",
+ "num-traits",
+ "robust",
+ "smallvec",
+]
 
 [[package]]
 name = "spirv"

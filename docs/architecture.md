@@ -38,13 +38,13 @@ Everything a person or an assistant can do goes through the session layer, so th
 | `rustaerial-gpu` | GPU backend | sim |
 | `rustaerial-analysis` | Trim, linearisation, sweeps | sim |
 | `rustaerial-env` | Learning tasks, rewards, randomisation | sim, dynamics, flight |
-| `rustaerial-cad` | Meshes, STEP, mass properties, convex pieces | model |
+| `rustaerial-cad` | From CAD files to models: STEP and meshes, mass properties, convex pieces, suggestions | format, math |
 | `rustaerial-render` | Draws a scene into an image, without a window | model, dynamics for the poses of bodies |
 | `rustaerial-bridge` | PX4, ArduPilot, FlightGear | sim |
 | `rustaerial` | Public facade | all engine crates |
-| `rustaerial-session` | Commands shared by all interfaces: running, values, recordings, the moments of a run, flying by hand | facade with env, and render behind the feature `render` |
+| `rustaerial-session` | Commands shared by all interfaces: running, values, recordings, the moments of a run, flying by hand | facade with env, and behind features `render` and `cad` |
 | `rustaerial-cli` | The program `rustaerial`: command line, later the terminal app and MCP server | session |
-| `rustaerial-studio` | Desktop app, in a workspace of its own inside its folder | session, render, model and math |
+| `rustaerial-studio` | Desktop app, in a workspace of its own inside its folder | session, render, cad, model and math |
 | `rustaerial-python` | Python package | facade, session |
 | `rustaerial-conformance`, `xtask` | Comparisons with other simulators, checks (not published) | engine crates, whose inner parts they compare |
 
@@ -96,7 +96,8 @@ Physics crates never depend on a file format or an interface.
 | Pictures from the command line | An operation of the session, behind a feature | The Python package shares the session and does not need a renderer. |
 | Terminal | [Termite](https://github.com/vanedaltro/termite) 1.0 (`termite-tui`) | Has the charts, tables and images this needs. |
 | MCP | `rmcp`, the official Rust SDK | Maintained with the protocol. |
-| STEP files | `rustscape-step` | Reads assemblies and gives exact masses, in Rust alone. OpenCASCADE would add a large C++ library. |
+| STEP files | `rustscape-step` | Reads assemblies and gives exact masses, in Rust alone. OpenCASCADE would add a large C++ library. Tried with 63 files, see [what it lacks](../openspec/changes/add-cad-import/rustscape-step.md). It adds 8 crates and about 0.7 MB. |
+| Import | Functions with plain data between them: file, assembly, suggestions, settings, plan, files. The command and the app only fill in the same settings | Both give the same model, a guess has its reason until somebody agrees, and an import can be repeated. The Python package does not have it, because it is about files and not about flying. |
 | Python | PyO3, arrays shared without copying | Learning libraries live in Python. Use without a task goes through the session, so names and rules are those of the command line. |
 | Python wheels | The stable interface (abi3) from Python 3.11, built by maturin | One wheel for each platform fits all later versions. 3.11 is the first with the buffer protocol in it, through which arrays are shared, so no binding to NumPy is needed. |
 | Shared arrays | The arrays of a batch never move, and each array in Python keeps the batch. Only actions and commands are for writing. Results are read-only for NumPy, and what the simulator continues from is shared as a copy | An array can outlive its batch. PyTorch ignores the mark for read-only, so everything shared has a type that allows every pattern of bits, and nothing written there changes a flight. The unsafe code is one file, which has the argument. |
@@ -140,6 +141,7 @@ rustaerial is under the [MIT licence](../LICENSE), as are rustscape and robo-edi
 | `rustscape-step`: STEP assemblies, mass from exact surfaces, closed triangles, frames on holes and faces, proposed joints | Directly, as the STEP reader | `add-cad-import` |
 | `rustscape-units` | Not used so far. The aerial block needs 29 unit names, which are a short table in `rustaerial-format` | `add-model-format` |
 | `xtask`, `rustscape-conformance` | Copied and adapted | `bootstrap-workspace` |
+| `rustscape-multibody`: reading STL, mass properties of triangles | Directly, in `rustaerial-cad` only | `add-cad-import` |
 | `rustscape-multibody`: joint trees, contact between convex shapes, URDF, mass properties | As a second reference for tests, and for ideas. It builds equations for an implicit solver, which does not suit thousands of fast copies | `add-flight-core`, `add-contact`, `add-model-format` |
 | `rustscape-python` | For the layout of the package and wheels | `add-rl-environments` |
 | Trim, linearisation and fitting in `rustscape-solve` and `rustscape-analysis` | For ideas | `add-trim-and-linearization` |
