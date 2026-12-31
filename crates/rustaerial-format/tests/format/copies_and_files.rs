@@ -99,3 +99,59 @@ fn large_meshes_load_in_reasonable_time() {
     assert!((mass - 4.0 / 3.0 * std::f64::consts::PI).abs() < 1e-3, "{mass}");
     assert!(start.elapsed().as_secs() < 60, "{:?}", start.elapsed());
 }
+
+/// Every kind of file that a model can name says why it was refused, and not that it is
+/// missing.
+#[test]
+fn files_outside_of_the_folder_are_refused_with_their_path() {
+    let temporary = tempfile::tempdir().unwrap();
+    let root = temporary.path().join("models");
+    std::fs::create_dir(&root).unwrap();
+    // There or not makes no difference, or a model could look around.
+    for name in ["out.xml", "out.stl", "out.png", "out.bin", "out.csv"] {
+        std::fs::write(temporary.path().join(name), "secret").unwrap();
+    }
+    let files = rustaerial_format::Folder::new(&root).unwrap();
+    let mujoco = |content: &str| format!("<mujoco>{content}</mujoco>");
+    let asset = |content: &str| {
+        mujoco(&format!(
+            "<asset>{content}</asset><worldbody><geom type='sphere' size='1'/></worldbody>"
+        ))
+    };
+    let robot = |kind: &str, file: &str| {
+        format!(
+            "<robot name='r'><link name='l'><{kind}><geometry><mesh filename='{file}'/></geometry>\
+             </{kind}></link></robot>"
+        )
+    };
+    for folder in ["../", "sub/../../", "sub/../../missing-"] {
+        let table = format!(
+            "<worldbody><body name='b'><freejoint/><geom size='0.1'/><site name='s'/></body>\
+             </worldbody><actuator><motor name='m' site='s' gear='0 0 1 0 0 0'/></actuator>\
+             <aerial version='1'><rotor name='r' actuator='m' spin='cw' diameter='0.2' cp='0.1'>\
+             <table name='C_THRUST' file='{folder}out.csv'/></rotor></aerial>"
+        );
+        for text in [
+            mujoco(&format!("<include file='{folder}out.xml'/>")),
+            asset(&format!("<model name='m' file='{folder}out.xml'/>")),
+            asset(&format!("<mesh name='m' file='{folder}out.stl'/>")),
+            asset(&format!("<texture name='t' type='2d' file='{folder}out.png'/>")),
+            asset(&format!("<hfield name='h' size='1 1 1 1' file='{folder}out.bin'/>")),
+            mujoco(&format!(
+                "<custom><text name='rustaerial' data='file:{folder}out.xml'/></custom>"
+            )),
+            mujoco(&table),
+            robot("visual", &format!("{folder}out.stl")),
+            robot("collision", &format!("{folder}out.stl")),
+        ] {
+            let text = Loader::new().with_files(&files).load_text(&text, "main.xml");
+            let text = text.map(drop).unwrap_err().to_string();
+            assert!(text.contains("not inside the folder") && text.contains("out."), "{text}");
+            assert!(!text.contains("there is no file"), "{text}");
+        }
+    }
+    let package = robot("visual", "package://p/out.stl");
+    let loaded = Loader::new().with_files(&files).load_text(&package, "main.xml");
+    let warnings = loaded.unwrap().warnings.to_string();
+    assert!(warnings.contains("not all may be read"), "{warnings}");
+}

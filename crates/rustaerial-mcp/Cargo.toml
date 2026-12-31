@@ -1,0 +1,34 @@
+[package]
+name = "rustaerial-mcp"
+description = "Offers rustaerial to assistants, through the Model Context Protocol"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+base64.workspace = true
+cap-std.workspace = true
+getrandom.workspace = true
+http-body-util.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+rmcp.workspace = true
+rustaerial-format.workspace = true
+rustaerial-session = { workspace = true, features = ["render"] }
+schemars.workspace = true
+serde.workspace = true
+# Reads every number to its last bit, so that a time from one answer finds its row again.
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+tokio = { workspace = true, features = ["net"] }
+
+[target.'cfg(unix)'.dependencies]
+rustix = { workspace = true, features = ["fs"] }
+
+[dev-dependencies]
+rmcp = { workspace = true, features = ["client"] }
+tempfile.workspace = true
+
+[lints]
+workspace = true

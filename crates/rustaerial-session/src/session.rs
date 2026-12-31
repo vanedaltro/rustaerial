@@ -1,6 +1,6 @@
 use std::cell::RefCell;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use rustaerial::format::{Disk, Files};
@@ -15,10 +15,11 @@ use crate::follow::Following;
 use crate::history::{Era, Remembering as Remembered};
 use crate::names::segment;
 use crate::record::Recording;
+use crate::state_changes::{StateChange, StateChanges, write_states};
 use crate::threads;
 use crate::time::Clock;
 use crate::values::fields::Owner;
-use crate::values::{Motions, Selected, Slots, Source, Values, for_copies};
+use crate::values::{Motions, Selected, Source, Values, for_copies, reserve};
 use crate::{Data, Problem, SessionError, ValueInfo, When};
 
 /// Where a model comes from.
@@ -126,6 +127,19 @@ impl Change {
         })?;
         Ok(Self { path: path.trim().into(), to: Data::from_text(value), copy: None })
     }
+
+    /// The same, or `2:path=value` for one copy. No path begins with a number.
+    ///
+    /// # Errors
+    ///
+    /// If there is no `=`.
+    pub fn for_copies(text: &str) -> Result<Self, SessionError> {
+        let copy = text.split_once(':').and_then(|(copy, rest)| Some((copy.parse().ok()?, rest)));
+        match copy {
+            Some((copy, rest)) => Ok(Self { copy: Some(copy), ..Self::from_text(rest)? }),
+            None => Self::from_text(text),
+        }
+    }
 }
 
 /// A value with what it is now.
@@ -209,16 +223,14 @@ pub(crate) struct Start {
     pub(crate) seed: u64,
     keyframe: Option<Keyframe>,
     settle_rotors: bool,
-    states: Vec<StateChange>,
+    states: StateChanges,
 }
 
-/// Numbers that go into the state of one copy or all.
-#[derive(Clone, Debug)]
-struct StateChange {
-    selected: Selected,
-    slots: Slots,
-    copy: Option<usize>,
-    numbers: Vec<f64>,
+/// What was needed to read values, for the next ones of the same copy.
+#[derive(Default)]
+pub(crate) struct Looked {
+    motions: Option<Motions>,
+    builder: Option<ModelBuilder>,
 }
 
 /// Remembers which files are read.
@@ -247,6 +259,14 @@ impl Files for Remembering<'_> {
     fn exists(&self, path: &str) -> bool {
         self.files.exists(path)
     }
+
+    fn refusal(&self, path: &str) -> Option<String> {
+        self.files.refusal(path)
+    }
+
+    fn reserve(&self, bytes: u64) -> io::Result<()> {
+        self.files.reserve(bytes)
+    }
 }
 
 impl Session {
@@ -269,8 +289,8 @@ impl Session {
         if request.copies == 0 {
             return Err(SessionError::Request("at least one copy is needed".into()));
         }
-        let files = Remembering::new(files);
-        let loader = Loader::new().with_files(&files);
+        let read = Remembering::new(files);
+        let loader = Loader::new().with_files(&read);
         let loader = if request.strict { loader.strict() } else { loader };
         let (loaded, file) = match &request.model {
             ModelSource::File(path) => (loader.load_file(path), Some(path.clone())),
@@ -291,15 +311,22 @@ impl Session {
             seed: request.seed,
             keyframe,
             settle_rotors: request.settle_rotors,
-            states: Vec::new(),
+            states: StateChanges::default(),
         };
+        if request.copies > 1 {
+            // Whoever gives the files may also limit the memory.
+            let bytes = rustaerial::format::bytes_for_copies(&loaded.model, request.copies);
+            files.reserve(bytes).map_err(|error| {
+                SessionError::Request(format!("{} copies are too many: {error}", request.copies))
+            })?;
+        }
         let values = Values::new(&mut builder, &loaded.model);
         let simulation = start.simulation(&Arc::new(loaded.model))?;
         let (builder, values) = (Arc::new(builder), Arc::new(values));
         let mut session = Self {
             era: Era::new(simulation.model(), &builder, &values),
             file,
-            files_read: files.into_files(),
+            files_read: read.into_files(),
             warnings: problems(&loaded.warnings),
             scene,
             clock: Clock::new(0.0, builder.options.timestep),
@@ -316,7 +343,7 @@ impl Session {
             warned: Warned::default(),
         };
         session.set_threads(request.threads)?;
-        session.change(&request.changes)?;
+        session.change_with(&request.changes, files)?;
         session.restart_clock();
         Ok(session)
     }
@@ -398,14 +425,34 @@ impl Session {
     /// Capital letters do not matter. An empty text finds everything.
     #[must_use]
     pub fn search(&self, text: &str) -> Vec<&ValueInfo> {
-        let words: Vec<String> = text.split_whitespace().map(str::to_lowercase).collect();
-        self.values()
-            .filter(|info| {
-                let text = format!("{}\n{}\n{}", info.path, info.unit, info.description);
-                let text = text.to_lowercase();
-                words.iter().all(|word| text.contains(word))
-            })
-            .collect()
+        // The disk never ends it.
+        self.search_with(text, &Disk).unwrap_or_default()
+    }
+
+    /// The same, but [`Files::reserve`] is asked again and again whether to go on, for programs
+    /// that have a time limit.
+    ///
+    /// # Errors
+    ///
+    /// When `files` says no.
+    pub fn search_with(
+        &self,
+        text: &str,
+        files: &dyn Files,
+    ) -> Result<Vec<&ValueInfo>, SessionError> {
+        let mut words: Vec<String> = text.split_whitespace().map(str::to_lowercase).collect();
+        words.sort_unstable();
+        words.dedup();
+        let mut found = Vec::new();
+        for info in self.values() {
+            reserve(files, 0)?;
+            let text = format!("{}\n{}\n{}", info.path, info.unit, info.description);
+            let text = text.to_lowercase();
+            if words.iter().all(|word| text.contains(word)) {
+                found.push(info);
+            }
+        }
+        Ok(found)
     }
 
     /// Reads a value, or one of its components, of a copy.
@@ -416,7 +463,7 @@ impl Session {
     pub fn read(&self, path: &str, copy: usize) -> Result<Data, SessionError> {
         let selected = self.values.find(path)?;
         self.check_copy(copy)?;
-        self.read_selected(selected, copy, &mut None)
+        self.read_selected(selected, copy, &mut Looked::default())
     }
 
     /// Reads all values that a pattern chooses, such as `rotor/*/speed` or
@@ -428,23 +475,27 @@ impl Session {
     pub fn read_all(&self, pattern: &str, copy: usize) -> Result<Vec<Reading>, SessionError> {
         self.check_copy(copy)?;
         // Looking at a copy once is enough for all values.
-        let mut motions = None;
+        let mut looked = Looked::default();
         let read = |selected: Selected| {
             Ok(Reading {
                 info: self.values.entry(selected).info.clone(),
-                data: self.read_selected(selected, copy, &mut motions)?,
+                data: self.read_selected(selected, copy, &mut looked)?,
             })
         };
-        self.whole_values(pattern)?.into_iter().map(read).collect()
+        self.whole_values(pattern, &Disk)?.into_iter().map(read).collect()
     }
 
     /// The values that a pattern chooses. Those of which it chooses all components are
     /// one, and not one for each.
-    fn whole_values(&self, pattern: &str) -> Result<Vec<Selected>, SessionError> {
-        if let Ok(selected) = self.values.find(pattern) {
+    fn whole_values(
+        &self,
+        pattern: &str,
+        files: &dyn Files,
+    ) -> Result<Vec<Selected>, SessionError> {
+        if let Some(selected) = self.values.look_up(pattern) {
             return Ok(vec![selected]);
         }
-        let chosen = self.values.choose(pattern)?;
+        let chosen = self.values.choose(pattern, files)?;
         let mut values = Vec::new();
         for same in chosen.chunk_by(|a, b| a.value == b.value) {
             let whole = Selected { value: same[0].value, component: None };
@@ -457,10 +508,46 @@ impl Session {
         Ok(values)
     }
 
-    /// Why a file cannot be written: it is one of those that the model was read from.
-    pub(crate) fn belongs_to_model(&self, path: &Path) -> Option<String> {
-        let is_read = self.files_read.iter().any(|file| is_same_file(file, path));
-        is_read.then(|| "this file belongs to the model, so it is not replaced".into())
+    /// The paths of all values that a pattern chooses, as [`read_all`](Self::read_all) has
+    /// them, and what each is. It reads none, so a program can read only those that it needs.
+    ///
+    /// # Errors
+    ///
+    /// When it chooses nothing.
+    pub fn find_all(&self, pattern: &str) -> Result<Vec<(String, &ValueInfo)>, SessionError> {
+        self.find_all_with(pattern, &Disk)
+    }
+
+    /// The same, but [`Files::reserve`] is asked again and again whether to go on.
+    ///
+    /// # Errors
+    ///
+    /// As for [`find_all`](Self::find_all), and when `files` says no.
+    pub fn find_all_with(
+        &self,
+        pattern: &str,
+        files: &dyn Files,
+    ) -> Result<Vec<(String, &ValueInfo)>, SessionError> {
+        let chosen = self.whole_values(pattern, files)?.into_iter();
+        Ok(chosen
+            .map(|selected| (self.values.path(selected), &self.values.entry(selected).info))
+            .collect())
+    }
+
+    /// What people want to see of a copy after a run: all of
+    /// [`DEFAULT_RECORDING`](crate::DEFAULT_RECORDING) that the model has.
+    ///
+    /// # Errors
+    ///
+    /// When there is no such copy.
+    pub fn present_state(&self, copy: usize) -> Result<Vec<Reading>, SessionError> {
+        self.check_copy(copy)?;
+        let mut state = Vec::new();
+        for pattern in crate::DEFAULT_RECORDING {
+            // Not every model has joints, rotors and so on.
+            state.extend(self.read_all(pattern, copy).unwrap_or_default());
+        }
+        Ok(state)
     }
 
     pub(crate) fn check_copy(&self, copy: usize) -> Result<(), SessionError> {
@@ -472,13 +559,17 @@ impl Session {
         Err(SessionError::Request(problem))
     }
 
-    /// `motions` is filled when it is needed, and then used again.
+    /// `looked` is filled when it is needed, and then used again for the same copy.
     pub(crate) fn read_selected(
         &self,
         selected: Selected,
         copy: usize,
-        motions: &mut Option<Motions>,
+        Looked { motions, builder }: &mut Looked,
     ) -> Result<Data, SessionError> {
+        if let Source::Parameter(..) = self.values.entry(selected).source {
+            let builder = builder.get_or_insert_with(|| (*self.builder).clone());
+            return Ok(self.values.read_parameter(selected, builder));
+        }
         let model = self.simulation.model();
         let view = self.simulation.states().copy(copy);
         let view = view.ok_or_else(|| SessionError::Engine("no such copy".into()))?;
@@ -498,22 +589,41 @@ impl Session {
     /// that makes no sense. Also while a recording is open, if it has the start already,
     /// or if one of its columns would get another unit. Nothing is changed then.
     pub fn change(&mut self, changes: &[Change]) -> Result<(), SessionError> {
+        self.change_with(changes, &Disk)
+    }
+
+    /// The same, but [`Files::reserve`] is asked for the memory of the changes, and again and
+    /// again whether to go on.
+    ///
+    /// # Errors
+    ///
+    /// As for [`change`](Self::change), and when `files` says no.
+    pub fn change_with(
+        &mut self,
+        changes: &[Change],
+        files: &dyn Files,
+    ) -> Result<(), SessionError> {
         if changes.is_empty() {
             return Ok(());
         }
         self.check_is_ours()?;
         let is_at_start = self.steps == 0;
-        if is_at_start && self.recording.as_ref().is_some_and(Recording::has_rows) {
-            let problem = "the recording has the start already; finish it before a change";
-            return Err(SessionError::Request(problem.into()));
+        if is_at_start {
+            self.check_no_rows("the recording has the start already; finish it before a change")?;
         }
+        // Those of the start are copied, so that nothing has changed after an error.
+        let mut reserved = self.start.states.bytes();
+        reserve(files, reserved)?;
         let mut start = self.start.clone();
-        let mut states = Vec::new();
+        let mut states = StateChanges::default();
         // Copying the description takes time in large models, and only parameters
         // need it.
         let mut builder: Option<ModelBuilder> = None;
         for change in changes {
-            for selected in self.whole_values(&change.path)? {
+            for selected in self.whole_values(&change.path, files)? {
+                let bytes = start.states.bytes().saturating_add(states.bytes());
+                reserve(files, bytes.saturating_sub(reserved))?;
+                reserved = reserved.max(bytes);
                 let path = self.values.path(selected);
                 self.check_change(selected, &path, change.copy)?;
                 let problem = |problem: String| SessionError::value(&path, problem);
@@ -535,7 +645,7 @@ impl Session {
                         let copy = change.copy;
                         if copy.is_none() && (is_at_start || parameter.is_some()) {
                             // What single copies had is no longer true.
-                            start.states.retain_mut(|old| !old.is_replaced(selected, &numbers));
+                            start.states.replace(selected, None, &numbers);
                             if let Some(place) = parameter {
                                 write(place).map_err(problem)?;
                             }
@@ -544,7 +654,7 @@ impl Session {
                         if copy.is_some() || parameter.is_none() || !is_at_start {
                             // At the start, later changes of this call must find it.
                             let list = if is_at_start { &mut start.states } else { &mut states };
-                            list.push(StateChange { selected, slots, copy, numbers });
+                            list.add(StateChange { selected, slots, copy, numbers });
                         }
                     }
                     _ => return Err(problem("it cannot be changed".into())),
@@ -556,12 +666,12 @@ impl Session {
             Some(builder) => Arc::new(build(builder)?),
             None => Arc::clone(present),
         };
-        let has_masses = start.states.iter().chain(&states).any(StateChange::is_of_mass);
+        let has_masses = start.states.iter().chain(states.iter()).any(StateChange::is_of_mass);
         // Units can follow from parameters.
         let values = builder.as_mut().map(|builder| Values::new(builder, &model));
         if let Some(values) = &values {
             // How much the sensors before it remember moves the bias of a sensor.
-            for change in &mut start.states {
+            for change in start.states.iter_mut() {
                 change.slots = values.slots(change.selected).unwrap_or(change.slots);
             }
         }
@@ -571,17 +681,17 @@ impl Session {
         let description = builder.as_ref().unwrap_or(&self.builder);
         let simulation = if is_at_start {
             let simulation = start.simulation(&model)?;
-            check_masses(description, &model, simulation.states(), &start.states)?;
+            check_masses(description, &model, simulation.states(), &start.states, files)?;
             simulation
         } else {
             if builder.is_some() && has_masses {
                 // Otherwise the next reset could fail.
                 let simulation = start.simulation(&model)?;
-                check_masses(description, &model, simulation.states(), &start.states)?;
+                check_masses(description, &model, simulation.states(), &start.states, files)?;
             }
             let mut copies = self.simulation.save();
-            write_states(&mut copies.states, &states);
-            check_masses(description, &model, &copies.states, &states)?;
+            write_states(&mut copies.states, states.iter());
+            check_masses(description, &model, &copies.states, &states, files)?;
             let mut simulation = Simulation::new(Arc::clone(&model), copies.states.copies())?;
             simulation.restore(&copies).map_err(|error| SessionError::Engine(error.to_string()))?;
             simulation
@@ -603,6 +713,14 @@ impl Session {
             self.remember_change();
         }
         Ok(())
+    }
+
+    /// Refuses with these words if a recording is open that has rows already.
+    fn check_no_rows(&self, problem: &str) -> Result<(), SessionError> {
+        match &self.recording {
+            Some(recording) if recording.has_rows() => Err(SessionError::Request(problem.into())),
+            _ => Ok(()),
+        }
     }
 
     /// A new simulation has one thread.
@@ -654,14 +772,35 @@ impl Session {
     ///
     /// # Errors
     ///
-    /// While a recording is open, because its times would go back.
+    /// While a recording is open that has rows, because its times would go back.
     pub fn reset(&mut self) -> Result<(), SessionError> {
+        self.reset_and_change_with(&[], &Disk)
+    }
+
+    /// Goes back to the start and changes values there, both or none.
+    ///
+    /// # Errors
+    ///
+    /// As for [`reset`](Self::reset) and [`change_with`](Self::change_with). The session is
+    /// then where it was.
+    pub fn reset_and_change_with(
+        &mut self,
+        changes: &[Change],
+        files: &dyn Files,
+    ) -> Result<(), SessionError> {
         self.check_is_ours()?;
-        if self.recording.is_some() {
-            return Err(SessionError::Request("finish the recording before a reset".into()));
-        }
+        self.check_no_rows("finish the recording before a reset")?;
         let simulation = self.start.simulation(self.simulation.model())?;
-        self.simulation = self.with_same_threads(simulation)?;
+        let simulation = self.with_same_threads(simulation)?;
+        let old = std::mem::replace(&mut self.simulation, simulation);
+        let steps = std::mem::take(&mut self.steps);
+        if let Err(error) = self.change_with(changes, files) {
+            (self.simulation, self.steps) = (old, steps);
+            return Err(error);
+        }
+        if let Some(recording) = &mut self.recording {
+            recording.begin_at_start();
+        }
         self.restart_clock();
         self.restart_flying();
         self.begin_history_again();
@@ -673,6 +812,13 @@ impl Session {
         self.steps = 0;
         self.warned = Warned::default();
         self.clock = Clock::new(start, self.builder.options.timestep);
+    }
+
+    /// How many bytes of memory the changes at the start take, estimated from above. Loading the
+    /// model did not ask for them.
+    #[must_use]
+    pub fn change_bytes(&self) -> u64 {
+        self.start.states.bytes()
     }
 
     /// Uses the number of threads that this many calls of so many steps gain from.
@@ -708,7 +854,7 @@ impl Start {
                 states.store(copy, &state).map_err(engine)?;
             }
         }
-        write_states(states, &self.states);
+        write_states(states, self.states.iter());
         // A battery that is not full has another voltage before the first step too.
         if self.states.iter().any(|change| change.slots.quantity == Quantity::Batteries) {
             for_copies(states, None, |copy| {
@@ -736,40 +882,6 @@ impl Start {
     }
 }
 
-impl StateChange {
-    fn is_of_mass(&self) -> bool {
-        self.slots.quantity == Quantity::Masses
-    }
-
-    /// Whether a later change of all copies replaces this one. If it changes one
-    /// component of several here, this one takes it over and stays.
-    fn is_replaced(&mut self, later: Selected, numbers: &[f64]) -> bool {
-        if self.selected.value != later.value {
-            return false;
-        }
-        if let (None, Some(component), [number]) =
-            (self.selected.component, later.component, numbers)
-        {
-            if let Some(old) = self.numbers.get_mut(component) {
-                *old = *number;
-            }
-            return false;
-        }
-        later.component.is_none() || later.component == self.selected.component
-    }
-}
-
-fn write_states<'c>(
-    states: &mut BatchState<f64>,
-    changes: impl IntoIterator<Item = &'c StateChange>,
-) {
-    for change in changes {
-        for_copies(states, change.copy, |copy| {
-            change.slots.write(copy, change.selected.component, &change.numbers);
-        });
-    }
-}
-
 /// How many numbers of [`Quantity::Masses`] each body has.
 const MASS_NUMBERS: usize = 11;
 
@@ -779,10 +891,12 @@ fn check_masses(
     builder: &ModelBuilder,
     model: &Model<f64>,
     states: &BatchState<f64>,
-    changes: &[StateChange],
+    changes: &StateChanges,
+    files: &dyn Files,
 ) -> Result<(), SessionError> {
     let masses = || changes.iter().filter(|change| change.is_of_mass());
     for change in masses().filter(|change| change.copy.is_none()) {
+        reserve(files, 0)?;
         let body = change.slots.first / MASS_NUMBERS;
         let masses = (0..states.copies()).filter_map(|copy| states.copy(copy)?.mass(body));
         for mass in masses {
@@ -795,6 +909,8 @@ fn check_masses(
     copies.sort_unstable();
     copies.dedup();
     for copy in copies {
+        // Each builds the model again.
+        reserve(files, 0)?;
         let mut builder = builder.clone();
         let handles: Vec<_> = builder.bodies().map(|(handle, _)| handle).collect();
         for handle in handles {
@@ -833,12 +949,4 @@ fn find_keyframe<'k>(keyframes: &'k [Keyframe], name: &str) -> Result<&'k Keyfra
         };
         SessionError::Request(format!("there is no keyframe '{name}': {known}"))
     })
-}
-
-/// Whether two paths lead to the same file.
-pub(crate) fn is_same_file(a: &Path, b: &Path) -> bool {
-    match (a.canonicalize(), b.canonicalize()) {
-        (Ok(a), Ok(b)) => a == b,
-        _ => false,
-    }
 }

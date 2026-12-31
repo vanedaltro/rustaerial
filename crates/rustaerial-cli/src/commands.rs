@@ -46,6 +46,7 @@ pub fn execute(command: &Command) -> Result<Answer, SessionError> {
         Command::Bench(arguments) => bench(arguments),
         // It has no answer to print, so `main` runs it.
         Command::Tui(_) => Err(SessionError::Request("tui is not a command with an answer".into())),
+        Command::Mcp(_) => Err(SessionError::Request("mcp is not a command with an answer".into())),
     }
 }
 
@@ -102,7 +103,7 @@ fn run(arguments: &Run) -> Result<Answer, SessionError> {
             values: arguments.value.clone(),
             rate: match arguments.rate {
                 Some(rate) => RecordRate::Hertz(rate),
-                None => usual_rate(session.info().timestep),
+                None => RecordRate::usual(session.info().timestep),
             },
             copies: None,
             overwrite: arguments.overwrite,
@@ -111,11 +112,7 @@ fn run(arguments: &Run) -> Result<Answer, SessionError> {
     let summary = session.run(length, speed)?;
     let recording = if session.is_recording() { Some(session.finish_recording()?) } else { None };
 
-    let mut final_state = Vec::new();
-    for pattern in rustaerial_session::DEFAULT_RECORDING {
-        // Not every model has joints, rotors and so on.
-        final_state.extend(session.read_all(pattern, 0).unwrap_or_default());
-    }
+    let final_state = session.present_state(0)?;
     let contacts = session.contacts(0)?;
     let first_touch = session.first_touch(0)?;
     let answer = Flown {
@@ -133,19 +130,6 @@ fn run(arguments: &Run) -> Result<Answer, SessionError> {
         result.end = End::Simulation;
     }
     Ok(result)
-}
-
-/// The whole number of steps that gives the rate nearest to 100 rows per second.
-#[allow(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "a conversion stays in range by itself"
-)]
-fn usual_rate(timestep: f64) -> RecordRate {
-    let miss = |steps: f64| (1.0 / (steps * timestep) - 100.0).abs();
-    let fewer = (0.01 / timestep).floor().max(1.0);
-    let steps = if miss(fewer + 1.0) < miss(fewer) { fewer + 1.0 } else { fewer };
-    RecordRate::EverySteps(steps as u64)
 }
 
 #[derive(Serialize)]
@@ -270,26 +254,4 @@ fn bench(arguments: &Bench) -> Result<Answer, SessionError> {
         answer.end = End::Simulation;
     }
     Ok(answer)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_usual_rate_is_the_nearest_to_100_hz() {
-        for (timestep, steps) in [
-            (0.002, 5),
-            (0.001, 10),
-            (0.01, 1),
-            (0.02, 1),
-            (1.0 / 240.0, 2),
-            // 71 Hz is nearer than 143 Hz, and 83 Hz nearer than 125 Hz.
-            (0.007, 2),
-            (0.004, 3),
-            (0.0001, 100),
-        ] {
-            assert_eq!(usual_rate(timestep), RecordRate::EverySteps(steps), "{timestep}");
-        }
-    }
 }

@@ -9,6 +9,7 @@ mod copies_and_files;
 mod defaults;
 #[path = "../fuzz/mod.rs"]
 mod fuzz;
+mod memory;
 mod messages;
 mod mistakes;
 mod robustness;

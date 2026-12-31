@@ -277,7 +277,7 @@ impl Session {
         self.simulation.model().options().timestep
     }
 
-    fn steps_of(&self, length: Length) -> Result<u64, SessionError> {
+    pub(crate) fn steps_of(&self, length: Length) -> Result<u64, SessionError> {
         /// Above this, a number of steps is no longer exact as a time.
         const MOST: f64 = 9_007_199_254_740_992.0;
         let seconds = match length {

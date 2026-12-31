@@ -6,7 +6,7 @@ use std::rc::Rc;
 use super::bodies::{Item, Level, Part, Tree, add_body, in_frame, tree_of};
 use super::{Context, Scope};
 use crate::document::{Document, Element};
-use crate::files::Files;
+use crate::files::{Files, why_missing};
 use crate::known::MUJOCO;
 use crate::names::{Affixes, Kind};
 use crate::report::Report;
@@ -92,7 +92,7 @@ fn read_model(
         return None;
     }
     if !files.exists(&path) {
-        report.error_at(element, "file", format!("there is no file '{path}'"));
+        report.error_at(element, "file", why_missing(files, &path));
         return None;
     }
     let errors = report.errors();

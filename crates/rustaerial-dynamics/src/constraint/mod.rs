@@ -110,6 +110,16 @@ impl<T: Real> Constraints<T> {
         }
     }
 
+    /// About how many bytes that takes.
+    pub fn bytes_for(model: &Model<T>) -> usize {
+        if !model.has_constraints() {
+            return 0;
+        }
+        let block = size_of::<Block<T>>();
+        newton::Memory::bytes_for(model)
+            .saturating_add(model.contact_capacity().saturating_mul(block))
+    }
+
     /// For calculations without constraints.
     pub fn none() -> Self {
         Self {

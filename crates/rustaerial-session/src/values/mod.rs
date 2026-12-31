@@ -9,6 +9,7 @@ mod units;
 use std::collections::HashMap;
 
 use rustaerial::Model;
+use rustaerial::format::Files;
 use rustaerial::model::{
     BodyHandle, CopyRef, JointKind, ModelBuilder, Quantity, SensorMemory, Variation,
 };
@@ -194,18 +195,19 @@ impl Values {
 
     /// The value or component with this path.
     pub fn find(&self, path: &str) -> Result<Selected, SessionError> {
+        self.look_up(path).ok_or_else(|| self.unknown(path))
+    }
+
+    /// The same without the search for a path that is like a wrong one, which takes long.
+    pub fn look_up(&self, path: &str) -> Option<Selected> {
         if let Some(&value) = self.numbers.get(path) {
-            return Ok(Selected { value, component: None });
+            return Some(Selected { value, component: None });
         }
-        if let Some((path, component)) = path.rsplit_once('/')
-            && let Some(&value) = self.numbers.get(path)
-        {
-            let components = self.entries[value].info.components;
-            if let Some(component) = components.iter().position(|name| *name == component) {
-                return Ok(Selected { value, component: Some(component) });
-            }
-        }
-        Err(self.unknown(path))
+        let (path, component) = path.rsplit_once('/')?;
+        let &value = self.numbers.get(path)?;
+        let components = self.entries[value].info.components;
+        let component = components.iter().position(|name| *name == component)?;
+        Some(Selected { value, component: Some(component) })
     }
 
     fn unknown(&self, path: &str) -> SessionError {
@@ -214,11 +216,14 @@ impl Values {
         SessionError::UnknownValue { path: path.to_owned(), suggestion }
     }
 
-    /// The single numbers of all values that a pattern chooses.
-    pub fn choose(&self, pattern: &str) -> Result<Vec<Selected>, SessionError> {
+    /// The single numbers of all values that a pattern chooses. `files` can end it early.
+    pub fn choose(&self, pattern: &str, files: &dyn Files) -> Result<Vec<Selected>, SessionError> {
         let mut chosen = Vec::new();
         let mut path = String::new();
         for (value, Entry { info, .. }) in self.entries.iter().enumerate() {
+            if value % 64 == 0 {
+                reserve(files, 0)?;
+            }
             if info.components.is_empty() {
                 if is_chosen(pattern, &info.path) {
                     chosen.push(Selected { value, component: None });
@@ -262,8 +267,10 @@ impl Values {
         motions: Option<&Motions>,
     ) -> Data {
         let data = match self.entry(selected).source {
-            Source::Parameter(owner, field) => {
-                self.read_parameter(builder, owner, field).unwrap_or(Data::Nothing)
+            // The fields are only given to change them. Copying the description is fast
+            // enough for a few. For many, `read_parameter` takes the same copy again.
+            Source::Parameter(..) => {
+                return self.read_parameter(selected, &mut builder.clone());
             }
             Source::Seed => Data::Integer(seed),
             Source::Copy => Data::Integer(number as u64),
@@ -277,24 +284,18 @@ impl Values {
                 }
             }
         };
-        let Some(component) = selected.component else { return data };
-        // A limit that is not set has no components.
-        let number = data.numbers().and_then(|numbers| numbers.get(component).copied());
-        number.map_or(Data::Nothing, Data::Number)
+        component_of(data, selected.component)
     }
 
-    /// What a parameter is in this description.
-    pub fn read_parameter(
-        &self,
-        builder: &ModelBuilder,
-        owner: Owner,
-        field: usize,
-    ) -> Option<Data> {
-        // The fields are only given to change them. Copying the description is fast
-        // enough for that few people read parameters.
-        let mut builder = builder.clone();
-        let fields = fields(&mut builder, owner, &self.paths);
-        fields.get(field).map(|field| field.place.read())
+    /// What a parameter, or one of its components, is in this description, which stays as it
+    /// is. Nothing for a value that is no parameter.
+    pub fn read_parameter(&self, selected: Selected, builder: &mut ModelBuilder) -> Data {
+        let Source::Parameter(owner, field) = self.entry(selected).source else {
+            return Data::Nothing;
+        };
+        let fields = fields(builder, owner, &self.paths);
+        let data = fields.get(field).map_or(Data::Nothing, |field| field.place.read());
+        component_of(data, selected.component)
     }
 
     /// Changes a parameter in this description.
@@ -309,6 +310,18 @@ impl Values {
         let field = fields.get_mut(field).ok_or("there is no such parameter")?;
         field.place.write(component, data)
     }
+}
+
+fn component_of(data: Data, component: Option<usize>) -> Data {
+    let Some(component) = component else { return data };
+    // A limit that is not set has no components.
+    let number = data.numbers().and_then(|numbers| numbers.get(component).copied());
+    number.map_or(Data::Nothing, Data::Number)
+}
+
+/// Asks whoever gives the files for memory. With zero bytes it only asks whether to go on.
+pub(crate) fn reserve(files: &dyn Files, bytes: u64) -> Result<(), SessionError> {
+    files.reserve(bytes).map_err(|error| SessionError::Request(format!("it had to stop: {error}")))
 }
 
 /// The paths of all elements, and the bodies without the world in the order of the

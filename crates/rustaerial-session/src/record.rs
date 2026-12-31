@@ -3,20 +3,24 @@
 mod csv;
 mod file;
 mod parquet;
+mod table;
 
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
 use rustaerial::Simulation;
+use rustaerial::format::{Disk, Files};
 use serde::{Deserialize, Serialize};
 
 use crate::run::whole;
+use crate::session::Looked;
 use crate::time::Clock;
-use crate::values::{Motions, Selected, Slots, Source, Values};
-use crate::{Session, SessionError};
+use crate::values::{Motions, Selected, Slots, Source, Values, reserve};
+use crate::{Session, SessionError, Storage};
 use csv::Csv;
 use file::GrowingFile;
 use parquet::Parquet;
+pub use table::{Table, TableColumn, TableRequest};
 
 /// What is recorded if nothing is chosen: how everything moves, the control values, and
 /// what sensors show.
@@ -58,6 +62,17 @@ pub enum RecordRate {
     EverySteps(u64),
 }
 
+impl RecordRate {
+    /// The rate nearest to 100 rows per second that fits steps of this length in seconds.
+    #[must_use]
+    pub fn usual(timestep: f64) -> Self {
+        let miss = |steps: f64| (1.0 / (steps * timestep) - 100.0).abs();
+        let fewer = (0.01 / timestep).floor().max(1.0);
+        let steps = if miss(fewer + 1.0) < miss(fewer) { fewer + 1.0 } else { fewer };
+        Self::EverySteps(whole(steps))
+    }
+}
+
 /// What to record.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct RecordRequest {
@@ -97,6 +112,53 @@ pub struct RecordingSummary {
 enum Sink {
     Csv(Csv),
     Parquet(Box<Parquet>),
+    /// Stays in memory.
+    Table(Table),
+}
+
+impl Sink {
+    /// Begins a file. `model` are the files of the model, which are never replaced.
+    fn file(
+        path: &Path,
+        format: RecordFormat,
+        names: &[String],
+        overwrite: bool,
+        model: &[PathBuf],
+        storage: &dyn Storage,
+    ) -> Result<Self, SessionError> {
+        let problem = |error: io::Error| recording_error(path, &error);
+        if let Some(problem) = belongs_to_model(model, path, storage) {
+            return Err(SessionError::Recording { path: path.to_owned(), problem });
+        }
+        let file = GrowingFile::create(path, overwrite, storage).map_err(problem)?;
+        match format {
+            RecordFormat::Csv => Csv::new(file, names).map(Self::Csv),
+            RecordFormat::Parquet => {
+                Parquet::new(file, names).map(|file| Self::Parquet(Box::new(file)))
+            }
+        }
+        .map_err(problem)
+    }
+
+    fn add(&mut self, time: f64, copy: usize, numbers: &[f64]) -> io::Result<()> {
+        match self {
+            Self::Csv(csv) => csv.add(time, copy, numbers),
+            Self::Parquet(parquet) => parquet.add(time, copy, numbers),
+            Self::Table(table) => {
+                table.add(time, copy, numbers);
+                Ok(())
+            }
+        }
+    }
+
+    /// Writes what is not in the file yet.
+    fn finish(&mut self) -> io::Result<()> {
+        match self {
+            Self::Csv(csv) => csv.flush(),
+            Self::Parquet(parquet) => parquet.write(),
+            Self::Table(_) => Ok(()),
+        }
+    }
 }
 
 /// Where the numbers of a column come from.
@@ -113,8 +175,8 @@ enum Column {
 
 /// An open recording.
 pub(crate) struct Recording {
-    path: PathBuf,
-    format: RecordFormat,
+    /// Nothing if it stays in memory.
+    file: Option<(PathBuf, RecordFormat)>,
     names: Vec<String>,
     /// What the columns after the time and the copy show.
     selected: Vec<Selected>,
@@ -152,22 +214,48 @@ impl Session {
     /// When a value cannot be recorded, the rate does not fit the steps, the file exists
     /// and may not be replaced, or another recording is open.
     pub fn start_recording(&mut self, request: &RecordRequest) -> Result<(), SessionError> {
-        if self.recording.is_some() {
-            return Err(SessionError::Request("another recording is still open".into()));
-        }
+        self.check_no_recording()?;
         let format = match request.format {
             Some(format) => format,
             None => format_of(&request.path)?,
         };
-        let timestep = self.simulation.model().options().timestep;
-        let every = steps_between(request.rate, timestep)?;
+        let every = steps_between(request.rate, self.simulation.model().options().timestep)?;
         let copies = self.copies_of(request)?;
-        let chosen = self.columns_of(&request.values)?;
-        let mut names = vec!["time [s]".to_owned(), "copy".to_owned()];
+        let chosen = self.columns_of(&request.values, &Disk)?;
+        let names = self.names_of(&chosen);
+        let RecordRequest { path, overwrite, .. } = request;
+        let sink = Sink::file(path, format, &names, *overwrite, &self.files_read, &Disk)?;
+        self.begin_recording(chosen, copies, every, sink);
+        if let Some(recording) = &mut self.recording {
+            recording.file = Some((path.clone(), format));
+        }
+        Ok(())
+    }
+
+    fn check_no_recording(&self) -> Result<(), SessionError> {
+        if self.recording.is_some() {
+            return Err(SessionError::Request("another recording is still open".into()));
+        }
+        Ok(())
+    }
+
+    /// The names of all columns.
+    fn names_of(&self, chosen: &[(Selected, f64)]) -> Vec<String> {
+        let own = chosen.iter().map(|&(selected, _)| column_name(&self.values, selected));
+        ["time [s]".to_owned(), "copy".to_owned()].into_iter().chain(own).collect()
+    }
+
+    /// Lets the next run add rows with these numbers to a file or table.
+    fn begin_recording(
+        &mut self,
+        chosen: Vec<(Selected, f64)>,
+        copies: Vec<usize>,
+        every: u64,
+        sink: Sink,
+    ) {
         let mut columns = Vec::with_capacity(chosen.len());
         for &(selected, number) in &chosen {
             let entry = self.values.entry(selected);
-            names.push(column_name(&self.values, selected));
             let component = selected.component.unwrap_or(0);
             columns.push(match entry.source {
                 Source::State { slots, .. } => {
@@ -182,34 +270,20 @@ impl Session {
             |column: &Column| matches!(column, Column::Other(Source::Motion { .. }, _));
         let motions =
             columns.iter().any(needs_motions).then(|| Motions::new(self.simulation.model()));
-        let problem = |error: &io::Error| recording_error(&request.path, error);
-        if let Some(problem) = self.belongs_to_model(&request.path) {
-            return Err(SessionError::Recording { path: request.path.clone(), problem });
-        }
-        let file = GrowingFile::create(&request.path, request.overwrite);
-        let file = file.map_err(|error| problem(&error))?;
-        let sink = match format {
-            RecordFormat::Csv => Csv::new(file, &names).map(Sink::Csv),
-            RecordFormat::Parquet => {
-                Parquet::new(file, &names).map(|file| Sink::Parquet(Box::new(file)))
-            }
-        };
         self.recording = Some(Recording {
-            path: request.path.clone(),
-            format,
+            file: None,
             row: Vec::with_capacity(columns.len()),
-            names,
+            names: self.names_of(&chosen),
             selected: chosen.into_iter().map(|(selected, _)| selected).collect(),
             columns,
             copies,
             every,
             next: self.steps,
             rows: 0,
-            sink: sink.map_err(|error| problem(&error))?,
+            sink,
             motions,
             is_closed: false,
         });
-        Ok(())
     }
 
     /// Writes the rest and closes the file. This also happens when the session ends, but
@@ -219,13 +293,14 @@ impl Session {
     ///
     /// When no recording is open, or the rest cannot be written.
     pub fn finish_recording(&mut self) -> Result<RecordingSummary, SessionError> {
-        let recording = self.recording.take();
-        let mut recording =
-            recording.ok_or_else(|| SessionError::Request("no recording is open".into()))?;
-        recording.close().map_err(|error| recording_error(&recording.path, &error))?;
+        let none = || SessionError::Request("no recording is open".into());
+        let recording = self.recording.take_if(|recording| recording.file.is_some());
+        let mut recording = recording.ok_or_else(none)?;
+        let (path, format) = recording.file.take().ok_or_else(none)?;
+        recording.close().map_err(|error| recording_error(&path, &error))?;
         Ok(RecordingSummary {
-            path: std::mem::take(&mut recording.path),
-            format: recording.format,
+            path,
+            format,
             rows: recording.rows,
             columns: std::mem::take(&mut recording.names),
         })
@@ -254,14 +329,19 @@ impl Session {
     }
 
     /// The numbers to record, each once, and what they are now in the first copy.
-    fn columns_of(&self, patterns: &[String]) -> Result<Vec<(Selected, f64)>, SessionError> {
+    fn columns_of(
+        &self,
+        patterns: &[String],
+        files: &dyn Files,
+    ) -> Result<Vec<(Selected, f64)>, SessionError> {
         let mut columns = Vec::new();
         let mut known = std::collections::HashSet::new();
-        let mut motions = None;
+        let mut looked = Looked::default();
         let mut add = |chosen: Vec<Selected>| {
             let mut is_number = false;
             for selected in chosen {
-                let data = self.read_selected(selected, 0, &mut motions)?;
+                reserve(files, 0)?;
+                let data = self.read_selected(selected, 0, &mut looked)?;
                 if let Some([number]) = data.numbers().as_deref() {
                     is_number = true;
                     if known.insert(selected) {
@@ -272,15 +352,16 @@ impl Session {
             Ok::<_, SessionError>(is_number)
         };
         for pattern in patterns {
-            if !add(self.values.choose(pattern)?)? {
+            if !add(self.values.choose(pattern, files)?)? {
                 return Err(SessionError::value(pattern, "it is no number, so it has no curve"));
             }
         }
         if patterns.is_empty() {
             // Not every model has all of these.
             for pattern in DEFAULT_RECORDING {
-                add(self.values.choose(pattern).unwrap_or_default())?;
+                add(self.values.choose(pattern, files).unwrap_or_default())?;
             }
+            reserve(files, 0)?;
         }
         if columns.is_empty() {
             return Err(SessionError::Request("there is nothing to record".into()));
@@ -292,9 +373,10 @@ impl Session {
     pub(crate) fn refresh_recording(&mut self) -> Result<(), SessionError> {
         let Some(mut recording) = self.recording.take() else { return Ok(()) };
         let mut result = Ok(());
+        let mut looked = Looked::default();
         for column in &mut recording.columns {
             if let Column::Parameter(selected, number) = column {
-                match self.read_selected(*selected, 0, &mut None) {
+                match self.read_selected(*selected, 0, &mut looked) {
                     // A limit can be taken away.
                     Ok(data) => {
                         *number = data.numbers().map_or(f64::NAN, |numbers| numbers[0]);
@@ -334,7 +416,7 @@ impl Session {
         if let Some(mut recording) = self.recording.take() {
             // Another try would write some rows twice.
             recording.is_closed = true;
-            path.clone_from(&recording.path);
+            path = recording.file.take().map_or_default(|(path, _)| path);
         }
         Err(recording_error(&path, &error))
     }
@@ -352,6 +434,11 @@ impl Recording {
 
     pub fn has_rows(&self) -> bool {
         self.rows > 0
+    }
+
+    /// Begins with the state at the start, if it has no rows yet.
+    pub fn begin_at_start(&mut self) {
+        self.next = 0;
     }
 
     /// Refuses values with other units than the names of the columns say.
@@ -373,6 +460,17 @@ impl Recording {
         clock: &Clock,
         steps: u64,
     ) -> io::Result<()> {
+        if let Sink::Table(table) = &mut self.sink
+            && table.is_full(self.copies.len())
+        {
+            let before = table.thin();
+            let every = std::mem::replace(&mut self.every, table.every_steps());
+            // The first time is kept, so the third, the fifth and so on are too.
+            if before % 2 == 1 {
+                self.next = steps.saturating_add(every);
+                return Ok(());
+            }
+        }
         let time = clock.time(steps);
         let model = simulation.model();
         for &number in &self.copies {
@@ -401,10 +499,7 @@ impl Recording {
                     Column::Parameter(_, number) => row.push(*number),
                 }
             }
-            match &mut self.sink {
-                Sink::Csv(csv) => csv.add(time, number, &self.row)?,
-                Sink::Parquet(parquet) => parquet.add(time, number, &self.row)?,
-            }
+            self.sink.add(time, number, &self.row)?;
             self.rows += 1;
         }
         self.next = steps.saturating_add(self.every);
@@ -416,10 +511,7 @@ impl Recording {
             return Ok(());
         }
         self.is_closed = true;
-        match &mut self.sink {
-            Sink::Csv(csv) => csv.flush(),
-            Sink::Parquet(parquet) => parquet.write(),
-        }
+        self.sink.finish()
     }
 }
 
@@ -428,6 +520,16 @@ impl Drop for Recording {
         // Nobody is there to hear of an error.
         let _ = self.close();
     }
+}
+
+/// Why a file cannot be written: it is one of those that the model was read from.
+pub(crate) fn belongs_to_model(
+    model: &[PathBuf],
+    path: &Path,
+    storage: &dyn Storage,
+) -> Option<String> {
+    let is_read = model.iter().any(|file| storage.is_same_file(file, path));
+    is_read.then(|| "this file belongs to the model, so it is not replaced".into())
 }
 
 pub(crate) fn column_name(values: &Values, selected: Selected) -> String {
@@ -520,6 +622,23 @@ mod tests {
             assert!(steps(hertz, 0.002).is_err());
         }
         assert!(steps_between(RecordRate::EverySteps(0), 0.002).is_err());
+    }
+
+    #[test]
+    fn the_usual_rate_is_the_nearest_to_100_hz() {
+        for (timestep, steps) in [
+            (0.002, 5),
+            (0.001, 10),
+            (0.01, 1),
+            (0.02, 1),
+            (1.0 / 240.0, 2),
+            // 71 Hz is nearer than 143 Hz, and 83 Hz nearer than 125 Hz.
+            (0.007, 2),
+            (0.004, 3),
+            (0.0001, 100),
+        ] {
+            assert_eq!(RecordRate::usual(timestep), RecordRate::EverySteps(steps), "{timestep}");
+        }
     }
 
     #[test]

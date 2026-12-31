@@ -38,6 +38,8 @@ jobs:
       # Tests that draw are not left out here: Mesa draws with the processor on Linux, and
       # WARP, a part of Windows, does there.
       REQUIRE_GPU: 1
+      # A test calls the MCP server with a script. The runners have Python.
+      REQUIRE_PYTHON: 1
       # Nobody debugs here. Without this the two target folders would not fit into the cache.
       CARGO_INCREMENTAL: 0
       CARGO_PROFILE_DEV_DEBUG: 0

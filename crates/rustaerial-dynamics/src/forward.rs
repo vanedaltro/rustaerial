@@ -50,6 +50,29 @@ impl<T: Real> Workspace<T> {
         }
     }
 
+    /// About how many bytes [`new`](Self::new) takes for this model, without taking them.
+    /// A small file can ask for a model that needs very many: each contact has a part for
+    /// each velocity that moves it, and velocities that can meet have a common matrix.
+    #[must_use]
+    pub fn bytes_for(model: &Model<T>) -> usize {
+        let each = |count: usize, size: usize| count.saturating_mul(size);
+        let (bodies, velocities) = (model.bodies().len(), model.velocity_count());
+        let one = size_of::<BodyMotion<T>>() + size_of::<Link<T>>();
+        // The other lists have a few numbers for each.
+        let few = 32 * size_of::<T>();
+        [
+            each(bodies, one + 2 * few),
+            each(velocities, size_of::<Axis<T>>() + few),
+            each(model.actuators().len(), 2 * few),
+            each(model.rotors().len(), few),
+            each(each(model.chain_count(), velocities), 2 * size_of::<T>()),
+            each(model.contact_capacity(), size_of::<Contact<T>>()),
+            Constraints::bytes_for(model),
+        ]
+        .into_iter()
+        .fold(0, usize::saturating_add)
+    }
+
     /// Memory for calculations that leave out contacts and all other constraints.
     fn without_contact(model: &Model<T>) -> Self {
         let (bodies, velocities) = (model.bodies().len(), model.velocity_count());

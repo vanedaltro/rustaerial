@@ -46,7 +46,8 @@ Everything a person or an assistant can do goes through the session layer, so th
 | `rustaerial-watch` | Lets other programs of the same user watch a training: a local socket, its format, and the reader of it | env, model and math |
 | `rustaerial-live` | What the apps for the desktop and the terminal share: an open model that is simulated while a person looks at it, with its threads, plots and camera. It knows no window and no terminal | session with `render`, render, cad, model and math |
 | `rustaerial-tui` | The terminal app | live, session, watch and math |
-| `rustaerial-cli` | The program `rustaerial`: command line, starts the terminal app, later the MCP server | session, tui |
+| `rustaerial-mcp` | The [server for assistants](assistants.md): tools, guides, limits, and the only way to files that it may use | session with `render`, format |
+| `rustaerial-cli` | The program `rustaerial`: command line, starts the terminal app and the MCP server | session, tui, mcp |
 | `rustaerial-studio` | Desktop app, in a workspace of its own inside its folder | live, session, render, cad, model and math |
 | `rustaerial-python` | Python package | facade, session, watch |
 | `rustaerial-conformance`, `xtask` | Comparisons with other simulators, checks (not published) | engine crates, whose inner parts they compare |
@@ -100,7 +101,7 @@ Physics crates never depend on a file format or an interface.
 | Terminal | [Termite](https://github.com/vanedaltro/termite) 1.0 (`termite-tui`) | Has the charts, tables and images this needs. It adds about 8.5 MB to the program, with the app itself, and 0.5 ms to its start. |
 | Watching a training | A local socket that the training opens only when asked, with lines of JSON. The state of an environment is loaded into a session that never steps, by `Session::follow` | Nothing can reach it over a network, other programs can read it, and a policy that learns looks the same as a flight. The training only leaves copies for another thread, so it waits for nobody. |
 | Colours in the terminal | Those that the terminal has for its own text, unless somebody chooses a dark or light look | Nobody can ask every terminal whether it is light or dark, and these fit both. |
-| MCP | `rmcp`, the official Rust SDK | Maintained with the protocol. |
+| MCP | `rmcp`, the official Rust SDK; `hyper` carries its HTTP | Maintained with the protocol. |
 | STEP files | `rustscape-step` | Reads assemblies and gives exact masses, in Rust alone. OpenCASCADE would add a large C++ library. Tried with 63 files, see [what it lacks](../openspec/changes/add-cad-import/rustscape-step.md). It adds 8 crates and about 0.7 MB. |
 | Import | Functions with plain data between them: file, assembly, suggestions, settings, plan, files. The command and the app only fill in the same settings | Both give the same model, a guess has its reason until somebody agrees, and an import can be repeated. The Python package does not have it, because it is about files and not about flying. |
 | Python | PyO3, arrays shared without copying | Learning libraries live in Python. Use without a task goes through the session, so names and rules are those of the command line. |

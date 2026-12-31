@@ -41,7 +41,7 @@ The terminal needs at least 80 by 24 characters. With 160 by 48 everything is th
 
 A model opens paused. Space runs it, `F` lets it hover, `?` shows all keys, and `q` ends the app. `--set`, `--settle-rotors`, `--timestep`, `--seed`, `--keyframe` and `--strict` mean the same as for `rustaerial run`, and so do the results, to the last bit, as long as nobody changes something with a key.
 
-**Only macOS has been tried, and there only by programs.** On Linux and Windows, CI has to run the tests first.
+**The tests run the app on Linux, macOS and Windows, but only programs read its screen there.** How images look in each terminal has not been compared.
 
 ## Run
 

@@ -123,6 +123,13 @@ Examples:
     /// display, so it also works on another computer. The key `?` shows all keys.
     #[command(after_help = crate::tui::EXAMPLES)]
     Tui(crate::tui::Tui),
+
+    /// Let an assistant such as Claude use rustaerial
+    ///
+    /// It speaks the Model Context Protocol over standard input and output, and ends when
+    /// the assistant closes them. It uses only files in the folders that are named here.
+    #[command(after_help = crate::mcp::EXAMPLES)]
+    Mcp(crate::mcp::Mcp),
 }
 
 #[derive(Debug, Args)]
@@ -339,7 +346,7 @@ impl How {
         // First, because an explicit `--set` should win.
         changes.extend(self.timestep.map(|step| Change::new("simulation/timestep", step)));
         for text in &self.set {
-            changes.push(change(text)?);
+            changes.push(Change::for_copies(text)?);
         }
         Ok(LoadRequest {
             strict: self.strict,
@@ -393,19 +400,9 @@ fn numbers(text: &str) -> Option<Vec<f64>> {
     text.split(',').map(|number| number.trim().parse().ok()).collect()
 }
 
-/// `path=value`, or `2:path=value` for one copy. No path begins with a number.
-fn change(text: &str) -> Result<Change, SessionError> {
-    let copy = text.split_once(':').and_then(|(copy, rest)| Some((copy.parse().ok()?, rest)));
-    match copy {
-        Some((copy, rest)) => Ok(Change { copy: Some(copy), ..Change::from_text(rest)? }),
-        None => Change::from_text(text),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use clap::CommandFactory;
-    use rustaerial_session::Data;
 
     use super::*;
 
@@ -435,15 +432,5 @@ mod tests {
         for wrong in ["", "4", "4,", "a,1", "1,2,3,4"] {
             assert!(battery(wrong).is_err() && motor(wrong).is_err(), "{wrong}");
         }
-    }
-
-    #[test]
-    fn a_change_can_be_for_one_copy() {
-        let all = change("rotor/a:b/speed=5").unwrap();
-        assert_eq!((all.path.as_str(), all.copy), ("rotor/a:b/speed", None));
-        let one = change("12:body/a/position=0 0 1").unwrap();
-        assert_eq!((one.path.as_str(), one.copy), ("body/a/position", Some(12)));
-        assert_eq!(one.to, Data::Vector(vec![0.0, 0.0, 1.0]));
-        assert!(change("12:body/a/position").is_err());
     }
 }

@@ -35,6 +35,7 @@ use crate::aerial;
 use crate::defaults::{ClassId, Classes};
 use crate::document::{Document, Element};
 use crate::files::Files;
+use crate::memory::{self, reserve};
 use crate::names::{Affixes, Names};
 use crate::paths;
 use crate::pose::Pose;
@@ -168,6 +169,14 @@ impl<'a> Context<'a, '_> {
     /// Counts an element, and says whether there may be one more. Whatever makes
     /// elements stops when there may not.
     pub(crate) fn count(&mut self, element: Element<'_>) -> bool {
+        if self.elements < MAX_ELEMENTS
+            && let Err(problem) = reserve(self.files, 1, memory::of_element(element.name()))
+        {
+            self.report.error(element, problem);
+            // As if there were too many, but that was said now.
+            self.elements = MAX_ELEMENTS + 1;
+            return false;
+        }
         self.elements += 1;
         if self.elements == MAX_ELEMENTS + 1 {
             let text = format!("the model has more than {MAX_ELEMENTS} elements");

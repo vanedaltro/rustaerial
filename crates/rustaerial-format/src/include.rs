@@ -4,6 +4,7 @@ use std::collections::HashSet;
 
 use crate::document::{Document, Element, Node, NodeId};
 use crate::files::Files;
+use crate::memory::reserve_xml;
 use crate::paths;
 use crate::report::{Message, Place, Report};
 use crate::xml::{self, MAX_DEPTH, MAX_NODES};
@@ -19,6 +20,10 @@ pub(crate) fn read_file(path: &str, files: &dyn Files, report: &mut Report) -> O
         }
     };
     let text = to_text(content, path, report);
+    if let Err(problem) = reserve_xml(files, &text) {
+        report.add(Message::error(Place::whole_file(path), problem));
+        return None;
+    }
     read_text(&text, path, files, report)
 }
 
@@ -90,6 +95,10 @@ fn block_of(
             Ok(content) => {
                 included.insert(path.clone());
                 let text = to_text(content, &path, report);
+                if let Err(problem) = reserve_xml(files, &text) {
+                    report.error_at(element, "data", problem);
+                    return None;
+                }
                 let block = xml::parse_block(&text, &Place::start_of(&path), report)?;
                 document.set_block(id, block);
                 return document.element(id)?.block().map(|block| block.id());
@@ -131,6 +140,10 @@ fn include(
             Ok(content) => {
                 included.insert(path.clone());
                 let text = to_text(content, path, report);
+                if let Err(problem) = reserve_xml(files, &text) {
+                    report.error_at(element, "file", problem);
+                    return;
+                }
                 let Some(content) = xml::parse(&text, &Place::start_of(path), report) else {
                     return;
                 };

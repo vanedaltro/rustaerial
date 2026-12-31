@@ -199,6 +199,13 @@ impl<'a, 'c> Shapes<'a, 'c> {
         };
         let file = mesh.attribute("filename").filter(|_| has_file)?;
         let path = self.path(mesh, &file.value, is_visual, report)?;
+        // Without its picture a shape is only not shown, but a file that this model must not
+        // name is a mistake.
+        if let Some(reason) = self.files.refusal(&paths::join(self.folder, &path)) {
+            let text = format!("the file '{path}' may not be read: {reason}");
+            report.error_at(mesh, "filename", text);
+            return None;
+        }
         let lower = path.to_ascii_lowercase();
         if is_visual {
             // Many robots have visual meshes in formats that only renderers read,
@@ -282,10 +289,14 @@ impl<'a, 'c> Shapes<'a, 'c> {
             report.warn_at(mesh, "filename", text);
             return Some(path);
         }
-        let text = format!(
+        let mut text = format!(
             "the file '{inside}' of the package '{package}' is not in the {LEVELS_UP} folders \
              above the model or beside them"
         );
+        let highest = format!("{}{in_package}", "../".repeat(LEVELS_UP));
+        if let Some(reason) = self.files.refusal(&paths::join(self.folder, &highest)) {
+            text = format!("{text}, of which not all may be read: {reason}");
+        }
         if is_visual {
             report.warn_at(mesh, "filename", format!("{text}, so this shape is not shown"));
         } else {

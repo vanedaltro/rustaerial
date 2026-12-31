@@ -1,7 +1,7 @@
 //! Changes how a model file is written, and not what it means.
 
 use std::collections::BTreeMap;
-use std::fs::{self, OpenOptions};
+use std::fs::File;
 use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
 
@@ -9,8 +9,7 @@ use rustaerial::Loader;
 use rustaerial::format::{Disk, Files, Form, LoadError, Report, WrittenFile};
 use serde::{Deserialize, Serialize};
 
-use crate::session::is_same_file;
-use crate::{Problem, SessionError};
+use crate::{Access, Problem, SessionError, Storage};
 
 /// Where a model file has its aerial block.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -71,12 +70,24 @@ pub struct ConvertSummary {
 /// [`SessionError::Model`] if the model is wrong, and otherwise what is in the way of the
 /// new file.
 pub fn convert(request: &ConvertRequest) -> Result<ConvertSummary, SessionError> {
+    convert_with(request, &Disk)
+}
+
+/// The same with files somewhere else, for example only in one folder.
+///
+/// # Errors
+///
+/// As for [`convert`].
+pub fn convert_with(
+    request: &ConvertRequest,
+    storage: &dyn Storage,
+) -> Result<ConvertSummary, SessionError> {
     let model_error = |error: LoadError| SessionError::Model(problems(&error.report));
     let form = match request.form {
         ModelForm::Portable => Form::Portable,
         ModelForm::Plain => Form::Plain,
     };
-    let read = crate::session::Remembering::new(&Disk);
+    let read = crate::session::Remembering::new(storage);
     let loader = Loader::new().with_files(&read);
     let original = loader.load_file(&request.model).map_err(model_error)?;
     let kind = original.document.root().name();
@@ -97,7 +108,7 @@ pub fn convert(request: &ConvertRequest) -> Result<ConvertSummary, SessionError>
                 others.join(", ")
             )));
         };
-        if read.iter().any(|file| is_same_file(file, path)) {
+        if read.iter().any(|file| storage.is_same_file(file, path)) {
             return Err(file_error(path, "this file belongs to the model; convert in place"));
         }
         let text = path.to_str();
@@ -105,7 +116,10 @@ pub fn convert(request: &ConvertRequest) -> Result<ConvertSummary, SessionError>
     }
 
     let main = &files[0];
-    let new = NewFiles(files.iter().map(|file| (&*file.path, &*file.text)).collect());
+    let new = NewFiles {
+        new: files.iter().map(|file| (&*file.path, &*file.text)).collect(),
+        others: storage,
+    };
     let converted = Loader::new().with_files(&new).load_text(&main.text, &main.path);
     let main_path = Path::new(&main.path);
     // Most often a mesh or table that is not beside the new file.
@@ -121,7 +135,7 @@ pub fn convert(request: &ConvertRequest) -> Result<ConvertSummary, SessionError>
         files.remove(0);
     }
     let is_new = matches!(request.target, ConvertTarget::File { overwrite: false, .. });
-    write(&files, is_new)?;
+    write(&files, is_new, storage)?;
     Ok(ConvertSummary {
         form: request.form,
         written: files.into_iter().map(|file| file.path.into()).collect(),
@@ -137,22 +151,55 @@ fn file_error(path: &Path, problem: impl Into<String>) -> SessionError {
     SessionError::File { path: path.to_owned(), problem: problem.into() }
 }
 
-/// The disk as it will be with these files.
-struct NewFiles<'f>(BTreeMap<&'f str, &'f str>);
+/// Writes the text of a model into a file, completely or not at all. The model is not checked.
+///
+/// # Errors
+///
+/// When the file exists and may not be replaced, is protected, or cannot be written.
+pub fn write_model_with(
+    path: &Path,
+    text: &str,
+    overwrite: bool,
+    storage: &dyn Storage,
+) -> Result<(), SessionError> {
+    let name = path.to_str().ok_or_else(|| file_error(path, "the path is not valid Unicode"))?;
+    write(&[WrittenFile { path: name.into(), text: text.into() }], !overwrite, storage)
+}
+
+/// The files as they will be with the new ones.
+struct NewFiles<'f> {
+    new: BTreeMap<&'f str, &'f str>,
+    others: &'f dyn Files,
+}
 
 impl Files for NewFiles<'_> {
     fn read(&self, path: &str) -> io::Result<Vec<u8>> {
-        self.0.get(path).map_or_else(|| Disk.read(path), |text| Ok(text.as_bytes().to_vec()))
+        let new = self.new.get(path).map(|text| text.as_bytes().to_vec());
+        new.map_or_else(|| self.others.read(path), Ok)
     }
 
     fn exists(&self, path: &str) -> bool {
-        self.0.contains_key(path) || Disk.exists(path)
+        self.new.contains_key(path) || self.others.exists(path)
+    }
+
+    fn refusal(&self, path: &str) -> Option<String> {
+        self.others.refusal(path)
+    }
+
+    fn reserve(&self, bytes: u64) -> io::Result<()> {
+        self.others.reserve(bytes)
     }
 }
 
 /// Writes all files beside their places first. So a full disk, or the end of this
 /// program, damages none of them.
-fn write(files: &[WrittenFile], is_new: bool) -> Result<(), SessionError> {
+fn write(files: &[WrittenFile], is_new: bool, storage: &dyn Storage) -> Result<(), SessionError> {
+    for path in files.iter().map(|file| Path::new(&file.path)).filter(|_| !is_new) {
+        // It could still be exchanged for another one, which nobody expects.
+        if storage.permissions(path).is_ok_and(|rights| rights.readonly()) {
+            return Err(file_error(path, "this file is protected from writing"));
+        }
+    }
     let mut ready = Vec::new();
     let result = files.iter().try_for_each(|file| {
         let path = Path::new(&file.path);
@@ -164,41 +211,54 @@ fn write(files: &[WrittenFile], is_new: bool) -> Result<(), SessionError> {
         };
         if is_new {
             // This refuses an existing file, also one that appeared just now.
-            let mut new = OpenOptions::new().write(true).create_new(true).open(path);
+            let mut new = storage.open(path, Access::New);
             let written = new.as_mut().map(|new| new.write_all(file.text.as_bytes()));
             return match written {
                 Ok(Ok(())) => Ok(()),
                 Ok(Err(error)) => {
                     drop(new);
                     // Half a model is worse than none.
-                    let _ = fs::remove_file(path);
+                    let _ = storage.remove(path);
                     Err(failed(error))
                 }
                 Err(_) => new.map(drop).map_err(failed),
             };
         }
         // A link stays a link, and what it leads to is replaced.
-        let place = path.canonicalize().unwrap_or_else(|_| path.to_owned());
-        let mut name = place.file_name().unwrap_or_default().to_owned();
-        name.push(format!(".{}.new", std::process::id()));
-        let beside = place.with_file_name(name);
-        ready.push((beside.clone(), place.clone()));
-        fs::write(&beside, &file.text).map_err(failed)?;
-        if let Ok(old) = fs::metadata(&place) {
-            fs::set_permissions(&beside, old.permissions()).map_err(failed)?;
+        let place = storage.real_path(path).unwrap_or_else(|_| path.to_owned());
+        let (beside, mut new) = beside(&place, storage).map_err(failed)?;
+        ready.push((beside, place.clone()));
+        new.write_all(file.text.as_bytes()).map_err(failed)?;
+        if let Ok(old) = storage.permissions(&place) {
+            new.set_permissions(old).map_err(failed)?;
         }
         Ok(())
     });
     let result = result.and_then(|()| {
         ready.iter().try_for_each(|(beside, place)| {
-            fs::rename(beside, place).map_err(|error| file_error(place, error.to_string()))
+            storage.rename(beside, place).map_err(|error| file_error(place, error.to_string()))
         })
     });
     if result.is_err() {
         for (beside, _) in &ready {
             // Those that have their name already are no longer there.
-            let _ = fs::remove_file(beside);
+            let _ = storage.remove(beside);
         }
     }
     result
+}
+
+/// A new file beside another one. Its name is free also if this program converts the same
+/// model twice at once, or an earlier one was killed.
+fn beside(place: &Path, storage: &dyn Storage) -> io::Result<(PathBuf, File)> {
+    let mut number = 0;
+    loop {
+        let mut name = place.file_name().unwrap_or_default().to_owned();
+        name.push(format!(".{}-{number}.new", std::process::id()));
+        let path = place.with_file_name(name);
+        match storage.open(&path, Access::New) {
+            Err(error) if error.kind() == ErrorKind::AlreadyExists && number < 1000 => number += 1,
+            result => return result.map(|file| (path, file)),
+        }
+    }
 }

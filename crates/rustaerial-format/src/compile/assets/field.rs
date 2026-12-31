@@ -7,6 +7,7 @@ use rustaerial_model::scene::HeightField;
 use super::{Assets, find, name};
 use crate::compile::bodies::Item;
 use crate::compile::{Context, Source};
+use crate::memory::{self, reserve};
 use crate::names::Kind;
 use crate::value::Layers;
 
@@ -83,6 +84,7 @@ fn grid(context: &mut Context<'_, '_>, item: &Item<'_>) -> Result<Option<Grid>, 
     if context.report.errors() > errors {
         return Ok(None);
     }
+    let files = context.files;
     let used: usize = context.scene.height_fields.iter().map(|f| f.grid.heights.len()).sum();
     let size = |rows: i32, columns: i32| {
         let [rows, columns] = [rows, columns].map(|count| usize::try_from(count).unwrap_or(0));
@@ -94,6 +96,8 @@ fn grid(context: &mut Context<'_, '_>, item: &Item<'_>) -> Result<Option<Grid>, 
         let all = all.ok_or_else(|| {
             format!("makes all height fields together have more than {MOST_HEIGHTS} heights")
         })?;
+        reserve(files, all, memory::NUMBER)
+            .map_err(|problem| format!("cannot be made: {problem}"))?;
         Ok((rows, columns, all))
     };
 

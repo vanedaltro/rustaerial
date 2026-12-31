@@ -299,6 +299,16 @@
 > main.xml:5:10: warning: <rotor>: the gear of this actuator has a torque of 0.0200 for each unit of thrust, which is not used: 'ct', 'cp' and 'diameter' of the rotor give 0.0159
 > main.xml:5:27: warning: <rotor>: the battery has no effect: only a motor with 'kv' and 'resistance' uses it
 > main.xml:6:10: warning: <rotor>: the gear of this actuator has a torque of 0.0180 for each unit of thrust, which is not used: 'ct', 'cp' and 'diameter' of the rotor give 0.0159
+# A wrong diameter, which is no reason to compare the torque (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+  <rotor actuator="front" spin="cw" diameter="24 kg" ct="0.1" cp="0.05"/>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/><site name="nose"/></body></worldbody>
+<actuator><motor name="front" site="nose" gear="0 0 1 0 0 0.016"/></actuator>
+</mujoco>
+> main.xml:3:37: error: <rotor>: attribute 'diameter' has the unit 'kg', but a length is in m, cm, mm, inch, in, ft
 # Motors that cannot work (accepted by MuJoCo)
 <mujoco><custom><text name="rustaerial"><![CDATA[
 <aerial version="1">

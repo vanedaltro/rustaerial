@@ -9,7 +9,7 @@ use crate::files::{Disk, Files};
 use crate::known::MUJOCO;
 use crate::report::{LoadError, Message, Place, Report};
 use crate::write::{Form, WrittenFile};
-use crate::{check, compile, include, urdf};
+use crate::{check, compile, include, memory, urdf};
 
 /// A model that was loaded.
 #[derive(Clone, Debug)]
@@ -159,15 +159,24 @@ impl<'f> Loader<'f> {
     }
 
     fn finish(&self, document: Option<Document>, mut report: Report) -> Result<Loaded, LoadError> {
+        let main = document.as_ref().map(|document| document.root().place().clone());
         let compiled = document.and_then(|document| {
             let (builder, scene) = self.compile(&document, &mut report)?;
             Some((document, builder, scene))
         });
+        let refused = |problem, warnings: &Report| {
+            let mut report = warnings.clone();
+            let place = main.clone().unwrap_or_else(|| Place::whole_file(""));
+            report.add(Message::error(place, problem));
+            LoadError { report }
+        };
         let warnings = report.finish(self.is_strict)?;
         // Without a result there is an error in the report.
         let failed = || LoadError { report: warnings.clone() };
         let (document, builder, scene) = compiled.ok_or_else(failed)?;
+        memory::reserve_build(self.files, &builder).map_err(|text| refused(text, &warnings))?;
         let model = builder.build().map_err(|_| failed())?;
+        memory::reserve_copy(self.files, &model).map_err(|text| refused(text, &warnings))?;
         Ok(Loaded { model, builder, scene, document, warnings })
     }
 

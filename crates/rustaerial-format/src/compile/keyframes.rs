@@ -5,6 +5,7 @@ use rustaerial_model::{JointKind, JointSpec};
 
 use super::{Context, Scope};
 use crate::document::Element;
+use crate::memory::{self, reserve};
 use crate::names::Kind;
 use crate::report::Report;
 use crate::value::Layers;
@@ -33,6 +34,10 @@ pub(super) fn compile(context: &mut Context<'_, '_>) {
             if (index + 1).saturating_mul(size) > MAX_NUMBERS {
                 let text = format!("the keyframes have more than {MAX_NUMBERS} numbers");
                 context.report.error(element, text);
+                return;
+            }
+            if let Err(problem) = reserve(context.files, size, memory::NUMBER) {
+                context.report.error(element, problem);
                 return;
             }
             let scope = Scope::new(number);

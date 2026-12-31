@@ -1,8 +1,10 @@
 //! A file that can be read at any time while it grows.
 
-use std::fs::{self, File, OpenOptions};
+use std::fs::File;
 use std::io::{self, Seek, SeekFrom, Write};
 use std::path::Path;
+
+use crate::{Access, Storage};
 
 /// Has rows, and behind them perhaps a footer that a reader needs. New rows replace
 /// the footer, and a new one follows them.
@@ -20,8 +22,9 @@ pub(super) struct GrowingFile {
 
 impl GrowingFile {
     /// Without `overwrite`, there must be no such file yet.
-    pub fn create(path: &Path, overwrite: bool) -> io::Result<Self> {
-        let file = if overwrite { replace(path)? } else { File::create_new(path)? };
+    pub fn create(path: &Path, overwrite: bool, storage: &dyn Storage) -> io::Result<Self> {
+        let file =
+            if overwrite { replace(path, storage)? } else { storage.open(path, Access::New)? };
         Ok(Self { file, end: 0, footer: Vec::new() })
     }
 
@@ -57,9 +60,9 @@ impl GrowingFile {
 
 /// An empty file at this place. An old one is not emptied but gets out of the way,
 /// because it can have a second name, a hard link, that must keep its content.
-fn replace(path: &Path) -> io::Result<File> {
+fn replace(path: &Path, storage: &dyn Storage) -> io::Result<File> {
     // This also refuses a file that is protected from writing.
-    let old = OpenOptions::new().write(true).create(true).truncate(false).open(path)?;
+    let old = storage.open(path, Access::Write)?;
     let about = old.metadata()?;
     // A pipe or device cannot be replaced, and has nothing to lose.
     if !about.is_file() || about.len() == 0 {
@@ -67,22 +70,26 @@ fn replace(path: &Path) -> io::Result<File> {
     }
     drop(old);
     // A symbolic link stays, and what it leads to is replaced.
-    let place = path.canonicalize().unwrap_or_else(|_| path.to_owned());
-    fs::remove_file(&place)?;
-    let new = File::create_new(&place)?;
+    let place = storage.real_path(path).unwrap_or_else(|_| path.to_owned());
+    storage.remove(&place)?;
+    let new = storage.open(&place, Access::New)?;
     new.set_permissions(about.permissions())?;
     Ok(new)
 }
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
+    use rustaerial::format::Disk;
+
     use super::*;
 
     #[test]
     fn a_footer_is_always_at_the_end() {
         let folder = tempfile::tempdir().unwrap();
         let path = folder.path().join("a");
-        let mut file = GrowingFile::create(&path, false).unwrap();
+        let mut file = GrowingFile::create(&path, false, &Disk).unwrap();
         for (bytes, footer, content) in
             [("", "|0", "|0"), ("one", "|3", "one|3"), ("two", "|6", "onetwo|6")]
         {
@@ -90,7 +97,7 @@ mod tests {
             assert_eq!(std::fs::read_to_string(&path).unwrap(), content);
         }
         assert_eq!(
-            GrowingFile::create(&path, false).unwrap_err().kind(),
+            GrowingFile::create(&path, false, &Disk).unwrap_err().kind(),
             io::ErrorKind::AlreadyExists
         );
     }
@@ -101,7 +108,7 @@ mod tests {
         let [path, other] = ["a", "b"].map(|name| folder.path().join(name));
         fs::write(&path, "mine").unwrap();
         fs::hard_link(&path, &other).unwrap();
-        GrowingFile::create(&path, true).unwrap().append(b"new", Vec::new()).unwrap();
+        GrowingFile::create(&path, true, &Disk).unwrap().append(b"new", Vec::new()).unwrap();
         assert_eq!(fs::read_to_string(&path).unwrap(), "new");
         assert_eq!(fs::read_to_string(&other).unwrap(), "mine");
     }
@@ -115,14 +122,14 @@ mod tests {
         fs::write(&path, "mine").unwrap();
         fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
         symlink(&path, &link).unwrap();
-        GrowingFile::create(&link, true).unwrap().append(b"new", Vec::new()).unwrap();
+        GrowingFile::create(&link, true, &Disk).unwrap().append(b"new", Vec::new()).unwrap();
         assert!(fs::symlink_metadata(&link).unwrap().is_symlink());
         assert_eq!(fs::read_to_string(&path).unwrap(), "new");
         assert_eq!(fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
         // What is protected from writing stays.
         fs::set_permissions(&path, fs::Permissions::from_mode(0o400)).unwrap();
         // Only an administrator may write there all the same.
-        let is_refused = GrowingFile::create(&path, true).is_err();
+        let is_refused = GrowingFile::create(&path, true, &Disk).is_err();
         assert!(!is_refused || fs::read_to_string(&path).unwrap() == "new");
     }
 
@@ -131,7 +138,7 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let path = folder.path().join("a");
         for footer in ["", "|3"] {
-            let mut file = GrowingFile::create(&path, true).unwrap();
+            let mut file = GrowingFile::create(&path, true, &Disk).unwrap();
             file.append(b"one", footer.into()).unwrap();
             // As a full disk does it: a part of the bytes, over the footer.
             file.write_at_end(b"two and a h").unwrap();

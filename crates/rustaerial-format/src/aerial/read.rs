@@ -711,8 +711,9 @@ fn other_torque(actuator: &ActuatorSpec, rotor: &RotorSpec) -> Option<(f64, f64)
     let along = axis * torque.dot(axis);
     let across = (torque - along).norm() / force.norm();
     let difference = (along.norm() / force.norm() - expected).hypot(across);
-    // With values that are not finite, there is an error somewhere else.
-    (given > 0.0 && difference > GEAR_TOLERANCE * expected).then_some((given, expected))
+    // With values that are not finite, or without a diameter, there is an error somewhere else.
+    (given > 0.0 && expected > 0.0 && difference > GEAR_TOLERANCE * expected)
+        .then_some((given, expected))
 }
 
 /// All names in a model file that a block can mean.

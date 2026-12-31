@@ -2,7 +2,7 @@
 
 ## 1. Base
 
-- [ ] 1.1 Compile Termite and gpui-component in one workspace on three platforms, and record the result. Built and run on macOS, and checked by the compiler for Linux and Windows, see the [design](design.md#trying-termite). CI has to run it there
+- [x] 1.1 Compile Termite and gpui-component in one workspace on three platforms, and record the result. Built and run on macOS, and by CI on Linux and Windows too, see the [design](design.md#trying-termite)
 - [x] 1.2 Implement the layout with values, plots and tree, and verify stored screens at two sizes
 - [x] 1.3 Implement controls, and verify that results equal those of the command line
 
@@ -14,7 +14,7 @@
 
 ## Proof of the scenarios
 
-`flight` is `crates/rustaerial-tui/src/flight/tests.rs`, `scene` is `crates/rustaerial-tui/src/scene.rs`, `terminal` and `trainings` are in `crates/rustaerial-cli/tests`, `watch` is `crates/rustaerial-watch/src/tests.rs`, and `python` is `crates/rustaerial-python/tests/test_broadcast.py`. `terminal` and `trainings` run the program itself in a pseudo terminal and read it through another emulator. All were run on macOS.
+`flight` is `crates/rustaerial-tui/src/flight/tests.rs`, `scene` is `crates/rustaerial-tui/src/scene.rs`, `terminal` and `trainings` are in `crates/rustaerial-cli/tests`, `watch` is `crates/rustaerial-watch/src/tests.rs`, and `python` is `crates/rustaerial-python/tests/test_broadcast.py`. `terminal` and `trainings` run the program itself in a pseudo terminal and read it through another emulator. All were run on macOS, and by CI on Linux and Windows.
 
 | Scenario | Proof |
 |---|---|
@@ -65,7 +65,7 @@ Only a person can say whether these are right. [docs/terminal.md](../../../docs/
 
 ## Open
 
-- CI has failed once with this change, on Linux and Windows. What the logs show is fixed and was tried on macOS, for Apple and Intel processors, but CI has not run again. So Linux, Windows and the minimum Rust version are still unproven.
+- CI passed on Linux, macOS and Windows and with the minimum Rust version, but only programs have looked at the app. Nobody has tried it in the four terminals (2.1).
 - On Windows, other users are kept out by the rights that Windows gives the local data of a user. The app does not check them.
 - An environment is shown in samples, at most 30 in a second. A fast training flies through seconds of simulated time between two of them.
 - Flying with sticks, at the levels for tilt and turn rates, is only in the desktop app, because most terminals do not say when a key is let go.

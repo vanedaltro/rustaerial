@@ -270,3 +270,13 @@ fn every_state_and_input_changes_for_one_copy_and_for_all() {
         }
     }
 }
+
+#[test]
+fn a_change_can_be_for_one_copy() {
+    let all = Change::for_copies("rotor/a:b/speed=5").unwrap();
+    assert_eq!((all.path.as_str(), all.copy), ("rotor/a:b/speed", None));
+    let one = Change::for_copies("12:body/a/position=0 0 1").unwrap();
+    assert_eq!((one.path.as_str(), one.copy), ("body/a/position", Some(12)));
+    assert_eq!(one.to, Data::Vector(vec![0.0, 0.0, 1.0]));
+    assert!(Change::for_copies("12:body/a/position").is_err());
+}
