@@ -111,13 +111,13 @@ mod tests {
     /// Says to a test program what it shall do instead of testing.
     const PART: &str = "RUSTAERIAL_TUI_TEST";
 
-    /// Fills the terminal with other letters each time. The key p breaks it, and t breaks
-    /// another thread.
-    struct Wild(u8);
+    /// Fills the terminal with other letters each time, and says which picture it is. The key p
+    /// breaks it, and t breaks another thread.
+    struct Wild(u32);
 
     impl Screen for Wild {
         fn update(&mut self, _: Duration) {
-            self.0 = (self.0 + 1) % 26;
+            self.0 += 1;
         }
 
         fn is_moving(&self) -> bool {
@@ -135,10 +135,13 @@ mod tests {
 
         fn node(&mut self, size: Size, theme: &Theme) -> Node {
             let mut paper = Paper::new(size, theme);
-            let line = char::from(b'A' + self.0).to_string().repeat(size.columns.into());
+            let number = self.0 as usize % 26;
+            let line = char::from(b"ABCDEFGHIJKLMNOPQRSTUVWXYZ"[number]).to_string();
+            let line = line.repeat(size.columns.into());
             for row in 0..size.rows {
-                paper.text(0, row, Ink::Curve(self.0.into()), &line);
+                paper.text(0, row, Ink::Curve(number), &line);
             }
+            paper.text(0, 0, Ink::Text, &format!("Picture {} ", self.0));
             paper.node(0)
         }
 
@@ -157,14 +160,14 @@ mod tests {
         command.args(["--exact", "show::tests::a_program_for_the_others", "--nocapture"]);
         command.env(PART, "wild");
         let pty = Pty::start(command, [80, 24]);
-        pty.wait_for("AAAA");
+        pty.wait_for("Picture ");
         pty
     }
 
     #[test]
     fn a_program_for_the_others() {
         if std::env::var_os(PART).is_some() {
-            let result = show(Shell::new(Box::new(Wild(25)), theme()), &Bell::default());
+            let result = show(Shell::new(Box::new(Wild(0)), theme()), &Bell::default());
             println!("It ended with: {}.", result.unwrap_err());
         }
     }
@@ -192,18 +195,27 @@ mod tests {
         }
     }
 
-    /// With 80 by 24 characters in other colours, each picture has about 2 kB.
+    /// The pictures are counted by the program itself. What arrives here cannot be counted: the
+    /// console of Windows draws them again in its own way, with other bytes and at other times.
     #[test]
     fn pictures_come_at_most_30_times_in_a_second() {
         let pty = wild();
-        let count = |pty: &Pty| {
-            // The first character of each picture.
-            let bytes = pty.bytes();
-            bytes.windows(80).filter(|line| line.iter().all(|byte| *byte == line[0])).count() / 24
+        let read = |pty: &Pty| {
+            let text = pty.text();
+            let (_, number) = text.split_once("Picture ").unwrap();
+            number.split(' ').next().unwrap().parse::<u32>().ok()
+        };
+        // Some of its digits can still be those of the picture before, but not for long.
+        let count = |pty: &Pty| loop {
+            let first = read(pty);
+            thread::sleep(Duration::from_millis(3));
+            if let Some(number) = first.filter(|_| first == read(pty)) {
+                return number;
+            }
         };
         let (before, started) = (count(&pty), Instant::now());
         thread::sleep(Duration::from_secs(1));
-        let pictures = u32::try_from(count(&pty) - before).unwrap();
+        let pictures = count(&pty) - before;
         let most = started.elapsed().as_secs_f64() * 30.0 + 2.0;
         assert!(pictures > 3 && f64::from(pictures) < most, "{pictures} pictures, {most}");
     }

@@ -14,17 +14,17 @@ termite snapshot v1 84x25
 |                                                                                    |
 |                                                                                    |
 |                               ⣀⢤⣒⠉⢉⣀⣀⠤⠤⠤⠤⣇⣀                                        |
-|                           ⣀⠤⠒⠭⢄⣠⢠⠔⠉⠒⡤⠴⣉⡀⠉⡇⠖⠉⠱⡄⡀                                    |
-|                       ⣀⠤⠒⠉⠒⣤⢤⡒⠉ ⠺⡀⠲⠭⣀⡀⣀⢀⠋⡇⠢⡤⡠⠇⠈⠉⢀⣀⣠⠤⠤⠤⠤⣀⣀                          |
-|                   ⣀⠤⠒⠉⠈⢑⡢⣀⣀⣀⣀⣀⣀⡀⠥⠈⠒⠲⢤⡤⠶⠥⠭⡷⠲⠭⣁⡀⢀⠖⠁⠤⣀⡀⡠⠋⠉⠒⠢⠉⠑⠤⡀                      |
-|               ⣀⠤⠒⠉⠈⠑⢀⡠⠔⠊⠉ ⣀⠝⠚⠣⢄⠈⠑⢒⣤⠒⠁    ⡇   ⠈⢫⠒⠢⣤⡠⠊⠉⠒⠢⢤⣔⡁ ⠈⠈⢢⠖⠤⢄⣀⡀                |
-|           ⣀⠤⠒⠉⠉⠒⢤⣠⢀⠴⠁ ⠈⡱⠶⢍⣀  ⢀⠤⢠⣒⡁⠘⡆     ⠃     ⡱⣊⣸⠒⠢⠤⣀⡠⠃ ⠈⠉⠒⢀⠼⣀⡀  ⢈⠏⠒⠢⠤⣀⣀          |
-|       ⢀⡠⠔⠛⠤⡀ ⡠⠔⠊⠁ ⢸⢢⣤⡒⠉   ⢀⠭⠚⠥⣀⢸⣀⢈⡹⠢⠤⣀     ⣀⡀⡠⠊⡠⠊⠉⠑⠢⠤⠤⢄⣀⣀⡠⠤⠔⠃  ⠈⠉⢒⠮⠤⢄⣀  ⢸⠉⠑⠒⠤⠤⣀⡀   |
-|   ⢀⡠⡔⠊⠁  ⣀⠤⠚⠙⠢⣀ ⢀⠤⠘⣄ ⠈⠓⢤⣤⠊⠁   ⢀⣀⠤⠋⠒⠤⣀⣀⠭⠒⠭⢍⠉⡠⠊⢉⠏⠑⠒⠤⣀⡱⠣⠤⣀⡀  ⡔⠁⠉⠑⠒⠤⣀⡎    ⠉⢑⠗⠤⢄⣀  ⢸⠈⠉⠒⠒|
-|⡠⠔⠊⠁ ⠈⢑⡤⡔⠊    ⣀⠔⠛⠣⢄  ⠉⠒⠢⠤⠤⠤⠤⠤⠒⠒⠉    ⡠⠋⠉⠒⠤⢄⡀⢹⢀⠔⠁⠑⠢⢄⣀⠎⠓⢄  ⠈⢑⠞⠤⣀⡀   ⡜⠈⠉⠒⠢⠤⣀⡜    ⠉⠑⡺⠤⢄⣀ |
-|⡀  ⣀⠤⠒⠁ ⠈⠒⢄⡠⠔⠉    ⢀⡩⠲⢅⡀   ⡠⠔⠁⠈⠑⠢⢄⡀⡠⡰⠁   ⠈⢑⠈⠙⠁    ⡰⠁⠉⠒⠈⢣⡀⢠⠊   ⠈⠑⠒⡼⣀⡀    ⢠⠋⠑⠒⠤⢄⣀ ⡇   ⠉|
-|⡱⢔⡉    ⢀⡠⠒⠉⠉⠢⢄ ⢀⡠⠒⠁   ⠈⢒⢔⡊     ⢀⠔⠉⠒⢇⣀  ⢀⠔⠁  ⠈⠑⠢⢤⡊     ⠈⡆⠓⠒⠤⣀   ⡸  ⠈⠉⠒⠤⢄⡎      ⢉⠗⠒⠤⣀⡀|
-|  ⠈⠢⣀⠤⠊⠁     ⡠⠓⠣⡀    ⡠⠊⠁ ⠈⠑⠤⡀⢀⠔⠁   ⠸⡀⢉⠖⠥⡀     ⡔⠁⠈⠑⠢⢄⡀ ⢠⠃    ⠉⠑⡲⢅⡀     ⢸⠈⠉⠒⠤⢄⡀ ⢸    ⠈|
+|                           ⣀⠤⠒⠭⢄⣀⢀⠖⠉⠒⡤⢔⣊ ⠉⡇⠖⠉⠲⡄⡀                                    |
+|                       ⣀⠤⠒⠉⠒⢢⣤⣒⠉ ⠺⡀⠶⠭⣀⡀⡠⢀⠙⡇⠤⣄⡠⠇⠈⠉⢒⣀⡠⠤⠤⠤⠤⣀⣀                          |
+|                   ⣀⠤⠒⠉⠉⠑⡢⣀⣀⣀⣀⣀⣀⡀⠣⠈⠑⠒⢤⠤⠮⠥⠭⡷⠒⠭⣀⡀⢀⠖⠉⠤⣀⡀⡠⠋⠑⠒⠤⠉⠑⠤⡀                      |
+|               ⢀⠤⠒⠉⠈⠑⣢⡠⠔⠊⠉ ⣈⠭⠚⠥⣀⠈⠉⢲⣠⠒⠁    ⡇   ⠈⢫⠒⠢⣤⡠⠊⠉⠒⠢⠤⣔⡁ ⠈⠈⢦⠖⠤⢄⣀                 |
+|           ⢀⡠⠔⠊⠉⠒⢤⡠⠔⡔⠉ ⠈⡱⠖⠮⣀  ⣀⠔⢠⣔⡁⠘⡆     ⠃     ⡳⢎⣸⠒⠢⠤⣀⡠⠊ ⠈⠉⠒⢢⡜⣀⡀  ⢉⠗⠒⠢⠤⣀⡀          |
+|       ⢀⡠⠔⠚⠥⡀ ⣀⠤⠊⠁⠈⢸⢢⣤⡔⠉   ⣀⠝⠚⠤⣀⢸⣀⠈⡝⠢⢄⣀     ⣀⣀⡠⠊⡠⠊⠉⠒⠢⠤⠤⢄⣀⣀⡤⠤⠖⠉  ⠈⠉⢒⠮⠤⣀⡀  ⡸⠉⠑⠒⠤⢄⣀⡀   |
+|   ⢀⡠⣔⠊⠁  ⢀⡠⠚⠙⠢⣀ ⢀⠤⠘⢄ ⠈⠑⢤⣤⠊    ⣀⣀⠔⠋⠒⠤⣀⣀⠭⠒⠭⣉⡉⢠⠊⢉⠝⠑⠒⠤⣀⡱⠓⠤⣀⡀  ⡔⠁⠉⠑⠢⠤⣀⡎   ⠈⠉⢒⠧⠤⣀⡀  ⢸⠉⠉⠒⠢|
+|⡠⠔⠊⠁  ⠑⣤⡔⠊⠁   ⣀⠤⠛⠣⢄  ⠉⠒⠦⠤⠤⠤⠤⠤⠒⠊⠉    ⡠⠋⠈⠑⠢⢄⡀⢸⢁⠔⠁⠑⠢⠤⣀⠎⠑⢄  ⠈⢑⠞⠤⣀⡀   ⡜⠈⠉⠒⠢⢄⣀⡜   ⠈⠉⠒⢺⠤⣀⡀ |
+|   ⢀⠤⠒⠉ ⠈⠒⢄⡠⠔⠊    ⢀⠭⠪⢅⡀   ⡠⠔⠁⠈⠑⠢⢄⣀⠤⡰⠁   ⠈⡱⠈⠙⠁    ⡔⠁⠉⠒⠤⢣⡀⢠⠊   ⠈⠉⠒⡼⢄⡀    ⢰⠉⠑⠒⠤⢄⡀ ⡇  ⠈⠉|
+|⡱⢔⡊⠁   ⢀⡠⠔⠉⠉⠢⣀ ⢀⡠⠊⠁   ⠈⢒⢤⡊     ⢀⠔⠉⠑⡇⣀  ⢀⠔⠁  ⠈⠑⠢⣤⡊     ⠈⡆⠑⠒⠤⣀   ⡜  ⠈⠉⠒⠤⢄⣎     ⠈⢉⠗⠢⠤⣀⡀|
+|  ⠈⠢⣀⠤⠒⠁    ⢀⡠⠓⠥⡀    ⡠⠒⠁ ⠈⠑⠤⡀⡠⠔⠁   ⠸⡀⢉⠖⠥⡀    ⢀⠔⠁⠈⠑⠢⢄⣀ ⢠⠃    ⠉⠑⡾⢄⣀     ⡸ ⠉⠒⠢⢄⣀ ⢸    ⠈|
 -- styles
 |AABBBBBBBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
 |CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
@@ -40,17 +40,17 @@ termite snapshot v1 84x25
 |CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
 |CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
 |CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCAAAAADDDDDDEDCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
-|CCCCCCCCCCCCCCCCCCCCCCCCCCCAAAAAADDDAAAAAAEADDDACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
-|CCCCCCCCCCCCCCCCCCCCCCCAAAAAAAAACDDAAAAACAEAADDAADDDDDDDDDCCCCCCCCCCCCCCCCCCCCCCCCCC|
-|CCCCCCCCCCCCCCCCCCCAAAAAAADDDDDDDADDDDDDDDEDDDCDDDAAAAAAAADDDDCCCCCCCCCCCCCCCCCCCCCC|
-|CCCCCCCCCCCCCCCAAAAAADDDDDCAAAAADDDDCCCCCCECCCCDCCCAAAAAAAACADDAAAAACCCCCCCCCCCCCCCC|
-|CCCCCCCCCCCAAAAAAAADDDCAAAAACCAACCCDDCCCCCECCCCCDDCAAAAAACAAADDAACCAAAAAAACCCCCCCCCC|
-|CCCCCCCAAAAAACAAAACDAAAACCCAAAAACCDDCCCCCCCCDDCCCCDDDDDDDDDDDDCCAAAAAAACCAAAAAAAACCC|
-|CCCAAAAACCAAAAAACAADDCAAAAAACCCADDDCCCDDDDDDCDDDDDDDAAAAACCAAAAAAAACCCCAAAAAACCAAAAA|
-|AAAACAAAAACCCCAAAAACCDDDDDDDDDDDCCCCDDCCCCCCCCCAAAAADDCCAAAAAACCCAAAAAAAACCCCAAAAAAC|
-|ACCAAAACAAAAAACCCCAAAAACCCAAAAAAAAADDCCCAACCCCCCCAAAADDAAACCCAAAAAACCCCAAAAAAACACCCA|
-|AAACCCCAAAAAAACAAAACCCAAAACCCCCAAAADACCAAACCAAAAACCCCCDDAAAACCCACCAAAAAACCCCCCAAAAAA|
-|CCAAAAAACCCCCAAAACCCCAAACAAAAAAACCCDDAAAACCCCCAAAAAAACDDCCCCAAAAACCCCCAAAAAAACACCCCA|
+|CCCCCCCCCCCCCCCCCCCCCCCCCCCAAAAAADDDAAAACAEADDDACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|CCCCCCCCCCCCCCCCCCCCCCCAAAAAAAAACDDAAAAACAEAADDAAADDDDDDDDCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|CCCCCCCCCCCCCCCCCCCAAAAAAADDDDDDDADDDDDDDDEDDCCDDDAAAAAAAADDDDCCCCCCCCCCCCCCCCCCCCCC|
+|CCCCCCCCCCCCCCCAAAAAAADDDDCAAAAADDDDCCCCCCECCCCDCCCAAAAAAAACADDAAAACCCCCCCCCCCCCCCCC|
+|CCCCCCCCCCCAAAAAAAAADDCAAAAACCAACCCDDCCCCCECCCCCDDCAAAAAACAAAADAACCAAAAAAACCCCCCCCCC|
+|CCCCCCCAAAAAACAAAAADAAAACCCAAAAACCCDCCCCCCCCDDCCCCDDDDDDDDDDDDCCAAAAAAACCAAAAAAAACCC|
+|CCCAAAAACCAAAAAACAADDCAAAAACCCCADDDCCCDDDDDDCCDDDDDDAAAAACCAAAAAAAACCCAAAAAAACCAAAAA|
+|AAAACCAAAAACCCAAAAACCDDDDDDDDDDDCCCCDDCCCCCCCCCAAAAADDCCAAAAAACCCAAAAAAAACCCAAAAAAAC|
+|CCCAAAACAAAAAACCCCAAAAACCCAAAAAAAAADDCCCAACCCCCCCAAAAADAAACCCAAAAAACCCCAAAAAAACACCAA|
+|AAAACCCAAAAAAACAAAACCCAAAACCCCCAAAADACCAAACCAAAAACCCCCDDAAAACCCACCAAAAAACCCCCAAAAAAA|
+|CCAAAAAACCCCAAAAACCCCAAACAAAAAAACCCDDAAAACCCCAAAAAAAACDDCCCCAAAAACCCCCACAAAAACACCCCA|
 -- legend
 A fg=default bg=default dim
 B fg=default bg=default bold

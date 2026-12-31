@@ -10,6 +10,7 @@
 
 - [ ] 2.1 Implement the line view and the image view, and check them in four terminals. Both are there and tested in terminals in memory. A person has to look at real ones, see [below](#for-the-owner)
 - [x] 2.2 Implement attaching to a training, and verify that detaching does not disturb it
+- [x] 2.3 Implement flying with an autopilot, and verify that it hovers, takes off and follows its keys with all examples
 
 ## Proof of the scenarios
 
@@ -19,6 +20,9 @@
 |---|---|
 | Small terminal | `a_small_terminal_shows_what_matters_most` and `screens_are_as_stored` in `flight`: attitude, height, all rotor speeds, battery and one plot in 80 by 24. `a_model_runs_pauses_and_ends` in `terminal` |
 | Changed wind | `a_run_with_keys_is_the_same_as_without` in `flight`: pauses a run, sets 5 m/s, continues, and compares every number of the model with a session that did the same, to the last bit. `results_are_those_of_the_command_line` in `terminal`: the same against `rustaerial run` |
+| Fallen drone | `one_key_lifts_what_has_fallen` in `terminal`. `one_key_hovers_from_the_start_and_from_the_ground` in `flight`: the four models in `examples`, whose height then stays within 5 cm for 5 s. `crates/rustaerial-session/tests/autopilot.rs`: within 5 cm of its place for 10 s, also when it is turned on at different moments of the fall |
+| Motors that are off | `motors_that_are_off_are_told` in `flight` |
+| Vehicle that cannot fly | `motors_that_are_off_are_told` in `flight`, `what_cannot_hover_says_why` in `autopilot.rs` |
 | Plain terminal | `pictures_of_lines_are_as_stored` in `scene`: the vehicle and the floor, in Braille dots and in simple characters. `lines_are_where_the_camera_has_their_ends` in `crates/rustaerial-live/src/drawing/sketch.rs` |
 | Detached | `a_training_goes_on_when_its_watcher_is_gone` in `trainings`: a closed window, `q` and Ctrl+C, and the training still makes steps. `a_training_is_the_same_with_and_without_watchers` in `watch`, and `test_a_policy_is_the_same_whoever_watches` in `python`, also with watchers that hang or are killed |
 | Failure | `a_failure_can_be_read_after_the_end` in `terminal`: the settings of the terminal are as before, and the error stands below the command |
@@ -28,6 +32,10 @@ What the requirements and tasks say beyond their scenarios:
 | Part | Proof |
 |---|---|
 | Recordings (requirement *Flight view*) | `a_recording_is_played_and_cannot_be_changed` in `flight`, `a_recording_is_looked_at_again` in `terminal` |
+| Speeds change by steps, in the right direction (*Flying from the keyboard*) | `keys_change_the_speed_by_steps` in `flight`, `a_course_is_seen_from_the_vehicle` in `autopilot.rs` |
+| Letting go, and a reset | `it_lets_go_and_a_reset_does_not` in `flight` |
+| Recordings and trainings are not flown | `a_recording_is_played_and_cannot_be_changed` in `flight`, `a_training_cannot_be_flown` in `crates/rustaerial-tui/src/training/tests.rs` |
+| The same picture on every processor (design) | `the_last_digits_do_not_change_a_picture` and `lines_go_to_the_border_without_gaps` in `crates/rustaerial-live/src/drawing/sketch.rs` |
 | Chosen plots | `values_are_plotted_and_taken_away` in `flight` |
 | Run, pause, step, reset and speed (*Control*) | `keys_run_pause_step_and_reset` and `the_speed_has_steps_and_limits` in `flight` |
 | Mistakes have the words of the command line | `mistakes_are_said_as_on_the_command_line_and_change_nothing` in `flight` |
@@ -57,7 +65,7 @@ Only a person can say whether these are right. [docs/terminal.md](../../../docs/
 
 ## Open
 
-- CI has not run with this change. Linux, Windows and the minimum Rust version are unproven.
+- CI has failed once with this change, on Linux and Windows. What the logs show is fixed and was tried on macOS, for Apple and Intel processors, but CI has not run again. So Linux, Windows and the minimum Rust version are still unproven.
 - On Windows, other users are kept out by the rights that Windows gives the local data of a user. The app does not check them.
 - An environment is shown in samples, at most 30 in a second. A fast training flies through seconds of simulated time between two of them.
-- Flying by hand is only in the desktop app, because most terminals do not say when a key is let go.
+- Flying with sticks, at the levels for tilt and turn rates, is only in the desktop app, because most terminals do not say when a key is let go.

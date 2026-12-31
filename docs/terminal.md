@@ -1,6 +1,6 @@
 # The terminal app
 
-It shows a flight in a terminal while it is simulated, a recording, or a training that runs. You can change values, plot them and go back in time. It needs no graphics card and no display, so it also works on another computer over SSH. For light and shadow, and flying by hand, there is [the desktop app](viewer.md).
+It shows a flight in a terminal while it is simulated, a recording, or a training that runs. You can fly with an autopilot, change values, plot them and go back in time. It needs no graphics card and no display, so it also works on another computer over SSH. For light and shadow, and flying with sticks, there is [the desktop app](viewer.md).
 
 ```text
  quadrotor.xml  paused                                               0.20 s  x1
@@ -9,13 +9,13 @@ It shows a flight in a terminal while it is simulated, a recording, or a trainin
  Height           0.98 m
  Speed            0.06 m/s
  Climb           -0.06 m/s                           ⣀⣀⣀
- Roll              0.0 deg                         ⢎⣉⣁⣠⣀⣉⠵⢀⡤⠤⠤⠤⢄⣀
- Pitch             0.0 deg                  ⡠⠔⠊⠉⠉⠉⢩⣝⣪⠁ ⠠ ⠉⡫⣶⣀   ⢀⡱
- Heading           0.0 deg                  ⠓⠤⢄⣀⡠⠤⠬⠚⢥⢭⣓⠛⡝⡩⠓⠓⠤⣉⠉⠉⠉
- Turning           0.0 deg/s              ⢀⣠⠔⣚⠥⣊⣑⠶⢮⣩⡇⢣⠬⠉⠉⠶⠭⣱⡚⠈⡇⣑⡒⡦⠤⣀⡀
- At x 0.00      y 0.00                ⢀⡠⠔⢮⣡⠒⠉⡲⠴⣉⡩⠒⠥⣤⠈⠒⠤⣄⣀⣀⣀⣠⠤⠊⠒⢤⢎⣉⢲⠣⠬⣉⡖⠒⢤⢄⣀
-── Rotors ────────────────────    ⢀⣠⡔⠊⡩⠶⢎⢁⡠⠓⢫⣠⠒⠉⢑⠶⢎ ⡨⠓⠣⣀⠔⠉⠒⡴⢅⡈⢱⠓⠤⣀⡏⠑⠒⡼⣈⡉⢺⠢⠤⣹⡉⠒⠢⣤
- pack             99.8 % left  ⡠⡔⠊⢁⠤⠓⢍⢀⠤⠊⠑⢢⡔⠁ ⡩⠪⢅ ⡠⠋⠒⢤⡔⠁⠉⢲⠮⣀ ⡸⠑⠲⢄⡎⠈⠉⢲⠥⢄⠈⡏⠒⠢⠤⣏⠉⠒⢺
+ Roll              0.0 deg                         ⢮⣉⣀⣠⣀⣉⠵⢀⡠⠤⠤⠤⢄⣀
+ Pitch             0.0 deg                  ⡠⠖⠊⠉⠉⠉⢩⢝⣪⠁ ⠠ ⠉⣫⣶⣀   ⢀⡱
+ Heading           0.0 deg                  ⠓⠤⢄⣀⡠⠤⠼⠚⢥⢝⣓⠛⡝⡫⠕⠓⠦⡉⠉⠉⠉
+ Turning           0.0 deg/s              ⢀⣠⠔⣚⠥⣚⣙⠶⠮⣩⡇⢣⠬⠉⠉⠶⠭⣱⠚⠈⡆⣑⣒⠤⢄⣀⡀
+ At x 0.00      y 0.00                ⢀⡠⠔⢪⣡⠔⠋⡢⢔⡉⡩⠖⠭⣠⠈⠒⠤⣀⣀⣀⣀⡠⠤⠊⠒⢤⢎⣉⢲⠣⠬⣩⡒⠢⢤⢄⣀
+── Rotors ────────────────────    ⢀⣠⠔⠊⣉⠶⢎⢁⡠⠛⠫⣤⠔⠉⢑⠶⢎ ⡩⠚⠤⣀⡜⠉⢒⠴⣁⡈⡱⠓⠤⣀⡏⠒⠢⡮⣈⡉⢺⠢⠤⣹⡑⠒⠤⡤
+ pack             99.8 % left  ⡠⢔⠊⢁⡠⠕⠭⣀⠤⠊⠉⣢⣔⠉ ⡩⠒⢅⣀⠔⠋⠒⢤⣔⠁⠈⡱⠪⢄⡀⡜⠑⠢⢤⣎⠈⠑⢲⠥⣀⡈⡏⠒⠤⢄⣏⠉⠒⢺
      16.70 V       7.6 A       ── Plots, last 10 s ─────────────────────────────
  front_left  ████  523 rad/s    1 body/chassis/position/z 0.979 m
  rear_left   ████  523 rad/s
@@ -39,11 +39,11 @@ rustaerial tui examples/quadrotor.xml --set "actuator/*/control=2.943" --settle-
 
 The terminal needs at least 80 by 24 characters. With 160 by 48 everything is there at once; with less, some panels wait behind Tab.
 
-A model opens paused. Space runs it, `?` shows all keys, and `q` ends the app. `--set`, `--settle-rotors`, `--timestep`, `--seed`, `--keyframe` and `--strict` mean the same as for `rustaerial run`, and so do the results, to the last bit.
+A model opens paused. Space runs it, `F` lets it hover, `?` shows all keys, and `q` ends the app. `--set`, `--settle-rotors`, `--timestep`, `--seed`, `--keyframe` and `--strict` mean the same as for `rustaerial run`, and so do the results, to the last bit, as long as nobody changes something with a key.
 
 **Only macOS has been tried, and there only by programs.** On Linux and Windows, CI has to run the tests first.
 
-## Fly
+## Run
 
 | Key | What it does |
 |---|---|
@@ -55,6 +55,54 @@ A model opens paused. Space runs it, `?` shows all keys, and `q` ends the app. `
 | `s` | Set any value as after `--set`: `actuator/*/control=3` |
 | Left and Right | Look at an earlier or later moment, while the run goes on |
 | Home and End | The start, and the present |
+
+## Fly
+
+A model without control values has motors that are off, so it falls. The first line then says so. Press `F`, and an autopilot holds the vehicle still in the air. One that has fallen climbs a metre first.
+
+```text
+ quadrotor.xml  paused                                               1.00 s  x1
+── Flight ──────────────────── ── View with trails ─────────────────────────────
+ chassis
+ Height           1.26 m
+ Speed            1.03 m/s
+ Climb            0.44 m/s
+ Roll              4.1 deg                     ⠠⡴⠒⠊⠉⢉⣑⡲⠤⠶⣭⣍⣉⣉⣉⡱⠆
+ Pitch            -2.1 deg                    ⣀⠤⠬⠛⠛⢻⣫⣤⣀⣀⣀⡴⢾⡖⠒⠒⠒⠒⠤⢄
+ Heading         -55.8 deg                  ⢰⠉    ⢀⠸⣒⠶⠓⠒⠚⠶⣒⣋⠉⠒⠒⠲⣤⣤⠇
+ Turning          60.5 deg/s                 ⠉⠑⠒⠒⠒⠉⠉⣱⠪⡭⣓⣒⠤⢄⡀⠉⠉⠉⠉
+ At x 0.52      y -0.19                    ⢀⡠⣒⣉⠖⢮⣨⠓⢣⢔⡋⡲⠮⢌⡕⠓⡬⣋⣒⠦⠤⣀
+── Autopilot flies ───────────          ⣀⠤⠊⣓⢔⡊⡩⠖⢅⡠⠋⢓⡤⣊⢉⠖⠥⣈⠝⠒⢤⣊⡑⡲⠥⣉⡕⠒⠤⣄⣀
+ ahead 1.0 m/s left 0.0 m/s         ⢀⡠⢔⠊⡠⠝⠫⣀⠔⠉⣒⢔⡉⢈⠕⠣⣀⠔⠉⢒⠴⣁⠉⡖⠥⢄⡸⠑⠢⡴⣉⠉⢺⠤⢄⣹⠒⠢⢤⣀⡀
+ up 0.5 m/s    turn R 60 deg/s ── Plots, last 10 s ─────────────────────────────
+── Rotors ────────────────────  1 body/chassis/position/z 1.258 m
+ pack             99.7 % left           ⡀ 1
+     16.70 V       7.2 A        1.2    ⢠⠃
+ front_left  ████  512 rad/s           ⡞
+ rear_left   ████  517 rad/s          ⣸⠁
+ rear_right  ████  513 rad/s         ⣰⠃
+ front_right ████  516 rad/s    1.0 ⠓⠃
+
+                                   0 s                  5 s                10 s
+ Space run  F let go  8 2 4 6 move  u d height  7 9 turn  5 stop  ? help  q quit
+```
+
+Most terminals do not tell when a key is let go. So each press changes a speed by a step, and the vehicle keeps it until you press something else:
+
+| Key | What it does | Step | Most |
+|---|---|---|---|
+| `F` | Hover, or let go | | |
+| `8` and `2` | Ahead, back | 0.5 m/s | 3 m/s |
+| `4` and `6` | To the left, to the right | 0.5 m/s | 3 m/s |
+| `u` and `d` | Up, down | 0.5 m/s | 2 m/s |
+| `7` and `9` | Turn to the left, to the right | 30 deg/s | 90 deg/s |
+| `5` | All speeds zero: stop, and hover there | | |
+
+Ahead is where the vehicle looks. *turn L* and *turn R* in the panel are to the left and to the right.
+
+After a second `F` nobody flies, and the motors go on with the control values that they had last. To turn them off, set `actuator/*/control=0` with `s`. After a reset the autopilot goes on, with the same speeds. It is the level *Speed* of [the desktop app](viewer.md#fly), where you can also fly with a gamepad.
+
+A vehicle that cannot fly like this says why, for example because it has no rotors or is too heavy. One that lies on its side or its back needs a reset. A recording and a training cannot be flown.
 
 ## Values and plots
 

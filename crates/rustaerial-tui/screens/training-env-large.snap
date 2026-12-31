@@ -10,22 +10,22 @@ termite snapshot v1 160x48
 | Pitch             0.0 deg                                                                                           Last return                 250.00         |
 | Heading           0.0 deg                                                                                           Last actions                   500         |
 | Turning           0.0 deg/s                                                                                         Last end                   crashed         |
-| At x 0.00      y 0.00                                         ⢀⡠⠔⠒⠉⠉⠉⠉⠉⠉⠉⠙⠒⠦⣄                                                                                  |
-|── Rotors ────────────────────                                 ⠘⢤⣀    ⣀⢄⣀⣀ ⣀⡠⠞  ⣀⡠⠤⠤⠤⠤⠤⠤⠤⠤⣀⣀                                                                    |
-| pack             99.8 % left                      ⢀⣀⡠⠤⠔⠒⠒⠒⠒⠒⠒⠢⠤⢄⡀⣉⠭⠛⠋⠉⠉⠉⠉⠉⠉⠒⠒⠢⡮⢄⣀⡀         ⠉⠑⠢⡀                                                                |
-|     16.68 V       9.1 A                        ⢀⠔⠒⠉          ⢠⣔⡒⠉⡇            ⠑⡤⣔⡏           ⢀⡸                                                                |
-| front_left  ████  556 rad/s                    ⡎             ⠘⡄⢈⠽⠑⠒⠤⢄⣀⢀⣀⣀⠤⠤⠤⡤⣔⣉⣀⠔⠋⠉⠒⠒⠢⠤⠤⠤⠤⠔⠒⠊⠉                                                                 |
-| rear_left   ████  556 rad/s                    ⠈⠢⠤⣀⣀⣀⣀⣀⣀⣀⣀⣀⠤⠤⠒⠉⠑⠢⠤⣠⡔⠊⠉⠉⠉⠒⠢⡔⠊⢀⣠⠊⠁⠉⠑⠒⠤⣀                                                                          |
-| rear_right  ████  556 rad/s                          ⣀⠤⠒⠉⠒⣤⢤⡒⠉ ⢉⢠⠊⠁⠈⠉⠒⠒⠤⢄⣀⣇⠤⠊⠈⠉⢑⠖⠤⢄⣀ ⠑⡄                                                                        |
-| front_right ████  556 rad/s                      ⣀⠤⠒⠉⠈⢑⡢⠴⣊  ⣈⠭⠚⠣⢜⣀⣀⠔⠊⠉⠒⠢⣤⣂⠁ ⠈⢉⠖⠣⠤⣀⡀⡠⠋⠉⢸⠢⡤⣀⣀                                                                    |
-|                                              ⣀⠤⠒⠉⠈⠑⣢⢤⡊⠁  ⢀⠭⠚⠢⢄⡀⣀⠈⠢⡀⠒⠢⣤⣔⠉  ⠉⡱⠒⠥⢄⣀ ⡠⠊⠉⠒⢀⡜⣔⡁  ⠉⢑⠖⠤⢄⣀⡀                 ── Return of an episode ────────────────────|
-|                                          ⣀⠤⠒⠉⠉⠒⢤⣠⠒⠉  ⠈⣑⠶⠮⣁  ⢀⠤⠊⠉⠒⠤⠈⠲⢄⣀⡀⠉⠑⡢⠮⣀   ⡠⠋⠒⣀⡠⠔⠁⠃ ⠈⠉⠒⢢⠮⣀⣀  ⢈⠏⠒⠢⠤⢄⣀            300                                        |
-|                                      ⣀⠤⠒⠙⠤⡀ ⡠⠔⠊⠁ ⠉⢒⣤⡔⠉   ⢀⠭⠚⠥⣀  ⡠⠒⠁⠈⠑⠢⠈⠉⠒⠒⠒⠒⠒⠒⠒⠒⠉⠉ ⢀⠜⠈⠉⠒⠢⢄⣰⠁   ⠉⢑⠞⠤⢄⣀  ⢸⠉⠑⠒⠢⠤⣀⡀                                                |
-|                                  ⢀⡠⡒⠉   ⣀⠤⠚⠙⠢⣀ ⢀⡠⠒⠁ ⠈⠑⢦⣤⠊⠁   ⢀⠝⠛⠤⣀  ⢀⠔⠁ ⠙⠒⠤⣠⠊    ⠈⡱⠓⠤⢄⡀  ⡔⠁⠉⠑⠒⠤⢄⡎    ⠉⢑⠗⠤⢄⣀  ⢸⠈⠉⠒⠒  250                         ⢀⡠⠤⠒⠊          |
-|                               ⡠⠔⠊⠁ ⠈⢑⡤⡔⠊    ⣀⠤⠛⠣⢄  ⢀⡠⠊⠁ ⠉⠢⢄⡠⠊⠁    ⡩⠚⠥⣀⡀  ⢀⠔⠁⠉⠑⠢⢄⣀⠎    ⠈⢉⠞⠤⢄⡀   ⡜⠈⠉⠒⠢⠤⣀⡜    ⠉⠑⢺⠤⢄⣀                          ⢀⡠⠤⠒⠉⠁              |
-|                                  ⣀⠤⠊⠁ ⠈⠒⢄⡠⠔⠊    ⢀⡩⠲⢅⡀   ⡠⠔⠁⠈⠑⠢⢄⡀⡠⠊    ⠈⢑⠶⢅⡀    ⡰⠁⠉⠒⠤⢄⡀⢠⠊   ⠈⠉⠒⡾⢄⣀    ⢠⠋⠉⠒⠤⢄⣀ ⡇   ⠉                      ⢀⡠⠚⠁                   |
-|                               ⡱⢖⡉    ⢀⡠⠒⠉⠉⠢⢄ ⢀⡠⠒⠁   ⠈⢒⢔⡊     ⢀⠔⠉⠒⠤⣀  ⢀⠔⠁  ⠈⠑⠢⢤⡊      ⡨⠓⠒⠤⣀   ⡸   ⠉⠒⠢⠤⣎      ⢉⠗⠒⠤⢄⡀  200              ⢀⠤⠊⠁                      |
-|                                 ⠈⠢⣀⠤⠊⠁     ⡠⠓⠣⡀    ⡠⠊⠁ ⠈⠑⠤⡀⢀⠔⠁     ⢉⠖⠥⡀     ⡔⠁⠈⠑⠢⢄⡀ ⡰⠁    ⠉⠑⡲⢅⡀     ⢸ ⠉⠓⠤⢄⡀ ⢸    ⠈                 ⡠⠊⠁                         |
+| At x 0.00      y 0.00                                         ⢀⡠⠔⠒⠉⠉⠉⠉⠉⠉⠉⠉⠒⠢⡀                                                                                  |
+|── Rotors ────────────────────                                 ⠘⢤⣀    ⣀⠤⣀⣀ ⣀⡠⠊  ⣀⡠⠤⠤⠤⠤⠤⠤⠤⠤⣀⣀                                                                    |
+| pack             99.8 % left                      ⢀⣀⡠⠤⠔⠒⠒⠒⠒⠒⠒⠒⠤⢄⡀⣉⠭⠛⠉⠉⠉⠉⠉⠉⠉⠒⠒⠤⡮⢄⣀⡀         ⠉⠑⠢⡀                                                                |
+|     16.68 V       9.1 A                        ⢀⠤⠊⠉          ⢠⣤⡒⠉⡇            ⢑⡤⣒⡏            ⡸                                                                |
+| front_left  ████  556 rad/s                    ⡇             ⠘⡄⢈⠽⠑⠒⠤⢄⣀⢀⣀⣀⠤⠤⠤⡤⣔⣁⣀⠔⠋⠉⠒⠒⠒⠤⠤⠤⠤⠔⠒⠊⠉                                                                 |
+| rear_left   ████  556 rad/s                    ⠈⠢⠤⣀⣀⣀⣀⣀⣀⣀⣀⣀⠤⠤⠒⠉⠑⠒⠤⣤⣔⠊⠉⠉⠉⠒⠢⡔⠉⢀⡠⠒⠁⠉⠑⠒⠤⣀                                                                          |
+| rear_right  ████  556 rad/s                          ⣀⠤⠒⠉⠒⢢⢤⣒⠉ ⢉⢠⠊⠭⣀⠉⠑⠒⠤⢄⣀⣇⠔⠉⠈⠉⢒⠶⠤⢄⣀⠈⠑⡄                                                                        |
+| front_right ████  556 rad/s                      ⣀⠤⠒⠉⠉⢑⡢⢔⣊⠁ ⢀⠭⠒⠣⢼⣀⡠⠔⠉⠉⠒⢢⠤⣊⠁ ⠈⡩⠖⠣⠤⣀⡀⡰⠉⠑⢸⠢⢤⣀⡀                                                                    |
+|                                              ⣀⠤⠒⠉⠈⠑⣢⢤⡒⠁  ⣀⠝⠚⠥⢄⡀⣀⠈⠢⡀⠑⠢⡤⣔⠁  ⠉⡱⠚⠤⢄⣀ ⡠⠊⠉⠒⢀⡜⣔⡁ ⠈⠉⢒⠖⠤⢄⣀                  ── Return of an episode ────────────────────|
+|                                          ⢀⡠⠔⠉⠉⠒⢤⡠⠔⠊  ⠈⡩⠖⠮⣀  ⣀⠔⠊⠑⠒⠤⠈⠒⢤⣀⡀⠉⢑⠦⠮⣀   ⡠⠋⠒⣀⡠⠔⠁⠊ ⠈⠉⠒⢢⠮⣀⡀  ⢉⠏⠒⠢⠤⣀⡀            300                                        |
+|                                      ⢀⡠⠔⠛⠥⣀ ⣀⠤⠊⠁⠈⠑⢢⣤⡒⠉   ⣀⠝⠚⠤⣀  ⡠⠊⠁⠉⠒⠢⠈⠉⠑⠒⠒⠒⠒⠒⠒⠒⠉⠉ ⢀⠜⠈⠉⠒⠤⢄⣰⠁  ⠈⠉⢒⠮⠤⣀⡀  ⡸⠉⠑⠒⠤⢄⣀⡀                                                |
+|                                  ⢀⡠⣔⠊⠁  ⢀⡠⠒⠙⠢⣀ ⢀⠤⠒⠁ ⠈⠑⢤⣔⠊    ⣀⠝⠛⠤⣀  ⡠⠔⠁⠈⠉⠒⠤⣠⡊    ⠈⡱⠓⠤⣀⡀  ⡔⠁⠉⠑⠒⠤⣀⡎   ⠈⠉⢒⠧⠤⣀⣀  ⢸⠈⠉⠒⠢  250                         ⢀⡠⠤⠒⠊          |
+|                               ⡠⠔⠊⠁  ⠑⡤⡔⠊⠁   ⣀⠔⠛⠣⢄  ⢀⠤⠊⠁ ⠉⠒⢤⡠⠊     ⡩⠚⠢⢄⡀  ⡠⠊ ⠈⠑⠢⠤⣀⠎    ⠈⢉⠞⠤⢄⡀   ⡜⠈⠉⠒⠢⠤⣀⡜    ⠉⠑⢺⠤⢄⣀                          ⢀⡠⠤⠒⠉⠁              |
+|                                  ⣀⠤⠒⠉ ⠈⠒⢄⡠⠔⠊    ⢀⠭⠪⢅⡀   ⡠⠔⠁⠈⠑⠢⢄⣀⠤⠊    ⠈⡱⠪⢄⡀    ⡔⠁⠉⠒⠢⢄⡀⢠⠊   ⠈⠉⠒⡼⢄⡀    ⢰⠉⠑⠒⠤⢄⣀ ⡇   ⠉                      ⢀⡠⠚⠁                   |
+|                               ⡱⠴⡊    ⢀⡠⠒⠉⠉⠢⣀ ⢀⠤⠊⠁   ⠈⢒⢔⡊     ⢀⠔⠉⠑⠤⣀  ⢀⠎   ⠈⠑⠢⣤⡊      ⡸⠉⠒⠤⣀⡀  ⡜  ⠈⠉⠒⠢⢄⣎      ⢉⠗⠢⠤⣀⡀  200              ⢀⠤⠊⠁                      |
+|                                 ⠈⠢⣀⠤⠒⠁    ⢀⡠⠓⠣⡀    ⡠⠒⠁ ⠈⠑⠤⡀⡠⠒⠁     ⢉⠖⠥⣀    ⢀⠔⠁⠈⠑⠢⠤⣀ ⡜     ⠈⠑⡾⢄⣀     ⡸ ⠉⠒⠢⢄⣀ ⢸    ⠈                 ⡠⠊⠁                         |
 |                               ── Plots, last 10 s ────────────────────────────────────────────────────────────────  150          ⡠⠊                            |
 |                                1 body/chassis/position/z 0.999 m                                                               ⡠⠊                              |
 |                                                                                                                     100      ⢀⠜                                |
@@ -62,19 +62,19 @@ termite snapshot v1 160x48
 |AAAADDBBBBAAAAAADDBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEEEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
 |DDBBBBBBBBDDDDDDDDDDDDDDDDDDDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEEEAAAAAAAAAEEEAAEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
 |AAAAAAAAAAAAAAAAAABBBBADDDDDDAAAAAAAAAAAAAAAAAAAAAAEEEEEEEEEEEEEEEEEEEEEEEEAAAEEAAAAAAAAAAAAEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
-|AAAAABBBBBADAAAAAAABBBADAAAAAAAAAAAAAAAAAAAAAAAAEEEEAAAAAAAAAAAAAEEAAAAAAAAAAAAEEEEAAAAAAAAAAAEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAABBBBBADAAAAAAABBBADAAAAAAAAAAAAAAAAAAAAAAAAEEEEAAAAAAAAAAAAAEEAAAAAAAAAAAAEEEAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
 |AAAAAAAAAAAAAEEEEAABBBADDDDDAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAEEEAAAAEEEEEEEEEEAEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
 |AAAAAAAAAAAAAEEEEAABBBADDDDDAAAAAAAAAAAAAAAAAAAAEEEEEEEEEEEEEEEEEAAEEEEEAAAAADAAAEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
-|AAAAAAAAAAAAAEEEEAABBBADDDDDAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDDDDDADEEEAAAAAAAAAADDDDDDDAEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
-|AAAAAAAAAAAAAEEEEAABBBADDDDDAAAAAAAAAAAAAAAAAAAAAADDDDDDDDDAADDDDEDDDDDDDDDAADDDDDDDDDDEDDDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
-|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDDDDDDAADDDDDDDEEEDDDDDAADDDDDDADDDDEEDDAADDDDDDDAAAAAAAAAAAAAAAAADDBBBBBBBBBBBBBBBBBBBBBBDDDDDDDDDDDDDDDDDDDD|
+|AAAAAAAAAAAAAEEEEAABBBADDDDDAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDDDDDADEEDDAAAAAAAAADDDDDDDEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAEEEEAABBBADDDDDAAAAAAAAAAAAAAAAAAAAAADDDDDDDDDDADDDDEDDDDDDDDDAADDDDDDDDDDEDDDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDDDDDDAADDDDDDDEEEDDDDDAADDDDDDADDDDEEDDADDDDDDDAAAAAAAAAAAAAAAAAADDBBBBBBBBBBBBBBBBBBBBBBDDDDDDDDDDDDDDDDDDDD|
 |AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDDDDDDAADDDDDAADDDDDDEEEEEDDDDDAAADDDEEEEDADDDDDDDAADDDDDDDAAAAAAAAAAAADDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
-|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDDADDDDADDDDDAAADDDDDAADDDDDDEEEEEEEEEEEEADDDDDDDDDAAADDDDDDAADDDDDDDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
-|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDAAADDDDDDADDDDADDDDDDAAADDDDDAADDDADDDDDAAAADDDDDDAADDDDDDDDAAAADDDDDDAADDDDDAADDDAAAAAAAAAAAAAAAAAAAAAAAAAEEEEEAAAAAAAAAA|
-|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDADDDDDAAAADDDDDAADDDDADDDDDDAAAADDDDDAADDDDDDDDDAAAADDDDDDAAADDDDDDDDAAAADDDDDDAAAAAAAAAAAAAAAAAAAAAAAAAAEEEEEEAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDDADDDDDDDDDDAAADDDDDAADDDDDDEEEEEEEEEEEEADDDDDDDDDAADDDDDDDAADDDDDDDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDAADDDDDDADDDDADDDDDAAAADDDDDAADDDDDDDDDAAAADDDDDDAADDDDDDDDAAADDDDDDDAADDDDDAADDDAAAAAAAAAAAAAAAAAAAAAAAAAEEEEEAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDAADDDDDAAADDDDDAADDDDADDDDDAAAAADDDDDAADDADDDDDDAAAADDDDDDAAADDDDDDDDAAAADDDDDDAAAAAAAAAAAAAAAAAAAAAAAAAAEEEEEEAAAAAAAAAAAAAA|
 |AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDADDDDDDAAAADDDDDAAADDDDDDDDDDAAAADDDDDAAAADDDDDDDDDAAADDDDDDAAAADDDDDDDADAAADAAAAAAAAAAAAAAAAAAAAAAEEEEAAAAAAAAAAAAAAAAAAA|
-|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDAAAADDDDDDDADDDDAAADDDDAAAAADDDDDDAADDDAADDDDDAAAAAADDDDDAAADAAADDDDDAAAAAADDDDDDAADDDAAAAAAAAAAAAAAEEEEAAAAAAAAAAAAAAAAAAAAAA|
-|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDDAAAAADDDDAAAADDDADDDDDDDAAAAADDDDAAAAADDDDDDDADDAAAADDDDDAAAAADADDDDDADAAAADAAAAAAAAAAAAAAAAAEEEAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDAAAADDDDDDDADDDDAAADDDDAAAAADDDDDDAADDAAADDDDDAAAAAADDDDDDAADAADDDDDDAAAAAADDDDDDAADDDAAAAAAAAAAAAAAEEEEAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDDAAAADDDDDAAAADDDADDDDDDDAAAAADDDDAAAADDDDDDDDADAAAAADDDDDAAAAADADDDDDADAAAADAAAAAAAAAAAAAAAAAEEEAAAAAAAAAAAAAAAAAAAAAAAAA|
 |AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDBBBBBBBBBBBBBBBBBBDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAADDDAAAAAAAAAAEEAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
 |AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEEAAAAAAAAAAAAAAAAAAAAAAAAABBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
 |AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDAAAAAAEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|

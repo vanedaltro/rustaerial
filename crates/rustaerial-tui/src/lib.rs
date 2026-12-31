@@ -90,8 +90,8 @@ impl From<SessionError> for TuiError {
 ///
 /// # Errors
 ///
-/// See [`TuiError`]. After a signal the caller should end in the way of the system, with
-/// [`end_by`].
+/// See [`TuiError`]. After a signal, which only Unix has, the caller should end in the way of
+/// the system, with `end_by`.
 pub fn run(source: &Source, look: Look) -> Result<(), TuiError> {
     // First what is quick to find out: a large model takes a while.
     terminal::check()?;

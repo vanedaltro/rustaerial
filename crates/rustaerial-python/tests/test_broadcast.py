@@ -283,7 +283,9 @@ def test_the_steps_are_the_same_with_a_broadcast(folder: Path) -> None:
     """Also where Python itself cannot open the socket."""
     batches = [rustaerial.Batch("hover", envs=16, seed=5) for _ in range(2)]
     with rustaerial.Broadcast("same", folder=folder) as broadcast:
-        assert broadcast.path.parent == folder and str(broadcast.path) in repr(broadcast)
+        assert broadcast.path.parent == folder
+        # As Python writes the text, which doubles the backslashes of Windows.
+        assert repr(str(broadcast.path)) in repr(broadcast)
         broadcast.show(batches[1])
         for _ in range(300):
             for batch in batches:

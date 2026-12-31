@@ -102,6 +102,9 @@
 //! [`Session::steer`] tells it what is wanted. The control values that it gives are recorded
 //! like any others.
 //!
+//! [`Session::hover`] does without a person who steers all the time: an autopilot holds the
+//! vehicle in the air, or moves it as [`Session::set_course`] says.
+//!
 //! # Pictures
 //!
 //! With the feature `render`, `Session::render` draws a copy into a PNG file. It is not on
@@ -118,6 +121,7 @@
 //! A run gives the same result to the last bit for any number of threads, at any
 //! speed, with and without a recording, and also if it is interrupted and continued.
 
+mod autopilot;
 mod bench;
 mod contact;
 mod convert;
@@ -145,6 +149,7 @@ mod threads;
 mod time;
 mod values;
 
+pub use autopilot::{Autopilot, Course};
 pub use bench::{BenchReport, BenchRequest, BenchResult, Build, bench};
 pub use contact::{ContactInfo, TouchInfo};
 pub use convert::{ConvertRequest, ConvertSummary, ConvertTarget, ModelForm, convert};

@@ -212,29 +212,25 @@ fn a_watcher_sees_what_there_is() {
 
     assert_eq!(watcher.seen().state, None);
     watcher.watch(Some(63));
-    stage.until(|| watcher.seen().state.is_some_and(|state| state.last.is_some()));
-    // The state is one that the environment had.
-    let mut seen = watcher.seen().state;
-    let begin = Instant::now();
-    loop {
-        assert!(begin.elapsed() < LONG);
+    // The state is one that the environment had. It need not be the last one, because it takes
+    // some time to arrive.
+    let (mut had, begin) = (Vec::new(), Instant::now());
+    let state = loop {
+        assert!(begin.elapsed() < LONG, "it takes too long");
         stage.step();
         let copy = stage.batch.states().copy(63).unwrap();
-        let (positions, actions) = (copy.positions(), stage.batch.actions_made()[63]);
-        sleep(Duration::from_millis(80));
-        let new = watcher.seen().state;
-        if new == seen {
-            continue;
+        let positions: Vec<f32> = copy.positions().iter().collect();
+        had.push((stage.batch.actions_made()[63], positions, stage.batch.returns()[63]));
+        if let Some(state) = watcher.seen().state.filter(|state| state.last.is_some()) {
+            break state;
         }
-        seen = new;
-        let state = seen.as_ref().unwrap();
-        assert_eq!((state.env, state.actions), (63, actions));
-        assert_eq!(state.steps, u64::from(actions * stage.batch.setup().steps_per_action));
-        let sent = state.numbers["positions"].iter().map(|number| *number as f32);
-        assert!(sent.eq(positions.iter()));
-        assert_eq!(state.returns[0] as f32, stage.batch.returns()[63]);
-        break;
-    }
+        sleep(Duration::from_micros(200));
+    };
+    assert_eq!(state.env, 63);
+    assert_eq!(state.steps, u64::from(state.actions * stage.batch.setup().steps_per_action));
+    let positions = state.numbers["positions"].iter().map(|number| *number as f32).collect();
+    let state = (state.actions, positions, state.returns[0] as f32);
+    assert!(had.contains(&state), "{state:?}");
     // Another one, none, and one that is not there.
     watcher.watch(Some(5));
     stage.until(|| watcher.seen().state.is_some_and(|state| state.env == 5));

@@ -1,11 +1,12 @@
 //! Characters to write on: what the panels are made of.
 
+use std::fmt::Display;
+
 use termite::{
     AttributedStyle, CellBuffer, Layer, Node, Rect, RichText, Size, TextOverflow,
     text::{active_profile, str_width},
 };
 
-use crate::keys::Key;
 use crate::theme::{Ink, Theme};
 
 /// A rectangle of characters. What does not fit on it is cut off.
@@ -69,7 +70,11 @@ impl<'t> Paper<'t> {
     }
 
     /// Fills a row with keys and what they do.
-    pub fn hints(&mut self, row: u16, hints: impl IntoIterator<Item = (Key, &'static str)>) {
+    pub fn hints(
+        &mut self,
+        row: u16,
+        hints: impl IntoIterator<Item = (impl Display, &'static str)>,
+    ) {
         let mut column = 1;
         for (key, word) in hints {
             column = self.text(column, row, Ink::Accent, &key.to_string());

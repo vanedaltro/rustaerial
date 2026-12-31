@@ -6,6 +6,7 @@ use rustaerial::{Model, State};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
+use crate::autopilot::{Autopilot, Captain, settings};
 use crate::{Session, SessionError};
 
 /// How a vehicle is flown.
@@ -39,13 +40,24 @@ pub struct Flying {
     pub fields: Vec<String>,
     /// The numbers that were given last.
     pub action: Vec<f64>,
+    /// Set if [`Session::hover`] flies it, and not a person with sticks.
+    pub autopilot: Option<Autopilot>,
 }
 
 /// The one who flies copy 0.
 pub(crate) struct Hands {
     request: FlyRequest,
-    pilot: Pilot<f64>,
+    pub pilot: Pilot<f64>,
     state: State<f64>,
+    /// Decides instead of a person.
+    pub captain: Option<Captain>,
+}
+
+impl Hands {
+    pub fn new(model: &Arc<Model<f64>>, request: &FlyRequest) -> Result<Self, SessionError> {
+        let pilot = pilot(model, request)?;
+        Ok(Self { request: request.clone(), pilot, state: State::new(model), captain: None })
+    }
 }
 
 impl Session {
@@ -57,9 +69,7 @@ impl Session {
     ///
     /// When there is no such level or vehicle, or the vehicle cannot be flown like this.
     pub fn fly(&mut self, request: &FlyRequest) -> Result<(), SessionError> {
-        let model = self.simulation.model();
-        let pilot = pilot(model, request)?;
-        self.hands = Some(Hands { request: request.clone(), pilot, state: State::new(model) });
+        self.hands = Some(Hands::new(self.simulation.model(), request)?);
         Ok(())
     }
 
@@ -85,38 +95,56 @@ impl Session {
     /// How the vehicle is flown, if somebody does.
     #[must_use]
     pub fn flying(&self) -> Option<Flying> {
-        let Hands { request, pilot, .. } = self.hands.as_ref()?;
+        let Hands { request, pilot, captain, .. } = self.hands.as_ref()?;
         Some(Flying {
             level: request.level.clone(),
             vehicle: pilot.vehicle().name.clone(),
             body: pilot.vehicle().bodies.start,
             fields: pilot.fields().iter().map(|field| field.name.clone()).collect(),
             action: pilot.action().to_vec(),
+            autopilot: captain.as_ref().map(Captain::told),
         })
     }
 
     /// The one who flies, for a model with other parameters.
     pub(crate) fn hands_for(&self, model: &Arc<Model<f64>>) -> Result<Option<Hands>, SessionError> {
         let Some(hands) = &self.hands else { return Ok(None) };
-        let mut pilot = pilot(model, &hands.request)?;
-        pilot.take_over(&hands.pilot);
-        let request = hands.request.clone();
-        Ok(Some(Hands { request, pilot, state: State::new(model) }))
+        let mut new = Hands::new(model, &hands.request)?;
+        new.pilot.take_over(&hands.pilot);
+        new.captain = hands.captain;
+        Ok(Some(new))
     }
 
     /// A new start, of which the controllers know nothing.
     pub(crate) fn restart_flying(&mut self) {
         if let Some(hands) = &mut self.hands {
             hands.pilot.restart();
+            if let Some(captain) = &mut hands.captain {
+                captain.restart();
+            }
         }
     }
 
     /// Gives the control values for the next step.
     pub(crate) fn control(&mut self) {
-        let Some(Hands { pilot, state, .. }) = &mut self.hands else { return };
+        let Some(mut hands) = self.hands.take() else { return };
+        self.control_with(&mut hands);
+        self.hands = Some(hands);
+    }
+
+    fn control_with(&mut self, hands: &mut Hands) {
+        let is_looking = hands.captain.as_ref().is_some_and(Captain::is_looking);
+        let is_touching = is_looking && self.is_touching(&hands.pilot);
+        let timestep = self.simulation.model().options().timestep;
+        let Hands { pilot, state, captain, .. } = hands;
         let states = self.simulation.states_mut();
         if states.load(0, state).is_err() {
             return;
+        }
+        if let Some(captain) = captain {
+            let action = captain.action(pilot, state, is_touching, timestep);
+            // Only a state that has failed gives numbers that are refused.
+            let _ = pilot.set_action(&action);
         }
         pilot.control(state);
         if let Some(mut copy) = states.copy_mut(0) {
@@ -129,7 +157,12 @@ impl Session {
 }
 
 fn pilot(model: &Arc<Model<f64>>, request: &FlyRequest) -> Result<Pilot<f64>, SessionError> {
-    let level = TermSpec::new(&request.level);
+    let mut level = TermSpec::new(&request.level);
+    if request.level == "velocity" {
+        for (name, value) in settings() {
+            level = level.with(name, value);
+        }
+    }
     let pilot = Pilot::new(Arc::clone(model), &level, request.vehicle.as_deref());
     pilot.map_err(|error| SessionError::Request(format!("it cannot be flown: {error}")))
 }

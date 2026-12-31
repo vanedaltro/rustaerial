@@ -463,28 +463,30 @@ impl Canvas {
         };
         let (from, to) = (self.place(from), self.place(to));
         let way = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
-        // The part that is in the picture, so that a line that goes far out takes no time.
-        let mut part = [0.0_f64, 1.0_f64];
-        for (axis, size) in self.size.map(f64::from).into_iter().enumerate() {
-            if way[axis] == 0.0 {
-                if !(0.0..size).contains(&from[axis]) {
-                    return;
-                }
-                continue;
-            }
-            let (a, b) = (-from[axis] / way[axis], (size - from[axis]) / way[axis]);
-            part = [part[0].max(a.min(b)), part[1].min(a.max(b))];
-        }
-        let length = (part[1] - part[0]) * way[0].abs().max(way[1].abs());
-        let most = f64::from(self.size[0].max(self.size[1])) + 1.0;
-        if !(length >= 0.0 && length <= most) {
+        if !way.iter().all(|way| way.is_finite()) {
             return;
         }
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "see above")]
-        let steps = length.ceil().max(1.0) as u32;
-        for step in 0..=steps {
-            let share = part[0] + (part[1] - part[0]) * f64::from(step) / f64::from(steps);
-            let [x, y, nearness] = [0, 1, 2].map(|axis| from[axis] + way[axis] * share);
+        // Along this axis there is one dot in each column or row. If both are as long, it is
+        // always the first, whatever the last digits say.
+        let along = usize::from(way[1].abs() > way[0].abs() * (1.0 + 1e-6));
+        let (low, high) = (from[along].min(to[along]), from[along].max(to[along]));
+        let size = f64::from(self.size[along]);
+        if high < 0.0 || low >= size {
+            return;
+        }
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "it is inside")]
+        let [first, last] = [low, high].map(|end| end.clamp(0.0, size - 1.0) as u32);
+        for dot in first..=last {
+            // The line is asked where the middle of the dot is, and never exactly where it
+            // comes into the picture: there the last digit would decide whether it is in.
+            let middle = f64::from(dot) + 0.5;
+            let share = if way[along] == 0.0 {
+                0.0
+            } else {
+                ((middle - from[along]) / way[along]).clamp(0.0, 1.0)
+            };
+            let [mut x, mut y, nearness] = [0, 1, 2].map(|axis| from[axis] + way[axis] * share);
+            *(if along == 0 { &mut x } else { &mut y }) = middle;
             self.mark([x, y], nearness, tone, is_on_top);
         }
     }
@@ -752,6 +754,101 @@ mod tests {
         }
         let stored = std::fs::read_to_string(path).unwrap().replace('\r', "");
         assert!(shown == stored, "\n{shown}");
+    }
+
+    /// Another processor calculates other last digits. They may not decide what is seen: not at
+    /// the border of the picture, and not where something is exactly in its middle.
+    #[test]
+    fn the_last_digits_do_not_change_a_picture() {
+        let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+        let example = |name| Session::load(&LoadRequest::file(folder.join(name))).unwrap();
+        let mut random = 1_u32;
+        let mut nearly = |number: f64| {
+            random = random.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            let part = f64::from(random >> 8) / f64::from(1 << 23) - 1.0;
+            number + part * 8.0 * f64::EPSILON * number.abs().max(1.0)
+        };
+        let target = Vec3::new(0.0, 0.0, 0.5);
+        let shapes = Camera::look_at(Vec3::new(3.0, 1.8, 2.2), target);
+        let mut scenes = vec![(session(SHAPES), shapes, target, [150, 90])];
+        for (name, size) in [
+            ("quadrotor.xml", [98, 44]),
+            ("quadrotor.xml", [168, 96]),
+            ("race.xml", [168, 96]),
+            ("hexarotor.xml", [98, 44]),
+        ] {
+            // As the terminal app shows them at the start.
+            let mut document = Document::open(&folder.join(name), || {}).unwrap();
+            document.follow(document.vehicle());
+            document.orbit_mut().zoom(0.64);
+            let body = document.vehicle().unwrap();
+            let body = document.pose(body).unwrap().position;
+            let camera = document.orbit().camera(Some(body));
+            let target = document.orbit().target + body;
+            scenes.push((example(name), camera, target, size));
+        }
+        for (number, (session, camera, target, size)) in scenes.iter().enumerate() {
+            let moment = session.moment();
+            let mut reader = Reader::new(&moment).unwrap();
+            let bodies = 0..session.model().bodies().len();
+            let bodies: Vec<_> = bodies.map(|body| reader.body(&moment, body).unwrap()).collect();
+            let (rotors, overlay) = (session.model().rotors(), &Overlay::new());
+            let mut sketch = Sketch::new(session.scene());
+            let subject = Subject { bodies: &bodies, rotors, overlay, camera, target: *target };
+            sketch.draw(&subject, *size);
+            let right = picture(&sketch);
+            for _ in 0..40 {
+                let mut vector = |it: Vec3<f64>| Vec3::from_array(it.to_array().map(&mut nearly));
+                let position = vector(camera.position);
+                let target = vector(*target);
+                let moved = |body: &Frame<f64>| Frame { position: vector(body.position), ..*body };
+                let bodies: Vec<_> = bodies.iter().map(moved).collect();
+                let mut turn = |it: Quat<f64>| Quat {
+                    w: nearly(it.w),
+                    x: nearly(it.x),
+                    y: nearly(it.y),
+                    z: nearly(it.z),
+                };
+                let camera = Camera { position, attitude: turn(camera.attitude), ..*camera };
+                let subject = Subject { bodies: &bodies, camera: &camera, target, ..subject };
+                sketch.draw(&subject, *size);
+                let other = picture(&sketch);
+                let is_other = |(row, (a, b)): (usize, (&str, &str))| {
+                    (a != b).then(|| format!("{row}\n{a}\n{b}"))
+                };
+                let wrong: Vec<_> =
+                    right.lines().zip(other.lines()).enumerate().filter_map(is_other).collect();
+                assert!(wrong.is_empty(), "scene {number}: {}", wrong.join("\n"));
+            }
+        }
+    }
+
+    /// A line through the whole picture has a dot in each column or row, also in the first and
+    /// the last one.
+    #[test]
+    fn lines_go_to_the_border_without_gaps() {
+        let empty = session("<mujoco/>");
+        let camera = Camera::look_at(Vec3::new(3.0, 1.0, 2.0), Vec3::new(0.0, 0.0, 0.5));
+        let [width, height] = [98, 44];
+        let mut sketch = draw(&empty, &camera, &Overlay::new(), [width, height]);
+        for slope in [0.0, 0.05, -0.13, 0.31] {
+            for is_steep in [false, true] {
+                sketch.canvas.tones.fill(Tone::Empty);
+                let end = |along: f64| {
+                    let across = along * slope;
+                    let [x, y] = if is_steep { [across, along] } else { [along, across] };
+                    Vec3::new(x, y, 2.0)
+                };
+                sketch.canvas.seen_line(end(-9.0), end(9.0), Tone::Mark, true);
+                let (long, short) = if is_steep { (height, width) } else { (width, height) };
+                for at in 0..long {
+                    let dot = |across| if is_steep { [across, at] } else { [at, across] };
+                    let dots =
+                        (0..short).map(dot).filter(|[x, y]| sketch.tone(*x, *y) == Tone::Mark);
+                    assert_eq!(dots.count(), 1, "{slope} {at}\n{}", picture(&sketch));
+                }
+            }
+        }
     }
 
     /// Lines that lie on a floor have no gaps, however flat one looks at it.

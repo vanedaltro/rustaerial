@@ -12,9 +12,9 @@ use rustaerial_model::Model;
 use rustaerial_model::scene::Scene;
 use rustaerial_render::{Camera, Driver, GROUPS, Overlay, PixelOrder};
 use rustaerial_session::{
-    Change, ContactAction, Data, FlyRequest, Flying, LoadRequest, ModelSource, Moment, Part,
-    PartKind, Reader, RecordRate, RecordRequest, ReplayRequest, Session, SessionError, ValueInfo,
-    When,
+    Change, ContactAction, Course, Data, FlyRequest, Flying, LoadRequest, ModelSource, Moment,
+    Part, PartKind, Reader, RecordRate, RecordRequest, ReplayRequest, Session, SessionError,
+    ValueInfo, When,
 };
 
 use crate::marks::{Show, Trails};
@@ -78,6 +78,8 @@ struct News {
     is_recording: bool,
     /// Something to tell that is no mistake.
     done: Option<String>,
+    /// Whether the autopilot was refused since the last look.
+    was_refused: bool,
 }
 
 /// A recording that is shown instead of the run.
@@ -179,6 +181,8 @@ pub struct Document {
     plot_reader: Reader,
     orbit: Orbit,
     level: Option<Level>,
+    course: Option<Course>,
+    can_hover: bool,
     problem: Option<String>,
     news: Arc<Mutex<News>>,
     seen: News,
@@ -249,6 +253,7 @@ impl Document {
         let places = places.map(|(place, info)| (info.path.clone(), place)).collect();
         let parts = session.outline();
         let origin = Origin::of(&session);
+        let can_hover = session.can_hover();
 
         let news = Arc::<Mutex<News>>::default();
         let theirs = Arc::clone(&news);
@@ -291,6 +296,8 @@ impl Document {
             shown: None,
             orbit: Orbit::around(center, radius),
             level: None,
+            course: None,
+            can_hover,
             problem: None,
             news,
             seen: News::default(),
@@ -354,6 +361,9 @@ impl Document {
             let mut news = self.news.lock().unwrap_or_else(PoisonError::into_inner);
             let done = news.done.take().or(self.seen.done.take());
             self.seen = News { done, ..news.clone() };
+            if std::mem::take(&mut news.was_refused) {
+                (self.level, self.course) = (None, None);
+            }
         }
         self.run.update(self.seen.moment.clone());
         if let Some(shown) = &mut self.shown
@@ -904,9 +914,65 @@ impl Document {
 
     /// Flies the chosen vehicle, or the first one, and follows it with the camera.
     pub fn fly(&mut self, level: Level) {
+        let Some(vehicle) = self.take_off(level) else { return };
+        self.course = None;
+        let request = FlyRequest { level: level.name().into(), vehicle };
+        self.simulation.ask(move |session, controls| {
+            if controls.note(session.fly(&request)).is_none() {
+                session.stop_flying();
+            }
+        });
+    }
+
+    /// Lets an autopilot hold the chosen vehicle, or the first one, still in the air, and
+    /// follows it with the camera. [`stop_flying`](Self::stop_flying) ends that.
+    pub fn hover(&mut self) {
+        let Some(vehicle) = self.take_off(Level::Velocity) else { return };
+        self.course = Some(Course::default());
+        let news = Arc::clone(&self.news);
+        self.simulation.ask(move |session, controls| {
+            if controls.note(session.hover(vehicle.as_deref())).is_none() {
+                session.stop_flying();
+                news.lock().unwrap_or_else(PoisonError::into_inner).was_refused = true;
+            }
+        });
+    }
+
+    /// What the autopilot shall do, if it flies.
+    #[must_use]
+    pub fn course(&self) -> Option<Course> {
+        self.course.filter(|_| self.shown.is_none())
+    }
+
+    /// Tells the autopilot something else. Without one, nothing happens.
+    pub fn set_course(&mut self, course: Course) {
+        if self.course().is_none() {
+            return;
+        }
+        // It moves the vehicle in the present, so that is what should be seen.
+        self.run.go_live();
+        self.course = Some(course);
+        self.simulation.ask(move |session, controls| {
+            // It may have been refused, which was said then.
+            if session.flying().is_some_and(|flying| flying.autopilot.is_some()) {
+                controls.note(session.set_course(course));
+            }
+        });
+    }
+
+    /// Whether an autopilot can fly this model, as it was when it was opened.
+    #[must_use]
+    pub fn can_hover(&self) -> bool {
+        self.can_hover
+    }
+
+    /// What is the same for a person and an autopilot. Returns the name of the vehicle if one is
+    /// chosen, or nothing at all if a recording is shown.
+    #[allow(clippy::option_option, reason = "only the outer one says whether it is possible")]
+    fn take_off(&mut self, level: Level) -> Option<Option<String>> {
         if self.shown.is_some() {
             self.problem = Some("Close the recording to fly.".into());
-            return;
+            return None;
         }
         self.dismiss();
         self.run.go_live();
@@ -921,17 +987,12 @@ impl Document {
         self.level = Some(level);
         let model = self.run.shown().model();
         let vehicle = chosen.map(|body| model.body_name(body).to_owned());
-        let vehicle = vehicle.filter(|name| !name.is_empty());
-        let request = FlyRequest { level: level.name().into(), vehicle };
-        self.simulation.ask(move |session, controls| {
-            if controls.note(session.fly(&request)).is_none() {
-                session.stop_flying();
-            }
-        });
+        Some(vehicle.filter(|name| !name.is_empty()))
     }
 
     /// Lets go. The control values stay as they are.
     pub fn stop_flying(&mut self) {
+        self.course = None;
         if self.level.take().is_some() {
             self.simulation.ask(|session, _| session.stop_flying());
         }
@@ -1463,6 +1524,44 @@ mod tests {
         }
         document.stop_flying();
         wait(&mut document, |document| document.flying().is_none());
+    }
+
+    #[test]
+    fn an_autopilot_hovers_until_it_lets_go() {
+        let mut document = open();
+        assert!(document.can_hover() && document.course().is_none());
+        document.set_course(Course { up: 1.0, ..Course::default() });
+        document.hover();
+        document.set_course(Course { ahead: 0.5, ..Course::default() });
+        assert_eq!(document.orbit().follows, Some(1));
+        document.steps(1000);
+        wait(&mut document, |document| document.timeline().shown().steps() == 1000);
+        let height = document.number("body/chassis/position/z").unwrap();
+        let speed = document.number("body/chassis/velocity/x").unwrap();
+        assert!((height - 1.0).abs() < 0.2 && (speed - 0.5).abs() < 0.05, "{height} {speed}");
+        // As with hands, a reset does not end it.
+        document.reset();
+        wait(&mut document, |document| document.timeline().end() == 0.0);
+        let autopilot = document.flying().unwrap().autopilot.unwrap();
+        assert_eq!((Some(autopilot.course), autopilot.course.ahead), (document.course(), 0.5));
+        document.stop_flying();
+        assert_eq!(document.course(), None);
+        wait(&mut document, |document| document.flying().is_none());
+
+        // One that cannot fly says why, and then nobody flies.
+        let ball = "<mujoco><worldbody><body name='b'><freejoint/><geom size='.1'/></body>\
+                    </worldbody></mujoco>";
+        let session = Session::load(&LoadRequest::text(ball)).unwrap();
+        let mut document = Document::new(session, String::new(), || {}).unwrap();
+        assert!(!document.can_hover());
+        document.hover();
+        wait(&mut document, |document| document.problem().is_some());
+        assert!(
+            document.problem().unwrap().contains("cannot be flown"),
+            "{:?}",
+            document.problem()
+        );
+        assert_eq!((document.course(), document.level()), (None, None));
     }
 
     #[test]
