@@ -32,3 +32,10 @@ Stepping SHALL allocate no memory after the first step.
 #### Scenario: Allocation test
 - **WHEN** 10,000 steps run under an allocation counter
 - **THEN** the counter stays at zero
+
+### Requirement: Cost of free flight
+Models that can touch something but do not SHALL step at no less than 80 percent of their speed without collision shapes.
+
+#### Scenario: Flying above the floor
+- **WHEN** a quadcopter flies 2 m above the floor
+- **THEN** the benchmark shows at least 80 percent of the speed without a floor
