@@ -1,0 +1,67 @@
+<!-- A drone with two arms and a camera: ten bodies, nine hinges, 15 velocities. Made up for the
+     trial, with sizes and masses as such drones have them. No contact, limits and sensors, and
+     plain thrusts instead of propellers: those are tested with the quadcopter. -->
+<mujoco model="drone_with_arms">
+  <option timestep="0.002" integrator="Euler"/>
+  <worldbody>
+    <body name="chassis" pos="0 0 1">
+      <freejoint/>
+      <inertial pos="0.005 0 0.01" mass="2" diaginertia="0.03 0.032 0.05"/>
+      <site name="s1" pos=" 0.2  0.2 0.03"/>
+      <site name="s2" pos="-0.2  0.2 0.03"/>
+      <site name="s3" pos="-0.2 -0.2 0.03"/>
+      <site name="s4" pos=" 0.2 -0.2 0.03"/>
+      <body name="left_yaw" pos="0.05 0.09 -0.04" euler="0 0 30">
+        <joint name="left_yaw" axis="0 0 1" damping="0.05" armature="0.001"/>
+        <inertial pos="0.01 0 -0.015" mass="0.08" diaginertia="4e-5 5e-5 3e-5"/>
+        <body name="left_upper" pos="0.02 0 -0.03">
+          <joint name="left_shoulder" axis="0 1 0" pos="0 0 0.005" damping="0.05" armature="0.001"/>
+          <inertial pos="0.06 0.002 0" euler="5 0 10" mass="0.12" diaginertia="4e-5 1.7e-4 1.6e-4"/>
+          <body name="left_fore" pos="0.12 0 0" euler="0 45 0">
+            <joint name="left_elbow" axis="0 1 0.1" damping="0.03" armature="0.0005"/>
+            <inertial pos="0.05 0 0.003" mass="0.1" diaginertia="3e-5 1.2e-4 1.1e-4"/>
+            <body name="left_gripper" pos="0.11 0 0">
+              <joint name="left_wrist" axis="1 0 0" damping="0.005" armature="0.0001"/>
+              <inertial pos="0.03 0.004 0" mass="0.05" diaginertia="1.5e-5 2.5e-5 2e-5"/>
+            </body>
+          </body>
+        </body>
+      </body>
+      <body name="right_yaw" pos="0.05 -0.09 -0.04" euler="0 0 -30">
+        <joint name="right_yaw" axis="0 0 1" damping="0.05" armature="0.001"/>
+        <inertial pos="0.01 0 -0.015" mass="0.08" diaginertia="4e-5 5e-5 3e-5"/>
+        <body name="right_upper" pos="0.02 0 -0.03">
+          <joint name="right_shoulder" axis="0 1 0" pos="0 0 0.005" damping="0.05" armature="0.001"/>
+          <inertial pos="0.06 0.002 0" euler="5 0 10" mass="0.12" diaginertia="4e-5 1.7e-4 1.6e-4"/>
+          <body name="right_fore" pos="0.12 0 0" euler="0 45 0">
+            <joint name="right_elbow" axis="0 1 0.1" damping="0.03" armature="0.0005"/>
+            <inertial pos="0.05 0 0.003" mass="0.1" diaginertia="3e-5 1.2e-4 1.1e-4"/>
+            <body name="right_gripper" pos="0.11 0 0">
+              <joint name="right_wrist" axis="1 0 0" damping="0.005" armature="0.0001"/>
+              <inertial pos="0.03 0.004 0" mass="0.05" diaginertia="1.5e-5 2.5e-5 2e-5"/>
+            </body>
+          </body>
+        </body>
+      </body>
+      <!-- Hangs on rubber: a spring and no motor. -->
+      <body name="camera" pos="0.12 0 -0.02">
+        <joint name="tilt" axis="0 1 0" stiffness="0.05" damping="0.001" springref="10"/>
+        <inertial pos="0.02 0 -0.01" mass="0.08" diaginertia="3e-5 3e-5 3e-5"/>
+      </body>
+    </body>
+  </worldbody>
+  <actuator>
+    <motor site="s1" gear="0 0 1 0 0  0.016" ctrlrange="0 15"/>
+    <motor site="s2" gear="0 0 1 0 0 -0.016" ctrlrange="0 15"/>
+    <motor site="s3" gear="0 0 1 0 0  0.016" ctrlrange="0 15"/>
+    <motor site="s4" gear="0 0 1 0 0 -0.016" ctrlrange="0 15"/>
+    <position joint="left_yaw" kp="2" kv="0.02" ctrlrange="-1.5 1.5" forcerange="-3 3"/>
+    <position joint="left_shoulder" kp="2" kv="0.02" ctrlrange="-1.5 1.5" forcerange="-3 3"/>
+    <position joint="left_elbow" kp="1" kv="0.01" ctrlrange="-1.5 1.5" forcerange="-2 2"/>
+    <position joint="left_wrist" kp="0.2" kv="0.002" ctrlrange="-1.5 1.5" forcerange="-0.5 0.5"/>
+    <position joint="right_yaw" kp="2" kv="0.02" ctrlrange="-1.5 1.5" forcerange="-3 3"/>
+    <position joint="right_shoulder" kp="2" kv="0.02" ctrlrange="-1.5 1.5" forcerange="-3 3"/>
+    <position joint="right_elbow" kp="1" kv="0.01" ctrlrange="-1.5 1.5" forcerange="-2 2"/>
+    <position joint="right_wrist" kp="0.2" kv="0.002" ctrlrange="-1.5 1.5" forcerange="-0.5 0.5"/>
+  </actuator>
+</mujoco>

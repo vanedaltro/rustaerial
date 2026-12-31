@@ -1,0 +1,1610 @@
+{
+  "gpu": {
+    "backend": "metal",
+    "device": 0,
+    "driver": "",
+    "driver_info": "",
+    "limits": {
+      "max_buffer_size": {
+        "adapter": 14302248960,
+        "default": 268435456
+      },
+      "max_compute_invocations_per_workgroup": {
+        "adapter": 1024,
+        "default": 256
+      },
+      "max_compute_workgroup_size_x": {
+        "adapter": 1024,
+        "default": 256
+      },
+      "max_compute_workgroup_storage_size": {
+        "adapter": 32768,
+        "default": 16384
+      },
+      "max_compute_workgroups_per_dimension": {
+        "adapter": 65535,
+        "default": 65535
+      },
+      "max_storage_buffer_binding_size": {
+        "adapter": 4294967292,
+        "default": 134217728
+      },
+      "max_storage_buffers_per_shader_stage": {
+        "adapter": 29,
+        "default": 8
+      },
+      "max_uniform_buffer_binding_size": {
+        "adapter": 14302248960,
+        "default": 65536
+      }
+    },
+    "name": "Apple M2",
+    "subgroup_sizes": [
+      4,
+      64
+    ],
+    "timestamps": true,
+    "type": "IntegratedGpu",
+    "vendor": 0,
+    "wgpu": "31.0.1"
+  },
+  "machine": {
+    "architecture": "aarch64",
+    "commit": "f20f5fecb76b05a7dbaa774ffa5ba7651820d239",
+    "has_local_changes": true,
+    "load_at_start": "{ 15,44 17,93 22,31 }",
+    "processor": "Apple M2",
+    "rustc": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+    "system": "macOS 26.7",
+    "threads": 8
+  },
+  "speed": {
+    "load": "{ 19,22 17,88 21,62 }",
+    "result": {
+      "euler": {
+        "against_cpu": {
+          "cpu_threads": 8,
+          "dispatches_per_submission": 4,
+          "group": 64,
+          "integrator": "Euler",
+          "load_at_end": "{ 13,37 17,16 21,88 }",
+          "rows": [
+            {
+              "copies": 1,
+              "cpu_million_steps_per_s": 2.132960207494369,
+              "cpu_ns_per_step": {
+                "least": 463.666,
+                "median": 468.832,
+                "quarter": 465.25,
+                "rounds": 9,
+                "three_quarters": 671.084
+              },
+              "cpu_one_thread_ns_per_step": {
+                "least": 458.168,
+                "median": 463.416,
+                "quarter": 459.416,
+                "rounds": 9,
+                "three_quarters": 503.83199999999994
+              },
+              "download_us": {
+                "least": 158.208,
+                "median": 177.0,
+                "quarter": 161.125,
+                "rounds": 9,
+                "three_quarters": 241.333
+              },
+              "gpu_clock_ns_per_step": {
+                "least": 8818.666,
+                "median": 19150.666,
+                "quarter": 15660.084000000003,
+                "rounds": 9,
+                "three_quarters": 19983.084
+              },
+              "gpu_million_steps_per_s": 0.050107731622989427,
+              "gpu_ns_per_step": {
+                "least": 9511.666,
+                "median": 19957.0,
+                "quarter": 16959.918,
+                "rounds": 9,
+                "three_quarters": 21290.334
+              },
+              "steps": 500,
+              "times_as_fast_as_one_thread_median": 0.023220724557799267,
+              "times_as_fast_least": 0.04874708594687829,
+              "times_as_fast_median": 0.02349210803226938,
+              "upload_us": {
+                "least": 262.75,
+                "median": 302.791,
+                "quarter": 280.66700000000003,
+                "rounds": 9,
+                "three_quarters": 397.375
+              }
+            },
+            {
+              "copies": 16,
+              "cpu_million_steps_per_s": 3.467394357162423,
+              "cpu_ns_per_step": {
+                "least": 248.12499999999997,
+                "median": 288.401,
+                "quarter": 273.578125,
+                "rounds": 9,
+                "three_quarters": 423.828125
+              },
+              "cpu_one_thread_ns_per_step": {
+                "least": 460.203125,
+                "median": 473.3385,
+                "quarter": 466.63025,
+                "rounds": 9,
+                "three_quarters": 538.822875
+              },
+              "download_us": {
+                "least": 155.292,
+                "median": 187.792,
+                "quarter": 171.5,
+                "rounds": 9,
+                "three_quarters": 234.583
+              },
+              "gpu_clock_ns_per_step": {
+                "least": 551.171875,
+                "median": 609.453125,
+                "quarter": 555.224,
+                "rounds": 9,
+                "three_quarters": 637.276
+              },
+              "gpu_million_steps_per_s": 1.4737147319340536,
+              "gpu_ns_per_step": {
+                "least": 590.604125,
+                "median": 678.557375,
+                "quarter": 634.18225,
+                "rounds": 9,
+                "three_quarters": 707.921875
+              },
+              "steps": 500,
+              "times_as_fast_as_one_thread_median": 0.697565920641567,
+              "times_as_fast_least": 0.4201206688151729,
+              "times_as_fast_median": 0.425020802404513,
+              "upload_us": {
+                "least": 252.791,
+                "median": 368.084,
+                "quarter": 273.542,
+                "rounds": 9,
+                "three_quarters": 370.792
+              }
+            },
+            {
+              "copies": 256,
+              "cpu_million_steps_per_s": 7.9258600192808935,
+              "cpu_ns_per_step": {
+                "least": 116.3896484375,
+                "median": 126.1692734375,
+                "quarter": 122.5110703125,
+                "rounds": 9,
+                "three_quarters": 134.5550078125
+              },
+              "cpu_one_thread_ns_per_step": {
+                "least": 459.814125,
+                "median": 468.113609375,
+                "quarter": 465.4205703125,
+                "rounds": 9,
+                "three_quarters": 473.5110625
+              },
+              "download_us": {
+                "least": 171.583,
+                "median": 230.25,
+                "quarter": 198.0,
+                "rounds": 9,
+                "three_quarters": 252.833
+              },
+              "gpu_clock_ns_per_step": {
+                "least": 39.5166015625,
+                "median": 43.2207109375,
+                "quarter": 41.8492890625,
+                "rounds": 9,
+                "three_quarters": 45.2740859375
+              },
+              "gpu_million_steps_per_s": 21.485522450692404,
+              "gpu_ns_per_step": {
+                "least": 42.189453125,
+                "median": 46.54296875,
+                "quarter": 45.8473359375,
+                "rounds": 9,
+                "three_quarters": 48.0032578125
+              },
+              "steps": 500,
+              "times_as_fast_as_one_thread_median": 10.057665463701218,
+              "times_as_fast_least": 2.7587380213878987,
+              "times_as_fast_median": 2.710812757028955,
+              "upload_us": {
+                "least": 292.584,
+                "median": 340.08299999999997,
+                "quarter": 307.333,
+                "rounds": 9,
+                "three_quarters": 422.33299999999997
+              }
+            },
+            {
+              "copies": 1024,
+              "cpu_million_steps_per_s": 8.556888593639094,
+              "cpu_ns_per_step": {
+                "least": 109.480875,
+                "median": 116.864908203125,
+                "quarter": 113.338623046875,
+                "rounds": 9,
+                "three_quarters": 126.45947265625001
+              },
+              "cpu_one_thread_ns_per_step": {
+                "least": 462.7978740985577,
+                "median": 471.90786508413464,
+                "quarter": 471.75804036458334,
+                "rounds": 9,
+                "three_quarters": 538.1254807692308
+              },
+              "download_us": {
+                "least": 214.458,
+                "median": 227.167,
+                "quarter": 218.584,
+                "rounds": 9,
+                "three_quarters": 268.75
+              },
+              "gpu_clock_ns_per_step": {
+                "least": 15.583251953125,
+                "median": 23.483724609375,
+                "quarter": 19.175453125,
+                "rounds": 9,
+                "three_quarters": 24.231447265625
+              },
+              "gpu_million_steps_per_s": 41.23821942067229,
+              "gpu_ns_per_step": {
+                "least": 16.265380859375,
+                "median": 24.249349609375,
+                "quarter": 20.006021484375,
+                "rounds": 9,
+                "three_quarters": 25.163654296875
+              },
+              "steps": 500,
+              "times_as_fast_as_one_thread_median": 19.46064008668056,
+              "times_as_fast_least": 6.730913708479053,
+              "times_as_fast_median": 4.819300727057193,
+              "upload_us": {
+                "least": 388.583,
+                "median": 458.167,
+                "quarter": 416.75,
+                "rounds": 9,
+                "three_quarters": 480.25
+              }
+            },
+            {
+              "copies": 4096,
+              "cpu_million_steps_per_s": 8.498393485914184,
+              "cpu_ns_per_step": {
+                "least": 108.68839601610527,
+                "median": 117.66929851594519,
+                "quarter": 113.26499063460554,
+                "rounds": 9,
+                "three_quarters": 121.10694510037781
+              },
+              "cpu_one_thread_ns_per_step": {
+                "least": 464.2616105227126,
+                "median": 470.19691074017396,
+                "quarter": 465.0427975998711,
+                "rounds": 9,
+                "three_quarters": 474.4671693782216
+              },
+              "download_us": {
+                "least": 235.5,
+                "median": 321.75,
+                "quarter": 295.75,
+                "rounds": 9,
+                "three_quarters": 396.25
+              },
+              "gpu_clock_ns_per_step": {
+                "least": 5.075465468109631,
+                "median": 5.32152319736168,
+                "quarter": 5.295425164894979,
+                "rounds": 9,
+                "three_quarters": 5.735074402856045
+              },
+              "gpu_million_steps_per_s": 175.5653321779161,
+              "gpu_ns_per_step": {
+                "least": 5.394836926069416,
+                "median": 5.695885329950051,
+                "quarter": 5.516740142321978,
+                "rounds": 9,
+                "three_quarters": 5.959870385341957
+              },
+              "steps": 488,
+              "times_as_fast_as_one_thread_median": 82.55027682312861,
+              "times_as_fast_least": 20.146743544905213,
+              "times_as_fast_median": 20.658649481094287,
+              "upload_us": {
+                "least": 581.166,
+                "median": 650.0,
+                "quarter": 610.4580000000001,
+                "rounds": 9,
+                "three_quarters": 803.833
+              }
+            },
+            {
+              "copies": 16384,
+              "cpu_million_steps_per_s": 9.014350083108571,
+              "cpu_ns_per_step": {
+                "least": 106.89959466652792,
+                "median": 110.93423161741163,
+                "quarter": 109.26197639840548,
+                "rounds": 9,
+                "three_quarters": 117.98891961769979
+              },
+              "cpu_one_thread_ns_per_step": {
+                "least": 473.7368698120117,
+                "median": 480.00144958496094,
+                "quarter": 474.9441146850586,
+                "rounds": 9,
+                "three_quarters": 483.7692057291667
+              },
+              "download_us": {
+                "least": 303.04200000000003,
+                "median": 502.291,
+                "quarter": 484.5,
+                "rounds": 9,
+                "three_quarters": 567.5409999999999
+              },
+              "gpu_clock_ns_per_step": {
+                "least": 4.132276191086065,
+                "median": 4.361220062756147,
+                "quarter": 4.315068979732326,
+                "rounds": 9,
+                "three_quarters": 5.09960437211834
+              },
+              "gpu_million_steps_per_s": 215.17669783180344,
+              "gpu_ns_per_step": {
+                "least": 4.354612256659836,
+                "median": 4.647343369780994,
+                "quarter": 4.527024566150103,
+                "rounds": 9,
+                "three_quarters": 5.304534411821209
+              },
+              "steps": 122,
+              "times_as_fast_as_one_thread_median": 103.28512687617076,
+              "times_as_fast_least": 24.548590865475642,
+              "times_as_fast_median": 23.870461635943077,
+              "upload_us": {
+                "least": 1349.333,
+                "median": 1501.542,
+                "quarter": 1481.625,
+                "rounds": 9,
+                "three_quarters": 1681.708
+              }
+            },
+            {
+              "copies": 65536,
+              "cpu_million_steps_per_s": 8.929503511388686,
+              "cpu_ns_per_step": {
+                "least": 109.21157836914062,
+                "median": 111.98830917358399,
+                "quarter": 110.86515426635742,
+                "rounds": 9,
+                "three_quarters": 113.77438873291015
+              },
+              "cpu_one_thread_ns_per_step": {
+                "least": 491.0285949707031,
+                "median": 494.80997772216796,
+                "quarter": 492.9123565673828,
+                "rounds": 9,
+                "three_quarters": 576.4829010009765
+              },
+              "download_us": {
+                "least": 1039.458,
+                "median": 1373.209,
+                "quarter": 1219.625,
+                "rounds": 9,
+                "three_quarters": 1707.25
+              },
+              "gpu_clock_ns_per_step": {
+                "least": 2.5094349670410154,
+                "median": 2.599741668701172,
+                "quarter": 2.5835926818847654,
+                "rounds": 9,
+                "three_quarters": 2.7423605346679687
+              },
+              "gpu_million_steps_per_s": 369.2160277705258,
+              "gpu_ns_per_step": {
+                "least": 2.5982093811035156,
+                "median": 2.7084414672851564,
+                "quarter": 2.666651306152344,
+                "rounds": 9,
+                "three_quarters": 2.8037452697753906
+              },
+              "steps": 100,
+              "times_as_fast_as_one_thread_median": 182.69177447580122,
+              "times_as_fast_least": 42.03340160474523,
+              "times_as_fast_median": 41.34787866980822,
+              "upload_us": {
+                "least": 4105.292,
+                "median": 4298.5419999999995,
+                "quarter": 4255.541,
+                "rounds": 9,
+                "three_quarters": 4562.542
+              }
+            }
+          ],
+          "steps_per_dispatch": 50,
+          "width": null
+        },
+        "compilation": {
+          "again_ms": {
+            "least": 2.8171250000000003,
+            "median": 2.905875,
+            "quarter": 2.8361660000000004,
+            "rounds": 5,
+            "three_quarters": 2.970666
+          },
+          "first_ms": {
+            "least": 209.23225000000002,
+            "median": 210.826792,
+            "quarter": 209.35179100000002,
+            "rounds": 5,
+            "three_quarters": 211.133375
+          }
+        }
+      },
+      "euler, all guards of wgpu": {
+        "against_cpu": {
+          "cpu_threads": 8,
+          "dispatches_per_submission": 4,
+          "group": 64,
+          "integrator": "Euler",
+          "load_at_end": "{ 19,22 17,88 21,62 }",
+          "rows": [
+            {
+              "copies": 1,
+              "cpu_million_steps_per_s": 2.056200060041042,
+              "cpu_ns_per_step": {
+                "least": 464.5,
+                "median": 486.334,
+                "quarter": 466.666,
+                "rounds": 9,
+                "three_quarters": 489.74999999999994
+              },
+              "cpu_one_thread_ns_per_step": {
+                "least": 452.916,
+                "median": 489.58400000000006,
+                "quarter": 454.418,
+                "rounds": 9,
+                "three_quarters": 529.416
+              },
+              "download_us": {
+                "least": 165.75,
+                "median": 187.125,
+                "quarter": 184.0,
+                "rounds": 9,
+                "three_quarters": 201.333
+              },
+              "gpu_clock_ns_per_step": {
+                "least": 19974.168,
+                "median": 20779.5,
+                "quarter": 20052.998,
+                "rounds": 9,
+                "three_quarters": 20840.418
+              },
+              "gpu_million_steps_per_s": 0.045569330455295945,
+              "gpu_ns_per_step": {
+                "least": 20889.834,
+                "median": 21944.584,
+                "quarter": 20959.668,
+                "rounds": 9,
+                "three_quarters": 22017.166
+              },
+              "steps": 500,
+              "times_as_fast_as_one_thread_median": 0.02231001508162561,
+              "times_as_fast_least": 0.022235696080686904,
+              "times_as_fast_median": 0.022161914757645895,
+              "upload_us": {
+                "least": 299.79200000000003,
+                "median": 401.417,
+                "quarter": 328.916,
+                "rounds": 9,
+                "three_quarters": 451.041
+              }
+            },
+            {
+              "copies": 16,
+              "cpu_million_steps_per_s": 3.452307025746874,
+              "cpu_ns_per_step": {
+                "least": 233.635375,
+                "median": 289.661375,
+                "quarter": 251.671875,
+                "rounds": 9,
+                "three_quarters": 331.802
+              },
+              "cpu_one_thread_ns_per_step": {
+                "least": 449.89575,
+                "median": 451.70825,
+                "quarter": 451.166625,
+                "rounds": 9,
+                "three_quarters": 455.140625
+              },
+              "download_us": {
+                "least": 171.417,
+                "median": 189.042,
+                "quarter": 184.958,
+                "rounds": 9,
+                "three_quarters": 197.666
+              },
+              "gpu_clock_ns_per_step": {
+                "least": 825.63025,
+                "median": 1184.208375,
+                "quarter": 1156.666625,
+                "rounds": 9,
+                "three_quarters": 1218.713625
+              },
+              "gpu_million_steps_per_s": 0.8026957734856743,
+              "gpu_ns_per_step": {
+                "least": 872.796875,
+                "median": 1245.802,
+                "quarter": 1213.484375,
+                "rounds": 9,
+                "three_quarters": 1292.578125
+              },
+              "steps": 500,
+              "times_as_fast_as_one_thread_median": 0.3625843031236104,
+              "times_as_fast_least": 0.2676858518770476,
+              "times_as_fast_median": 0.232509961454549,
+              "upload_us": {
+                "least": 284.875,
+                "median": 329.45799999999997,
+                "quarter": 306.375,
+                "rounds": 9,
+                "three_quarters": 417.583
+              }
+            },
+            {
+              "copies": 256,
+              "cpu_million_steps_per_s": 7.688553515786312,
+              "cpu_ns_per_step": {
+                "least": 115.8860703125,
+                "median": 130.0634765625,
+                "quarter": 128.13509375,
+                "rounds": 9,
+                "three_quarters": 137.6696015625
+              },
+              "cpu_one_thread_ns_per_step": {
+                "least": 453.5859375,
+                "median": 458.937171875,
+                "quarter": 457.4541015625,
+                "rounds": 9,
+                "three_quarters": 462.0462265625
+              },
+              "download_us": {
+                "least": 197.25,
+                "median": 251.208,
+                "quarter": 201.334,
+                "rounds": 9,
+                "three_quarters": 271.417
+              },
+              "gpu_clock_ns_per_step": {
+                "least": 59.9791640625,
+                "median": 76.108078125,
+                "quarter": 73.2314453125,
+                "rounds": 9,
+                "three_quarters": 77.88378125
+              },
+              "gpu_million_steps_per_s": 12.595842801126501,
+              "gpu_ns_per_step": {
+                "least": 63.33203125000001,
+                "median": 79.3912734375,
+                "quarter": 76.9869765625,
+                "rounds": 9,
+                "three_quarters": 81.8955078125
+              },
+              "steps": 500,
+              "times_as_fast_as_one_thread_median": 5.780700472531074,
+              "times_as_fast_least": 1.8298176771726389,
+              "times_as_fast_median": 1.638259104949251,
+              "upload_us": {
+                "least": 304.625,
+                "median": 376.084,
+                "quarter": 344.75,
+                "rounds": 9,
+                "three_quarters": 444.33299999999997
+              }
+            },
+            {
+              "copies": 1024,
+              "cpu_million_steps_per_s": 8.60521079463861,
+              "cpu_ns_per_step": {
+                "least": 112.32747265625,
+                "median": 116.208658203125,
+                "quarter": 114.275310546875,
+                "rounds": 9,
+                "three_quarters": 119.365884765625
+              },
+              "cpu_one_thread_ns_per_step": {
+                "least": 464.54483423477564,
+                "median": 472.7736253004808,
+                "quarter": 466.13352363782053,
+                "rounds": 9,
+                "three_quarters": 475.9467247596154
+              },
+              "download_us": {
+                "least": 199.833,
+                "median": 219.417,
+                "quarter": 213.583,
+                "rounds": 9,
+                "three_quarters": 258.459
+              },
+              "gpu_clock_ns_per_step": {
+                "least": 24.040931640625,
+                "median": 30.173013671875,
+                "quarter": 24.975587890625,
+                "rounds": 9,
+                "three_quarters": 37.60107421875
+              },
+              "gpu_million_steps_per_s": 31.987588815539567,
+              "gpu_ns_per_step": {
+                "least": 24.8384609375,
+                "median": 31.262125000000005,
+                "quarter": 26.097087890625,
+                "rounds": 9,
+                "three_quarters": 38.742349609375
+              },
+              "steps": 500,
+              "times_as_fast_as_one_thread_median": 15.122888328943752,
+              "times_as_fast_least": 4.52232016061281,
+              "times_as_fast_median": 3.7172347754071415,
+              "upload_us": {
+                "least": 421.583,
+                "median": 464.209,
+                "quarter": 443.58299999999997,
+                "rounds": 9,
+                "three_quarters": 515.208
+              }
+            },
+            {
+              "copies": 4096,
+              "cpu_million_steps_per_s": 8.478938790849307,
+              "cpu_ns_per_step": {
+                "least": 113.43289985031377,
+                "median": 117.93928752961706,
+                "quarter": 116.71035016169313,
+                "rounds": 9,
+                "three_quarters": 118.71954896020108
+              },
+              "cpu_one_thread_ns_per_step": {
+                "least": 465.59368456024487,
+                "median": 471.993778189433,
+                "quarter": 468.7446515584729,
+                "rounds": 9,
+                "three_quarters": 474.67607321198454
+              },
+              "download_us": {
+                "least": 229.333,
+                "median": 266.5,
+                "quarter": 250.83400000000003,
+                "rounds": 9,
+                "three_quarters": 338.0
+              },
+              "gpu_clock_ns_per_step": {
+                "least": 9.158108070248463,
+                "median": 9.27309130058914,
+                "quarter": 9.227586089587602,
+                "rounds": 9,
+                "three_quarters": 9.287182417072234
+              },
+              "gpu_million_steps_per_s": 105.04725541468075,
+              "gpu_ns_per_step": {
+                "least": 9.44944287909836,
+                "median": 9.519525246542008,
+                "quarter": 9.463471959848873,
+                "rounds": 9,
+                "three_quarters": 9.601113241226948
+              },
+              "steps": 488,
+              "times_as_fast_as_one_thread_median": 49.581650971605534,
+              "times_as_fast_least": 12.00418916772554,
+              "times_as_fast_median": 12.389198460549155,
+              "upload_us": {
+                "least": 618.125,
+                "median": 664.125,
+                "quarter": 662.292,
+                "rounds": 9,
+                "three_quarters": 716.0
+              }
+            },
+            {
+              "copies": 16384,
+              "cpu_million_steps_per_s": 8.56042424012042,
+              "cpu_ns_per_step": {
+                "least": 111.32364341860912,
+                "median": 116.81664038486169,
+                "quarter": 113.79836035556481,
+                "rounds": 9,
+                "three_quarters": 122.54012511206454
+              },
+              "cpu_one_thread_ns_per_step": {
+                "least": 477.08394622802734,
+                "median": 480.0386428833008,
+                "quarter": 477.41858164469403,
+                "rounds": 9,
+                "three_quarters": 480.3762435913086
+              },
+              "download_us": {
+                "least": 347.375,
+                "median": 404.458,
+                "quarter": 379.33299999999997,
+                "rounds": 9,
+                "three_quarters": 658.4590000000001
+              },
+              "gpu_clock_ns_per_step": {
+                "least": 6.631027471823771,
+                "median": 9.446941438268443,
+                "quarter": 7.626663958440061,
+                "rounds": 9,
+                "three_quarters": 9.56578088979252
+              },
+              "gpu_million_steps_per_s": 103.36373978694797,
+              "gpu_ns_per_step": {
+                "least": 6.962030629642674,
+                "median": 9.674572553790984,
+                "quarter": 7.922813540599385,
+                "rounds": 9,
+                "three_quarters": 9.798435398789703
+              },
+              "steps": 122,
+              "times_as_fast_as_one_thread_median": 49.61858937066915,
+              "times_as_fast_least": 15.990111124277371,
+              "times_as_fast_median": 12.074604819526321,
+              "upload_us": {
+                "least": 1341.083,
+                "median": 1517.1670000000001,
+                "quarter": 1497.875,
+                "rounds": 9,
+                "three_quarters": 1688.625
+              }
+            },
+            {
+              "copies": 65536,
+              "cpu_million_steps_per_s": 8.75402334470787,
+              "cpu_ns_per_step": {
+                "least": 107.53909439086914,
+                "median": 114.23318862915039,
+                "quarter": 111.53132766723633,
+                "rounds": 9,
+                "three_quarters": 117.3965771484375
+              },
+              "cpu_one_thread_ns_per_step": {
+                "least": 491.9812515258789,
+                "median": 497.6809829711914,
+                "quarter": 497.5852340698242,
+                "rounds": 9,
+                "three_quarters": 498.2470199584961
+              },
+              "download_us": {
+                "least": 877.1659999999999,
+                "median": 931.208,
+                "quarter": 891.5830000000001,
+                "rounds": 9,
+                "three_quarters": 955.2919999999999
+              },
+              "gpu_clock_ns_per_step": {
+                "least": 5.850372314453125,
+                "median": 5.9305508422851565,
+                "quarter": 5.883388519287109,
+                "rounds": 9,
+                "three_quarters": 5.996958465576172
+              },
+              "gpu_million_steps_per_s": 166.5978906362229,
+              "gpu_ns_per_step": {
+                "least": 5.943291931152344,
+                "median": 6.002476959228516,
+                "quarter": 5.972607879638672,
+                "rounds": 9,
+                "three_quarters": 6.092700958251953
+              },
+              "steps": 100,
+              "times_as_fast_as_one_thread_median": 82.91260197276245,
+              "times_as_fast_least": 18.09419689233041,
+              "times_as_fast_median": 19.031008266266216,
+              "upload_us": {
+                "least": 4415.375,
+                "median": 4968.667,
+                "quarter": 4523.083,
+                "rounds": 9,
+                "three_quarters": 5352.25
+              }
+            }
+          ],
+          "steps_per_dispatch": 50,
+          "width": null
+        },
+        "compilation": {
+          "again_ms": {
+            "least": 2.784875,
+            "median": 2.846834,
+            "quarter": 2.819333,
+            "rounds": 5,
+            "three_quarters": 2.943292
+          },
+          "first_ms": {
+            "least": 205.41,
+            "median": 205.635209,
+            "quarter": 205.60179200000002,
+            "rounds": 5,
+            "three_quarters": 206.389791
+          }
+        }
+      },
+      "euler, tables": {
+        "against_cpu": {
+          "cpu_threads": 8,
+          "dispatches_per_submission": 4,
+          "group": 64,
+          "integrator": "Euler",
+          "load_at_end": "{ 18,32 17,69 21,70 }",
+          "rows": [
+            {
+              "copies": 1,
+              "cpu_million_steps_per_s": 1.8665422305179655,
+              "cpu_ns_per_step": {
+                "least": 526.5,
+                "median": 535.75,
+                "quarter": 528.584,
+                "rounds": 9,
+                "three_quarters": 549.75
+              },
+              "cpu_one_thread_ns_per_step": {
+                "least": 525.334,
+                "median": 531.834,
+                "quarter": 527.166,
+                "rounds": 9,
+                "three_quarters": 625.582
+              },
+              "download_us": {
+                "least": 163.25,
+                "median": 179.917,
+                "quarter": 174.625,
+                "rounds": 9,
+                "three_quarters": 187.208
+              },
+              "gpu_clock_ns_per_step": {
+                "least": 20570.668,
+                "median": 25733.668,
+                "quarter": 25463.998,
+                "rounds": 9,
+                "three_quarters": 28951.666
+              },
+              "gpu_million_steps_per_s": 0.037436826291553656,
+              "gpu_ns_per_step": {
+                "least": 21584.75,
+                "median": 26711.666,
+                "quarter": 26582.834,
+                "rounds": 9,
+                "three_quarters": 30165.0
+              },
+              "steps": 500,
+              "times_as_fast_as_one_thread_median": 0.019910177073942145,
+              "times_as_fast_least": 0.024392221359987955,
+              "times_as_fast_median": 0.020056779685699872,
+              "upload_us": {
+                "least": 310.667,
+                "median": 357.91700000000003,
+                "quarter": 330.208,
+                "rounds": 9,
+                "three_quarters": 404.292
+              }
+            },
+            {
+              "copies": 16,
+              "cpu_million_steps_per_s": 2.832318596189611,
+              "cpu_ns_per_step": {
+                "least": 279.213625,
+                "median": 353.067625,
+                "quarter": 302.161375,
+                "rounds": 9,
+                "three_quarters": 368.0625
+              },
+              "cpu_one_thread_ns_per_step": {
+                "least": 518.65625,
+                "median": 530.0885,
+                "quarter": 528.546875,
+                "rounds": 9,
+                "three_quarters": 535.22925
+              },
+              "download_us": {
+                "least": 165.458,
+                "median": 178.208,
+                "quarter": 174.958,
+                "rounds": 9,
+                "three_quarters": 193.5
+              },
+              "gpu_clock_ns_per_step": {
+                "least": 1085.697875,
+                "median": 1554.411375,
+                "quarter": 1151.385375,
+                "rounds": 9,
+                "three_quarters": 1613.499875
+              },
+              "gpu_million_steps_per_s": 0.6178997525620441,
+              "gpu_ns_per_step": {
+                "least": 1134.140625,
+                "median": 1618.3855,
+                "quarter": 1209.00525,
+                "rounds": 9,
+                "three_quarters": 1663.067625
+              },
+              "steps": 500,
+              "times_as_fast_as_one_thread_median": 0.3275415529859851,
+              "times_as_fast_least": 0.24618959840187365,
+              "times_as_fast_median": 0.21816039812516858,
+              "upload_us": {
+                "least": 280.333,
+                "median": 311.917,
+                "quarter": 304.41700000000003,
+                "rounds": 9,
+                "three_quarters": 409.834
+              }
+            },
+            {
+              "copies": 256,
+              "cpu_million_steps_per_s": 6.650430264653353,
+              "cpu_ns_per_step": {
+                "least": 130.3235625,
+                "median": 150.3662109375,
+                "quarter": 141.48665625,
+                "rounds": 9,
+                "three_quarters": 157.6829375
+              },
+              "cpu_one_thread_ns_per_step": {
+                "least": 531.851890625,
+                "median": 541.8056640625,
+                "quarter": 538.9287109375,
+                "rounds": 9,
+                "three_quarters": 544.340171875
+              },
+              "download_us": {
+                "least": 187.666,
+                "median": 203.33300000000003,
+                "quarter": 197.54199999999997,
+                "rounds": 9,
+                "three_quarters": 230.292
+              },
+              "gpu_clock_ns_per_step": {
+                "least": 76.0455703125,
+                "median": 98.5875625,
+                "quarter": 78.3798828125,
+                "rounds": 9,
+                "three_quarters": 103.58365625
+              },
+              "gpu_million_steps_per_s": 9.749625800983173,
+              "gpu_ns_per_step": {
+                "least": 78.8268203125,
+                "median": 102.5680390625,
+                "quarter": 81.3662109375,
+                "rounds": 9,
+                "three_quarters": 106.7864609375
+              },
+              "steps": 500,
+              "times_as_fast_as_one_thread_median": 5.282402481462571,
+              "times_as_fast_least": 1.653289603504835,
+              "times_as_fast_median": 1.4660142897523283,
+              "upload_us": {
+                "least": 314.75,
+                "median": 402.25,
+                "quarter": 369.459,
+                "rounds": 9,
+                "three_quarters": 413.666
+              }
+            },
+            {
+              "copies": 1024,
+              "cpu_million_steps_per_s": 7.166096770690865,
+              "cpu_ns_per_step": {
+                "least": 123.29695507812498,
+                "median": 139.54598046875,
+                "quarter": 132.703125,
+                "rounds": 9,
+                "three_quarters": 141.631427734375
+              },
+              "cpu_one_thread_ns_per_step": {
+                "least": 528.5672701322115,
+                "median": 541.5745392628205,
+                "quarter": 532.6376377203526,
+                "rounds": 9,
+                "three_quarters": 545.0564653445513
+              },
+              "download_us": {
+                "least": 192.625,
+                "median": 209.167,
+                "quarter": 204.0,
+                "rounds": 9,
+                "three_quarters": 230.209
+              },
+              "gpu_clock_ns_per_step": {
+                "least": 23.4705390625,
+                "median": 27.25032421875,
+                "quarter": 25.945232421875,
+                "rounds": 9,
+                "three_quarters": 30.25716015625
+              },
+              "gpu_million_steps_per_s": 35.56316953136564,
+              "gpu_ns_per_step": {
+                "least": 24.35009765625,
+                "median": 28.118978515625,
+                "quarter": 26.7509765625,
+                "rounds": 9,
+                "three_quarters": 31.298583984375
+              },
+              "steps": 500,
+              "times_as_fast_as_one_thread_median": 19.260107153674923,
+              "times_as_fast_least": 5.063509675349414,
+              "times_as_fast_median": 4.962697360830795,
+              "upload_us": {
+                "least": 397.625,
+                "median": 421.16700000000003,
+                "quarter": 405.70899999999995,
+                "rounds": 9,
+                "three_quarters": 450.292
+              }
+            },
+            {
+              "copies": 4096,
+              "cpu_million_steps_per_s": 7.476731159467724,
+              "cpu_ns_per_step": {
+                "least": 130.3551265528945,
+                "median": 133.74828901447233,
+                "quarter": 131.3554527407787,
+                "rounds": 9,
+                "three_quarters": 134.36020397749104
+              },
+              "cpu_one_thread_ns_per_step": {
+                "least": 531.2266128382732,
+                "median": 538.5990732723905,
+                "quarter": 536.257190822326,
+                "rounds": 9,
+                "three_quarters": 544.1255864408828
+              },
+              "download_us": {
+                "least": 254.458,
+                "median": 296.166,
+                "quarter": 256.125,
+                "rounds": 9,
+                "three_quarters": 376.042
+              },
+              "gpu_clock_ns_per_step": {
+                "least": 9.891426461641906,
+                "median": 10.077826327964909,
+                "quarter": 9.969471415535349,
+                "rounds": 9,
+                "three_quarters": 10.109781233990779
+              },
+              "gpu_million_steps_per_s": 96.76937571647582,
+              "gpu_ns_per_step": {
+                "least": 10.15386962890625,
+                "median": 10.333847796330687,
+                "quarter": 10.196101954725922,
+                "rounds": 9,
+                "three_quarters": 10.398281410092213
+              },
+              "steps": 488,
+              "times_as_fast_as_one_thread_median": 52.11989608204164,
+              "times_as_fast_least": 12.83797520718572,
+              "times_as_fast_median": 12.942738431077268,
+              "upload_us": {
+                "least": 571.292,
+                "median": 645.958,
+                "quarter": 594.75,
+                "rounds": 9,
+                "three_quarters": 758.375
+              }
+            },
+            {
+              "copies": 16384,
+              "cpu_million_steps_per_s": 7.556211164160158,
+              "cpu_ns_per_step": {
+                "least": 125.7545386142418,
+                "median": 132.3414576796235,
+                "quarter": 131.1199625984567,
+                "rounds": 9,
+                "three_quarters": 136.53199642994366
+              },
+              "cpu_one_thread_ns_per_step": {
+                "least": 540.7617365519205,
+                "median": 547.9327290852865,
+                "quarter": 544.4817021687826,
+                "rounds": 9,
+                "three_quarters": 553.7934850056967
+              },
+              "download_us": {
+                "least": 336.75,
+                "median": 476.833,
+                "quarter": 433.04200000000003,
+                "rounds": 9,
+                "three_quarters": 494.08299999999997
+              },
+              "gpu_clock_ns_per_step": {
+                "least": 7.609070324506916,
+                "median": 9.64707721647669,
+                "quarter": 7.796782946977459,
+                "rounds": 9,
+                "three_quarters": 11.130077424596568
+              },
+              "gpu_million_steps_per_s": 101.26966555416934,
+              "gpu_ns_per_step": {
+                "least": 7.819920774366035,
+                "median": 9.874625284163677,
+                "quarter": 8.16778814597208,
+                "rounds": 9,
+                "three_quarters": 11.339656642225922
+              },
+              "steps": 122,
+              "times_as_fast_as_one_thread_median": 55.48896422065024,
+              "times_as_fast_least": 16.08130596750666,
+              "times_as_fast_median": 13.402175158166726,
+              "upload_us": {
+                "least": 1380.7089999999998,
+                "median": 1561.5,
+                "quarter": 1487.166,
+                "rounds": 9,
+                "three_quarters": 1588.0829999999999
+              }
+            },
+            {
+              "copies": 65536,
+              "cpu_million_steps_per_s": 7.761949204333881,
+              "cpu_ns_per_step": {
+                "least": 123.58266830444336,
+                "median": 128.8336181640625,
+                "quarter": 127.31096908569336,
+                "rounds": 9,
+                "three_quarters": 130.72369247436524
+              },
+              "cpu_one_thread_ns_per_step": {
+                "least": 548.8995239257813,
+                "median": 556.3336685180664,
+                "quarter": 554.4735595703125,
+                "rounds": 9,
+                "three_quarters": 558.9530944824219
+              },
+              "download_us": {
+                "least": 1382.458,
+                "median": 1434.041,
+                "quarter": 1396.958,
+                "rounds": 9,
+                "three_quarters": 1902.9579999999999
+              },
+              "gpu_clock_ns_per_step": {
+                "least": 6.725374908447265,
+                "median": 6.822566986083984,
+                "quarter": 6.775252075195312,
+                "rounds": 9,
+                "three_quarters": 6.849040985107422
+              },
+              "gpu_million_steps_per_s": 145.04235809625,
+              "gpu_ns_per_step": {
+                "least": 6.7876498413085935,
+                "median": 6.894537658691406,
+                "quarter": 6.840921936035156,
+                "rounds": 9,
+                "three_quarters": 6.934795379638672
+              },
+              "steps": 100,
+              "times_as_fast_as_one_thread_median": 80.69194717019784,
+              "times_as_fast_least": 18.206989340012537,
+              "times_as_fast_median": 18.68633178058749,
+              "upload_us": {
+                "least": 4418.415999999999,
+                "median": 4952.917,
+                "quarter": 4544.125,
+                "rounds": 9,
+                "three_quarters": 5140.459
+              }
+            }
+          ],
+          "steps_per_dispatch": 50,
+          "width": null
+        },
+        "compilation": {
+          "again_ms": {
+            "least": 3.0551250000000003,
+            "median": 3.1155839999999997,
+            "quarter": 3.1041250000000002,
+            "rounds": 5,
+            "three_quarters": 3.2676670000000003
+          },
+          "first_ms": {
+            "least": 408.1255,
+            "median": 411.743292,
+            "quarter": 410.338541,
+            "rounds": 5,
+            "three_quarters": 415.526834
+          }
+        }
+      },
+      "implicit": {
+        "against_cpu": {
+          "cpu_threads": 8,
+          "dispatches_per_submission": 4,
+          "group": 64,
+          "integrator": "ImplicitFast",
+          "load_at_end": "{ 14,04 16,91 21,57 }",
+          "rows": [
+            {
+              "copies": 1,
+              "cpu_million_steps_per_s": 0.8460236886632826,
+              "cpu_ns_per_step": {
+                "least": 623.584,
+                "median": 1182.0,
+                "quarter": 666.584,
+                "rounds": 9,
+                "three_quarters": 1620.0
+              },
+              "cpu_one_thread_ns_per_step": {
+                "least": 602.25,
+                "median": 1051.916,
+                "quarter": 608.25,
+                "rounds": 9,
+                "three_quarters": 1609.584
+              },
+              "download_us": {
+                "least": 175.542,
+                "median": 199.79199999999997,
+                "quarter": 175.667,
+                "rounds": 9,
+                "three_quarters": 219.292
+              },
+              "gpu_clock_ns_per_step": {
+                "least": 13053.75,
+                "median": 18902.334,
+                "quarter": 15704.751999999999,
+                "rounds": 9,
+                "three_quarters": 20714.582
+              },
+              "gpu_million_steps_per_s": 0.0496538678525864,
+              "gpu_ns_per_step": {
+                "least": 13975.0,
+                "median": 20139.418,
+                "quarter": 16888.25,
+                "rounds": 9,
+                "three_quarters": 21993.0
+              },
+              "steps": 500,
+              "times_as_fast_as_one_thread_median": 0.05223169805602127,
+              "times_as_fast_least": 0.0446213953488372,
+              "times_as_fast_median": 0.058690871801757125,
+              "upload_us": {
+                "least": 265.916,
+                "median": 396.29200000000003,
+                "quarter": 351.625,
+                "rounds": 9,
+                "three_quarters": 540.25
+              }
+            },
+            {
+              "copies": 16,
+              "cpu_million_steps_per_s": 2.262657162752364,
+              "cpu_ns_per_step": {
+                "least": 345.796875,
+                "median": 441.95825,
+                "quarter": 384.948,
+                "rounds": 9,
+                "three_quarters": 775.958375
+              },
+              "cpu_one_thread_ns_per_step": {
+                "least": 607.947875,
+                "median": 649.515625,
+                "quarter": 622.484375,
+                "rounds": 9,
+                "three_quarters": 708.770875
+              },
+              "download_us": {
+                "least": 177.083,
+                "median": 235.208,
+                "quarter": 228.042,
+                "rounds": 9,
+                "three_quarters": 237.166
+              },
+              "gpu_clock_ns_per_step": {
+                "least": 795.666625,
+                "median": 887.359375,
+                "quarter": 820.91675,
+                "rounds": 9,
+                "three_quarters": 1128.093875
+              },
+              "gpu_million_steps_per_s": 1.0567508214586463,
+              "gpu_ns_per_step": {
+                "least": 840.2605,
+                "median": 946.296875,
+                "quarter": 898.177125,
+                "rounds": 9,
+                "three_quarters": 1180.9635
+              },
+              "steps": 500,
+              "times_as_fast_as_one_thread_median": 0.6863761702689761,
+              "times_as_fast_least": 0.41153532148661043,
+              "times_as_fast_median": 0.46703974373792584,
+              "upload_us": {
+                "least": 276.875,
+                "median": 362.042,
+                "quarter": 308.125,
+                "rounds": 9,
+                "three_quarters": 540.542
+              }
+            },
+            {
+              "copies": 256,
+              "cpu_million_steps_per_s": 5.329354969848342,
+              "cpu_ns_per_step": {
+                "least": 164.5208359375,
+                "median": 187.63996875,
+                "quarter": 168.82975,
+                "rounds": 9,
+                "three_quarters": 246.28287499999996
+              },
+              "cpu_one_thread_ns_per_step": {
+                "least": 618.52115625,
+                "median": 630.6477890625,
+                "quarter": 626.657875,
+                "rounds": 9,
+                "three_quarters": 743.736328125
+              },
+              "download_us": {
+                "least": 184.167,
+                "median": 268.458,
+                "quarter": 187.417,
+                "rounds": 9,
+                "three_quarters": 423.95799999999997
+              },
+              "gpu_clock_ns_per_step": {
+                "least": 60.424484375,
+                "median": 67.5413359375,
+                "quarter": 63.653640625,
+                "rounds": 9,
+                "three_quarters": 80.3248671875
+              },
+              "gpu_million_steps_per_s": 14.047730676907463,
+              "gpu_ns_per_step": {
+                "least": 63.4609375,
+                "median": 71.185875,
+                "quarter": 68.52115625,
+                "rounds": 9,
+                "three_quarters": 83.9453125
+              },
+              "steps": 500,
+              "times_as_fast_as_one_thread_median": 8.859170292737149,
+              "times_as_fast_least": 2.592474085928844,
+              "times_as_fast_median": 2.635915745223333,
+              "upload_us": {
+                "least": 335.0,
+                "median": 415.625,
+                "quarter": 373.167,
+                "rounds": 9,
+                "three_quarters": 587.292
+              }
+            },
+            {
+              "copies": 1024,
+              "cpu_million_steps_per_s": 6.282198953682586,
+              "cpu_ns_per_step": {
+                "least": 149.707681640625,
+                "median": 159.179931640625,
+                "quarter": 154.234212890625,
+                "rounds": 9,
+                "three_quarters": 202.15071484375
+              },
+              "cpu_one_thread_ns_per_step": {
+                "least": 616.6829427083334,
+                "median": 663.935003505609,
+                "quarter": 629.4728841145833,
+                "rounds": 9,
+                "three_quarters": 741.4179361979167
+              },
+              "download_us": {
+                "least": 185.917,
+                "median": 246.708,
+                "quarter": 202.958,
+                "rounds": 9,
+                "three_quarters": 289.58299999999997
+              },
+              "gpu_clock_ns_per_step": {
+                "least": 15.7118359375,
+                "median": 22.96769140625,
+                "quarter": 18.844970703125,
+                "rounds": 9,
+                "three_quarters": 24.67993359375
+              },
+              "gpu_million_steps_per_s": 42.23580165572592,
+              "gpu_ns_per_step": {
+                "least": 16.5322265625,
+                "median": 23.676595703125,
+                "quarter": 19.833333984375,
+                "rounds": 9,
+                "three_quarters": 25.501302734375
+              },
+              "steps": 500,
+              "times_as_fast_as_one_thread_median": 28.041827120356594,
+              "times_as_fast_least": 9.055506290979976,
+              "times_as_fast_median": 6.723092020345448,
+              "upload_us": {
+                "least": 443.875,
+                "median": 547.167,
+                "quarter": 523.042,
+                "rounds": 9,
+                "three_quarters": 756.958
+              }
+            },
+            {
+              "copies": 4096,
+              "cpu_million_steps_per_s": 6.1683788552495145,
+              "cpu_ns_per_step": {
+                "least": 147.79923686043162,
+                "median": 162.11714997838754,
+                "quarter": 148.79155793737192,
+                "rounds": 9,
+                "three_quarters": 202.30104640272796
+              },
+              "cpu_one_thread_ns_per_step": {
+                "least": 629.9288493677512,
+                "median": 638.5187635913337,
+                "quarter": 631.0312575507409,
+                "rounds": 9,
+                "three_quarters": 750.3282483287693
+              },
+              "download_us": {
+                "least": 257.875,
+                "median": 315.959,
+                "quarter": 278.95799999999997,
+                "rounds": 9,
+                "three_quarters": 356.541
+              },
+              "gpu_clock_ns_per_step": {
+                "least": 6.25506091508709,
+                "median": 8.23943341364626,
+                "quarter": 8.092827968910093,
+                "rounds": 9,
+                "three_quarters": 8.262363621445953
+              },
+              "gpu_million_steps_per_s": 117.71431936633198,
+              "gpu_ns_per_step": {
+                "least": 6.522194283907531,
+                "median": 8.49514320248463,
+                "quarter": 8.414054495389344,
+                "rounds": 9,
+                "three_quarters": 8.860582695632685
+              },
+              "steps": 488,
+              "times_as_fast_as_one_thread_median": 75.16280165878568,
+              "times_as_fast_least": 22.660968138453427,
+              "times_as_fast_median": 19.08350996731545,
+              "upload_us": {
+                "least": 573.9169999999999,
+                "median": 815.167,
+                "quarter": 619.0409999999999,
+                "rounds": 9,
+                "three_quarters": 1669.0
+              }
+            },
+            {
+              "copies": 16384,
+              "cpu_million_steps_per_s": 6.065596270406977,
+              "cpu_ns_per_step": {
+                "least": 146.21046722912396,
+                "median": 164.8642533099065,
+                "quarter": 147.89306140336834,
+                "rounds": 9,
+                "three_quarters": 199.51654653080175
+              },
+              "cpu_one_thread_ns_per_step": {
+                "least": 634.6244812011719,
+                "median": 640.4435882568358,
+                "quarter": 637.5104064941406,
+                "rounds": 9,
+                "three_quarters": 700.1090571085612
+              },
+              "download_us": {
+                "least": 383.125,
+                "median": 557.917,
+                "quarter": 460.29200000000003,
+                "rounds": 9,
+                "three_quarters": 1476.583
+              },
+              "gpu_clock_ns_per_step": {
+                "least": 5.753751660956711,
+                "median": 6.503559050012807,
+                "quarter": 6.437895727939293,
+                "rounds": 9,
+                "three_quarters": 6.549606073098104
+              },
+              "gpu_million_steps_per_s": 146.39821291244004,
+              "gpu_ns_per_step": {
+                "least": 5.988261738761526,
+                "median": 6.830684474257172,
+                "quarter": 6.690562263863986,
+                "rounds": 9,
+                "three_quarters": 6.91625476274334
+              },
+              "steps": 122,
+              "times_as_fast_as_one_thread_median": 93.75979679203134,
+              "times_as_fast_least": 24.416178451705882,
+              "times_as_fast_median": 24.13583205771414,
+              "upload_us": {
+                "least": 1280.292,
+                "median": 1819.209,
+                "quarter": 1370.125,
+                "rounds": 9,
+                "three_quarters": 2002.709
+              }
+            },
+            {
+              "copies": 65536,
+              "cpu_million_steps_per_s": 6.432661411146172,
+              "cpu_ns_per_step": {
+                "least": 149.29061889648438,
+                "median": 155.4566510009766,
+                "quarter": 151.17464065551758,
+                "rounds": 9,
+                "three_quarters": 205.74391052246094
+              },
+              "cpu_one_thread_ns_per_step": {
+                "least": 635.7308700561523,
+                "median": 643.3462783813477,
+                "quarter": 637.508073425293,
+                "rounds": 9,
+                "three_quarters": 651.0020568847656
+              },
+              "download_us": {
+                "least": 816.042,
+                "median": 1373.833,
+                "quarter": 1000.584,
+                "rounds": 9,
+                "three_quarters": 1595.5
+              },
+              "gpu_clock_ns_per_step": {
+                "least": 3.886057586669922,
+                "median": 3.9073245239257814,
+                "quarter": 3.899472503662109,
+                "rounds": 9,
+                "three_quarters": 3.9713096618652344
+              },
+              "gpu_million_steps_per_s": 250.38109610498768,
+              "gpu_ns_per_step": {
+                "least": 3.950411376953125,
+                "median": 3.9939117431640625,
+                "quarter": 3.991769104003906,
+                "rounds": 9,
+                "three_quarters": 4.0558560180664065
+              },
+              "steps": 100,
+              "times_as_fast_as_one_thread_median": 161.0817463561864,
+              "times_as_fast_least": 37.791157591194796,
+              "times_as_fast_median": 38.92340667443505,
+              "upload_us": {
+                "least": 4240.2919999999995,
+                "median": 5319.333,
+                "quarter": 4389.333,
+                "rounds": 9,
+                "three_quarters": 6135.333
+              }
+            }
+          ],
+          "steps_per_dispatch": 50,
+          "width": null
+        },
+        "compilation": {
+          "again_ms": {
+            "least": 2.857708,
+            "median": 3.864916,
+            "quarter": 3.617042,
+            "rounds": 5,
+            "three_quarters": 4.486625
+          },
+          "first_ms": {
+            "least": 244.31287500000002,
+            "median": 247.058708,
+            "quarter": 245.83274999999998,
+            "rounds": 5,
+            "three_quarters": 248.414
+          }
+        }
+      }
+    }
+  }
+}

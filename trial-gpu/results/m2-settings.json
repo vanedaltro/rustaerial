@@ -1,0 +1,371 @@
+{
+  "gpu": {
+    "backend": "metal",
+    "device": 0,
+    "driver": "",
+    "driver_info": "",
+    "limits": {
+      "max_buffer_size": {
+        "adapter": 14302248960,
+        "default": 268435456
+      },
+      "max_compute_invocations_per_workgroup": {
+        "adapter": 1024,
+        "default": 256
+      },
+      "max_compute_workgroup_size_x": {
+        "adapter": 1024,
+        "default": 256
+      },
+      "max_compute_workgroup_storage_size": {
+        "adapter": 32768,
+        "default": 16384
+      },
+      "max_compute_workgroups_per_dimension": {
+        "adapter": 65535,
+        "default": 65535
+      },
+      "max_storage_buffer_binding_size": {
+        "adapter": 4294967292,
+        "default": 134217728
+      },
+      "max_storage_buffers_per_shader_stage": {
+        "adapter": 29,
+        "default": 8
+      },
+      "max_uniform_buffer_binding_size": {
+        "adapter": 14302248960,
+        "default": 65536
+      }
+    },
+    "name": "Apple M2",
+    "subgroup_sizes": [
+      4,
+      64
+    ],
+    "timestamps": true,
+    "type": "IntegratedGpu",
+    "vendor": 0,
+    "wgpu": "31.0.1"
+  },
+  "machine": {
+    "architecture": "aarch64",
+    "commit": "f20f5fecb76b05a7dbaa774ffa5ba7651820d239",
+    "has_local_changes": true,
+    "load_at_start": "{ 25,34 26,85 27,81 }",
+    "processor": "Apple M2",
+    "rustc": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+    "system": "macOS 26.7",
+    "threads": 8
+  },
+  "settings": {
+    "load": "{ 32,01 28,34 28,31 }",
+    "result": {
+      "copies": 16384,
+      "load_at_end": "{ 32,01 28,34 28,31 }",
+      "rows": [
+        {
+          "ns_per_step": {
+            "least": 9.68345642089844,
+            "median": 10.0922900390625,
+            "quarter": 9.894536437988283,
+            "rounds": 9,
+            "three_quarters": 10.416730346679687
+          },
+          "setting": "copies in a block: all, 1 steps per dispatch"
+        },
+        {
+          "ns_per_step": {
+            "least": 3.099517822265625,
+            "median": 3.10736328125,
+            "quarter": 3.1053036499023436,
+            "rounds": 9,
+            "three_quarters": 3.121312561035156
+          },
+          "setting": "copies in a block: all, 50 steps per dispatch"
+        },
+        {
+          "ns_per_step": {
+            "least": 13.315938415527343,
+            "median": 13.497581481933594,
+            "quarter": 13.407261962890624,
+            "rounds": 9,
+            "three_quarters": 13.535512390136718
+          },
+          "setting": "copies in a block: 1, 1 steps per dispatch"
+        },
+        {
+          "ns_per_step": {
+            "least": 3.064600830078125,
+            "median": 3.1101608276367188,
+            "quarter": 3.0814996337890626,
+            "rounds": 9,
+            "three_quarters": 3.125521240234375
+          },
+          "setting": "copies in a block: 1, 50 steps per dispatch"
+        },
+        {
+          "ns_per_step": {
+            "least": 8.845875854492187,
+            "median": 9.025599060058594,
+            "quarter": 9.020182495117188,
+            "rounds": 9,
+            "three_quarters": 9.525985717773438
+          },
+          "setting": "copies in a block: 8, 1 steps per dispatch"
+        },
+        {
+          "ns_per_step": {
+            "least": 2.5751495361328125,
+            "median": 2.6190185546875,
+            "quarter": 2.608642578125,
+            "rounds": 9,
+            "three_quarters": 2.6595306396484375
+          },
+          "setting": "copies in a block: 8, 50 steps per dispatch"
+        },
+        {
+          "ns_per_step": {
+            "least": 8.834915161132812,
+            "median": 9.058113098144531,
+            "quarter": 9.035848083496093,
+            "rounds": 9,
+            "three_quarters": 9.088427124023438
+          },
+          "setting": "copies in a block: 32, 1 steps per dispatch"
+        },
+        {
+          "ns_per_step": {
+            "least": 2.9896163940429688,
+            "median": 3.045374450683594,
+            "quarter": 3.0333071899414064,
+            "rounds": 9,
+            "three_quarters": 3.0524700927734374
+          },
+          "setting": "copies in a block: 32, 50 steps per dispatch"
+        },
+        {
+          "ns_per_step": {
+            "least": 8.853225708007812,
+            "median": 9.17931884765625,
+            "quarter": 9.110832214355469,
+            "rounds": 9,
+            "three_quarters": 9.286397094726562
+          },
+          "setting": "copies in a block: 64, 1 steps per dispatch"
+        },
+        {
+          "ns_per_step": {
+            "least": 2.966067199707031,
+            "median": 3.0304336547851562,
+            "quarter": 3.0161666870117188,
+            "rounds": 9,
+            "three_quarters": 3.0591836547851563
+          },
+          "setting": "copies in a block: 64, 50 steps per dispatch"
+        },
+        {
+          "ns_per_step": {
+            "least": 4.36865478515625,
+            "median": 4.437281188964843,
+            "quarter": 4.432156982421875,
+            "rounds": 9,
+            "three_quarters": 4.486910705566406
+          },
+          "setting": "work group: 16"
+        },
+        {
+          "ns_per_step": {
+            "least": 3.1028622436523436,
+            "median": 3.1284588623046874,
+            "quarter": 3.111852111816406,
+            "rounds": 9,
+            "three_quarters": 3.1356683349609376
+          },
+          "setting": "work group: 32"
+        },
+        {
+          "ns_per_step": {
+            "least": 3.089320068359375,
+            "median": 3.145268859863281,
+            "quarter": 3.125216064453125,
+            "rounds": 9,
+            "three_quarters": 3.182309265136719
+          },
+          "setting": "work group: 64"
+        },
+        {
+          "ns_per_step": {
+            "least": 3.4859848022460938,
+            "median": 3.5079193115234375,
+            "quarter": 3.497467041015625,
+            "rounds": 9,
+            "three_quarters": 3.5195541381835938
+          },
+          "setting": "work group: 128"
+        },
+        {
+          "ns_per_step": {
+            "least": 3.602384033203125,
+            "median": 3.6360040283203126,
+            "quarter": 3.622462158203125,
+            "rounds": 9,
+            "three_quarters": 3.653628234863281
+          },
+          "setting": "work group: 256"
+        },
+        {
+          "ns_per_step": {
+            "least": 464.11094665527344,
+            "median": 473.1977719116211,
+            "quarter": 468.70051055908203,
+            "rounds": 9,
+            "three_quarters": 475.7052102661133
+          },
+          "setting": "model as constants, 1 steps per dispatch"
+        },
+        {
+          "ns_per_step": {
+            "least": 15.240160522460938,
+            "median": 15.627059936523438,
+            "quarter": 15.381507873535156,
+            "rounds": 9,
+            "three_quarters": 15.739173889160156
+          },
+          "setting": "all guards, 1 steps per dispatch"
+        },
+        {
+          "ns_per_step": {
+            "least": 8.904876708984375,
+            "median": 9.142087097167968,
+            "quarter": 8.97795379638672,
+            "rounds": 9,
+            "three_quarters": 9.813397521972655
+          },
+          "setting": "no guards, 1 steps per dispatch"
+        },
+        {
+          "ns_per_step": {
+            "least": 376.02549224853516,
+            "median": 383.50374847412115,
+            "quarter": 382.79345184326166,
+            "rounds": 9,
+            "three_quarters": 385.45420318603516
+          },
+          "setting": "model as constants, 50 steps per dispatch"
+        },
+        {
+          "ns_per_step": {
+            "least": 6.710306701660156,
+            "median": 6.75445556640625,
+            "quarter": 6.743977966308594,
+            "rounds": 9,
+            "three_quarters": 6.792042846679688
+          },
+          "setting": "all guards, 50 steps per dispatch"
+        },
+        {
+          "ns_per_step": {
+            "least": 3.0109024047851562,
+            "median": 3.03070068359375,
+            "quarter": 3.022066650390625,
+            "rounds": 9,
+            "three_quarters": 3.0378341674804688
+          },
+          "setting": "no guards, 50 steps per dispatch"
+        },
+        {
+          "ns_per_step": {
+            "least": 11.892051696777344,
+            "median": 13.158035278320312,
+            "quarter": 12.489789123535155,
+            "rounds": 9,
+            "three_quarters": 15.630912780761719
+          },
+          "setting": "1 steps x 1 dispatches"
+        },
+        {
+          "ns_per_step": {
+            "least": 8.780835571289062,
+            "median": 9.148584899902344,
+            "quarter": 9.095191955566406,
+            "rounds": 9,
+            "three_quarters": 9.201469421386719
+          },
+          "setting": "1 steps x 10 dispatches"
+        },
+        {
+          "ns_per_step": {
+            "least": 8.623822326660155,
+            "median": 8.77905517578125,
+            "quarter": 8.686065673828125,
+            "rounds": 9,
+            "three_quarters": 8.857332763671875
+          },
+          "setting": "1 steps x 200 dispatches"
+        },
+        {
+          "ns_per_step": {
+            "least": 5.155995788574219,
+            "median": 5.445404052734375,
+            "quarter": 5.2241259765625,
+            "rounds": 9,
+            "three_quarters": 5.528424377441406
+          },
+          "setting": "5 steps x 1 dispatches"
+        },
+        {
+          "ns_per_step": {
+            "least": 4.115104675292969,
+            "median": 4.174156188964844,
+            "quarter": 4.128328857421875,
+            "rounds": 9,
+            "three_quarters": 4.263509216308594
+          },
+          "setting": "10 steps x 1 dispatches"
+        },
+        {
+          "ns_per_step": {
+            "least": 3.6923727416992187,
+            "median": 3.7356185913085938,
+            "quarter": 3.6973699951171874,
+            "rounds": 9,
+            "three_quarters": 3.751614990234375
+          },
+          "setting": "10 steps x 20 dispatches"
+        },
+        {
+          "ns_per_step": {
+            "least": 3.174959716796875,
+            "median": 3.2590737915039063,
+            "quarter": 3.204561767578125,
+            "rounds": 9,
+            "three_quarters": 3.271268005371094
+          },
+          "setting": "50 steps x 1 dispatches"
+        },
+        {
+          "ns_per_step": {
+            "least": 3.0916213989257812,
+            "median": 3.1310528564453124,
+            "quarter": 3.1142172241210937,
+            "rounds": 9,
+            "three_quarters": 3.174413146972656
+          },
+          "setting": "50 steps x 4 dispatches"
+        },
+        {
+          "ns_per_step": {
+            "least": 2.9859799194335936,
+            "median": 3.014501037597656,
+            "quarter": 2.9935202026367187,
+            "rounds": 9,
+            "three_quarters": 3.0746588134765624
+          },
+          "setting": "200 steps x 1 dispatches"
+        }
+      ],
+      "steps": 200
+    }
+  }
+}

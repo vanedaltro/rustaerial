@@ -1,0 +1,1199 @@
+{
+  "exchange": {
+    "gpu": {
+      "backend": "metal",
+      "device": 0,
+      "driver": "",
+      "driver_info": "",
+      "limits": {
+        "max_buffer_size": {
+          "adapter": 14302248960,
+          "default": 268435456
+        },
+        "max_compute_invocations_per_workgroup": {
+          "adapter": 1024,
+          "default": 256
+        },
+        "max_compute_workgroup_size_x": {
+          "adapter": 1024,
+          "default": 256
+        },
+        "max_compute_workgroup_storage_size": {
+          "adapter": 32768,
+          "default": 16384
+        },
+        "max_compute_workgroups_per_dimension": {
+          "adapter": 65535,
+          "default": 65535
+        },
+        "max_storage_buffer_binding_size": {
+          "adapter": 4294967292,
+          "default": 134217728
+        },
+        "max_storage_buffers_per_shader_stage": {
+          "adapter": 29,
+          "default": 8
+        },
+        "max_uniform_buffer_binding_size": {
+          "adapter": 14302248960,
+          "default": 65536
+        }
+      },
+      "name": "Apple M2",
+      "subgroup_sizes": [
+        4,
+        64
+      ],
+      "timestamps": true,
+      "type": "IntegratedGpu",
+      "vendor": 0,
+      "wgpu": "31.0.1"
+    },
+    "versions": {
+      "python": "3.13.5",
+      "torch": "2.16.0",
+      "numpy": "2.6.0",
+      "system": "macOS-26.7-arm64-arm-64bit-Mach-O",
+      "cuda": null,
+      "cuda_device": null
+    },
+    "speed": [
+      {
+        "pytorch_device": "cpu",
+        "pytorch_threads": 4,
+        "steps_per_action": 5,
+        "rounds": 7,
+        "load_before": [
+          16.89697265625,
+          18.26611328125,
+          20.21923828125
+        ],
+        "load_after": [
+          18.630859375,
+          18.57177734375,
+          20.28271484375
+        ],
+        "rows": [
+          {
+            "copies": 256,
+            "actions_of_a_rollout": 32,
+            "exchange": {
+              "us": {
+                "policy": {
+                  "median": 249.5,
+                  "least": 205.1
+                },
+                "move": {
+                  "median": 0.0,
+                  "least": 0.0
+                },
+                "give": {
+                  "median": 78.1,
+                  "least": 66.5
+                },
+                "wait": {
+                  "median": 538.6,
+                  "least": 469.1
+                },
+                "take": {
+                  "median": 1.1,
+                  "least": 1.1
+                },
+                "act": {
+                  "median": 7.2,
+                  "least": 5.7
+                },
+                "steps": {
+                  "median": 248.5,
+                  "least": 190.0
+                },
+                "observe": {
+                  "median": 14.9,
+                  "least": 7.6
+                },
+                "all": {
+                  "median": 888.4,
+                  "least": 768.8
+                }
+              },
+              "million_actions_per_s_median": 0.288,
+              "million_actions_per_s_most": 0.333
+            },
+            "rollout": {
+              "us": {
+                "policy": {
+                  "median": 4.5,
+                  "least": 4.0
+                },
+                "move": {
+                  "median": 0.0,
+                  "least": 0.0
+                },
+                "give": {
+                  "median": 48.7,
+                  "least": 43.2
+                },
+                "wait": {
+                  "median": 579.1,
+                  "least": 407.4
+                },
+                "take": {
+                  "median": 0.9,
+                  "least": 0.8
+                },
+                "act": {
+                  "median": 221.3,
+                  "least": 154.3
+                },
+                "steps": {
+                  "median": 282.1,
+                  "least": 191.6
+                },
+                "observe": {
+                  "median": 18.7,
+                  "least": 8.7
+                },
+                "all": {
+                  "median": 635.5,
+                  "least": 471.1
+                }
+              },
+              "million_actions_per_s_median": 0.403,
+              "million_actions_per_s_most": 0.543
+            },
+            "cpu": {
+              "us": {
+                "policy": {
+                  "median": 254.6,
+                  "least": 246.6
+                },
+                "steps": {
+                  "median": 343.5,
+                  "least": 297.0
+                },
+                "move": {
+                  "median": 24.1,
+                  "least": 17.8
+                },
+                "all": {
+                  "median": 621.5,
+                  "least": 570.1
+                }
+              },
+              "million_actions_per_s_median": 0.412,
+              "million_actions_per_s_most": 0.449
+            }
+          },
+          {
+            "copies": 1024,
+            "actions_of_a_rollout": 32,
+            "exchange": {
+              "us": {
+                "policy": {
+                  "median": 588.5,
+                  "least": 522.1
+                },
+                "move": {
+                  "median": 0.0,
+                  "least": 0.0
+                },
+                "give": {
+                  "median": 101.8,
+                  "least": 88.0
+                },
+                "wait": {
+                  "median": 567.3,
+                  "least": 508.8
+                },
+                "take": {
+                  "median": 3.8,
+                  "least": 3.7
+                },
+                "act": {
+                  "median": 7.7,
+                  "least": 6.2
+                },
+                "steps": {
+                  "median": 279.3,
+                  "least": 219.2
+                },
+                "observe": {
+                  "median": 15.8,
+                  "least": 9.8
+                },
+                "all": {
+                  "median": 1280.4,
+                  "least": 1197.2
+                }
+              },
+              "million_actions_per_s_median": 0.8,
+              "million_actions_per_s_most": 0.855
+            },
+            "rollout": {
+              "us": {
+                "policy": {
+                  "median": 5.0,
+                  "least": 4.9
+                },
+                "move": {
+                  "median": 0.0,
+                  "least": 0.0
+                },
+                "give": {
+                  "median": 47.0,
+                  "least": 41.1
+                },
+                "wait": {
+                  "median": 674.9,
+                  "least": 513.2
+                },
+                "take": {
+                  "median": 3.7,
+                  "least": 3.4
+                },
+                "act": {
+                  "median": 257.9,
+                  "least": 192.8
+                },
+                "steps": {
+                  "median": 334.6,
+                  "least": 246.8
+                },
+                "observe": {
+                  "median": 21.8,
+                  "least": 15.6
+                },
+                "all": {
+                  "median": 736.3,
+                  "least": 569.6
+                }
+              },
+              "million_actions_per_s_median": 1.391,
+              "million_actions_per_s_most": 1.798
+            },
+            "cpu": {
+              "us": {
+                "policy": {
+                  "median": 641.5,
+                  "least": 629.7
+                },
+                "steps": {
+                  "median": 1011.4,
+                  "least": 988.3
+                },
+                "move": {
+                  "median": 28.8,
+                  "least": 22.7
+                },
+                "all": {
+                  "median": 1706.9,
+                  "least": 1651.5
+                }
+              },
+              "million_actions_per_s_median": 0.6,
+              "million_actions_per_s_most": 0.62
+            }
+          },
+          {
+            "copies": 4096,
+            "actions_of_a_rollout": 32,
+            "exchange": {
+              "us": {
+                "policy": {
+                  "median": 2231.7,
+                  "least": 2072.9
+                },
+                "move": {
+                  "median": 0.0,
+                  "least": 0.0
+                },
+                "give": {
+                  "median": 149.1,
+                  "least": 145.5
+                },
+                "wait": {
+                  "median": 1325.3,
+                  "least": 1268.4
+                },
+                "take": {
+                  "median": 15.3,
+                  "least": 14.0
+                },
+                "act": {
+                  "median": 13.0,
+                  "least": 11.5
+                },
+                "steps": {
+                  "median": 825.7,
+                  "least": 697.7
+                },
+                "observe": {
+                  "median": 44.6,
+                  "least": 22.9
+                },
+                "all": {
+                  "median": 3724.1,
+                  "least": 3597.9
+                }
+              },
+              "million_actions_per_s_median": 1.1,
+              "million_actions_per_s_most": 1.138
+            },
+            "rollout": {
+              "us": {
+                "policy": {
+                  "median": 5.6,
+                  "least": 5.4
+                },
+                "move": {
+                  "median": 0.0,
+                  "least": 0.0
+                },
+                "give": {
+                  "median": 47.7,
+                  "least": 46.3
+                },
+                "wait": {
+                  "median": 1023.4,
+                  "least": 962.0
+                },
+                "take": {
+                  "median": 14.7,
+                  "least": 14.6
+                },
+                "act": {
+                  "median": 296.5,
+                  "least": 262.9
+                },
+                "steps": {
+                  "median": 623.6,
+                  "least": 534.7
+                },
+                "observe": {
+                  "median": 24.1,
+                  "least": 21.3
+                },
+                "all": {
+                  "median": 1122.6,
+                  "least": 1035.6
+                }
+              },
+              "million_actions_per_s_median": 3.649,
+              "million_actions_per_s_most": 3.955
+            },
+            "cpu": {
+              "us": {
+                "policy": {
+                  "median": 2345.6,
+                  "least": 2243.0
+                },
+                "steps": {
+                  "median": 4113.1,
+                  "least": 3788.3
+                },
+                "move": {
+                  "median": 109.7,
+                  "least": 96.2
+                },
+                "all": {
+                  "median": 6582.3,
+                  "least": 6231.6
+                }
+              },
+              "million_actions_per_s_median": 0.622,
+              "million_actions_per_s_most": 0.657
+            }
+          },
+          {
+            "copies": 16384,
+            "actions_of_a_rollout": 32,
+            "exchange": {
+              "us": {
+                "policy": {
+                  "median": 8534.0,
+                  "least": 7080.7
+                },
+                "move": {
+                  "median": 0.0,
+                  "least": 0.0
+                },
+                "give": {
+                  "median": 280.0,
+                  "least": 238.0
+                },
+                "wait": {
+                  "median": 3092.5,
+                  "least": 2144.3
+                },
+                "take": {
+                  "median": 62.9,
+                  "least": 49.7
+                },
+                "act": {
+                  "median": 18.1,
+                  "least": 13.9
+                },
+                "steps": {
+                  "median": 2462.2,
+                  "least": 1473.9
+                },
+                "observe": {
+                  "median": 61.4,
+                  "least": 37.5
+                },
+                "all": {
+                  "median": 12054.9,
+                  "least": 10248.2
+                }
+              },
+              "million_actions_per_s_median": 1.359,
+              "million_actions_per_s_most": 1.599
+            },
+            "rollout": {
+              "us": {
+                "policy": {
+                  "median": 8.7,
+                  "least": 5.5
+                },
+                "move": {
+                  "median": 0.0,
+                  "least": 0.0
+                },
+                "give": {
+                  "median": 55.6,
+                  "least": 45.9
+                },
+                "wait": {
+                  "median": 2108.5,
+                  "least": 1989.3
+                },
+                "take": {
+                  "median": 74.1,
+                  "least": 61.9
+                },
+                "act": {
+                  "median": 740.1,
+                  "least": 694.9
+                },
+                "steps": {
+                  "median": 1234.4,
+                  "least": 1155.6
+                },
+                "observe": {
+                  "median": 25.5,
+                  "least": 22.9
+                },
+                "all": {
+                  "median": 2246.9,
+                  "least": 2111.8
+                }
+              },
+              "million_actions_per_s_median": 7.292,
+              "million_actions_per_s_most": 7.758
+            },
+            "cpu": {
+              "us": {
+                "policy": {
+                  "median": 9970.4,
+                  "least": 7373.4
+                },
+                "steps": {
+                  "median": 17753.8,
+                  "least": 14026.5
+                },
+                "move": {
+                  "median": 324.7,
+                  "least": 203.0
+                },
+                "all": {
+                  "median": 28070.7,
+                  "least": 21631.4
+                }
+              },
+              "million_actions_per_s_median": 0.584,
+              "million_actions_per_s_most": 0.757
+            }
+          },
+          {
+            "copies": 65536,
+            "actions_of_a_rollout": 16,
+            "exchange": {
+              "us": {
+                "policy": {
+                  "median": 27632.8,
+                  "least": 26404.5
+                },
+                "move": {
+                  "median": 0.0,
+                  "least": 0.0
+                },
+                "give": {
+                  "median": 365.1,
+                  "least": 292.6
+                },
+                "wait": {
+                  "median": 11868.2,
+                  "least": 6993.0
+                },
+                "take": {
+                  "median": 266.0,
+                  "least": 210.2
+                },
+                "act": {
+                  "median": 38.8,
+                  "least": 34.1
+                },
+                "steps": {
+                  "median": 9168.0,
+                  "least": 5930.2
+                },
+                "observe": {
+                  "median": 183.6,
+                  "least": 150.3
+                },
+                "all": {
+                  "median": 39744.9,
+                  "least": 38533.9
+                }
+              },
+              "million_actions_per_s_median": 1.649,
+              "million_actions_per_s_most": 1.701
+            },
+            "rollout": {
+              "us": {
+                "policy": {
+                  "median": 15.8,
+                  "least": 11.5
+                },
+                "move": {
+                  "median": 0.0,
+                  "least": 0.0
+                },
+                "give": {
+                  "median": 57.4,
+                  "least": 40.2
+                },
+                "wait": {
+                  "median": 6332.1,
+                  "least": 5539.8
+                },
+                "take": {
+                  "median": 275.9,
+                  "least": 260.4
+                },
+                "act": {
+                  "median": 2008.0,
+                  "least": 1888.1
+                },
+                "steps": {
+                  "median": 3525.0,
+                  "least": 3273.3
+                },
+                "observe": {
+                  "median": 83.9,
+                  "least": 74.0
+                },
+                "all": {
+                  "median": 6683.2,
+                  "least": 5879.7
+                }
+              },
+              "million_actions_per_s_median": 9.806,
+              "million_actions_per_s_most": 11.146
+            },
+            "cpu": {
+              "us": {
+                "policy": {
+                  "median": 28962.3,
+                  "least": 28108.8
+                },
+                "steps": {
+                  "median": 56036.7,
+                  "least": 54733.5
+                },
+                "move": {
+                  "median": 688.4,
+                  "least": 638.5
+                },
+                "all": {
+                  "median": 85723.3,
+                  "least": 84506.0
+                }
+              },
+              "million_actions_per_s_median": 0.765,
+              "million_actions_per_s_most": 0.776
+            }
+          }
+        ]
+      },
+      {
+        "pytorch_device": "mps",
+        "pytorch_threads": 4,
+        "steps_per_action": 5,
+        "rounds": 7,
+        "load_before": [
+          18.630859375,
+          18.57177734375,
+          20.28271484375
+        ],
+        "load_after": [
+          18.73828125,
+          18.5732421875,
+          20.2412109375
+        ],
+        "rows": [
+          {
+            "copies": 256,
+            "actions_of_a_rollout": 32,
+            "exchange": {
+              "us": {
+                "policy": {
+                  "median": 840.2,
+                  "least": 468.0
+                },
+                "move": {
+                  "median": 978.8,
+                  "least": 656.3
+                },
+                "give": {
+                  "median": 175.3,
+                  "least": 87.9
+                },
+                "wait": {
+                  "median": 778.2,
+                  "least": 502.2
+                },
+                "take": {
+                  "median": 2.9,
+                  "least": 1.4
+                },
+                "act": {
+                  "median": 8.7,
+                  "least": 6.1
+                },
+                "steps": {
+                  "median": 293.0,
+                  "least": 202.1
+                },
+                "observe": {
+                  "median": 15.7,
+                  "least": 7.9
+                },
+                "all": {
+                  "median": 3205.6,
+                  "least": 1748.7
+                }
+              },
+              "million_actions_per_s_median": 0.08,
+              "million_actions_per_s_most": 0.146
+            },
+            "rollout": {
+              "us": {
+                "policy": {
+                  "median": 5.4,
+                  "least": 5.3
+                },
+                "move": {
+                  "median": 43.7,
+                  "least": 34.6
+                },
+                "give": {
+                  "median": 50.0,
+                  "least": 44.3
+                },
+                "wait": {
+                  "median": 680.6,
+                  "least": 507.9
+                },
+                "take": {
+                  "median": 1.0,
+                  "least": 0.9
+                },
+                "act": {
+                  "median": 250.5,
+                  "least": 192.7
+                },
+                "steps": {
+                  "median": 317.3,
+                  "least": 243.1
+                },
+                "observe": {
+                  "median": 20.2,
+                  "least": 13.8
+                },
+                "all": {
+                  "median": 782.3,
+                  "least": 597.6
+                }
+              },
+              "million_actions_per_s_median": 0.327,
+              "million_actions_per_s_most": 0.428
+            },
+            "cpu": {
+              "us": {
+                "policy": {
+                  "median": 556.0,
+                  "least": 487.8
+                },
+                "steps": {
+                  "median": 459.7,
+                  "least": 402.9
+                },
+                "move": {
+                  "median": 656.6,
+                  "least": 595.7
+                },
+                "all": {
+                  "median": 1641.7,
+                  "least": 1555.4
+                }
+              },
+              "million_actions_per_s_median": 0.156,
+              "million_actions_per_s_most": 0.165
+            }
+          },
+          {
+            "copies": 1024,
+            "actions_of_a_rollout": 32,
+            "exchange": {
+              "us": {
+                "policy": {
+                  "median": 572.1,
+                  "least": 537.8
+                },
+                "move": {
+                  "median": 740.0,
+                  "least": 727.4
+                },
+                "give": {
+                  "median": 110.7,
+                  "least": 102.0
+                },
+                "wait": {
+                  "median": 590.8,
+                  "least": 565.3
+                },
+                "take": {
+                  "median": 8.1,
+                  "least": 4.9
+                },
+                "act": {
+                  "median": 7.5,
+                  "least": 7.2
+                },
+                "steps": {
+                  "median": 272.6,
+                  "least": 260.1
+                },
+                "observe": {
+                  "median": 19.5,
+                  "least": 8.7
+                },
+                "all": {
+                  "median": 2068.7,
+                  "least": 2006.1
+                }
+              },
+              "million_actions_per_s_median": 0.495,
+              "million_actions_per_s_most": 0.51
+            },
+            "rollout": {
+              "us": {
+                "policy": {
+                  "median": 5.5,
+                  "least": 5.2
+                },
+                "move": {
+                  "median": 46.9,
+                  "least": 44.4
+                },
+                "give": {
+                  "median": 50.8,
+                  "least": 48.6
+                },
+                "wait": {
+                  "median": 667.1,
+                  "least": 628.8
+                },
+                "take": {
+                  "median": 6.5,
+                  "least": 4.4
+                },
+                "act": {
+                  "median": 255.3,
+                  "least": 237.6
+                },
+                "steps": {
+                  "median": 330.5,
+                  "least": 308.8
+                },
+                "observe": {
+                  "median": 21.8,
+                  "least": 19.4
+                },
+                "all": {
+                  "median": 780.8,
+                  "least": 737.7
+                }
+              },
+              "million_actions_per_s_median": 1.311,
+              "million_actions_per_s_most": 1.388
+            },
+            "cpu": {
+              "us": {
+                "policy": {
+                  "median": 599.4,
+                  "least": 575.3
+                },
+                "steps": {
+                  "median": 1191.1,
+                  "least": 898.5
+                },
+                "move": {
+                  "median": 627.6,
+                  "least": 616.6
+                },
+                "all": {
+                  "median": 2434.7,
+                  "least": 2196.9
+                }
+              },
+              "million_actions_per_s_median": 0.421,
+              "million_actions_per_s_most": 0.466
+            }
+          },
+          {
+            "copies": 4096,
+            "actions_of_a_rollout": 32,
+            "exchange": {
+              "us": {
+                "policy": {
+                  "median": 925.0,
+                  "least": 909.6
+                },
+                "move": {
+                  "median": 822.5,
+                  "least": 804.7
+                },
+                "give": {
+                  "median": 150.9,
+                  "least": 114.6
+                },
+                "wait": {
+                  "median": 1239.1,
+                  "least": 1194.8
+                },
+                "take": {
+                  "median": 27.6,
+                  "least": 15.2
+                },
+                "act": {
+                  "median": 12.2,
+                  "least": 12.1
+                },
+                "steps": {
+                  "median": 825.3,
+                  "least": 822.3
+                },
+                "observe": {
+                  "median": 48.4,
+                  "least": 22.7
+                },
+                "all": {
+                  "median": 3191.9,
+                  "least": 3102.8
+                }
+              },
+              "million_actions_per_s_median": 1.283,
+              "million_actions_per_s_most": 1.32
+            },
+            "rollout": {
+              "us": {
+                "policy": {
+                  "median": 7.0,
+                  "least": 5.5
+                },
+                "move": {
+                  "median": 72.6,
+                  "least": 65.9
+                },
+                "give": {
+                  "median": 52.3,
+                  "least": 47.1
+                },
+                "wait": {
+                  "median": 1029.6,
+                  "least": 928.0
+                },
+                "take": {
+                  "median": 23.3,
+                  "least": 20.5
+                },
+                "act": {
+                  "median": 295.9,
+                  "least": 265.8
+                },
+                "steps": {
+                  "median": 632.6,
+                  "least": 558.0
+                },
+                "observe": {
+                  "median": 23.5,
+                  "least": 21.3
+                },
+                "all": {
+                  "median": 1190.3,
+                  "least": 1090.4
+                }
+              },
+              "million_actions_per_s_median": 3.441,
+              "million_actions_per_s_most": 3.756
+            },
+            "cpu": {
+              "us": {
+                "policy": {
+                  "median": 830.5,
+                  "least": 807.5
+                },
+                "steps": {
+                  "median": 4355.5,
+                  "least": 3934.0
+                },
+                "move": {
+                  "median": 862.6,
+                  "least": 816.3
+                },
+                "all": {
+                  "median": 6055.3,
+                  "least": 5636.7
+                }
+              },
+              "million_actions_per_s_median": 0.676,
+              "million_actions_per_s_most": 0.727
+            }
+          },
+          {
+            "copies": 16384,
+            "actions_of_a_rollout": 32,
+            "exchange": {
+              "us": {
+                "policy": {
+                  "median": 2152.4,
+                  "least": 1738.9
+                },
+                "move": {
+                  "median": 1462.8,
+                  "least": 1320.1
+                },
+                "give": {
+                  "median": 737.5,
+                  "least": 232.7
+                },
+                "wait": {
+                  "median": 2715.7,
+                  "least": 1585.7
+                },
+                "take": {
+                  "median": 110.9,
+                  "least": 90.7
+                },
+                "act": {
+                  "median": 14.5,
+                  "least": 8.9
+                },
+                "steps": {
+                  "median": 2103.5,
+                  "least": 988.7
+                },
+                "observe": {
+                  "median": 53.2,
+                  "least": 29.8
+                },
+                "all": {
+                  "median": 7307.2,
+                  "least": 5826.5
+                }
+              },
+              "million_actions_per_s_median": 2.242,
+              "million_actions_per_s_most": 2.812
+            },
+            "rollout": {
+              "us": {
+                "policy": {
+                  "median": 11.9,
+                  "least": 6.3
+                },
+                "move": {
+                  "median": 201.5,
+                  "least": 124.6
+                },
+                "give": {
+                  "median": 112.2,
+                  "least": 49.2
+                },
+                "wait": {
+                  "median": 2200.7,
+                  "least": 1774.0
+                },
+                "take": {
+                  "median": 154.9,
+                  "least": 74.8
+                },
+                "act": {
+                  "median": 720.2,
+                  "least": 604.4
+                },
+                "steps": {
+                  "median": 1204.9,
+                  "least": 1003.2
+                },
+                "observe": {
+                  "median": 25.2,
+                  "least": 21.9
+                },
+                "all": {
+                  "median": 2694.3,
+                  "least": 2454.7
+                }
+              },
+              "million_actions_per_s_median": 6.081,
+              "million_actions_per_s_most": 6.675
+            },
+            "cpu": {
+              "us": {
+                "policy": {
+                  "median": 1689.0,
+                  "least": 1527.3
+                },
+                "steps": {
+                  "median": 33529.3,
+                  "least": 15459.3
+                },
+                "move": {
+                  "median": 1988.8,
+                  "least": 1436.2
+                },
+                "all": {
+                  "median": 36899.3,
+                  "least": 20502.6
+                }
+              },
+              "million_actions_per_s_median": 0.444,
+              "million_actions_per_s_most": 0.799
+            }
+          },
+          {
+            "copies": 65536,
+            "actions_of_a_rollout": 16,
+            "exchange": {
+              "us": {
+                "policy": {
+                  "median": 7255.2,
+                  "least": 6532.3
+                },
+                "move": {
+                  "median": 2652.9,
+                  "least": 2167.6
+                },
+                "give": {
+                  "median": 773.5,
+                  "least": 589.8
+                },
+                "wait": {
+                  "median": 7967.1,
+                  "least": 6390.6
+                },
+                "take": {
+                  "median": 532.8,
+                  "least": 424.7
+                },
+                "act": {
+                  "median": 40.5,
+                  "least": 35.3
+                },
+                "steps": {
+                  "median": 6709.6,
+                  "least": 5320.0
+                },
+                "observe": {
+                  "median": 161.8,
+                  "least": 144.3
+                },
+                "all": {
+                  "median": 19423.4,
+                  "least": 16842.8
+                }
+              },
+              "million_actions_per_s_median": 3.374,
+              "million_actions_per_s_most": 3.891
+            },
+            "rollout": {
+              "us": {
+                "policy": {
+                  "median": 23.3,
+                  "least": 14.4
+                },
+                "move": {
+                  "median": 618.6,
+                  "least": 422.2
+                },
+                "give": {
+                  "median": 128.5,
+                  "least": 64.7
+                },
+                "wait": {
+                  "median": 6215.7,
+                  "least": 6007.3
+                },
+                "take": {
+                  "median": 604.0,
+                  "least": 442.8
+                },
+                "act": {
+                  "median": 2159.8,
+                  "least": 2023.4
+                },
+                "steps": {
+                  "median": 3690.6,
+                  "least": 3552.3
+                },
+                "observe": {
+                  "median": 94.8,
+                  "least": 80.9
+                },
+                "all": {
+                  "median": 7620.3,
+                  "least": 7083.9
+                }
+              },
+              "million_actions_per_s_median": 8.6,
+              "million_actions_per_s_most": 9.251
+            },
+            "cpu": {
+              "us": {
+                "policy": {
+                  "median": 7539.9,
+                  "least": 5418.2
+                },
+                "steps": {
+                  "median": 96845.6,
+                  "least": 70533.5
+                },
+                "move": {
+                  "median": 2615.5,
+                  "least": 2396.9
+                },
+                "all": {
+                  "median": 107633.7,
+                  "least": 86227.7
+                }
+              },
+              "million_actions_per_s_median": 0.609,
+              "million_actions_per_s_most": 0.76
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

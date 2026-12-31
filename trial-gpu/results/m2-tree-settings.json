@@ -1,0 +1,410 @@
+{
+  "gpu": {
+    "backend": "metal",
+    "device": 0,
+    "driver": "",
+    "driver_info": "",
+    "limits": {
+      "max_buffer_size": {
+        "adapter": 14302248960,
+        "default": 268435456
+      },
+      "max_compute_invocations_per_workgroup": {
+        "adapter": 1024,
+        "default": 256
+      },
+      "max_compute_workgroup_size_x": {
+        "adapter": 1024,
+        "default": 256
+      },
+      "max_compute_workgroup_storage_size": {
+        "adapter": 32768,
+        "default": 16384
+      },
+      "max_compute_workgroups_per_dimension": {
+        "adapter": 65535,
+        "default": 65535
+      },
+      "max_storage_buffer_binding_size": {
+        "adapter": 4294967292,
+        "default": 134217728
+      },
+      "max_storage_buffers_per_shader_stage": {
+        "adapter": 29,
+        "default": 8
+      },
+      "max_uniform_buffer_binding_size": {
+        "adapter": 14302248960,
+        "default": 65536
+      }
+    },
+    "name": "Apple M2",
+    "subgroup_sizes": [
+      4,
+      64
+    ],
+    "timestamps": true,
+    "type": "IntegratedGpu",
+    "vendor": 0,
+    "wgpu": "31.0.1"
+  },
+  "machine": {
+    "architecture": "aarch64",
+    "commit": "f20f5fecb76b05a7dbaa774ffa5ba7651820d239",
+    "has_local_changes": true,
+    "load_at_start": "{ 11,79 19,08 21,51 }",
+    "processor": "Apple M2",
+    "rustc": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+    "system": "macOS 26.7",
+    "threads": 8
+  },
+  "tree-settings": {
+    "load": "{ 9,88 17,91 21,00 }",
+    "result": {
+      "settings": {
+        "copies": 16384,
+        "load_at_end": "{ 10,21 18,25 21,15 }",
+        "rows": [
+          {
+            "compiled_ms": 3.299292,
+            "ns_per_step": {
+              "least": 34.45533752441406,
+              "median": 37.296396484375,
+              "quarter": 35.53751586914063,
+              "rounds": 9,
+              "three_quarters": 38.04573059082031
+            },
+            "setting": "Way { solver: Articulated, is_unrolled: false }"
+          },
+          {
+            "compiled_ms": 2.03375,
+            "ns_per_step": {
+              "least": 74.39005554199218,
+              "median": 76.46209716796876,
+              "quarter": 75.17250061035156,
+              "rounds": 9,
+              "three_quarters": 76.57747924804688
+            },
+            "setting": "Way { solver: Articulated, is_unrolled: true }"
+          },
+          {
+            "compiled_ms": 2.061875,
+            "ns_per_step": {
+              "least": 35.51999389648437,
+              "median": 36.24033630371094,
+              "quarter": 35.8346044921875,
+              "rounds": 9,
+              "three_quarters": 36.82309448242187
+            },
+            "setting": "Way { solver: Composite, is_unrolled: false }"
+          },
+          {
+            "compiled_ms": 2.095,
+            "ns_per_step": {
+              "least": 59.580332641601565,
+              "median": 61.93723022460937,
+              "quarter": 61.11493408203125,
+              "rounds": 9,
+              "three_quarters": 62.27775573730469
+            },
+            "setting": "Way { solver: Composite, is_unrolled: true }"
+          },
+          {
+            "compiled_ms": 1.9872919999999998,
+            "ns_per_step": {
+              "least": 106.41868591308594,
+              "median": 108.16953002929688,
+              "quarter": 108.0302685546875,
+              "rounds": 9,
+              "three_quarters": 109.05893981933593
+            },
+            "setting": "Some(1) in a block, 1 steps"
+          },
+          {
+            "compiled_ms": 1.8735,
+            "ns_per_step": {
+              "least": 32.9275,
+              "median": 33.52284729003906,
+              "quarter": 33.42793823242187,
+              "rounds": 9,
+              "three_quarters": 33.592376708984375
+            },
+            "setting": "Some(1) in a block, 50 steps"
+          },
+          {
+            "compiled_ms": 1.9585000000000001,
+            "ns_per_step": {
+              "least": 103.10305297851562,
+              "median": 104.70756530761719,
+              "quarter": 104.57008361816406,
+              "rounds": 9,
+              "three_quarters": 105.31636535644532
+            },
+            "setting": "Some(8) in a block, 1 steps"
+          },
+          {
+            "compiled_ms": 1.860417,
+            "ns_per_step": {
+              "least": 33.20485473632812,
+              "median": 33.629913330078125,
+              "quarter": 33.31926940917969,
+              "rounds": 9,
+              "three_quarters": 33.71854125976562
+            },
+            "setting": "Some(8) in a block, 50 steps"
+          },
+          {
+            "compiled_ms": 1.926,
+            "ns_per_step": {
+              "least": 101.93191528320312,
+              "median": 104.06244934082031,
+              "quarter": 103.55682373046875,
+              "rounds": 9,
+              "three_quarters": 104.68915283203125
+            },
+            "setting": "Some(64) in a block, 1 steps"
+          },
+          {
+            "compiled_ms": 1.8540830000000001,
+            "ns_per_step": {
+              "least": 33.38277160644531,
+              "median": 33.778126831054685,
+              "quarter": 33.70310424804688,
+              "rounds": 9,
+              "three_quarters": 33.975372314453125
+            },
+            "setting": "Some(64) in a block, 50 steps"
+          },
+          {
+            "compiled_ms": 1.8539999999999999,
+            "ns_per_step": {
+              "least": 101.56972229003907,
+              "median": 103.88781188964843,
+              "quarter": 103.35319519042969,
+              "rounds": 9,
+              "three_quarters": 104.33868408203125
+            },
+            "setting": "all in a block, 1 steps"
+          },
+          {
+            "compiled_ms": 1.85375,
+            "ns_per_step": {
+              "least": 43.20943237304687,
+              "median": 44.61880981445312,
+              "quarter": 44.29344177246094,
+              "rounds": 9,
+              "three_quarters": 45.89073181152344
+            },
+            "setting": "all in a block, 10 steps"
+          },
+          {
+            "compiled_ms": 1.955375,
+            "ns_per_step": {
+              "least": 42.62204467773437,
+              "median": 43.817113647460936,
+              "quarter": 43.43727111816406,
+              "rounds": 9,
+              "three_quarters": 44.501495361328125
+            },
+            "setting": "work group 16"
+          },
+          {
+            "compiled_ms": 1.960083,
+            "ns_per_step": {
+              "least": 33.54372680664063,
+              "median": 34.77762878417969,
+              "quarter": 34.59637939453125,
+              "rounds": 9,
+              "three_quarters": 34.87266540527344
+            },
+            "setting": "work group 32"
+          },
+          {
+            "compiled_ms": 1.930375,
+            "ns_per_step": {
+              "least": 36.85918212890625,
+              "median": 37.14960693359375,
+              "quarter": 37.11761474609375,
+              "rounds": 9,
+              "three_quarters": 37.85832763671875
+            },
+            "setting": "work group 128"
+          },
+          {
+            "compiled_ms": 1.925416,
+            "ns_per_step": {
+              "least": 43.380889892578125,
+              "median": 45.334523315429685,
+              "quarter": 45.043080444335935,
+              "rounds": 9,
+              "three_quarters": 46.77541076660156
+            },
+            "setting": "work group 256"
+          },
+          {
+            "compiled_ms": 1.899792,
+            "ns_per_step": {
+              "least": 33.28704833984375,
+              "median": 33.77787231445313,
+              "quarter": 33.58609497070312,
+              "rounds": 9,
+              "three_quarters": 33.85866821289063
+            },
+            "setting": "all guards of wgpu"
+          }
+        ],
+        "steps": 100
+      },
+      "sizes": {
+        "copies": 16384,
+        "load_at_end": "{ 9,88 17,91 21,00 }",
+        "rows": [
+          {
+            "bodies": 4,
+            "ns_per_step": {
+              "least": 15.087000732421876,
+              "median": 15.1115673828125,
+              "quarter": 15.10607421875,
+              "rounds": 9,
+              "three_quarters": 15.153172607421874
+            },
+            "private_bytes": 1668,
+            "solver": "Articulated"
+          },
+          {
+            "bodies": 4,
+            "ns_per_step": {
+              "least": 13.662847290039062,
+              "median": 13.68138671875,
+              "quarter": 13.675079345703125,
+              "rounds": 9,
+              "three_quarters": 13.684972534179687
+            },
+            "private_bytes": 1636,
+            "solver": "Composite"
+          },
+          {
+            "bodies": 7,
+            "ns_per_step": {
+              "least": 23.20068359375,
+              "median": 23.368657836914064,
+              "quarter": 23.31011474609375,
+              "rounds": 9,
+              "three_quarters": 23.40227783203125
+            },
+            "private_bytes": 2856,
+            "solver": "Articulated"
+          },
+          {
+            "bodies": 7,
+            "ns_per_step": {
+              "least": 27.623443603515625,
+              "median": 27.737935180664063,
+              "quarter": 27.692337036132812,
+              "rounds": 9,
+              "three_quarters": 27.745386962890624
+            },
+            "private_bytes": 2752,
+            "solver": "Composite"
+          },
+          {
+            "bodies": 10,
+            "ns_per_step": {
+              "least": 34.360911254882815,
+              "median": 34.61578369140625,
+              "quarter": 34.537378540039064,
+              "rounds": 9,
+              "three_quarters": 34.70181762695312
+            },
+            "private_bytes": 4044,
+            "solver": "Articulated"
+          },
+          {
+            "bodies": 10,
+            "ns_per_step": {
+              "least": 28.778508911132814,
+              "median": 28.89612854003906,
+              "quarter": 28.84465515136719,
+              "rounds": 9,
+              "three_quarters": 28.927637939453124
+            },
+            "private_bytes": 3940,
+            "solver": "Composite"
+          },
+          {
+            "bodies": 13,
+            "ns_per_step": {
+              "least": 64.70962524414062,
+              "median": 66.19501770019531,
+              "quarter": 65.64633666992188,
+              "rounds": 9,
+              "three_quarters": 66.62737487792968
+            },
+            "private_bytes": 5232,
+            "solver": "Articulated"
+          },
+          {
+            "bodies": 13,
+            "ns_per_step": {
+              "least": 44.51250732421875,
+              "median": 45.08883178710938,
+              "quarter": 44.79891479492188,
+              "rounds": 9,
+              "three_quarters": 45.23750305175781
+            },
+            "private_bytes": 5200,
+            "solver": "Composite"
+          },
+          {
+            "bodies": 16,
+            "ns_per_step": {
+              "least": 85.4925537109375,
+              "median": 88.78921508789062,
+              "quarter": 86.17462158203125,
+              "rounds": 9,
+              "three_quarters": 89.19898986816406
+            },
+            "private_bytes": 6420,
+            "solver": "Articulated"
+          },
+          {
+            "bodies": 16,
+            "ns_per_step": {
+              "least": 68.80770324707031,
+              "median": 70.10978698730469,
+              "quarter": 70.00813842773438,
+              "rounds": 9,
+              "three_quarters": 70.96575378417968
+            },
+            "private_bytes": 6532,
+            "solver": "Composite"
+          },
+          {
+            "bodies": 19,
+            "ns_per_step": {
+              "least": 112.7507275390625,
+              "median": 113.67838562011718,
+              "quarter": 113.2832080078125,
+              "rounds": 9,
+              "three_quarters": 113.89925659179687
+            },
+            "private_bytes": 7608,
+            "solver": "Articulated"
+          },
+          {
+            "bodies": 19,
+            "ns_per_step": {
+              "least": 91.18321716308594,
+              "median": 92.34522521972656,
+              "quarter": 92.14841186523438,
+              "rounds": 9,
+              "three_quarters": 93.341064453125
+            },
+            "private_bytes": 7936,
+            "solver": "Composite"
+          }
+        ]
+      }
+    }
+  }
+}

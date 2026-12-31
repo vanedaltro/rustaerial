@@ -1,0 +1,31 @@
+# A trial that ends in a decision, not a part of rustaerial. It has its own workspace, so the
+# project's crates, checks and Cargo.lock do not depend on it.
+[workspace]
+
+[package]
+name = "trial-gpu"
+description = "Measures whether WebGPU is fast and accurate enough for rustaerial"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.99"
+license = "MIT"
+publish = false
+
+[dependencies]
+# Turns numbers into bytes for buffers and back.
+bytemuck = "1.25"
+# Waits for the few calls of wgpu that are asynchronous.
+pollster = "0.4"
+rustaerial = { path = "../crates/rustaerial" }
+serde_json = "1.0"
+wgpu = { version = "=31.0.1", default-features = false, features = [
+    "dx12",
+    "metal",
+    "std",
+    "vulkan",
+    "wgsl",
+] }
+
+[dev-dependencies]
+# The shader compiler inside of wgpu, to translate for Vulkan on a machine without it.
+naga = { version = "=31.0.1", features = ["hlsl-out", "msl-out", "spv-out", "wgsl-in"] }

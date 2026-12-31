@@ -1,0 +1,63 @@
+# Flies the trial on Vulkan without a graphics card. Mesa's lavapipe imitates one on the processor,
+# so this shows that the shaders are right on another platform than Metal, and nothing about speed.
+name: GPU trial
+
+on:
+  push:
+    branches: [gpu-trial]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  accuracy:
+    name: accuracy (Vulkan on the processor)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: trial-gpu
+    env:
+      # The tests take these instead of the first adapter, and fail if there is none like it.
+      TRIAL_BACKEND: vulkan
+      TRIAL_ADAPTER: llvmpipe
+    steps:
+      - uses: actions/checkout@v7
+      - id: rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          echo "version=$(rustc --version | cut -d ' ' -f 2)" >> "$GITHUB_OUTPUT"
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libvulkan1 mesa-vulkan-drivers
+      - uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git/db
+            trial-gpu/target
+          key: trial-gpu-${{ steps.rust.outputs.version }}-${{ hashFiles('trial-gpu/Cargo.lock') }}
+      - run: cargo run --release --locked -- adapters
+      # These fail if a flight is more than 1e-4 m from the CPU after 1 s.
+      - run: cargo test --release --locked
+      # All variants of the models with their numbers, to read. Some miss the limit on Metal too,
+      # as docs/gpu-trial.md says, so this does not fail because of them.
+      - run: |
+          for part in probe verify tree-verify; do
+            cargo run --release --locked -- $part --backend vulkan --adapter llvmpipe \
+              --copies 256 --out "$part.json"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: accuracy
+          path: trial-gpu/*.json
+          if-no-files-found: error
