@@ -1,0 +1,28 @@
+<!-- Every basic shape, materials, a shadow, and shapes that let light through. -->
+<mujoco model="shapes">
+  <asset>
+    <material name="paint" rgba="0.8 0.25 0.15 1" shininess="0.9" specular="0.9"/>
+    <material name="metal" rgba="0.9 0.75 0.4 1" metallic="1" roughness="0.35"/>
+    <material name="chalk" rgba="0.75 0.75 0.7 1" specular="0" roughness="1"/>
+    <material name="glass" rgba="0.2 0.5 0.9 0.4"/>
+    <material name="lamp" rgba="0.3 0.9 0.3 1" emission="0.8"/>
+  </asset>
+  <worldbody>
+    <light pos="-1.5 1.5 4" dir="0.35 -0.35 -1" cutoff="40" exponent="4"/>
+    <camera name="main" pos="2.6 -2.2 1.9" xyaxes="0.65 0.76 0 -0.36 0.31 0.88" fovy="42"/>
+    <camera name="top" pos="0 0 5" fovy="40"/>
+    <!-- Its pixels are not square: in the picture everything is half as wide again. -->
+    <camera name="wide" pos="0.3 -3.2 2.3" xyaxes="1 0 0 0 0.6 1" sensorsize="0.004 0.003" focal="0.006 0.004" resolution="160 120"/>
+    <geom name="floor" type="plane" size="0 0 1" material="chalk"/>
+    <geom name="ball" type="sphere" size="0.3" pos="-0.8 0.7 0.3" material="paint"/>
+    <geom name="capsule" type="capsule" size="0.12 0.3" pos="0 0.9 0.3" euler="20 60 0" material="metal"/>
+    <geom name="ellipsoid" type="ellipsoid" size="0.35 0.2 0.12" pos="0.8 0.7 0.3" euler="0 30 40"/>
+    <geom name="cylinder" type="cylinder" size="0.2 0.25" pos="-0.7 -0.4 0.25" material="lamp"/>
+    <body name="box" pos="0.1 -0.1 0.6"><freejoint/>
+      <geom name="box" type="box" size="0.25 0.2 0.15" euler="25 10 30" material="paint" rgba="0.2 0.35 0.8 1"/>
+    </body>
+    <geom name="glass" type="box" size="0.03 0.5 0.4" pos="0.9 -0.4 0.4" material="glass"/>
+    <geom name="glass_ball" type="sphere" size="0.2" pos="1.2 -0.1 0.25" material="glass" rgba="0.9 0.2 0.5 0.5"/>
+    <geom name="plate" type="plane" size="0.4 0.2 1" pos="-0.2 -1.0 0.3" euler="60 0 0" castshadow="false"/>
+  </worldbody>
+</mujoco>

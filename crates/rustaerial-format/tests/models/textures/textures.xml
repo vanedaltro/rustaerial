@@ -1,0 +1,56 @@
+<!-- Textures of every kind, their places on shapes, and all values of materials.
+     The pictures in "files" have random numbers and were made for this test. -->
+<mujoco model="textures">
+  <compiler texturedir="files" meshdir="files"/>
+  <default>
+    <texture type="2d"/>
+    <material reflectance="0.25"/>
+    <default class="cross">
+      <texture type="cube" gridsize="3 4" gridlayout=".U..LFRB.D.."/>
+    </default>
+    <default class="blue"><texture type="cube" rgb1="0 0 1" rgb2="0.2 0.4 0.61" width="4"/></default>
+  </default>
+  <asset>
+    <texture name="colors" file="colors.png"/>
+    <texture name="linear" file="colors.png" colorspace="linear"/>
+    <texture name="turned" file="colors.png" hflip="true" vflip="true"/>
+    <texture name="one" file="colors.png" nchannel="1"/>
+    <texture name="four" file="colors.png" nchannel="4" vflip="true"/>
+    <texture file="clear.png" nchannel="4"/>
+    <texture name="solid" file="clear.png"/>
+    <texture file="grey.png" colorspace="sRGB"/>
+    <texture name="light_grey" file="grey.png" nchannel="1" hflip="true"/>
+    <texture file="deep.png"/>
+    <texture name="list" file="list.png" nchannel="4"/>
+    <texture name="gradient" builtin="gradient" width="7" height="5" rgb1="1 0 0.3" rgb2="0 1 0.7"/>
+    <texture name="checker" builtin="checker" width="5" height="6" mark="edge" markrgb="0.9 0.8 0.7"/>
+    <texture name="flat" builtin="flat" width="4" height="7" mark="cross"/>
+    <texture name="dots" builtin="flat" width="9" height="9" mark="random" random="0.3" markrgb="1 1 1"/>
+    <texture name="blue" class="blue" builtin="gradient"/>
+    <texture name="blue_checker" class="blue" builtin="checker" mark="cross"/>
+    <texture name="blue_flat" class="blue" builtin="flat" mark="random" random="0.2"/>
+    <texture name="same" type="cube" file="side.png" hflip="true"/>
+    <texture name="cross" class="cross" file="cross.png"/>
+    <texture name="strip" class="cross" gridsize="3 4" file="cross.png" gridlayout="RLUDFB......" vflip="true"/>
+    <texture name="sides" type="cube" fileup="side.png" fileright="other.png" fileback="side.png" vflip="true" rgb1="0.1 0.5 0.9"/>
+    <texture name="sky" type="skybox" builtin="gradient" width="6" height="99" mark="edge"/>
+    <material name="plain"/>
+    <material name="tiles" texture="checker" texrepeat="3 0.5" texuniform="true" reflectance="0.5"/>
+    <material name="layers"><layer role="normal" texture="flat"/><layer role="rgb" texture="colors"/><layer role="orm" texture="solid"/></material>
+    <material name="all">
+      <layer role="occlusion" texture="flat"/><layer role="roughness" texture="flat"/>
+      <layer role="metallic" texture="flat"/><layer role="opacity" texture="flat"/>
+      <layer role="emissive" texture="flat"/><layer role="rgba" texture="four"/>
+    </material>
+    <mesh name="tile" file="tile.obj"/>
+    <mesh name="mirrored" file="tile.obj" scale="-1 1 1"/>
+    <mesh name="written" vertex="0 0 0 1 0 0 0 1 0 0 0 1" texcoord="0 0 1 0 0 1 0.5 0.25" face="0 2 1 0 1 3 1 2 3 0 3 2"/>
+    <mesh name="places" vertex="0 0 0 1 0 0 0 1 0 0 0 1" texcoord="0 0 1 0" face="0 2 1 0 1 3 1 2 3 0 3 2" facetexcoord="0 1 1 0 1 0 0 0 1 1 1 0"/>
+    <mesh name="hull" vertex="0 0 0 1 0 0 0 1 0 0 0 1" texcoord="0 0 1 0 0 1 0.5 0.25"/>
+  </asset>
+  <worldbody>
+    <geom type="plane" size="1 1 1" material="tiles"/>
+    <geom type="mesh" mesh="tile" material="layers" castshadow="false"/>
+    <geom type="mesh" mesh="mirrored" material="all"/>
+  </worldbody>
+</mujoco>

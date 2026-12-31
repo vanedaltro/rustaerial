@@ -59,6 +59,71 @@ fn broken_mesh_files_are_explained() {
     }
 }
 
+/// What is said about a texture with a picture that has this size and these bytes in it.
+fn about_picture(attributes: &str, [width, height]: [u32; 2], pixels: &[u8]) -> String {
+    let mut content = Vec::new();
+    let mut encoder = png::Encoder::new(&mut content, width, height);
+    encoder.set_color(png::ColorType::Rgb);
+    let mut writer = encoder.write_header().unwrap();
+    writer.write_image_data(pixels).unwrap();
+    drop(writer);
+    about_file(attributes, content)
+}
+
+fn about_file(attributes: &str, content: Vec<u8>) -> String {
+    let text = format!("<mujoco><asset><texture name='t' {attributes}/></asset></mujoco>");
+    messages(&Memory::new().with("main.xml", text).with("a.png", content))
+}
+
+#[test]
+fn unusable_pictures_are_explained() {
+    for (attributes, size, expected) in [
+        ("file='a.png'", [2, 1], "needs square sides, but the picture has 2 by 1 pixels"),
+        (
+            "file='a.png' gridsize='2 2'",
+            [2, 3],
+            "needs 2 by 2 equal squares, as 'gridsize' says, but the picture has 3 rows and 2 columns",
+        ),
+        ("fileup='a.png'", [1, 2], "needs square sides, but the picture has 1 by 2 pixels"),
+        ("file='a.png' nchannel='4'", [1, 1], "must have 3 channels, because it is around a shape"),
+        ("type='2d' file='a.png' nchannel='2'", [1, 1], "must have 1, 3 or 4 channels"),
+    ] {
+        let pixels = vec![9; (3 * size[0] * size[1]) as usize];
+        let found = about_picture(attributes, size, &pixels);
+        assert!(found.contains(expected), "{expected}: {found}");
+        assert!(found.contains("error: <texture>: the texture 't' "), "{found}");
+    }
+}
+
+#[test]
+fn broken_and_large_pictures_are_explained() {
+    // Only the beginning of a file with 60000 by 60000 pixels: the size is known from it.
+    let mut large = Vec::new();
+    let mut encoder = png::Encoder::new(&mut large, 60_000, 60_000);
+    encoder.set_color(png::ColorType::Rgb);
+    encoder.write_header().unwrap().write_chunk(png::chunk::IDAT, &[0; 8]).unwrap();
+    // One byte of a picture that is cut off.
+    let mut cut = Vec::new();
+    let encoder = png::Encoder::new(&mut cut, 1, 1);
+    drop(encoder.write_header().unwrap());
+    cut.truncate(40);
+    let size =
+        "has 60000 by 60000 pixels, so all textures together need more than 1073741824 bytes";
+    for (attributes, content, expected) in [
+        ("type='2d' file='a.png'", large, size),
+        ("type='2d' file='a.png'", cut, "is no PNG file that can be read"),
+        ("type='2d' builtin='flat' width='60000' height='60000'", vec![], size),
+    ] {
+        let found = about_file(attributes, content);
+        assert!(found.contains(expected), "{expected}: {found}");
+    }
+    // The second one has no room.
+    let two = "<texture type='2d' builtin='flat' width='14000' height='14000' name='";
+    let text = format!("<mujoco><asset>{two}a'/>{two}b'/></asset></mujoco>");
+    let found = messages(&Memory::new().with("main.xml", text));
+    assert!(found.contains("the texture 'b' has 14000 by 14000 pixels"), "{found}");
+}
+
 #[test]
 fn limits_are_explained() {
     // Each class adds to what the last one says about the same element.

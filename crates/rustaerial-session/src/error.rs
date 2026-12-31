@@ -85,6 +85,8 @@ pub enum SessionError {
         /// What is wrong.
         problem: String,
     },
+    /// This machine cannot draw a picture.
+    Graphics(String),
     /// The simulation cannot be made or continued, for example because there is no
     /// memory.
     Engine(String),
@@ -113,7 +115,9 @@ impl Display for SessionError {
                 }
             }
             Self::Value { path, problem } => write!(f, "{path}: {problem}"),
-            Self::Request(problem) | Self::Engine(problem) => f.write_str(problem),
+            Self::Request(problem) | Self::Graphics(problem) | Self::Engine(problem) => {
+                f.write_str(problem)
+            }
             Self::Recording { path, problem } | Self::File { path, problem } => {
                 write!(f, "{}: {problem}", path.display())
             }

@@ -1,15 +1,24 @@
 <!-- Cameras and lights, and a body that programs move. -->
 <mujoco model="views">
+  <visual><headlight ambient="0.2 0.3 0.4" diffuse="0.5 0.6 0.7" specular="0.1 0 0.2" active="true"/></visual>
+  <visual><headlight diffuse="0.5 0.5 0.7"/></visual>
+  <asset><texture name="picture" type="2d" builtin="flat" width="2" height="2"/></asset>
   <default><light pos="0 0 3"/><camera fovy="60"/></default>
   <worldbody>
     <light name="plain"/>
     <light name="old" directional="true" dir="0 1 -1"/>
     <light name="point" type="point" pos="1 2 3"/>
     <light name="at" mode="targetbodycom" target="b"/>
+    <light name="all" active="false" castshadow="false" bulbradius="0.1" intensity="20" range="5" attenuation="0.5 0.25 0.125"
+           cutoff="30" exponent="3" softness="0.2" ambient="0.1 0.2 0.3" diffuse="0.4 0.5 0.6" specular="0.7 0.8 0.9" texture="picture"/>
+    <light name="image" type="image" texture="picture"/>
     <camera name="simple" pos="0 0 1" xyaxes="0 1 0 0 0 1"/>
     <camera name="angle" fovy="30" mode="targetbody" target="a"/>
     <camera name="sensor" sensorsize="0.036 0.024" focal="0.05 0.04" resolution="640 480"/>
     <camera name="pixels" sensorsize="0.036 0.024" focalpixel="800 700" resolution="640 480" principalpixel="2 3"/>
+    <camera name="shifted" sensorsize="0.036 0.024" focal="0.05 0.04" resolution="640 480" principal="0.001 0.002" principalpixel="0 7"/>
+    <camera name="flat" projection="orthographic" fovy="2"/>
+    <camera name="bent" projection="fisheye" distortion="0.1 0.2 0.3 0.4"/>
     <camera name="away" mode="track" target="a"/>
     <body name="a" mocap="true" pos="1 2 3" quat="0 1 0 0"><geom size="0.1"/><body name="a1"><geom size="0.1"/></body></body>
     <body name="b"><freejoint/><geom size="0.1"/>

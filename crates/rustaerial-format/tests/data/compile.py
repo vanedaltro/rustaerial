@@ -49,12 +49,19 @@ ARRAYS = """
     jnt_type jnt_bodyid jnt_pos jnt_axis jnt_stiffness jnt_limited jnt_range
     jnt_actfrclimited jnt_actfrcrange
     geom_type geom_bodyid geom_pos geom_quat geom_size geom_rgba geom_group geom_matid
-    geom_dataid geom_contype geom_conaffinity geom_fluid
+    geom_dataid geom_contype geom_conaffinity geom_fluid geom_castshadow
     site_bodyid site_pos site_quat site_type site_size
     cam_bodyid cam_pos cam_quat cam_fovy cam_mode cam_targetbodyid
+    cam_projection cam_distortion cam_resolution cam_intrinsic cam_sensorsize
     light_bodyid light_pos light_dir light_type light_mode light_targetbodyid
+    light_active light_castshadow light_diffuse light_specular light_ambient light_attenuation
+    light_cutoff light_exponent light_intensity light_range light_softness light_bulbradius
+    light_texid
     mesh_vertnum mesh_facenum mesh_pos mesh_quat mesh_vert mesh_face
-    mat_rgba mat_texid tex_type tex_width tex_height tex_nchannel
+    mesh_texcoordnum mesh_texcoord mesh_facetexcoord
+    mat_rgba mat_emission mat_specular mat_shininess mat_metallic mat_roughness mat_texid
+    mat_reflectance mat_texrepeat mat_texuniform
+    tex_type tex_width tex_height tex_nchannel tex_colorspace tex_data
     actuator_trntype actuator_trnid actuator_gear actuator_dyntype actuator_dynprm
     actuator_gaintype actuator_gainprm actuator_biastype actuator_biasprm
     actuator_ctrllimited actuator_ctrlrange actuator_forcelimited actuator_forcerange
@@ -95,6 +102,9 @@ def compiled(model):
             values[f"{kind}_names"] = [name or "" for name in names]
     for name in OPTIONS:
         values[f"opt_{name}"] = np.asarray(getattr(model.opt, name)).tolist()
+    for name in ["active", "ambient", "diffuse", "specular"]:
+        array = np.asarray(getattr(model.vis.headlight, name))
+        values[f"headlight_{name}"] = array.astype(float).tolist()
     for name in ARRAYS:
         array = np.asarray(getattr(model, name))
         if array.size:

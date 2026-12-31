@@ -1,0 +1,27 @@
+<!-- A drone with an arm, and a camera and a light of each kind. -->
+<mujoco model="cameras">
+  <worldbody>
+    <camera name="at_drone" pos="0 0 0" mode="targetbody" target="drone"/>
+    <camera name="at_center" pos="3 -2 1" mode="targetbodycom" target="drone"/>
+    <body name="drone" pos="0.1 0.2 1" euler="5 10 20">
+      <freejoint/>
+      <geom type="box" size=".1 .1 .02" mass="1"/>
+      <camera name="fixed" pos=".1 0 0.05" euler="0 -60 -90" fovy="60"/>
+      <camera name="track" pos="-1 0 .5" euler="60 0 -90" mode="track"/>
+      <camera name="track_center" pos="-1 .2 .5" euler="60 0 -90" mode="trackcom"/>
+      <light name="fixed" pos="0 0 -.1" dir="1 0 -1"/>
+      <light name="track" pos="0 0 2" dir="0 .2 -1" mode="track"/>
+      <light name="track_center" pos="0 0 2" dir="0 .2 -1" mode="trackcom"/>
+      <light name="at_hand" pos="0 0 2" mode="targetbody" target="hand"/>
+      <body name="arm" pos=".1 0 -.05">
+        <joint axis="0 1 0"/>
+        <geom type="capsule" size=".01" fromto="0 0 0 .3 0 0" mass=".2"/>
+        <body name="hand" pos=".3 0 0">
+          <joint axis="0 0 1"/>
+          <geom size=".03" pos=".05 0 0" mass=".3"/>
+          <camera name="hand" pos="0 .1 .1" mode="targetbodycom" target="arm"/>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+</mujoco>

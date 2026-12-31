@@ -56,6 +56,19 @@ Examples:
 A run that is stopped with Ctrl-C leaves a recording that can be read.")]
     Run(Run),
 
+    /// Draw a picture of a model
+    ///
+    /// It needs a graphics card, or on Linux and Windows a driver that draws with the
+    /// processor, but no display.
+    #[command(after_help = "\
+Examples:
+  rustaerial render examples/quadrotor.xml --output drone.png
+
+  As it is after two seconds, in another size:
+    rustaerial render examples/quadrotor.xml --output later.png --size 640x480 \\
+      --set \"actuator/*/control=2.943\" --settle-rotors --seconds 2")]
+    Render(Render),
+
     /// Change where a file has its aerial block
     ///
     /// The portable form opens in MuJoCo too, and the plain form is easier to edit. Both
@@ -157,6 +170,31 @@ pub struct Run {
 }
 
 #[derive(Debug, Args)]
+pub struct Render {
+    #[command(flatten)]
+    pub start: Start,
+    /// The picture, a file which ends with .png
+    #[arg(long, value_name = "FILE")]
+    pub output: PathBuf,
+    /// Look through this camera of the model: its name, or its number as @0. Without it,
+    /// the picture shows everything that moves
+    #[arg(long, value_name = "NAME")]
+    pub camera: Option<String>,
+    /// The width and height in pixels
+    #[arg(long, value_name = "SIZE", default_value = "1280x720", value_parser = size)]
+    pub size: [u32; 2],
+    /// Fly for so many simulated seconds first
+    #[arg(long, default_value_t = 0.0, allow_negative_numbers = true)]
+    pub seconds: f64,
+    /// Draw with the processor, even if there is a graphics card
+    #[arg(long)]
+    pub software: bool,
+    /// Replace the picture if it exists
+    #[arg(long)]
+    pub overwrite: bool,
+}
+
+#[derive(Debug, Args)]
 pub struct Convert {
     /// The model file
     pub model: PathBuf,
@@ -239,6 +277,15 @@ impl Start {
     }
 }
 
+/// `640x480`.
+fn size(text: &str) -> Result<[u32; 2], String> {
+    let sides = text.split_once('x').and_then(|(width, height)| {
+        Some([width.trim().parse().ok()?, height.trim().parse().ok()?])
+    });
+    let sides = sides.filter(|sides| !sides.contains(&0));
+    sides.ok_or_else(|| "a width and a height are needed, such as 640x480".into())
+}
+
 /// `path=value`, or `2:path=value` for one copy. No path begins with a number.
 fn change(text: &str) -> Result<Change, SessionError> {
     let copy = text.split_once(':').and_then(|(copy, rest)| Some((copy.parse().ok()?, rest)));
@@ -258,6 +305,14 @@ mod tests {
     #[test]
     fn the_definition_is_consistent() {
         Arguments::command().debug_assert();
+    }
+
+    #[test]
+    fn a_size_has_two_whole_numbers() {
+        assert_eq!(size("640x480"), Ok([640, 480]));
+        for wrong in ["640", "640x", "x480", "-1x5", "6.5x5", "640x480x3", "0x5", "5x0", ""] {
+            assert!(size(wrong).is_err(), "{wrong}");
+        }
     }
 
     #[test]

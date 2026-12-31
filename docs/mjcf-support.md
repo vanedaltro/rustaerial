@@ -7,7 +7,7 @@ The table says which change reads what. The same table in code, with every attri
 | `compiler`, `size`, `statistic`, `include` | `add-model-format` | Of `size` only `nconmax` counts, the most contacts at one moment. Memory is computed |
 | `option` | `add-model-format` | `timestep`, `gravity`, `wind`, `density`, `viscosity`, `integrator`. With `add-contact` also those for contact and the solver, with `add-sensors` also `magnetic` |
 | `default`, `frame`, `replicate`, `attach` | `add-model-format` | |
-| `asset`: `mesh`, `texture`, `material`, `model` | `add-model-format` | Meshes are loaded here, drawn by `add-viewer`, collide with `add-contact` |
+| `asset`: `mesh`, `texture`, `material`, `model` | `add-model-format` | Meshes are loaded here, drawn by `add-viewer`, collide with `add-contact`. `add-viewer` draws [textures and materials](#what-is-drawn) |
 | `asset`: `hfield` | `add-contact` | Terrain, from `elevation` or MuJoCo's binary files |
 | `asset`: `skin` | `add-viewer` | Ignored |
 | `worldbody`, `body`, `inertial`, `joint`, `freejoint`, `geom`, `site`, `camera`, `light` | `add-model-format` | Mass from shapes included |
@@ -27,7 +27,7 @@ The table says which change reads what. The same table in code, with every attri
 | `equality`: `connect`, `weld`, `joint`, `tendon` | `add-aerial-manipulation` | |
 | `equality`: `flex`, `flexstrain` | Not planned | Soft bodies |
 | `tendon` | `add-aerial-manipulation` | Slung loads |
-| `visual` | `add-viewer` | |
+| `visual` | `add-viewer` | `headlight` is used. The rest is about MuJoCo's own window |
 | Fluid forces: inertia and ellipsoid models | `add-flight-core` | The forces work and agree with MuJoCo. Off for a body with a `drag` element, so that drag is not counted twice. Later also for bodies with wings |
 | `deformable`: `flex` | Not planned | Soft bodies |
 | `deformable`: `skin` | `add-viewer` | Ignored |
@@ -35,6 +35,23 @@ The table says which change reads what. The same table in code, with every attri
 | `extension`, `plugin` | Not planned | Compiled code for MuJoCo |
 
 What is not read yet, not simulated yet or not planned gives a warning that names the file, line and element, or an error in strict mode. What only changes how a model looks, how fast MuJoCo is, or its own files gives no warning.
+
+## What is drawn
+
+`rustaerial render`, the desktop app and simulated cameras draw these. What a model asks for and does not get is said when it is drawn, not when it is read, because it changes no flight.
+
+| What | Drawn | Not drawn |
+|---|---|---|
+| `geom` | All shapes, meshes with their normals and places in textures, height fields, planes without end, transparency, `castshadow` | Shadows of transparent shapes; MuJoCo has those |
+| `texture` | PNG files, all of `builtin` and `mark`, one file for each side of a cube, `gridlayout`, `hflip`, `vflip`; as a picture, on a cube or as the sky | KTX files. Of several skies only the first |
+| `material` | `rgba`, `emission`, `specular`, `shininess`, `metallic`, `roughness`, `texrepeat`, `texuniform`, and a `layer` for `rgb` or `rgba` | `reflectance`, and a `layer` for anything else, such as `normal` or `orm` |
+| `light` | `spot`, `directional` and `point`, with colours, `attenuation`, `cutoff`, `exponent`, `active` and `mode`; up to 16. The first one with `castshadow` casts a shadow | The type `image`, `intensity`, and other shadows. `range`, `bulbradius` and `softness` have no effect in MuJoCo's own renderer either |
+| `camera` | Place, `mode`, `fovy`, and both numbers of `focal` or `focalpixel` with `sensorsize`, for the angle and for pixels that are not square | `orthographic`, fisheye lenses, `distortion` and `principal`: such a camera sees straight ahead with its angle. A picture of another shape than `resolution` shows more or less at its sides; MuJoCo stretches it |
+| `headlight` in `visual` | All of it | |
+
+The colours are not exactly those of MuJoCo: light is added up as amounts of light, not as values of a screen, and a little light comes from the sky and the ground. If a model has no light at all, a sun shines. [A test](../crates/rustaerial-render/tests/render/mujoco.rs) compares where shapes are, how far away they are and how textures lie on them with MuJoCo's renderer.
+
+All textures of a model together can have up to 1 GiB. More is an error with its place in the file, as is a file that is missing or broken.
 
 ## Attributes that stay without effect
 

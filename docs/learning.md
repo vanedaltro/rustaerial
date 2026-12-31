@@ -194,6 +194,6 @@ If the numbers of an environment are no longer finite, it ends with the reason `
 - The `inputs` of a term written in Python cannot have `history` or `scale`. Its function runs on one thread, and makes a step as slow as itself.
 - When other programs keep the processor busy, a small batch can be slower with all threads than with one, because every step waits for the last thread. Give `threads` (`--threads` of `train.py`) fewer than there are cores.
 - A function that refers to its own batch keeps both in memory for ever.
-- There is no viewer, no changing wind and no GPU yet. [The roadmap](../ROADMAP.md) says when.
+- [The desktop app](viewer.md) shows models and recordings, but not a policy while it flies, and observations have no pictures of cameras. There is no changing wind and no GPU yet. [The roadmap](../ROADMAP.md) says when.
 
 [Benchmarks](benchmarks.md#learning-environments) says how many steps these environments make in a second.

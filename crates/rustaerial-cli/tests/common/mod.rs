@@ -27,6 +27,8 @@ pub fn folder() -> TempDir {
 pub fn program(folder: &Path) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_rustaerial"));
     command.current_dir(folder).stdin(Stdio::null());
+    // No command needs a display, so none may be found.
+    command.env_remove("DISPLAY").env_remove("WAYLAND_DISPLAY");
     command
 }
 
@@ -78,4 +80,16 @@ pub fn words(line: &str) -> Vec<String> {
     assert!(!is_quoted, "{line}");
     words.extend(word);
     words
+}
+
+/// Whether this machine can draw. CI sets `REQUIRE_GPU`, so that nothing is left out there
+/// without being noticed.
+pub fn can_draw(folder: &Path) -> bool {
+    let outcome = run(folder, &["render", EXAMPLE, "--output", "probe.png", "--overwrite"]);
+    let is_missing = outcome.code == 1 && outcome.err.contains("there is no graphics card");
+    if is_missing {
+        assert!(std::env::var_os("REQUIRE_GPU").is_none(), "{outcome:?}");
+        eprintln!("skipped: {}", outcome.err);
+    }
+    !is_missing
 }

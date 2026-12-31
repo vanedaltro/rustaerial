@@ -42,7 +42,7 @@ impl Session {
         self.simulation.states().load(0, &mut start).map_err(failed)?;
         start.velocities.fill(0.0);
         // On the floor, every control value that is too small keeps it still.
-        let mut builder = self.builder.clone();
+        let mut builder = (*self.builder).clone();
         builder.options.constraints.contact = ContactMode::Off;
         let model = Arc::new(build(&builder)?);
         // What constraints need is not the same now.

@@ -71,6 +71,7 @@ fn main() -> ExitCode {
                 | SessionError::Request(_) => End::Usage,
                 SessionError::Recording { .. }
                 | SessionError::File { .. }
+                | SessionError::Graphics(_)
                 | SessionError::Engine(_) => End::Other,
             };
             let (message, problems) = match &error {

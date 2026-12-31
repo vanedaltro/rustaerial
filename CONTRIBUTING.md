@@ -14,6 +14,14 @@ cargo xtask check
 
 `cargo xtask` lists the checks, and `cargo xtask <name>` runs one of them.
 
+Tests that draw need a graphics card or a driver that draws with the processor: on Linux the package `mesa-vulkan-drivers`, on Windows a part of the system. Without one they say so and test nothing, unless `REQUIRE_GPU` is set, as in CI.
+
+The desktop app in `crates/rustaerial-studio` has a workspace of its own, because GPUI takes longer to build than everything else here. Commands in the root folder leave it out; `cargo xtask check` covers both. Run it from its folder, `cargo run -- ../../examples/race.xml`. On Ubuntu it needs `clang cmake pkg-config libfontconfig-dev libwayland-dev libx11-xcb-dev libxkbcommon-dev libxkbcommon-x11-dev libudev-dev`.
+
+Tests of the app draw its window into memory. To see it, set `RUSTAERIAL_PICTURES` to a folder and run `cargo test --test window`: it writes pictures in light and in dark. One test opens a real window for some seconds, and only runs with `cargo test --test start -- --ignored`. CI does that on Linux, in a display in memory, and on Windows.
+
+More than half of the time of `cargo xtask check` goes to the app. The [design of the change](openspec/changes/add-viewer/design.md#building) has the times.
+
 Work follows the changes in `openspec/changes/`, in the order given by [ROADMAP.md](ROADMAP.md). If a requirement needs to change, change the specification first.
 
 ## Learning from JSBSim

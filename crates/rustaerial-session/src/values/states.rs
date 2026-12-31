@@ -1,8 +1,8 @@
 //! Reads and changes the numbers in the states of copies.
 
-use rustaerial::dynamics::{Workspace, motion};
-use rustaerial::math::Quat;
-use rustaerial::model::{BatchState, CopyMut, CopyRef, Quantity};
+use rustaerial::dynamics::{Workspace, forward, motion};
+use rustaerial::math::{Frame, Quat};
+use rustaerial::model::{BatchState, CopyMut, CopyRef, Quantity, Stages, StateError};
 use rustaerial::{Model, State};
 
 use super::fields::{ATTITUDE_COMPONENT, attitude, choose, word};
@@ -112,6 +112,28 @@ impl Motions {
         copy.load(&mut self.state);
         // Cannot fail, because the state came from this model.
         let _ = motion(model, &self.state, &mut self.workspace);
+    }
+
+    /// Goes to a copy, and calculates all that acts on it too.
+    pub fn act(
+        &mut self,
+        model: &Model<f64>,
+        stages: &Stages<f64>,
+        copy: &CopyRef<'_, f64>,
+    ) -> Result<(&State<f64>, &Workspace<f64>), StateError> {
+        copy.load(&mut self.state);
+        forward(model, stages, &self.state, &mut self.workspace)?;
+        Ok((&self.state, &self.workspace))
+    }
+
+    /// The state of the copy.
+    pub fn state(&self) -> &State<f64> {
+        &self.state
+    }
+
+    /// Where a body is.
+    pub fn pose(&self, body: usize) -> Option<Frame<f64>> {
+        self.workspace.bodies().get(body).map(|motion| motion.pose)
     }
 
     pub fn read(&self, body: usize, part: MotionPart, with: impl FnMut(f64)) {

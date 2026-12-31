@@ -61,6 +61,50 @@ pub const CHECKS: &[Check] = &[
         install: "cargo install --locked cargo-deny@0.22.0",
     },
     Check {
+        name: "studio-fmt",
+        summary: "formatting of the desktop app",
+        builds: false,
+        command: || studio(cargo(&["fmt", "--check"])),
+        install: "rustup component add rustfmt",
+    },
+    Check {
+        name: "studio-clippy",
+        summary: "lints of the desktop app",
+        builds: true,
+        command: || {
+            studio(strict(cargo(&["clippy", "--all-targets", "--all-features", "--locked"])))
+        },
+        install: "rustup component add clippy",
+    },
+    Check {
+        name: "studio-doc",
+        summary: "documentation of the desktop app",
+        builds: true,
+        command: || {
+            let options = ["--no-deps", "--document-private-items", "--all-features", "--locked"];
+            studio(strict(cargo(&[&["doc"], &options[..]].concat())))
+        },
+        install: RUST,
+    },
+    Check {
+        name: "studio-test",
+        summary: "tests of the desktop app, without a window",
+        builds: true,
+        command: || studio(cargo(&["test", "--no-fail-fast", "--locked"])),
+        install: RUST,
+    },
+    Check {
+        name: "studio-deny",
+        summary: "licences, advisories and sources of the desktop app",
+        builds: false,
+        // The same rules as for the engine.
+        command: || {
+            let policy = concat!(env!("CARGO_MANIFEST_DIR"), "/../deny.toml");
+            studio(command("cargo-deny", &["--locked", "--config", policy, "check"]))
+        },
+        install: "cargo install --locked cargo-deny@0.22.0",
+    },
+    Check {
         name: "openspec",
         summary: "specification files",
         builds: false,
@@ -76,6 +120,12 @@ pub const CHECKS: &[Check] = &[
 ];
 
 const RUST: &str = "see https://rustup.rs";
+
+/// Runs it in the workspace of the desktop app, which is not a part of the other.
+fn studio(mut command: Command) -> Command {
+    command.current_dir("crates/rustaerial-studio");
+    command
+}
 
 /// Also covers the warnings of Cargo itself, such as an unused dependency,
 /// which `-D warnings` lets pass.

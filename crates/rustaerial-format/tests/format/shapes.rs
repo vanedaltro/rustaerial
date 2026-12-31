@@ -2,7 +2,9 @@
 
 use rustaerial_format::Loaded;
 use rustaerial_math::Vec3;
-use rustaerial_model::scene::{Aim, LightKind, ShapeKind};
+use rustaerial_model::scene::{
+    Aim, Lens, Light, LightKind, Material, Mesh, ShapeKind, Texture, TextureKind, TextureRole,
+};
 
 use crate::compare::{Expected, number};
 
@@ -11,6 +13,8 @@ pub fn compare(loaded: &Loaded, expected: &mut Expected<'_>) {
     shapes(loaded, expected);
     sites(loaded, expected);
     meshes(loaded, expected);
+    materials(loaded, expected);
+    textures(loaded, expected);
     cameras(loaded, expected);
     lights(loaded, expected);
     let guided = |body: usize| loaded.scene.guided_bodies.iter().position(|other| *other == body);
@@ -106,6 +110,7 @@ fn shapes(loaded: &Loaded, expected: &mut Expected<'_>) {
     }
     let ours: Vec<_> = shapes.iter().flat_map(|shape| short(shape.color)).collect();
     expected.close("geom_rgba", &colors, &ours);
+    expected.same("geom_castshadow", shapes.iter().map(|shape| f64::from(shape.casts_shadow)));
     expected.same("geom_group", shapes.iter().map(|shape| f64::from(shape.group)));
     let bits = |bits: u32| f64::from(bits.cast_signed());
     expected.same("geom_contype", shapes.iter().map(|shape| bits(shape.collision_type)));
@@ -155,8 +160,8 @@ fn fluid(loaded: &Loaded, expected: &mut Expected<'_>) {
 
 /// MuJoCo keeps colours and vertices with 32 bits.
 #[allow(clippy::cast_possible_truncation, reason = "that is the purpose")]
-fn short(color: [f64; 4]) -> [f64; 4] {
-    color.map(|value| f64::from(value as f32))
+fn short<const N: usize>(values: [f64; N]) -> [f64; N] {
+    values.map(|value| f64::from(value as f32))
 }
 
 fn sites(loaded: &Loaded, expected: &mut Expected<'_>) {
@@ -166,9 +171,6 @@ fn sites(loaded: &Loaded, expected: &mut Expected<'_>) {
 }
 
 fn meshes(loaded: &Loaded, expected: &mut Expected<'_>) {
-    let materials = &loaded.scene.materials;
-    expected.names("material", materials.iter().map(|material| material.name.as_str()));
-    expected.same("mat_rgba", materials.iter().flat_map(|material| short(material.color)));
     let meshes = &loaded.scene.meshes;
     expected.names("mesh", meshes.iter().map(|mesh| mesh.name.as_str()));
     expected.same("mesh_pos", meshes.iter().flat_map(|mesh| mesh.position.to_array()));
@@ -201,6 +203,123 @@ fn meshes(loaded: &Loaded, expected: &mut Expected<'_>) {
     };
     let ours: Vec<_> = ours.zip(&theirs).map(near).collect();
     expected.close("mesh_vert", &theirs, &ours);
+    texture_places(loaded, expected);
+}
+
+fn materials(loaded: &Loaded, expected: &mut Expected<'_>) {
+    let materials = &loaded.scene.materials;
+    expected.names("material", materials.iter().map(|material| material.name.as_str()));
+    expected.same("mat_rgba", materials.iter().flat_map(|material| short(material.color)));
+    let mut same = |name: &str, value: fn(&Material) -> f64| {
+        expected.same(name, materials.iter().flat_map(|material| short([value(material); 1])));
+    };
+    same("mat_emission", |material| material.emission);
+    same("mat_specular", |material| material.specular);
+    same("mat_shininess", |material| material.shininess);
+    // -1 says that the file has none.
+    same("mat_metallic", |material| material.metallic.unwrap_or(-1.0));
+    same("mat_roughness", |material| material.roughness.unwrap_or(-1.0));
+    same("mat_reflectance", |material| material.reflectance);
+    same("mat_texuniform", |material| f64::from(material.is_texture_uniform));
+    let repeat = materials.iter().flat_map(|material| short(material.texture_repeat));
+    expected.same("mat_texrepeat", repeat);
+    // One column for each role. The first one is for programs.
+    let roles = [
+        TextureRole::Color,
+        TextureRole::Occlusion,
+        TextureRole::Roughness,
+        TextureRole::Metallic,
+        TextureRole::Normal,
+        TextureRole::Opacity,
+        TextureRole::Emissive,
+        TextureRole::ColorAndOpacity,
+        TextureRole::Packed,
+    ];
+    let texture = |material: &Material, role| {
+        let mut textures = material.textures.iter();
+        textures.find(|(other, _)| *other == role).map_or(-1.0, |(_, texture)| number(*texture))
+    };
+    let row = |material| [-1.0].into_iter().chain(roles.map(|role| texture(material, role)));
+    expected.same("mat_texid", materials.iter().flat_map(row));
+}
+
+fn textures(loaded: &Loaded, expected: &mut Expected<'_>) {
+    let textures = &loaded.scene.textures;
+    expected.names("texture", textures.iter().map(|texture| texture.name.as_str()));
+    let kind = |texture: &Texture| match texture.kind {
+        TextureKind::Flat => 0.0,
+        TextureKind::Cube => 1.0,
+        TextureKind::Sky => 2.0,
+    };
+    expected.same("tex_type", textures.iter().map(kind));
+    expected.same("tex_width", textures.iter().map(|texture| number(texture.width)));
+    expected.same("tex_height", textures.iter().map(|texture| number(texture.height)));
+    expected.same("tex_nchannel", textures.iter().map(|texture| number(texture.channels)));
+    let theirs = expected.numbers("tex_colorspace");
+    let theirs: Vec<_> = theirs.iter().map(|space| f64::from(*space == 2.0)).collect();
+    let ours: Vec<_> = textures.iter().map(|texture| f64::from(texture.is_srgb)).collect();
+    expected.close("tex_colorspace", &theirs, &ours);
+    // One by one, so that a difference names the texture.
+    let theirs = expected.numbers("tex_data");
+    let mut rest = theirs.as_slice();
+    for texture in textures {
+        let (theirs, others) = rest.split_at(texture.pixels.len().min(rest.len()));
+        rest = others;
+        let ours: Vec<_> = texture.pixels.iter().map(|&byte| f64::from(byte)).collect();
+        expected.close(&format!("tex_data of '{}'", texture.name), theirs, &ours);
+    }
+    expected.close("the rest of tex_data", rest, &[]);
+}
+
+/// Where the corners of all triangles are in a texture, in the order of the vertices. The faces
+/// of a hull come in no special order, so a corner is known by its triangle.
+fn texture_places(loaded: &Loaded, expected: &mut Expected<'_>) {
+    let meshes = &loaded.scene.meshes;
+    let counts = expected.numbers("mesh_texcoordnum");
+    let ours = meshes.iter().map(|mesh| number(mesh.texture_points.len()));
+    expected.same("mesh_texcoordnum", ours);
+    let (faces, places) = (expected.vectors("mesh_face"), expected.vectors("mesh_facetexcoord"));
+    let points = expected.numbers("mesh_texcoord");
+    let points = points.as_chunks::<2>().0;
+    // The vertex numbers and the places of each corner, sorted.
+    let sorted = |mut corners: Vec<[f64; 9]>| {
+        for corner in &mut corners {
+            while corner[0] > corner[3].min(corner[6]) {
+                corner.rotate_left(3);
+            }
+        }
+        corners.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        corners
+    };
+    let row = |face: [f64; 3], points: [[f64; 2]; 3]| {
+        std::array::from_fn(|at| match at % 3 {
+            0 => face[at / 3],
+            part => points[at / 3][part - 1],
+        })
+    };
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "it is a number")]
+    let index = |value: f64| value as usize;
+    let (mut first_face, mut first_point) = (0, 0);
+    for (mesh, count) in meshes.iter().zip(counts) {
+        let Mesh { triangles, texture_triangles, texture_points, .. } = mesh;
+        let mine = first_face..first_face + triangles.len();
+        if count > 0.0 && mine.end <= places.len() {
+            let theirs = faces[mine.clone()].iter().zip(&places[mine]).map(|(face, places)| {
+                let place = |at: f64| points[first_point + index(at)];
+                row(face.to_array(), places.to_array().map(place))
+            });
+            let theirs = sorted(theirs.collect());
+            let ours = triangles.iter().zip(texture_triangles).map(|(face, places)| {
+                let place = |at: u32| texture_points[at as usize].map(f64::from);
+                row(face.map(f64::from), places.map(place))
+            });
+            let ours = sorted(ours.collect());
+            let what = format!("places of '{}' in a texture", mesh.name);
+            expected.close(&what, theirs.as_flattened(), ours.as_flattened());
+        }
+        first_face += triangles.len();
+        first_point += index(count);
+    }
 }
 
 fn aims(kind: &str, aims: impl Iterator<Item = Aim> + Clone, expected: &mut Expected<'_>) {
@@ -236,6 +355,34 @@ fn cameras(loaded: &Loaded, expected: &mut Expected<'_>) {
     let fovy: Vec<_> = cameras.iter().map(|camera| camera.field_of_view.to_degrees()).collect();
     let stored = expected.numbers("cam_fovy");
     expected.close_within(2e-7, "cam_fovy", &stored, &fovy);
+    let lens = |lens| match lens {
+        Lens::Perspective => 0.0,
+        Lens::Orthographic => 1.0,
+        Lens::Fisheye => 2.0,
+    };
+    expected.same("cam_projection", cameras.iter().map(|camera| lens(camera.lens)));
+    expected.same("cam_distortion", cameras.iter().flat_map(|camera| short(camera.distortion)));
+    let resolution = cameras.iter().flat_map(|camera| camera.resolution.map(f64::from));
+    expected.same("cam_resolution", resolution);
+    // MuJoCo keeps lengths on the sensor, and we keep parts of its size.
+    let lenses = expected.numbers("cam_intrinsic");
+    let sizes = expected.numbers("cam_sensorsize");
+    // Pixels for each part of the view from left to right, compared with those from top to
+    // bottom.
+    let pixels = expected.numbers("cam_resolution");
+    let views = lenses.as_chunks::<4>().0.iter().zip(sizes.as_chunks::<2>().0);
+    let views = views.zip(pixels.as_chunks::<2>().0).zip(cameras);
+    for (((lens, size), pixels), camera) in views {
+        let along = |axis: usize| lens[axis] / size[axis] * pixels[axis];
+        let stretch = if size[0] > 0.0 { along(0) / along(1) } else { 1.0 };
+        assert!((camera.stretch - stretch).abs() < 1e-6, "{camera:?}, not {stretch}");
+    }
+    let theirs = lenses.as_chunks::<4>().0.iter().zip(sizes.as_chunks::<2>().0);
+    let part = |length: f64, size: f64| if size > 0.0 { length / size } else { 0.0 };
+    let theirs =
+        theirs.flat_map(|(length, size)| [part(length[2], size[0]), part(length[3], size[1])]);
+    let ours: Vec<_> = cameras.iter().flat_map(|camera| camera.lens_shift).collect();
+    expected.close_near(2e-7, "cam_intrinsic", &theirs.collect::<Vec<_>>(), &ours);
     aims("cam", cameras.iter().map(|camera| camera.aim), expected);
 }
 
@@ -252,5 +399,32 @@ fn lights(loaded: &Loaded, expected: &mut Expected<'_>) {
         LightKind::Image => 3.0,
     };
     expected.same("light_type", lights.iter().map(|light| kind(light.kind)));
+    let mut same = |name: &str, value: fn(&Light) -> f64| {
+        let ours = lights.iter().flat_map(|light| short([value(light)]));
+        expected.same(&format!("light_{name}"), ours);
+    };
+    same("active", |light| f64::from(light.is_active));
+    same("castshadow", |light| f64::from(light.casts_shadow));
+    same("cutoff", |light| light.cutoff.to_degrees());
+    same("exponent", |light| light.exponent);
+    same("intensity", |light| light.intensity);
+    same("range", |light| light.range);
+    same("softness", |light| light.softness);
+    same("bulbradius", |light| light.bulb_radius);
+    same("texid", |light| light.texture.map_or(-1.0, number));
+    let mut same = |name: &str, value: fn(&Light) -> [f64; 3]| {
+        let ours = lights.iter().flat_map(|light| short(value(light)));
+        expected.same(&format!("light_{name}"), ours);
+    };
+    same("diffuse", |light| light.diffuse);
+    same("specular", |light| light.specular);
+    same("ambient", |light| light.ambient);
+    same("attenuation", |light| light.attenuation);
+    let headlight = &loaded.scene.headlight;
+    let active = headlight.is_active.map_or(2.0, f64::from);
+    expected.same("headlight_active", [active]);
+    expected.same("headlight_diffuse", short(headlight.diffuse));
+    expected.same("headlight_specular", short(headlight.specular));
+    expected.same("headlight_ambient", short(headlight.ambient));
     aims("light", lights.iter().map(|light| light.aim), expected);
 }

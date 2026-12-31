@@ -8,7 +8,7 @@ use rustaerial_session::{
     RecordingSummary, RunEnd, RunSummary, Session, SessionInfo, TouchInfo, When,
 };
 
-use crate::commands::Flown;
+use crate::commands::{Drawn, Flown};
 
 /// More failed copies or contacts than this are only counted.
 const MOST_SHOWN: usize = 10;
@@ -126,6 +126,19 @@ pub fn convert(model: &Path, summary: &ConvertSummary) -> String {
     }
     let files: Vec<_> = summary.written.iter().map(|file| file.display().to_string()).collect();
     format!("Wrote the {form} form to {}", files.join(", "))
+}
+
+pub fn render(drawn: &Drawn<'_>) -> String {
+    let picture = drawn.picture;
+    let mut text = String::new();
+    failures(&mut text, drawn.failures);
+    let (path, width, height) = (picture.path.display(), picture.width, picture.height);
+    line(
+        &mut text,
+        &format!("Drew {path} with {width} by {height} pixels, after {} s", drawn.time),
+    );
+    line(&mut text, &format!("Drawn by {}", picture.device));
+    text
 }
 
 pub fn model(info: &SessionInfo, hover_control: Option<f64>, session: &Session) -> String {

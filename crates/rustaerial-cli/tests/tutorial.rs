@@ -5,7 +5,7 @@ mod common;
 use std::fs;
 use std::process::Command;
 
-use common::{finish, folder, repository, run, words};
+use common::{can_draw, finish, folder, repository, run, words};
 
 /// A part of the page between two lines of three backticks.
 struct Block {
@@ -55,12 +55,18 @@ fn every_command_does_what_the_page_says() {
     let folder = folder();
     let mut last = String::new();
     let mut commands = 0;
+    let mut is_left_out = false;
     for Block { kind, text } in blocks() {
         match kind.split_once(' ').map_or((&*kind, None), |(kind, file)| (kind, Some(file))) {
             ("sh", None) => {
                 for line in text.lines() {
                     let words = words(line);
                     let words: Vec<_> = words.iter().map(String::as_str).collect();
+                    // Without anything that draws, there is no output to compare.
+                    is_left_out = words.get(1) == Some(&"render") && !can_draw(folder.path());
+                    if is_left_out {
+                        continue;
+                    }
                     match &words[..] {
                         ["rustaerial", arguments @ ..] => {
                             let outcome = run(folder.path(), arguments);
@@ -79,6 +85,7 @@ fn every_command_does_what_the_page_says() {
                     }
                 }
             }
+            ("text", None) if is_left_out => {}
             ("text", None) => assert!(matches(&text, &last), "expected:\n{text}\ngot:\n{last}"),
             ("xml", Some(file)) => fs::write(folder.path().join(file), text).unwrap(),
             _ => panic!("nothing checks this block: {kind}"),

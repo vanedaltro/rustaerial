@@ -45,7 +45,7 @@ pub fn from_session(error: &SessionError) -> PyErr {
         SessionError::UnknownValue { .. } => UnknownValueError::new_err(text),
         SessionError::Value { .. } | SessionError::Request(_) => RequestError::new_err(text),
         SessionError::Recording { .. } | SessionError::File { .. } => RecordingError::new_err(text),
-        SessionError::Engine(_) => EngineError::new_err(text),
+        SessionError::Graphics(_) | SessionError::Engine(_) => EngineError::new_err(text),
     }
 }
 

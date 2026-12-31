@@ -41,9 +41,9 @@ fn main() -> ExitCode {
 }
 
 fn list(out: &mut impl Write) -> io::Result<()> {
-    writeln!(out, "usage: cargo xtask <command>\n\n  {:<12} every check below", "check")?;
+    writeln!(out, "usage: cargo xtask <command>\n\n  {:<14} every check below", "check")?;
     for check in CHECKS {
-        writeln!(out, "  {:<12} {}", check.name, check.summary)?;
+        writeln!(out, "  {:<14} {}", check.name, check.summary)?;
     }
     Ok(())
 }

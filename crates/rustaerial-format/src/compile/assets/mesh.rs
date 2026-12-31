@@ -64,7 +64,7 @@ pub(super) fn compile(
     method: Method,
     change: &Change,
 ) -> Result<(Mesh, Extent), String> {
-    let Triangles { vertices, mut faces } = surface;
+    let Triangles { vertices, mut faces, texture_points, mut texture_faces } = surface;
     if vertices.len() < 4 {
         return Err("needs at least four different vertices".into());
     }
@@ -79,6 +79,9 @@ pub(super) fn compile(
     let mut hull = Vec::new();
     if faces.is_empty() {
         faces = hull_of(&points)?;
+        if !texture_points.is_empty() {
+            texture_faces.clone_from(&faces);
+        }
     }
     if method == Method::Convex {
         hull = hull_of(&points)?;
@@ -87,7 +90,7 @@ pub(super) fn compile(
     let Vec3 { x, y, z } = change.scale;
     // A mirrored mesh would have its triangles inside out.
     if x * y * z <= 0.0 {
-        for [_, b, c] in faces.iter_mut().chain(&mut hull) {
+        for [_, b, c] in faces.iter_mut().chain(&mut texture_faces).chain(&mut hull) {
             std::mem::swap(b, c);
         }
     }
@@ -128,6 +131,8 @@ pub(super) fn compile(
         attitude: axes,
         vertices: points.into_iter().map(Vector::cast).collect(),
         triangles: faces,
+        texture_points,
+        texture_triangles: texture_faces,
     };
     Ok((mesh, Extent { amount, half_lengths, lower, upper }))
 }

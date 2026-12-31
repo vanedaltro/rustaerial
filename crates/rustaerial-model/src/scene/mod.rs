@@ -10,10 +10,14 @@
 mod keyframe;
 mod shape;
 mod site;
+mod texture;
+mod view;
 
 pub use keyframe::*;
 pub use shape::*;
 pub use site::*;
+pub use texture::*;
+pub use view::*;
 
 /// What a file says about a model beyond what the engine simulates.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -36,10 +40,14 @@ pub struct Scene {
     pub height_fields: Vec<HeightField>,
     /// The materials that shapes use.
     pub materials: Vec<Material>,
+    /// The pictures that materials and lights use.
+    pub textures: Vec<Texture>,
     /// Places to look from.
     pub cameras: Vec<Camera>,
     /// Sources of light.
     pub lights: Vec<Light>,
+    /// The light of whoever looks.
+    pub headlight: Headlight,
     /// States that the model can start from.
     pub keyframes: Vec<Keyframe>,
 }

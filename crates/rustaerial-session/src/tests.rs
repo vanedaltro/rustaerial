@@ -93,7 +93,7 @@ fn every_number_of_the_state_has_a_name() {
 
 #[test]
 fn every_part_of_a_description_has_parameters() {
-    let mut session = everything(1);
+    let session = everything(1);
     // The names of the fields of a builder are only known from its text.
     let text = format!("{:#?}", session.builder);
     let parts: Vec<&str> = text
@@ -147,7 +147,7 @@ fn every_part_of_a_description_has_parameters() {
         assert!(has(&session, wanted) > 0);
     }
     let paths = ElementPaths::default();
-    assert!(fields(&mut session.builder, Owner::Rotor(99), &paths).is_empty());
+    assert!(fields(&mut (*session.builder).clone(), Owner::Rotor(99), &paths).is_empty());
 }
 
 /// One or two of each list of words.

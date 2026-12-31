@@ -32,6 +32,11 @@ fn cameras_and_lights_are_those_of_mujoco() {
     compare::folder("views");
 }
 
+#[test]
+fn textures_and_materials_are_those_of_mujoco() {
+    compare::folder("textures");
+}
+
 /// The example of the format, whose bodies do not need its shapes.
 #[test]
 fn the_example_loads() {

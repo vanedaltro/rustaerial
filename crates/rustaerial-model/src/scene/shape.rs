@@ -1,5 +1,6 @@
 use rustaerial_math::{Quat, Vec3};
 
+use super::TextureRole;
 use crate::HeightFieldSpec;
 
 /// A shape that is fixed to a body, to look at and to collide with.
@@ -27,6 +28,8 @@ pub struct Shape {
     pub collision_type: u32,
     /// See `collision_type`.
     pub collision_affinity: u32,
+    /// Whether it keeps light from others.
+    pub casts_shadow: bool,
 }
 
 /// The kinds of shapes. They are centred on their position.
@@ -104,80 +107,58 @@ pub struct Mesh {
     /// The three corners of each triangle, against the clock as seen from
     /// outside.
     pub triangles: Vec<[u32; 3]>,
+    /// Places in a flat picture: from its left edge to the right, and from the top down,
+    /// each from 0 to 1. Empty for a mesh that has none.
+    pub texture_points: Vec<[f32; 2]>,
+    /// The three places in `texture_points` that belong to the corners of each triangle.
+    /// Empty if there are none.
+    pub texture_triangles: Vec<[u32; 3]>,
 }
 
 /// How a surface looks.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Material {
     /// Its name.
     pub name: String,
     /// Red, green, blue and opacity, from 0 to 1.
     pub color: [f64; 4],
+    /// How much of its colour it shines by itself.
+    pub emission: f64,
+    /// How strongly it reflects, from 0 to 1.
+    pub specular: f64,
+    /// How small its highlights are, from 0 to 1. Only for a surface without `roughness`.
+    pub shininess: f64,
+    /// From 0 for paint and plastic to 1 for bare metal, if the file says it.
+    pub metallic: Option<f64>,
+    /// From 0 for a mirror to 1 for chalk, if the file says it.
+    pub roughness: Option<f64>,
+    /// How much of what is around it can be seen in it, from 0 to 1.
+    pub reflectance: f64,
+    /// Its pictures, as positions in [`Scene::textures`](super::Scene::textures), with what
+    /// each says. A role is there at most once.
+    pub textures: Vec<(TextureRole, usize)>,
+    /// How often a flat picture is repeated along each of its axes: over the shape, or over
+    /// two metres if `is_texture_uniform`.
+    pub texture_repeat: [f64; 2],
+    /// Whether the size of the shape counts for the place of its texture.
+    pub is_texture_uniform: bool,
 }
 
-/// A place to look from.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Camera {
-    /// Empty, or a name that no other camera has.
-    pub name: String,
-    /// The number of the body. 0 is the world.
-    pub body: usize,
-    /// Its position in the body.
-    pub position: Vec3<f64>,
-    /// Its attitude in the body. It looks along -z, with y up. Length one.
-    pub attitude: Quat<f64>,
-    /// The angle between the top and the bottom of its picture, in radians.
-    pub field_of_view: f64,
-    /// Whether it follows a body.
-    pub aim: Aim,
-}
-
-/// How a camera or a light moves. Its position and attitude are those in the
-/// reference pose of the model.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Aim {
-    /// With its body.
-    #[default]
-    Fixed,
-    /// It keeps its attitude in the world and its distance to its body.
-    Track,
-    /// The same, but the distance to the centre of mass of its body and of all
-    /// bodies on it.
-    TrackCenter,
-    /// Its position moves with its body, and it looks at the origin of another.
-    Body(usize),
-    /// The same, but it looks at the centre of mass of the other body and of all
-    /// bodies on it.
-    BodyCenter(usize),
-}
-
-/// A source of light.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Light {
-    /// Empty, or a name that no other light has.
-    pub name: String,
-    /// The number of the body. 0 is the world.
-    pub body: usize,
-    /// Its position in the body.
-    pub position: Vec3<f64>,
-    /// Where it shines to, in body axes. Length one.
-    pub direction: Vec3<f64>,
-    /// How its light spreads.
-    pub kind: LightKind,
-    /// Whether it follows a body.
-    pub aim: Aim,
-}
-
-/// The kinds of light.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum LightKind {
-    /// In a cone.
-    #[default]
-    Spot,
-    /// Everywhere in the same direction, like that of the sun.
-    Directional,
-    /// To all sides.
-    Point,
-    /// From all sides, as a picture shows them.
-    Image,
+/// White, with the values that MuJoCo takes where a file has none.
+impl Default for Material {
+    fn default() -> Self {
+        Self {
+            name: String::new(),
+            color: [1.0; 4],
+            emission: 0.0,
+            specular: 0.5,
+            shininess: 0.5,
+            metallic: None,
+            roughness: None,
+            reflectance: 0.0,
+            textures: Vec::new(),
+            texture_repeat: [1.0; 2],
+            is_texture_uniform: false,
+        }
+    }
 }

@@ -1,0 +1,10 @@
+{
+ "Builtin textures without what they need": "XML Error: invalid keyword: 'check' Element 'texture', line 3",
+ "Broken picture": "Error: error decoding PNG file 'a.png': PNG file is smaller than a PNG header Element name 'a', id 0, line 3",
+ "Pictures in other formats": "Error: unsupported content type: '' Element name 'a', id 0, line 3",
+ "Wrong grid": "XML Error: gridlayout length must match gridsize Element 'texture', line 5",
+ "Roles of layers": "XML Error: unknown layer role 'colour' Element 'layer', line 4",
+ "Values of lights": "XML Error: attribute 'ambient' does not have enough data Element 'headlight', line 2",
+ "Other projection of a camera": "XML Error: invalid keyword: 'flat' Element 'camera', line 2",
+ "Wrong texture in a class": "XML Error: invalid keyword: 'gradiant' Element 'texture', line 2"
+}

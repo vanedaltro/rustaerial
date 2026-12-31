@@ -39,12 +39,12 @@ Everything a person or an assistant can do goes through the session layer, so th
 | `rustaerial-analysis` | Trim, linearisation, sweeps | sim |
 | `rustaerial-env` | Learning tasks, rewards, randomisation | sim, dynamics, flight |
 | `rustaerial-cad` | Meshes, STEP, mass properties, convex pieces | model |
-| `rustaerial-render` | Draws a scene into an image, without a window | model |
+| `rustaerial-render` | Draws a scene into an image, without a window | model, dynamics for the poses of bodies |
 | `rustaerial-bridge` | PX4, ArduPilot, FlightGear | sim |
 | `rustaerial` | Public facade | all engine crates |
-| `rustaerial-session` | Commands shared by all interfaces | facade |
+| `rustaerial-session` | Commands shared by all interfaces: running, values, recordings, the moments of a run, flying by hand | facade with env, and render behind the feature `render` |
 | `rustaerial-cli` | The program `rustaerial`: command line, later the terminal app and MCP server | session |
-| `rustaerial-studio` | Desktop app | session, render |
+| `rustaerial-studio` | Desktop app, in a workspace of its own inside its folder | session, render, model and math |
 | `rustaerial-python` | Python package | facade, session |
 | `rustaerial-conformance`, `xtask` | Comparisons with other simulators, checks (not published) | engine crates, whose inner parts they compare |
 
@@ -86,7 +86,14 @@ Physics crates never depend on a file format or an interface.
 | Sensors in a session | Readings, bias, failures and all errors are values with a path, like everything else. What decides how much a copy remembers, such as a delay, can change only at the start | One way to read, search, record and change. For learning, the readings of all copies are one array in blocks of 8, or a plain table by `BatchState::write_table`. |
 | GPU | WebGPU compute through `wgpu`, with physics in WGSL, after a measured trial | Runs on Apple, NVIDIA and AMD, and the renderer already needs `wgpu`. The price is a second version of the physics, tested against the CPU. |
 | Desktop | GPUI and gpui-component; 3D drawn by our own wgpu renderer | GPUI has no 3D. The same renderer makes camera images without a window. |
-| Getting 3D into GPUI | Copy the image to GPUI everywhere; share the surface on macOS later | GPUI 0.3 takes foreign surfaces only on macOS and iOS. |
+| Getting 3D into GPUI | Copy the image to GPUI everywhere | GPUI 0.3 takes foreign surfaces only on macOS and iOS. On an Apple M2, drawing and copying 1920 by 1080 pixels takes 5 ms of the 16.7 ms of a frame, so sharing would gain little. See the design of `add-viewer`. |
+| Workspace of the desktop app | Its own `Cargo.toml` and `Cargo.lock`, with the same checks | GPUI brings about 600 crates, which take longer to build than the engine. |
+| Threads of the desktop app | One simulates, one draws the newest state, and one has the window | Neither a slow picture nor a hidden window changes or slows a flight. |
+| Going back in time | The session keeps full states, every 10 ms of simulated time and in at most 256 MiB; when that is full, every second one goes. Pictures, plots and numbers are only made from such copies | The whole run can be seen again without computing it again, and nobody who looks can change it. |
+| Recordings in the app | Only numbers, shown with the model file that made them | The file stays the same as that of the command line. |
+| Flying by hand | An operation of the session, with the action levels and controllers of `rustaerial-env` | A person, a policy and later the other interfaces fly the same vehicle in the same way. |
+| Forces for people | Calculated again from the state that is shown, by `Reader::loads`, with the stages of the engine itself | The arrows are what the engine uses, and a run that nobody watches pays nothing. A recording has too little for them. |
+| Pictures from the command line | An operation of the session, behind a feature | The Python package shares the session and does not need a renderer. |
 | Terminal | [Termite](https://github.com/vanedaltro/termite) 1.0 (`termite-tui`) | Has the charts, tables and images this needs. |
 | MCP | `rmcp`, the official Rust SDK | Maintained with the protocol. |
 | STEP files | `rustscape-step` | Reads assemblies and gives exact masses, in Rust alone. OpenCASCADE would add a large C++ library. |
@@ -98,7 +105,7 @@ Physics crates never depend on a file format or an interface.
 
 Detailed reasoning and alternatives are in each change's `design.md`.
 
-One workspace can hold Termite and gpui-component: version resolution was checked with `termite-tui` 1.0.0 (with `syntax`), `gpui` 0.3.0 and `gpui-component` 1.2.0. Building them together is a task of `add-terminal-ui`.
+One workspace can hold Termite and gpui-component: version resolution was checked with `termite-tui` 1.0.0 (with `syntax`), `gpui` 0.3.0 and `gpui-component` 1.2.0. The desktop app has a workspace of its own now, so they need not be built together.
 
 ## Rules that hold everywhere
 

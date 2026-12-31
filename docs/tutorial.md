@@ -162,6 +162,23 @@ Recorded 101 rows with 5 columns to gyro.csv
 
 The offset is not quite 0.1, because the sensor tells only steps of 0.001065 rad/s apart, its `resolution`. `rustaerial inspect examples/quadrotor.xml gyro` lists all of its settings. One of them is `fault`: with `--set sensor/gyro/fault=dropped` nothing new arrives.
 
+## Take a picture
+
+This draws the drone after two seconds, without a window:
+
+```sh
+rustaerial render examples/quadrotor.xml --output drone.png --seconds 2 --set "actuator/*/control=2.943" --settle-rotors
+```
+
+```text
+Drew drone.png with 1280 by 720 pixels, after 2 s
+Drawn by ...
+```
+
+It needs a graphics card, or on Linux the package `mesa-vulkan-drivers`, which draws with the processor. If the model has cameras, `--camera` looks through one of them.
+
+To watch the drone while it flies, go back in time, or fly it yourself, use [the desktop app](viewer.md).
+
 ## When something is wrong
 
 Save this as `broken.xml`:

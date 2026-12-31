@@ -84,6 +84,25 @@
 //! [`RunSummary::warnings`], if there were more contacts than fit, or if the solver did
 //! not finish.
 //!
+//! # Earlier moments
+//!
+//! [`Session::keep_history`] remembers complete states during a run, within a limit for the
+//! memory. A [`Reader`] reads any value from any of them, and [`Reader::loads`] tells which
+//! forces act then. [`Session::read_recording`] gives
+//! the same for a file that was recorded, so programs show both alike.
+//!
+//! # Flying by hand
+//!
+//! [`Session::fly`] puts a controller of the learning environments before every step, and
+//! [`Session::steer`] tells it what is wanted. The control values that it gives are recorded
+//! like any others.
+//!
+//! # Pictures
+//!
+//! With the feature `render`, `Session::render` draws a copy into a PNG file. It is not on
+//! by default, because the renderer is large and a program like the Python package can do
+//! without it.
+//!
 //! # Same results
 //!
 //! A run gives the same result to the last bit for any number of threads, at any
@@ -94,10 +113,17 @@ mod contact;
 mod convert;
 mod data;
 mod error;
+mod fly;
+mod history;
 mod hover;
+mod loads;
 mod machine;
 mod names;
+mod outline;
 mod record;
+#[cfg(feature = "render")]
+mod render;
+mod replay;
 mod run;
 mod session;
 #[cfg(test)]
@@ -111,8 +137,15 @@ pub use contact::{ContactInfo, TouchInfo};
 pub use convert::{ConvertRequest, ConvertSummary, ConvertTarget, ModelForm, convert};
 pub use data::Data;
 pub use error::{Problem, SessionError};
+pub use fly::{FlyRequest, Flying};
+pub use history::{History, Moment, Reader};
+pub use loads::{BodyAction, ContactAction, Loads, RotorAction, Vehicle};
 pub use machine::Machine;
+pub use outline::{Part, PartKind};
 pub use record::{DEFAULT_RECORDING, RecordFormat, RecordRate, RecordRequest, RecordingSummary};
+#[cfg(feature = "render")]
+pub use render::{RenderRequest, RenderSummary};
+pub use replay::{Replay, ReplayRequest};
 pub use run::{CopyFailure, Length, RunEnd, RunSummary, Speed};
 pub use session::{Change, LoadRequest, ModelSource, Reading, Session, SessionInfo};
 pub use values::{ValueInfo, ValueKind, When};

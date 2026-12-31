@@ -143,8 +143,11 @@ impl Session {
             while self.steps < until {
                 let next =
                     self.recording.as_ref().map_or(until, super::record::Recording::next_row);
-                self.make_steps(until.min(next) - self.steps)?;
+                self.make_steps(until.min(next).min(self.next_moment()) - self.steps)?;
                 self.record_rows()?;
+                if self.next_moment() <= self.steps {
+                    self.remember();
+                }
             }
             let spent = ticked.elapsed();
             if spent < TICK / 2 {
@@ -169,6 +172,8 @@ impl Session {
             let steps = self.simulation.states().steps();
             let copies = self.simulation.states().copies();
             self.steps = steps.iter().take(copies).copied().max().unwrap_or(first).max(first);
+            // The last valid state is what people want to see.
+            self.remember();
         }
         Ok(RunSummary {
             end,
@@ -230,6 +235,14 @@ impl Session {
     }
 
     fn make_steps(&mut self, steps: u64) -> Result<(), SessionError> {
+        if self.hands.is_some() {
+            for _ in 0..steps {
+                self.control();
+                self.simulation.step(1)?;
+                self.steps += 1;
+            }
+            return Ok(());
+        }
         let mut left = steps;
         while left > 0 {
             // Only a 32-bit machine needs more than one call.
