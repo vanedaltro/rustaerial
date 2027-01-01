@@ -1,8 +1,8 @@
 use std::ops::Range;
 use std::sync::Arc;
 
-use rustaerial_math::Real;
-use rustaerial_model::{Body, JointKind, Model, SensorTarget, Target};
+use rustaerial_math::{Real, Vec3};
+use rustaerial_model::{Body, JointKind, Model, SensorTarget, State, Target, TendonPart};
 
 use crate::draw::MOST_VEHICLES;
 use crate::settings::suggestion;
@@ -56,6 +56,8 @@ pub struct Vehicle {
     pub velocities: usize,
     /// The numbers of its actuators.
     pub actuators: Vec<usize>,
+    /// The place of the control value of each of these.
+    pub controls: Vec<usize>,
     /// The numbers of its rotors.
     pub rotors: Vec<usize>,
 }
@@ -86,6 +88,30 @@ impl CommandPlace {
             |(index, axis)| self.column(&format!("{before}{axis}{after}")) == Some(start + index);
         ["x", "y", "z"].into_iter().enumerate().all(is_next).then_some(start..start + 3)
     }
+}
+
+/// A body that moves freely, and where its numbers are in a state.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct FreeBody {
+    positions: usize,
+    velocities: usize,
+}
+
+impl FreeBody {
+    /// Where it is in the world.
+    pub fn position<T: Real>(self, state: &State<T>) -> Vec3<T> {
+        vector(&state.positions, self.positions)
+    }
+
+    /// Its velocity, in world axes.
+    pub fn velocity<T: Real>(self, state: &State<T>) -> Vec3<T> {
+        vector(&state.velocities, self.velocities)
+    }
+}
+
+/// Three numbers from this place on.
+pub(crate) fn vector<T: Real>(numbers: &[T], start: usize) -> Vec3<T> {
+    Vec3::new(numbers[start], numbers[start + 1], numbers[start + 2])
 }
 
 /// What stays the same in all environments and episodes. Terms get it when they are made,
@@ -170,6 +196,23 @@ impl<T: Real> Setup<T> {
         self.command(settings, "target", "has a velocity", "trajectory", |command| {
             command.vector("velocity_", "")
         })
+    }
+
+    /// The body that the setting `body` names, which all vehicles share. It needs a free joint,
+    /// so that the state has its place and velocity.
+    pub(crate) fn free_body(&self, settings: &mut Settings) -> Result<FreeBody, EnvError> {
+        let name = settings.text("body", None)?;
+        let model = &self.model;
+        let free =
+            || (1..model.bodies().len()).filter(|&body| is_free(model, &model.bodies()[body]));
+        let found = free().find(|&body| !name.is_empty() && model.body_name(body) == name);
+        let body = found.ok_or_else(|| {
+            let names: Vec<&str> = free().map(|body| model.body_name(body)).collect();
+            let hint = suggestion(&name, &names);
+            settings.error(format!("'body': no body '{name}' has a free joint{hint}"))
+        })?;
+        let body = &model.bodies()[body];
+        Ok(FreeBody { positions: body.positions.start, velocities: body.velocities.start })
     }
 
     /// For each vehicle its sensor with the name that a setting gives. In a model that attaches
@@ -301,6 +344,20 @@ pub(crate) fn vehicles<T: Real>(
         let is_own = |owner: &Option<usize>| owner.is_some_and(|owner| bodies.contains(&owner));
         let actuators: Vec<usize> =
             (0..owners.len()).filter(|&index| is_own(&owners[index])).collect();
+        let mut controls = Vec::with_capacity(actuators.len());
+        for &actuator in &actuators {
+            let own = &model.actuators()[actuator].controls;
+            if own.len() != 1 {
+                let name = model.actuator_name(actuator);
+                return Err(error(format!(
+                    "the actuator '{name}' of '{vehicle}' has {} control values; environments need \
+                     actuators with one",
+                    own.len(),
+                    vehicle = model.body_name(body),
+                )));
+            }
+            controls.push(own.start);
+        }
         let rotors = 0..model.rotors().len();
         let rotors = rotors.filter(|&rotor| bodies.contains(&model.rotors()[rotor].body));
         vehicles.push(Vehicle {
@@ -310,6 +367,7 @@ pub(crate) fn vehicles<T: Real>(
             rotors: rotors.collect(),
             bodies,
             actuators,
+            controls,
         });
     }
     Ok(vehicles)
@@ -322,6 +380,16 @@ fn actuated_bodies<T: Real>(model: &Model<T>) -> Vec<Option<usize>> {
         let rotor = model.rotors().iter().find(|rotor| rotor.actuator == index);
         rotor.map(|rotor| rotor.body).or(match actuator.target {
             Target::Nothing => None,
+            Target::Body(body) => Some(body),
+            // That of the first part that is in a body.
+            Target::Tendon(tendon) => {
+                let parts = &model.tendon_parts()[model.tendons()[tendon].parts.clone()];
+                parts.iter().find_map(|part| match part {
+                    TendonPart::Joint { joint, .. } => Some(model.joints()[*joint].body),
+                    TendonPart::Site(place) => Some(place.body),
+                    TendonPart::Around { .. } | TendonPart::Pulley { .. } => None,
+                })
+            }
             Target::Joint { joint, .. } => Some(model.joints()[joint].body),
             Target::Site(site) | Target::SiteAgainst { site, .. } => Some(site.body),
         })

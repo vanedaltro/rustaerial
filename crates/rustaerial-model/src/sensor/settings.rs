@@ -65,6 +65,8 @@ pub enum SensorTargetSpec {
     },
     /// The number of an actuator.
     Actuator(usize),
+    /// The number of a tendon.
+    Tendon(usize),
     /// The number of a rotor.
     Rotor(usize),
     /// The number of a battery.

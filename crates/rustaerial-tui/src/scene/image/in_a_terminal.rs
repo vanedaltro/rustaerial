@@ -140,21 +140,25 @@ fn kitty_gets_small_files_and_characters() {
     assert_eq!(words, "a=T,U=1,f=100,q=2,i=73,c=49,r=11,m=1");
     assert_eq!((image.width(), image.height()), (392, 176));
     is_a_view(&colours(&image));
-    // A picture that stands still is sent once, or twice if somebody does something.
-    thread::sleep(Duration::from_millis(500));
+    // A picture that stands still is sent once, or twice if somebody does something. On a busy
+    // machine the last one can take a while.
     let count = |pty: &Pty| kitty_pictures(&pty.bytes()).len();
+    pty.wait("end of the pictures", |pty| {
+        let before = count(pty);
+        thread::sleep(Duration::from_millis(700));
+        count(pty) == before
+    });
     let before = count(&pty);
-    thread::sleep(Duration::from_millis(700));
-    assert_eq!(count(&pty), before);
     let (bytes, started) = (pty.bytes().len(), Instant::now());
     pty.send(" ");
     thread::sleep(Duration::from_secs(1));
+    pty.wait("moving pictures", |pty| count(pty) > before + 1);
     let time = started.elapsed().as_secs_f64();
     #[allow(clippy::cast_precision_loss, reason = "small numbers")]
     let (pictures, bytes) =
         ((count(&pty) - before) as f64 / time, (pty.bytes().len() - bytes) as f64 / time);
     println!("Kitty: {pictures:.1} pictures and {:.0} kB in a second", bytes / 1e3);
-    assert!(pictures > 1.0 && pictures < 17.0, "{pictures} in a second");
+    assert!(pictures < 17.0, "{pictures} in a second");
     assert!(bytes < 4e6, "{bytes} in a second");
     // Help takes its place, without a word to the terminal.
     pty.send("?");

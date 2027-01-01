@@ -1,17 +1,18 @@
 use rustaerial_math::{Real, SpatialForce, Vec3};
 use rustaerial_model::{
     BodyLoad, BodyMotion, ConstraintRecord, Forces, Integrator, Joint, JointKind, Model,
-    StageInput, StageKind, Stages, State, StateError,
+    StageInput, StageKind, Stages, State, StateError, Target,
 };
 
-use crate::actuation::{Actuation, Drive};
+use crate::actuation::{Actuation, Drive, turning};
 use crate::collision::{Contact, Contacts};
 use crate::constraint::{self, Constraints};
 use crate::rotors::{self, Rotors};
 use crate::sensors::Sensors;
 use crate::step::Memory;
+use crate::tendon::{TendonMotion, Tendons};
 use crate::tree::{Axis, Link};
-use crate::{actuation, free, kinematics, tree};
+use crate::{actuation, free, kinematics, tendon, tree};
 
 /// Memory for the calculation of one copy, and its results.
 ///
@@ -29,6 +30,7 @@ pub struct Workspace<T: Real> {
     /// Inertia that acts on each velocity alone.
     pub(crate) added: Vec<T>,
     pub(crate) accelerations: Vec<T>,
+    pub(crate) tendons: Tendons<T>,
     pub(crate) actuation: Actuation<T>,
     pub(crate) rotors: Rotors<T>,
     pub(crate) contacts: Contacts<T>,
@@ -67,6 +69,7 @@ impl<T: Real> Workspace<T> {
             each(model.rotors().len(), few),
             each(each(model.chain_count(), velocities), 2 * size_of::<T>()),
             each(model.contact_capacity(), size_of::<Contact<T>>()),
+            Tendons::bytes_for(model),
             Constraints::bytes_for(model),
         ]
         .into_iter()
@@ -76,7 +79,7 @@ impl<T: Real> Workspace<T> {
     /// Memory for calculations that leave out contacts and all other constraints.
     fn without_contact(model: &Model<T>) -> Self {
         let (bodies, velocities) = (model.bodies().len(), model.velocity_count());
-        Self {
+        let mut workspace = Self {
             model: model.id(),
             bodies: vec![BodyMotion::default(); bodies],
             links: vec![Link::default(); bodies],
@@ -84,6 +87,7 @@ impl<T: Real> Workspace<T> {
             forces: Forces::new(model),
             added: vec![T::ZERO; velocities],
             accelerations: vec![T::ZERO; velocities],
+            tendons: Tendons::new(model),
             actuation: Actuation::new(model),
             rotors: Rotors::new(model),
             contacts: Contacts::none(),
@@ -91,7 +95,9 @@ impl<T: Real> Workspace<T> {
             record: ConstraintRecord::default(),
             memory: Memory::new(model),
             sensors: Sensors::new(model),
-        }
+        };
+        tendon::find_lengths(model, &mut workspace);
+        workspace
     }
 
     /// The motion of every body, by body number, from the last calculation.
@@ -113,6 +119,27 @@ impl<T: Real> Workspace<T> {
     pub fn actuator(&self, number: usize) -> Option<ActuatorMotion<T>> {
         let &Drive { length, velocity, force, .. } = self.actuation.drives.get(number)?;
         Some(ActuatorMotion { length, velocity, force })
+    }
+
+    /// How long a tendon was in the last calculation, how fast it changed, and the force of its
+    /// spring and damping. `None` if there are fewer.
+    #[must_use]
+    pub fn tendon(&self, number: usize) -> Option<TendonMotion<T>> {
+        self.tendons.motions.get(number).copied()
+    }
+
+    /// Calls `visit` for each straight part of each tendon that goes through places in the world,
+    /// with the number of the tendon and both ends, for example to draw it. There is none where a
+    /// tendon lies on what it goes around.
+    ///
+    /// The bodies are where [`motion`] or a step of the same model has found them. Without one,
+    /// there is nothing to visit.
+    pub fn visit_tendons(&mut self, model: &Model<T>, visit: impl FnMut(usize, [Vec3<T>; 2])) {
+        let is_ready = self.bodies.len() == model.bodies().len()
+            && self.tendons.motions.len() == model.tendons().len();
+        if is_ready {
+            self.tendons.visit_ways(model, &self.bodies, visit);
+        }
     }
 
     /// How fast each activation changes, from the last calculation. MuJoCo's
@@ -159,17 +186,22 @@ impl<T: Real> Workspace<T> {
     /// [`evaluate`] needs both.
     pub(crate) fn fit(&mut self, model: &Model<T>, state: &State<T>) -> Result<(), StateError> {
         state.check(model)?;
+        // A model never changes, so what was made for it fits.
+        if self.model == model.id() {
+            return Ok(());
+        }
         let sizes = (self.bodies.len(), self.axes.len(), self.memory.position_count());
         if sizes != (model.bodies().len(), model.velocity_count(), model.position_count())
             || self.actuation.sizes() != actuation::sizes_for(model)
             || self.rotors.sizes() != [model.rotors().len(), model.batteries().len()]
             || !self.sensors.fits(model)
-            // They keep more than sizes: how easily the bodies of the model move.
-            || (self.model != model.id()
-                && (model.has_constraints()
-                    || !model.shape_pairs().is_empty()
-                    || self.constraints.is_on()
-                    || self.contacts.is_on()))
+            // They keep more than sizes: how easily the bodies of the model move, and the
+            // lengths of its tendons.
+            || !(self.tendons.is_empty() && model.tendons().is_empty())
+            || model.has_constraints()
+            || !model.shape_pairs().is_empty()
+            || self.constraints.is_on()
+            || self.contacts.is_on()
         {
             *self = Self::new(model);
         }
@@ -285,7 +317,10 @@ pub fn step_accelerations<T: Real>(
 
 /// Whether the model is one free body and nothing else.
 pub(crate) fn is_free_body<T: Real>(model: &Model<T>) -> bool {
-    model.bodies().len() == 2 && matches!(model.joints(), [Joint { kind: JointKind::Free, .. }])
+    model.bodies().len() == 2
+        && matches!(model.joints(), [Joint { kind: JointKind::Free, .. }])
+        // They need what only the longer path fills in.
+        && model.tendons().is_empty()
 }
 
 /// Which part of a step a calculation is for.
@@ -345,6 +380,10 @@ pub(crate) fn evaluate_on_path<T: Real>(
         let Workspace { bodies, contacts, record, .. } = &mut *workspace;
         contacts.find(model, bodies, moment == Moment::Start, record);
     }
+    if !model.tendons().is_empty() {
+        let Workspace { bodies, links, axes, tendons, .. } = &mut *workspace;
+        tendons.update(model, state, bodies, links, axes);
+    }
     let Workspace { bodies, forces, rotors, .. } = &mut *workspace;
     forces.reset(implicit.stages > T::ZERO);
     let input = StageInput { model, state, bodies, rotor_accelerations: &rotors.accelerations };
@@ -361,6 +400,11 @@ pub(crate) fn evaluate_on_path<T: Real>(
         stages.apply(&input, forces);
     }
     add_joint_forces(model, state, workspace);
+    let has_tendons = !model.tendons().is_empty();
+    if has_tendons {
+        let Workspace { bodies, links, forces, tendons, .. } = &mut *workspace;
+        tendons.add_forces(model, bodies, links, forces);
+    }
     if workspace.constraints.is_on() {
         let is_done = add_constraints(model, state, workspace, implicit, shorter);
         if is_done {
@@ -377,6 +421,9 @@ pub(crate) fn evaluate_on_path<T: Real>(
         actuation::turn_balls(model, workspace, implicit.stages);
     }
     tree::solve(model, state, workspace, implicit);
+    if has_tendons {
+        tendon::solve_added(model, workspace, implicit.stages);
+    }
     if couples {
         actuation::solve_chains(model, workspace, implicit.stages);
         actuation::turn_balls_back(model, workspace);
@@ -410,7 +457,15 @@ pub(crate) fn make_explicit<T: Real>(
     if is_free_body(model) {
         free::solve(model, state, workspace, Implicit::NONE);
     } else {
-        tree::solve(model, state, workspace, Implicit::NONE);
+        solve_explicit(model, state, workspace);
+    }
+}
+
+/// The accelerations of the longer path without implicit damping.
+fn solve_explicit<T: Real>(model: &Model<T>, state: &State<T>, workspace: &mut Workspace<T>) {
+    tree::solve(model, state, workspace, Implicit::NONE);
+    if !model.tendons().is_empty() {
+        tendon::solve_added(model, workspace, T::ZERO);
     }
 }
 
@@ -427,16 +482,20 @@ fn add_constraints<T: Real>(
     implicit: Implicit<T>,
     shorter: bool,
 ) -> bool {
+    // The solver needs what only the longer path fills in, and equalities already before it.
+    let fills_early = shorter && model.has_equalities();
+    if fills_early {
+        kinematics::tree(model, state, workspace);
+    }
     if !constraint::prepare(model, state, workspace) {
         workspace.constraints.forces.fill(T::ZERO);
         return false;
     }
-    if shorter {
-        // The solver needs what only the longer path fills in.
+    if shorter && !fills_early {
         kinematics::tree(model, state, workspace);
     }
     add_inertia(model, workspace, Implicit::NONE);
-    tree::solve(model, state, workspace, Implicit::NONE);
+    solve_explicit(model, state, workspace);
     constraint::solve(model, state, workspace);
     if !workspace.solver().has_converged {
         // Once for each step, also if it has several parts.
@@ -554,8 +613,25 @@ impl<'m, T: Real> Mobility<'m, T> {
     #[must_use]
     pub fn actuator(&self, actuator: usize) -> Option<T> {
         let actuator = self.model.actuators().get(actuator)?;
-        let bodies = self.workspace.bodies();
-        Some(self.of(&Drive::of(self.model, actuator, self.state, bodies)))
+        let Workspace { bodies, tendons, .. } = &self.workspace;
+        if turning::is_attitude(self.model, actuator) {
+            // The mean over its three outputs.
+            let all = turning::axes()
+                .map(|axis| self.of(&turning::torque(self.model, actuator, bodies, axis)));
+            return Some((all[0] + all[1] + all[2]) * T::from_f64(1.0 / 3.0));
+        }
+        if let Target::Tendon(tendon) = actuator.target {
+            return Some(self.tendon(tendon) * actuator.gear[0] * actuator.gear[0]);
+        }
+        Some(self.of(&Drive::of(self.model, actuator, self.state, bodies, tendons)))
+    }
+
+    /// That of the length of a tendon, which must be there.
+    pub(crate) fn tendon(&self, tendon: usize) -> T {
+        let Self { model, workspace, .. } = self;
+        let tendons = &workspace.tendons;
+        let alone = tree::mobility_along(model, workspace, tendons.terms(tendon));
+        tendons.mobility(tendon, alone)
     }
 
     /// That of a single velocity of a joint. Both must be there.
@@ -571,6 +647,11 @@ impl<'m, T: Real> Mobility<'m, T> {
     }
 
     fn of(&self, drive: &Drive<T>) -> T {
-        tree::mobility(self.model, &self.workspace, drive)
+        let Self { model, workspace, .. } = self;
+        let alone = tree::mobility(model, workspace, drive);
+        let less = workspace
+            .tendons
+            .less_mobility(|velocities| tree::speed_along(model, workspace, drive, velocities));
+        alone - less
     }
 }

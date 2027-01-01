@@ -7,8 +7,9 @@
 //! cut into triangles, so these lines do instead of a dependency.
 //!
 //! The usual trouble with hulls is rounding: a point seems to be outside of one
-//! triangle but not of its neighbour. The points of meshes have 24 bits, which
-//! leaves enough room to calculate the side of a point without rounding.
+//! triangle but not of its neighbour, and then the hull loses corners. So the points
+//! are put on a grid, a million times finer than what a file of a mesh can say about its
+//! largest coordinate. On it, whole numbers tell the side of a point without rounding.
 
 use std::collections::HashMap;
 
@@ -20,12 +21,16 @@ type Vector = Vec3<f64>;
 /// MuJoCo's `mjMINVAL`.
 const FLAT: f64 = 1e-15;
 
+const IN_A_PLANE: &str = "are all in one plane, so they have no hull";
+
 struct Face {
     /// Against the clock as seen from outside.
     corners: [u32; 3],
     corner: Vector,
     /// Points to the outside. Its length is twice the area.
     normal: Vector,
+    /// The same without rounding.
+    exact: [i128; 3],
     /// The points outside this face that are not in the hull yet, and the one that
     /// is farthest away.
     outside: Vec<u32>,
@@ -33,24 +38,45 @@ struct Face {
     is_gone: bool,
 }
 
+/// The whole part of a number that has nothing else.
+#[allow(clippy::cast_possible_truncation, reason = "the grid has 41 bits, and differences 42")]
+fn whole(vector: Vector) -> [i128; 3] {
+    vector.to_array().map(|value| i128::from(value as i64))
+}
+
 impl Face {
     fn new(points: &[Vector], corners: [u32; 3]) -> Self {
         let [a, b, c] = corners.map(|corner| points[corner as usize]);
-        // Differences have up to 25 bits and their products 50, so nothing is lost
-        // unless the coordinates of one point differ by a factor of a billion.
-        let normal = (b - a).cross(c - a);
-        Self { corners, corner: a, normal, outside: Vec::new(), farthest: None, is_gone: false }
+        // Differences on the grid have up to 42 bits, products 84 and all of `exact` 85.
+        let ([ax, ay, az], [bx, by, bz]) = (whole(b - a), whole(c - a));
+        let exact = [ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx];
+        #[allow(clippy::cast_precision_loss, reason = "`height` knows how much is lost")]
+        let normal = Vector::from_array(exact.map(|part| part as f64));
+        let (outside, farthest) = (Vec::new(), None);
+        Self { corners, corner: a, normal, exact, outside, farthest, is_gone: false }
     }
 
     /// Whether the corners are on one line, so that no side is the outside. Such
     /// faces close the surface where a point is on the line of an edge.
     fn is_line(&self) -> bool {
-        self.normal == Vector::ZERO
+        self.exact == [0; 3]
     }
 
-    /// Above zero for points outside, and grows with the distance.
+    /// Above zero for points outside, and grows with the distance. Its sign is right even
+    /// if its parts almost cancel.
     fn height(&self, point: Vector) -> f64 {
-        dot(self.normal, point - self.corner)
+        let way = point - self.corner;
+        let [x, y, z] = [self.normal.x * way.x, self.normal.y * way.y, self.normal.z * way.z];
+        let plain = x + y + z;
+        // Four roundings of 1.1e-16 each.
+        if plain.abs() > 1e-15 * (x.abs() + y.abs() + z.abs()) {
+            return plain;
+        }
+        let [x, y, z] = whole(way);
+        // Up to 127 bits, and the sign has the last one.
+        #[allow(clippy::cast_precision_loss, reason = "only the size of the result is rounded")]
+        let exact = (self.exact[0] * x + self.exact[1] * y + self.exact[2] * z) as f64;
+        exact
     }
 
     fn edges(&self) -> [(u32, u32); 3] {
@@ -72,33 +98,24 @@ impl Face {
     }
 }
 
-/// The scalar product, with a sign that is right even if its parts almost cancel.
-fn dot(a: Vector, b: Vector) -> f64 {
-    let products = [a.x * b.x, a.y * b.y, a.z * b.z];
-    let [x, y, z] = products;
-    let plain = x + y + z;
-    // Four roundings of 1.1e-16 each.
-    if plain.abs() > 1e-15 * (x.abs() + y.abs() + z.abs()) {
-        return plain;
-    }
-    let lost = |a: f64, b: f64, product: f64| a.mul_add(b, -product);
-    let losses = lost(a.x, b.x, x) + lost(a.y, b.y, y) + lost(a.z, b.z, z);
-    // The sum of two numbers, and what rounding took from it.
-    let add = |a: f64, b: f64| {
-        let sum = a + b;
-        let part = sum - a;
-        (sum, (a - (sum - part)) + (b - part))
+/// The points on a grid of whole numbers up to 2^40. A step is less than 2^-39 of the
+/// largest coordinate, which must not be zero.
+fn on_grid(points: &[Vector]) -> Vec<Vector> {
+    let largest = |most: f64, point: &Vector| {
+        point.to_array().into_iter().fold(most, |most, value| most.max(value.abs()))
     };
-    let (sum, first) = add(x, y);
-    let (sum, second) = add(sum, z);
-    sum + (first + second + losses)
+    let largest = points.iter().fold(0.0, largest);
+    // The largest power of two that is not above it. Multiplying with one rounds nothing.
+    let power = f64::from_bits(largest.to_bits() & f64::INFINITY.to_bits());
+    let scale = 2.0_f64.powi(39) / power;
+    let round = |value: f64| (value * scale).round();
+    points.iter().map(|point| Vector::from_array(point.to_array().map(round))).collect()
 }
 
 /// The triangles of the smallest convex surface around `points`, against the clock
 /// as seen from outside. Each corner is the number of a point.
 ///
-/// The points should have no more than 24 significant bits, as in files of meshes.
-/// Otherwise rounding can put a point on the wrong side of a triangle.
+/// No point is outside by more than 2e-12 of the largest coordinate.
 ///
 /// # Errors
 ///
@@ -106,7 +123,15 @@ fn dot(a: Vector, b: Vector) -> f64 {
 /// vertices ...".
 pub fn convex_hull(points: &[Vector]) -> Result<Vec<[u32; 3]>, &'static str> {
     let first = first_four(points)?;
-    let [a, b, c, d] = first;
+    let points = &on_grid(points);
+    let [a, mut b, mut c, d] = first;
+    // The first three are against the clock as seen from outside.
+    let height = Face::new(points, [a, b, c]).height(points[d as usize]);
+    if height > 0.0 {
+        (b, c) = (c, b);
+    } else if height == 0.0 {
+        return Err(IN_A_PLANE);
+    }
     let mut faces: Vec<Face> = [[a, b, c], [a, c, d], [a, d, b], [b, d, c]]
         .into_iter()
         .map(|corners| Face::new(points, corners))
@@ -171,8 +196,7 @@ pub fn convex_hull(points: &[Vector]) -> Result<Vec<[u32; 3]>, &'static str> {
     Ok(faces.into_iter().filter(|face| !face.is_gone).map(|face| face.corners).collect())
 }
 
-/// Four points that are not in one plane, so that the first three are against the
-/// clock as seen from outside. Far apart, so that rounding matters little.
+/// Four points that are far apart and not in one plane.
 fn first_four(points: &[Vector]) -> Result<[u32; 4], &'static str> {
     let farthest = |distance: &dyn Fn(Vector) -> f64| {
         let mut most = (0.0, 0);
@@ -197,10 +221,9 @@ fn first_four(points: &[Vector]) -> Result<[u32; 4], &'static str> {
     let normal = along.cross(points[third as usize] - a) * (1.0 / width);
     let (height, fourth) = farthest(&|point| (point - a).dot(normal).abs());
     if height <= FLAT * length {
-        return Err("are all in one plane, so they have no hull");
+        return Err(IN_A_PLANE);
     }
-    let is_above = (points[fourth as usize] - a).dot(normal) > 0.0;
-    Ok(if is_above { [0, third, second, fourth] } else { [0, second, third, fourth] })
+    Ok([0, second, third, fourth])
 }
 
 #[cfg(test)]
@@ -260,5 +283,56 @@ mod tests {
         assert!(convex_hull(&line).unwrap_err().contains("line"));
         let plane: Vec<_> = (0..9).map(|i| point(f64::from(i % 3), f64::from(i / 3))).collect();
         assert!(convex_hull(&plane).unwrap_err().contains("plane"));
+    }
+
+    /// How far a point is outside of a hull, as the most over many directions.
+    fn most_outside(points: &[Vector], faces: &[[u32; 3]]) -> f64 {
+        let corners: std::collections::BTreeSet<u32> = faces.iter().flatten().copied().collect();
+        let mut most = 0.0_f64;
+        for index in 0..500_i32 {
+            let z = 1.0 - (2.0 * f64::from(index) + 1.0) / 500.0;
+            let (sin, cos) = (2.4 * f64::from(index)).sin_cos();
+            let radius = (1.0 - z * z).sqrt();
+            let direction = Vector::new(radius * cos, radius * sin, z);
+            let farthest = |list: &mut dyn Iterator<Item = Vector>| {
+                list.map(|point| point.dot(direction)).fold(f64::MIN, f64::max)
+            };
+            let all = farthest(&mut points.iter().copied());
+            let hull = farthest(&mut corners.iter().map(|&corner| points[corner as usize]));
+            most = most.max(all - hull);
+        }
+        most
+    }
+
+    /// Rings of points as programs write them, some of them turned: where a sine or cosine
+    /// should be zero it is about 1e-17, and many points are almost in one plane. Without
+    /// exact numbers, some of these hulls were up to 4 cm too small.
+    #[test]
+    fn no_corner_is_lost_when_points_are_almost_on_an_axis_or_in_a_plane() {
+        for case in 0..3000_i32 {
+            let (sides, rings) = (3 + case % 20, 2 + case / 20 % 4);
+            let (tilt_sin, tilt_cos) = (0.01 * f64::from(case % 97)).sin_cos();
+            // Far below what a number of 32 bits shows beside the size, and not zero.
+            let noise = |index: i32| f64::from((index * 7919 + case) % 19 - 9) * 1e-14;
+            let mut points = Vec::new();
+            for index in 0..sides * rings {
+                let turn = f64::from(index % sides) / f64::from(sides);
+                let (sin, cos) = (std::f64::consts::TAU * turn).sin_cos();
+                let level = 0.1 * f64::from(index / sides) / f64::from(rings - 1);
+                let point = if case % 2 == 0 {
+                    let (y, z) = (0.03 * sin, level);
+                    [0.03 * cos, tilt_cos * y + tilt_sin * z, tilt_cos * z - tilt_sin * y]
+                } else {
+                    let y = 0.05 * sin.round() + noise(index);
+                    [0.05 * cos.round(), y, level + noise(3 * index)]
+                };
+                #[allow(clippy::cast_possible_truncation, reason = "as in a file")]
+                points.push(Vector::from_array(point.map(|value| f64::from(value as f32))));
+            }
+            let faces = convex_hull(&points).unwrap();
+            assert!(is_closed(&faces), "case {case}");
+            let outside = most_outside(&points, &faces);
+            assert!(outside < 1e-12, "case {case}: {outside:e}");
+        }
     }
 }

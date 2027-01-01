@@ -159,8 +159,8 @@ impl<T: Real> Plan<T> {
             let actions = if worker.arrived.is_empty() { &*row.applied } else { &worker.arrived };
             let view = View { actions, ..view!(self, &worker.state, row, agent) };
             self.action.control(&view, memory, controls);
-            for (&actuator, control) in vehicle.actuators.iter().zip(&*controls) {
-                worker.state.controls[actuator] = *control;
+            for (&place, control) in vehicle.controls.iter().zip(&*controls) {
+                worker.state.controls[place] = *control;
             }
         }
     }

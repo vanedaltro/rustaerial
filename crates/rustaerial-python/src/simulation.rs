@@ -187,6 +187,14 @@ impl Simulation {
         py.detach(|| self.with(|session| session.change(&changes)))
     }
 
+    fn attach(&self, py: Python<'_>, equality: &str, copy: Option<usize>) -> PyResult<()> {
+        py.detach(|| self.with(|session| session.attach(equality, copy)))
+    }
+
+    fn release(&self, py: Python<'_>, equality: &str, copy: Option<usize>) -> PyResult<()> {
+        py.detach(|| self.with(|session| session.release(equality, copy)))
+    }
+
     /// The descriptions of the values that have all these words, as JSON.
     fn search(&self, text: &str) -> PyResult<String> {
         let session = self.0.lock()?;

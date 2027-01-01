@@ -1,0 +1,196 @@
+# Equalities that do not say what they hold
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<equality>
+<connect/>
+<connect body1="b"/>
+<weld body2="b"/>
+<connect site1="p"/>
+<joint/>
+<tendon tendon2="t"/>
+</equality>
+</mujoco>
+> main.xml:8:1: error: <connect>: it needs 'body1' and 'anchor', or 'site1' and 'site2'
+> main.xml:9:1: error: <connect>: it needs 'body1' and 'anchor', or 'site1' and 'site2'
+> main.xml:10:1: error: <weld>: it needs 'body1', or 'site1' and 'site2'
+> main.xml:11:1: error: <connect>: it needs 'body1' and 'anchor', or 'site1' and 'site2'
+> main.xml:12:1: error: <joint>: attribute 'joint1' is missing
+> main.xml:13:1: error: <tendon>: attribute 'tendon1' is missing
+# Equalities of what is not there
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<equality>
+<connect body1="bb" anchor="0 0 0"/>
+<weld site1="hok" site2="p"/>
+<joint joint1="j" joint2="k"/>
+<tendon tendon1="t"/>
+</equality>
+</mujoco>
+> main.xml:8:10: error: <connect>: there is no body 'bb'
+> main.xml:9:7: error: <weld>: there is no site 'hok'; did you mean 'hook'?
+> main.xml:10:19: error: <joint>: there is no joint 'k'
+> main.xml:11:9: error: <tendon>: there is no tendon 't'
+# Bodies and sites together
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<equality>
+<connect site1="p" site2="q" anchor="0 0 0"/>
+<weld site1="p" site2="q" body1="b"/>
+<weld site1="p" site2="q" relpose="0 0 0 1 0 0 0"/>
+</equality>
+</mujoco>
+> main.xml:8:30: error: <connect>: 'site1' and 'site2' cannot be together with 'anchor'
+> main.xml:9:27: error: <weld>: 'site1' and 'site2' cannot be together with 'body1'
+> main.xml:10:27: error: <weld>: 'site1' and 'site2' cannot be together with 'relpose'
+# Body that is held to itself
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<equality>
+<weld body1="b" body2="b"/>
+</equality>
+</mujoco>
+> main.xml:8:1: error: <weld>: it needs two different things to hold together
+# World that is held to itself
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<equality>
+<connect body1="world" anchor="0 0 0"/>
+</equality>
+</mujoco>
+> main.xml:8:1: error: <connect>: it needs two different things to hold together
+# Joint that follows itself
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<equality>
+<joint joint1="j" joint2="j"/>
+</equality>
+</mujoco>
+> main.xml:8:1: error: <joint>: it needs two different things to hold together
+# Ball joint that follows
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<equality>
+<joint joint1="ball"/>
+</equality>
+</mujoco>
+> main.xml:8:1: error: <joint>: only hinge and slide joints can be equal
+# Joint that follows a free joint
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<equality>
+<joint joint1="j" joint2="free"/>
+</equality>
+</mujoco>
+> main.xml:8:1: error: <joint>: only hinge and slide joints can be equal
+# Wrong values of equalities
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<equality>
+<connect body1="b" anchor="0 0"/>
+<connect body1="b" anchor="0 0 0" active="yes"/>
+<weld body1="b" solref="a"/>
+<joint joint1="j" polycoef="1 2 3 4 5 6"/>
+<weld body1="b" torquescale="1 2"/>
+</equality>
+</mujoco>
+> main.xml:8:20: error: <connect>: attribute 'anchor' needs 3 numbers, not 2
+> main.xml:9:35: error: <connect>: attribute 'active' must be 'true' or 'false'
+> main.xml:10:17: error: <weld>: attribute 'solref' has 'a', which is not a number
+> main.xml:11:19: error: <joint>: attribute 'polycoef' has more than 5 numbers
+> main.xml:12:17: error: <weld>: attribute 'torquescale' has more than 1 number
+# Two equalities with one name
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<equality>
+<weld name="a" body1="b"/>
+<joint name="a" joint1="j"/>
+</equality>
+</mujoco>
+> main.xml:9:8: error: <joint>: the name 'a' is already that of the equality at main.xml:8:1
+# Values of equalities that are not finite (accepted by MuJoCo)
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<equality>
+<joint joint1="j" polycoef="inf"/>
+<weld body1="b" torquescale="inf"/>
+</equality>
+</mujoco>
+> main.xml:8:1: error: <joint>: its polynomial must be finite
+> main.xml:9:1: error: <weld>: the scale of the torque must be finite
+# Equality of soft bodies
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<equality>
+<flexvert flex="a"/>
+</equality>
+</mujoco>
+> main.xml:8:1: error: <flexvert>: this element is unknown inside <equality>
+# URDF: joints that cannot follow each other
+<robot name="r"><link name="a"/><link name="b"><inertial><mass value="1"/><inertia ixx="1" iyy="1" izz="1" ixy="0" ixz="0" iyz="0"/></inertial></link><link name="c"><inertial><mass value="1"/><inertia ixx="1" iyy="1" izz="1" ixy="0" ixz="0" iyz="0"/></inertial></link><link name="d"><inertial><mass value="1"/><inertia ixx="1" iyy="1" izz="1" ixy="0" ixz="0" iyz="0"/></inertial></link>
+  <joint name="j" type="spherical"><parent link="a"/><child link="b"/></joint>
+  <joint name="k" type="continuous"><parent link="b"/><child link="c"/>
+    <mimic joint="j"/></joint>
+  <joint name="l" type="fixed"><parent link="c"/><child link="d"/>
+    <mimic joint="k"/></joint>
+</robot>
+> main.xml:4:5: warning: <mimic>: only joints of the types 'revolute', 'continuous' and 'prismatic' can follow each other, so this has no effect, as in MuJoCo
+> main.xml:6:5: warning: <mimic>: only joints of the types 'revolute', 'continuous' and 'prismatic' can follow each other, so this has no effect, as in MuJoCo
+# URDF: a joint that follows nothing
+<robot name="r"><link name="a"/><link name="b"><inertial><mass value="1"/><inertia ixx="1" iyy="1" izz="1" ixy="0" ixz="0" iyz="0"/></inertial></link>
+  <joint name="j" type="continuous"><parent link="a"/><child link="b"/><mimic multiplier="2"/></joint>
+</robot>
+> main.xml:2:72: error: <mimic>: attribute 'joint' is missing
+# URDF: a joint that follows itself
+<robot name="r"><link name="a"/><link name="b"><inertial><mass value="1"/><inertia ixx="1" iyy="1" izz="1" ixy="0" ixz="0" iyz="0"/></inertial></link>
+  <joint name="j" type="continuous"><parent link="a"/><child link="b"/><mimic joint="j" offset="nan"/></joint>
+</robot>
+> main.xml:2:72: error: <joint>: it needs two different things to hold together
+> main.xml:2:89: error: <mimic>: attribute 'offset' must not be 'nan'

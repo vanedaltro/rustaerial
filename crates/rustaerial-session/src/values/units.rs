@@ -1,7 +1,7 @@
 //! The units of control values, which depend on what an actuator does.
 
 use rustaerial::model::{
-    ActuatorSpec, Dynamics, JointKind, ModelBuilder, RotorCommand, TargetSpec,
+    ActuatorSpec, Dynamics, JointKind, ModelBuilder, RotorCommand, TargetSpec, TendonPathSpec,
 };
 
 /// For values whose unit follows from others, such as those of a general actuator.
@@ -80,6 +80,13 @@ pub(super) fn is_turning(builder: &ModelBuilder, spec: &ActuatorSpec) -> Option<
             }
         }
         TargetSpec::Site { .. } => by_gear(&spec.gear),
+        // It pulls contacts together.
+        TargetSpec::Body(_) => Some(false),
+        // A tendon can add up angles and distances, unless it goes through places.
+        TargetSpec::Tendon(tendon) => {
+            let path = &builder.tendons().get(*tendon)?.path;
+            matches!(path, TendonPathSpec::Spatial(_)).then_some(false)
+        }
     }
 }
 

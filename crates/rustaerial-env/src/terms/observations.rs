@@ -1,8 +1,8 @@
 use std::ops::Range;
 
-use rustaerial_math::{Real, Vec3};
+use rustaerial_math::Real;
 
-use super::{Axes, What, write};
+use super::{Axes, Subject, What, write};
 use crate::registry::{Entry, Observe};
 use crate::{EnvError, Field, Settings, Setup, View};
 
@@ -10,10 +10,11 @@ pub(crate) fn list<T: Real>() -> Vec<Entry<T, dyn Observe<T>>> {
     vec![
         Entry {
             name: "target_offset",
-            summary: "From the vehicle to the commanded position",
+            summary: "From the vehicle, or from another `body`, to the commanded position",
             make: |settings, setup| {
                 let target = setup.position_command(settings, "target")?;
-                Ok(Box::new(TargetOffset { target, axes: Axes::read(settings)? }))
+                let subject = Subject::read(settings, setup)?;
+                Ok(Box::new(TargetOffset { target, subject, axes: Axes::read(settings)? }))
             },
         },
         Entry {
@@ -69,13 +70,13 @@ pub(crate) fn list<T: Real>() -> Vec<Entry<T, dyn Observe<T>>> {
             name: "others",
             summary: "For each other vehicle: from this one to it, and its velocity without the \
                       own",
-            make: |settings, setup| {
-                let others = setup.vehicles.len() - 1;
-                if others == 0 {
-                    return Err(settings.error("there is only one vehicle"));
-                }
-                Ok(Box::new(Others { others, axes: Axes::read(settings)? }))
-            },
+            make: |settings, setup| Ok(Box::new(Others::new(settings, setup)?)),
+        },
+        Entry {
+            name: "nearest",
+            summary: "The same as `others`, but only for the `count` nearest vehicles, the \
+                      nearest first",
+            make: |settings, setup| Ok(Box::new(Nearest::new(settings, setup)?)),
         },
         Entry {
             name: "sensor",
@@ -110,6 +111,7 @@ pub(crate) fn list<T: Real>() -> Vec<Entry<T, dyn Observe<T>>> {
 
 struct TargetOffset {
     target: Range<usize>,
+    subject: Subject,
     axes: Axes,
 }
 
@@ -119,7 +121,7 @@ impl<T: Real> Observe<T> for TargetOffset {
     }
 
     fn observe(&self, view: &View<'_, T>, values: &mut [T]) {
-        let offset = view.command_vector(&self.target) - view.position();
+        let offset = view.command_vector(&self.target) - self.subject.position(view);
         write(self.axes.turned(view, offset), values);
     }
 }
@@ -301,25 +303,86 @@ struct Others {
     axes: Axes,
 }
 
+impl Others {
+    fn new<T: Real>(settings: &mut Settings, setup: &Setup<T>) -> Result<Self, EnvError> {
+        let others = setup.vehicles.len() - 1;
+        if others == 0 {
+            return Err(settings.error("there is only one vehicle"));
+        }
+        Ok(Self { others, axes: Axes::read(settings)? })
+    }
+}
+
 impl<T: Real> Observe<T> for Others {
     fn fields(&self) -> Vec<Field> {
-        let other = |number: usize| {
-            let named = |before: &str, unit: &str| {
-                ["x", "y", "z"]
-                    .map(|axis| Field::new(&format!("{before}{axis}{}", number + 1), unit))
-            };
-            named("", "m").into_iter().chain(named("velocity_", "m/s"))
-        };
-        (0..self.others).flat_map(other).collect()
+        seen_of_others(self.others)
     }
 
     fn observe(&self, view: &View<'_, T>, values: &mut [T]) {
         let others = (0..=self.others).filter(|&agent| agent != view.agent);
         for (agent, values) in others.zip(values.chunks_mut(6)) {
-            let other = view.of(agent);
-            let turned = |vector: Vec3<T>| self.axes.turned(view, vector);
-            write(turned(other.position() - view.position()), &mut values[..3]);
-            write(turned(other.velocity() - view.velocity()), &mut values[3..]);
+            see_other(view, agent, self.axes, values);
+        }
+    }
+}
+
+/// The numbers for so many other vehicles.
+fn seen_of_others(count: usize) -> Vec<Field> {
+    let other = |number: usize| {
+        let named = |before: &str, unit: &str| {
+            ["x", "y", "z"].map(|axis| Field::new(&format!("{before}{axis}{}", number + 1), unit))
+        };
+        named("", "m").into_iter().chain(named("velocity_", "m/s"))
+    };
+    (0..count).flat_map(other).collect()
+}
+
+fn see_other<T: Real>(view: &View<'_, T>, agent: usize, axes: Axes, values: &mut [T]) {
+    let other = view.of(agent);
+    write(axes.turned(view, other.position() - view.position()), &mut values[..3]);
+    write(axes.turned(view, other.velocity() - view.velocity()), &mut values[3..]);
+}
+
+struct Nearest {
+    count: usize,
+    axes: Axes,
+}
+
+impl Nearest {
+    fn new<T: Real>(settings: &mut Settings, setup: &Setup<T>) -> Result<Self, EnvError> {
+        let most = u32::try_from(setup.vehicles.len() - 1).unwrap_or(u32::MAX);
+        if most == 0 {
+            return Err(settings.error("there is only one vehicle"));
+        }
+        let count = settings.whole("count", most.min(4), [1, most])? as usize;
+        Ok(Self { count, axes: Axes::read(settings)? })
+    }
+}
+
+impl<T: Real> Observe<T> for Nearest {
+    fn fields(&self) -> Vec<Field> {
+        seen_of_others(self.count)
+    }
+
+    fn observe(&self, view: &View<'_, T>, values: &mut [T]) {
+        let place = view.position();
+        // At the same distance, the one with the smaller number comes first.
+        let others = (0..view.setup.vehicles.len()).filter(|&agent| agent != view.agent);
+        let others = others.map(|agent| {
+            let offset = view.of(agent).position() - place;
+            (offset.dot(offset), agent)
+        });
+        let mut last = None;
+        for values in values.chunks_mut(6) {
+            // Each round looks for the next one, so nothing has to be kept or sorted.
+            let left = others.clone().filter(|other| last.is_none_or(|last| *other > last));
+            let Some(next) = left.reduce(|a, b| if b < a { b } else { a }) else {
+                // Only if a place is no number any more.
+                values.fill(T::ZERO);
+                continue;
+            };
+            see_other(view, next.1, self.axes, values);
+            last = Some(next);
         }
     }
 }

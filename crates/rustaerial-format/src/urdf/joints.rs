@@ -1,5 +1,7 @@
 //! Joints of URDF.
 
+use std::collections::HashMap;
+
 use super::{finite, numbers_text, only};
 use crate::document::{Document, Element, NodeId};
 use crate::pose;
@@ -81,11 +83,52 @@ pub(super) fn add(
             add_limits(joint, kind, result, id, report);
         }
     }
-    if let Some(mimic) = only(joint, "mimic") {
-        Layers::only(mimic).require(&["joint"], report);
-        let text = "a joint that follows another is not supported yet, so this one moves freely; \
-                    add-aerial-manipulation brings it";
-        report.warn(mimic, text);
+}
+
+/// Adds an equality for each joint with `mimic`, as MuJoCo does.
+pub(super) fn follow(robot: Element<'_>, result: &mut Document, report: &mut Report) {
+    let all = || robot.children_named("joint");
+    if all().all(|joint| only(joint, "mimic").is_none()) {
+        return;
+    }
+    let find = |element: Element<'_>| {
+        let kind = KINDS.iter().find(|(name, _)| element.value("type") == Some(name));
+        let moves = [Kind::Revolute, Kind::Continuous, Kind::Prismatic];
+        kind.is_some_and(|(_, kind)| moves.contains(kind))
+    };
+    let can_lead: HashMap<_, _> =
+        all().map(|joint| (joint.value("name").unwrap_or_default(), find(joint))).collect();
+    let root = result.root_id();
+    let section = result.add_element(root, "equality", robot.place().clone());
+    for joint in all() {
+        let Some(mimic) = only(joint, "mimic") else { continue };
+        let layers = Layers::only(mimic);
+        if !layers.require(&["joint"], report) {
+            continue;
+        }
+        let (name, leader) =
+            (joint.value("name").unwrap_or_default(), mimic.value("joint").unwrap_or_default());
+        let Some(&is_able) = can_lead.get(leader) else {
+            let text = format!("there is no joint '{leader}', so this one moves freely");
+            report.warn_at(mimic, "joint", text);
+            continue;
+        };
+        if !is_able || !find(joint) {
+            let text = "only joints of the types 'revolute', 'continuous' and 'prismatic' can \
+                        follow each other, so this has no effect, as in MuJoCo";
+            report.warn(mimic, text);
+            continue;
+        }
+        let [offset, factor] = [("offset", 0.0), ("multiplier", 1.0)]
+            .map(|(name, usual)| finite(&layers, name, report).map_or(usual, |[value]| value));
+        let id = result.add_element(section, "joint", mimic.place().clone());
+        for (name, value) in [
+            ("joint1", name.to_owned()),
+            ("joint2", leader.to_owned()),
+            ("polycoef", numbers_text(&[offset, factor, 0.0, 0.0, 0.0])),
+        ] {
+            result.push_attribute(id, name, value, mimic.place().clone());
+        }
     }
 }
 

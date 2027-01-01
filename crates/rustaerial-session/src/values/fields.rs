@@ -16,6 +16,7 @@ use rustaerial::model::{
 
 use super::When::{self, Always, AtStart, Never};
 use super::sensors::{self, ErrorUnits};
+use super::ties;
 use super::units::{ForceUnits, UNKNOWN};
 use crate::data::Data;
 
@@ -48,6 +49,8 @@ pub(crate) enum Owner {
     Shape(usize),
     Pair(usize),
     Sensor(usize),
+    Tendon(usize),
+    Equality(usize),
 }
 
 /// The paths of the elements that others refer to, without a `/` at the end.
@@ -61,6 +64,7 @@ pub(crate) struct ElementPaths {
     pub batteries: Vec<String>,
     pub shapes: Vec<String>,
     pub sensors: Vec<String>,
+    pub tendons: Vec<String>,
 }
 
 /// One parameter.
@@ -318,6 +322,13 @@ pub(crate) fn fields<'a>(
         Owner::Pair(number) => {
             builder.pairs_mut().get_mut(number).map_or_default(|spec| pair(spec, paths))
         }
+        Owner::Tendon(number) => {
+            builder.tendons_mut().get_mut(number).map_or_default(|spec| ties::tendon(spec, paths))
+        }
+        Owner::Equality(number) => {
+            let equality = builder.equalities_mut().get_mut(number);
+            equality.map_or_default(|spec| ties::equality(spec, paths))
+        }
         Owner::Sensor(number) => {
             let units = builder.sensors().get(number).map(|spec| ErrorUnits::new(builder, spec));
             units
@@ -460,6 +471,7 @@ fn constraint_options(options: &mut ConstraintOptions<f64>) -> Vec<Field<'_>> {
         contact,
         limits,
         friction_loss,
+        equalities,
         skip_parents,
         several_contacts,
         contact_capacity,
@@ -534,6 +546,7 @@ fn constraint_options(options: &mut ConstraintOptions<f64>) -> Vec<Field<'_>> {
             Place::Flag(friction_loss),
             "Whether joints have friction loss",
         ),
+        field("solver/equalities", "", Place::Flag(equalities), "Whether equalities hold anything"),
         field(
             "solver/safe_reference",
             "",
@@ -617,7 +630,10 @@ fn constraint_options(options: &mut ConstraintOptions<f64>) -> Vec<Field<'_>> {
 }
 
 /// What a contact or a limit has in the end. `names` are those of the two parts.
-fn softness<'a>(softness: &'a mut Softness<f64>, names: [&'static str; 2]) -> [Field<'a>; 2] {
+pub(super) fn softness<'a>(
+    softness: &'a mut Softness<f64>,
+    names: [&'static str; 2],
+) -> [Field<'a>; 2] {
     let Softness { reference, impedance } = softness;
     [
         field(
@@ -1018,6 +1034,30 @@ pub(super) fn mount<'a>(
     ]
 }
 
+/// What a joint or tendon gets from its actuator.
+fn own_values<'a>(
+    damping: &'a mut f64,
+    armature: &'a mut f64,
+    units: &ForceUnits,
+) -> [Field<'a>; 2] {
+    [
+        field(
+            "damping",
+            units.damping,
+            Always,
+            Place::Number(damping),
+            "Damping of the motor itself, before the gear",
+        ),
+        field(
+            "armature",
+            units.armature,
+            Always,
+            Place::Number(armature),
+            "Inertia of the motor itself, before the gear",
+        ),
+    ]
+}
+
 #[allow(clippy::too_many_lines, reason = "it is only a list")]
 fn actuator<'a>(
     spec: &'a mut ActuatorSpec,
@@ -1028,6 +1068,7 @@ fn actuator<'a>(
         name: _,
         target,
         gear,
+        law,
         dynamics,
         gain,
         bias,
@@ -1100,8 +1141,18 @@ fn actuator<'a>(
         let description = "Time constant with which the activation follows the control value";
         fields.push(field("time_constant", "s", Always, Place::Number(time), description));
     }
+    fields.extend(ties::law(law));
     let description = "What it acts on";
     match target {
+        TargetSpec::Tendon(tendon) => {
+            let path = Place::Fixed(found(paths.tendons.get(*tendon)));
+            fields.push(field("target", "", Never, path, description));
+            fields.extend(own_values(damping, armature, units));
+        }
+        TargetSpec::Body(body) => {
+            let path = Place::Fixed(found(paths.bodies.get(body)));
+            fields.push(field("target", "", Never, path, description));
+        }
         TargetSpec::Nothing => {
             let nothing = Place::Fixed("nothing".into());
             fields.push(field("target", "", Never, nothing, description));
@@ -1117,21 +1168,8 @@ fn actuator<'a>(
                     Place::Flag(in_parent),
                     "Whether the gear of a ball or free joint is in the axes of the parent",
                 ),
-                field(
-                    "damping",
-                    units.damping,
-                    Always,
-                    Place::Number(damping),
-                    "Damping of the motor itself, before the gear",
-                ),
-                field(
-                    "armature",
-                    units.armature,
-                    Always,
-                    Place::Number(armature),
-                    "Inertia of the motor itself, before the gear",
-                ),
             ]);
+            fields.extend(own_values(damping, armature, units));
         }
         TargetSpec::Site { site, reference } => {
             fields.extend(mount(site, paths, ["target", "site_position", "site_attitude"]));

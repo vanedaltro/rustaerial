@@ -95,6 +95,12 @@ impl Instance {
         self
     }
 
+    /// The same for something that is no shape of a body, such as a tendon.
+    pub fn without_numbers(mut self) -> Self {
+        self.0[26..28].fill(-1.0);
+        self
+    }
+
     pub fn opacity(&self) -> f32 {
         self.0[19]
     }

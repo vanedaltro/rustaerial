@@ -90,10 +90,11 @@ fn a_failure_can_be_read_after_the_end() {
     pty.wait_for("error: The simulation failed after");
 }
 
-/// The numbers behind the `=` of the value that is chosen, with all their digits.
+/// The numbers behind the `=` of the value that is chosen, with all their digits. None as long as
+/// the screen has no such line.
 fn exact(pty: &Pty) -> Vec<f64> {
     let text = pty.text();
-    let line = text.lines().find_map(|line| line.split_once(" = ")).unwrap().1;
+    let line = text.lines().find_map(|line| line.split_once(" = ")).map_or("", |(_, line)| line);
     line.split_whitespace().map_while(|word| word.parse().ok()).collect()
 }
 
@@ -135,7 +136,8 @@ fn results_are_those_of_the_command_line() {
         pty.send(&format!("/\x15{path}\r"));
         pty.wait_for(&format!("Values (1): {path}"));
         let wanted = printed(&result, &path);
-        assert_eq!(exact(&pty), wanted, "{path} in\n{}", pty.text());
+        // The title can be on the screen before the numbers are.
+        pty.wait(&format!("{path} = {wanted:?}"), |pty| exact(pty) == wanted);
         assert!(wanted.iter().any(|number| *number != 0.0));
     }
 

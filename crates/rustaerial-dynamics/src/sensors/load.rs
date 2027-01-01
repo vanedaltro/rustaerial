@@ -5,14 +5,26 @@
 //! what comes from outside.
 
 use rustaerial_math::{Frame, Real, SpatialForce, SpatialMotion, Vec3};
-use rustaerial_model::{BodyMotion, Forces, Model, Mount, State};
+use rustaerial_model::{BodyMotion, Forces, Model, Mount, State, Target};
 
 use super::subtree::members;
-use crate::Contact;
+use crate::constraint::Constraints;
+use crate::tendon::Tendons;
+use crate::{Contact, Workspace};
+
+/// What pushes bodies, besides their parents.
+pub(super) struct Pushes<'a, T: Real> {
+    pub contacts: &'a [Contact<T>],
+    pub constraints: &'a Constraints<T>,
+    /// The forces of propellers and the like.
+    pub loads: Option<&'a Forces<T>>,
+    pub tendons: &'a Tendons<T>,
+    /// See [`find_tensions`].
+    pub tensions: &'a [T],
+}
 
 /// The force and torque that the body of a place gets from its parent, about the place and
-/// in its axes. `felt` are the results of [`accelerate_bodies`], and `loads` the forces of
-/// propellers and the like.
+/// in its axes. `felt` are the results of [`accelerate_bodies`].
 ///
 /// [`accelerate_bodies`]: super::truth::accelerate_bodies
 pub(super) fn from_parent<T: Real>(
@@ -20,8 +32,7 @@ pub(super) fn from_parent<T: Real>(
     state: &State<T>,
     bodies: &[BodyMotion<T>],
     felt: &[SpatialMotion<T>],
-    contacts: &[Contact<T>],
-    loads: Option<&Forces<T>>,
+    &Pushes { contacts, constraints, loads, tendons, tensions }: &Pushes<'_, T>,
     site: &Mount<T>,
 ) -> SpatialForce<T> {
     let members = members(model, site.body);
@@ -60,5 +71,44 @@ pub(super) fn from_parent<T: Real>(
         let push = seen(&frame).force_to_parent(on_second);
         sum += if is_member[1] { -push } else { push };
     }
+    constraints.visit_holding_forces(model, state, bodies, |body, position, push| {
+        if body != 0 && members.contains(&body) {
+            let frame = Frame { position, ..Frame::IDENTITY };
+            sum += -seen(&frame).force_to_parent(push);
+        }
+    });
+    for (number, &tension) in tensions.iter().enumerate() {
+        tendons.visit_pushes(number, tension, |body, position, force| {
+            if body != 0 && members.contains(&body) {
+                let frame = Frame { position, ..Frame::IDENTITY };
+                sum += -seen(&frame).force_to_parent(SpatialForce::new(Vec3::ZERO, force));
+            }
+        });
+    }
     sum
+}
+
+/// Adds up what acts along each tendon that goes through places. The others act only through the
+/// axes of joints, which no load cell feels. The workspace must have the accelerations that the
+/// forces cause.
+#[inline(never)]
+pub(super) fn find_tensions<T: Real>(model: &Model<T>, workspace: &mut Workspace<T>) {
+    let Workspace { accelerations, tendons, actuation, constraints, sensors, .. } = workspace;
+    let tensions = &mut sensors.tensions;
+    tensions.fill(T::ZERO);
+    for (actuator, drive) in model.actuators().iter().zip(&actuation.drives) {
+        if let Target::Tendon(tendon) = actuator.target
+            && !actuator.commands_rotor
+        {
+            tensions[tendon] += actuator.gear[0] * drive.force;
+        }
+    }
+    constraints.add_tendon_forces(model, tendons, tensions);
+    for (number, tendon) in model.tendons().iter().enumerate() {
+        tensions[number] += tendons.motions[number].force
+            + tendons.inertial_force(number, tendon.armature, accelerations);
+        if !tendon.is_spatial {
+            tensions[number] = T::ZERO;
+        }
+    }
 }

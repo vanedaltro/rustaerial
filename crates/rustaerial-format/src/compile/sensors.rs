@@ -8,8 +8,8 @@ use std::rc::Rc;
 use rustaerial_math::{Quat, Vec3};
 use rustaerial_model::scene::{Aim, Camera, Shape};
 use rustaerial_model::{
-    BodyHandle, ContactFields, ContactReading, ContactReduction, Interpolation, MountSpec, Range,
-    RayFields, SensorErrors, SensorForm, SensorKind, SensorObjectSpec, SensorSpec,
+    BodyHandle, ContactFields, ContactReading, ContactReduction, Interpolation, Law, MountSpec,
+    Range, RayFields, SensorErrors, SensorForm, SensorKind, SensorObjectSpec, SensorSpec,
     SensorTargetKind, SensorTargetSpec, SensorTiming, ZoneSpec,
 };
 
@@ -21,7 +21,7 @@ use crate::report::Report;
 use crate::value::Layers;
 
 /// What each element measures. The attributes of `rangefinder` and `contact` say more.
-const KINDS: [(&str, SensorKind); 37] = [
+const KINDS: [(&str, SensorKind); 43] = [
     ("accelerometer", SensorKind::Accelerometer),
     ("gyro", SensorKind::Gyroscope),
     ("velocimeter", SensorKind::Velocimeter),
@@ -53,6 +53,12 @@ const KINDS: [(&str, SensorKind); 37] = [
     ("jointlimitfrc", SensorKind::JointLimitForce),
     ("ballquat", SensorKind::BallAttitude),
     ("ballangvel", SensorKind::BallAngularVelocity),
+    ("tendonpos", SensorKind::TendonLength),
+    ("tendonvel", SensorKind::TendonVelocity),
+    ("tendonactuatorfrc", SensorKind::TendonActuatorForce),
+    ("tendonlimitpos", SensorKind::TendonLimitPosition),
+    ("tendonlimitvel", SensorKind::TendonLimitVelocity),
+    ("tendonlimitfrc", SensorKind::TendonLimitForce),
     ("actuatorpos", SensorKind::ActuatorLength),
     ("actuatorvel", SensorKind::ActuatorVelocity),
     ("actuatorfrc", SensorKind::ActuatorForce),
@@ -73,6 +79,7 @@ enum Object {
     Site,
     Camera,
     Joint,
+    Tendon,
     Actuator,
 }
 
@@ -93,6 +100,7 @@ impl Object {
             Self::Site => Kind::Site,
             Self::Camera => Kind::Camera,
             Self::Joint => Kind::Joint,
+            Self::Tendon => Kind::Tendon,
             Self::Actuator => Kind::Actuator,
         }
     }
@@ -328,6 +336,9 @@ fn mentions<'a>(
             SensorTargetKind::Model => Some(Vec::new()),
             SensorTargetKind::Body => one(&[("body", Object::Body)], report),
             SensorTargetKind::Actuator => one(&[("actuator", Object::Actuator)], report),
+            SensorTargetKind::Tendon | SensorTargetKind::LimitedTendon => {
+                one(&[("tendon", Object::Tendon)], report)
+            }
             SensorTargetKind::SingleJoint
             | SensorTargetKind::BallJoint
             | SensorTargetKind::LimitedJoint => one(&[("joint", Object::Joint)], report),
@@ -601,7 +612,18 @@ fn target(
     let first = first?;
     Some(match kind {
         SensorTargetKind::Body => SensorTargetSpec::Body(*handles.get(first.index)?),
-        SensorTargetKind::Actuator => SensorTargetSpec::Actuator(first.index),
+        SensorTargetKind::Actuator => {
+            let law = context.builder.actuators().get(first.index).map(|actuator| &actuator.law);
+            if matches!(law, Some(Law::Orientation(_))) {
+                let text = "an 'orientation' actuator turns about three axes. This sensor shows \
+                            only one number, for the axis of the whole turn, and MuJoCo shows three";
+                context.report.warn_at(*element, "actuator", text);
+            }
+            SensorTargetSpec::Actuator(first.index)
+        }
+        SensorTargetKind::Tendon | SensorTargetKind::LimitedTendon => {
+            SensorTargetSpec::Tendon(first.index)
+        }
         SensorTargetKind::SingleJoint
         | SensorTargetKind::BallJoint
         | SensorTargetKind::LimitedJoint => {

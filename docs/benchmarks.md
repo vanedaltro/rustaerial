@@ -428,7 +428,7 @@ The task `hover`, which has 18 observations and three rewards, with and without 
 
 These are medians. The middle half of the rounds is within 2 % of them with one thread, and within 4 % with eight.
 
-The five tasks as they come:
+The first five tasks as they come. Those with loads and with 32 drones were not measured:
 
 | Task | 1,024 copies, 1 thread | Middle half | 4,096 copies, 8 threads | Middle half |
 |---|---|---|---|---|
@@ -578,6 +578,33 @@ These flew with an earlier controller for turn rates, and in the race with a dro
 **`landing` depends strongly on the seed, and one of its three published seeds misses the goal of 90 %.** With the present controller we tried twelve variants. Eight were trained to the end, two of them with only two seeds: single seeds reached 72.2 to 98.2 %, and in none of the eight did all seeds that we trained reach 90 %. The table has all of them; numbers of stopped ones are from tests of 200 episodes on the way. We chose by looking at the same 1,000 episodes that the table of results shows, and then stopped the search: going on until three seeds pass would only have found luck. How to train landing reliably is an open point.
 
 `trajectory` worked with the first settings. Those of `hover` are from an earlier step of this change. A few more trainings, not listed, were stopped only because we changed the form of the settings file, or to free a core. We chose settings by their success in the published episodes, so for those the numbers may be too kind; [the policies also flew 1,000 fresh ones](learning.md#the-published-policies).
+
+#### A load, a box and a formation
+
+Trained on 1 January 2027 for change `add-aerial-manipulation`, on the same machine and with the same versions. It was busier still, with load averages of 59 to 139, so the times say little. `formation` has 32 drones in each of 32 environments, and its tests on the way are 100 episodes.
+
+| Task | Seed | Million steps | Minutes | Load at the start and end | First above its goal in the tests, million steps |
+|---|---|---|---|---|---|
+| `slung_load` | 1 | 4 | 12 | 59, 84 | 3.3 |
+| `formation` | 1 | 2 | 7 | 139, 88 | 0.9 |
+| `formation` | 2 | 2 | 5 | 105, 73 | 0.9 |
+| `formation` | 3 | 2 | 6 | 87, 65 | 0.9 |
+| `grasp` | 1 | 2 | 21 | 89, 100 | Never |
+
+The attempts before:
+
+| Task | What was tried | Million steps | Result |
+|---|---|---|---|
+| `slung_load` | The published settings | 4 | Worked the first time |
+| `formation` | 50 actions in a second, flight of up to 3 m/s, a narrow `closeness`: several settings, with and without a lesson in which touching does not end the episode | 0.4 to 3.4 | 0 % |
+| `formation` | Ten actions in a second, slower flight, a wide `closeness` and less noise, with such a lesson | 1.5 | 100 % in the tests, but no better than without the lesson |
+| `grasp` | 50 actions in a second | 3.8 | 0 %. It hovers over the box |
+| `grasp` | The same with less noise; a wider reward for the box | 1.2; 0.8 | 0 % |
+| `grasp` | Ten actions in a second | 0.6 | 0 %. It hovers a centimetre above the box |
+| `grasp` | Also a reward for touching | 0.8 | 0 %. It touches something and lifts nothing |
+| `grasp` | **Also three times the reward for the place of the box: published** | 2 | 0 %. It stands on the ground beside the box |
+
+**`grasp` has not been learned.** We had set ourselves about 40 minutes for all trainings of this change, and took an hour with the failed ones, so we stopped there. Only `grasp` used two threads, and up to four ran at the same time. The task itself can be done: [a policy of a few lines](../crates/rustaerial-env/tests/env/manipulation.rs) brings the box to within 9 cm of its place in every episode of a test with eight, and [a controller](../crates/rustaerial-env/examples/pick_and_place/carrier.rs) puts one down within a millimetre.
 
 ## Drawing
 

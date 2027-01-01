@@ -94,7 +94,8 @@ def test_mistakes(tmp_path: Path) -> None:
 
 def test_warnings_become_those_of_python() -> None:
     text = (
-        "<mujoco><size njmax='5'/><visual/><worldbody/><tendon><fixed name='t'/></tendon></mujoco>"
+        "<mujoco><size njmax='5'/><visual/><worldbody/><custom/><extension><plugin/></extension>"
+        "</mujoco>"
     )
     with pytest.warns(rustaerial.SimulationWarning):
         Simulation(text, text_folder=".")
@@ -127,3 +128,26 @@ def test_ctrl_c_ends_a_long_run_and_it_can_go_on() -> None:
         signal.signal(signal.SIGALRM, old)
     assert 0.1 < simulation.time < 5
     assert simulation.step().steps == 1
+
+
+def test_a_load_is_taken_and_dropped() -> None:
+    text = """<mujoco><option gravity="0 0 0"/><worldbody>
+        <body name="drone"><freejoint/><geom size="0.1" mass="1"/></body>
+        <body name="load" pos="0.3 0 0"><freejoint/><geom size="0.1" mass="0.25"/></body>
+        </worldbody><equality>
+        <weld name="hook" body1="drone" body2="load" relpose="0.1 0 0 1 0 0 0" active="false"/>
+        </equality></mujoco>"""
+    simulation = Simulation(text, text_folder=".", copies=2)
+    simulation["body/load/velocity"] = [0.4, 0, 0]
+    simulation.step(5)
+    simulation.attach("equality/hook", copy=1)
+    assert simulation.read_copies("equality/hook/active").tolist() == [False, True]
+    simulation.run(1.0)
+    free, held = simulation.read_copies("body/load/velocity/x")
+    drone = simulation.read("body/drone/velocity/x", 1)
+    assert free == 0.4 and held == pytest.approx(0.08, abs=1e-6)
+    assert drone + 0.25 * held == pytest.approx(0.1, rel=1e-9)
+    simulation.release("equality/hook")
+    assert simulation.read_copies("equality/hook/active").tolist() == [False, False]
+    with pytest.raises(rustaerial.UnknownValueError, match="equality/hook"):
+        simulation.attach("equality/hok")

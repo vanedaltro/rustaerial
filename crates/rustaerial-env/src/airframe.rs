@@ -100,7 +100,7 @@ impl<T: Real> Lifter<T> {
             let part = state.rotors[rotor].speed / speed;
             return part * part;
         }
-        let force = self.law.gain * state.controls[vehicle.actuators[self.slot]] + self.law.bias;
+        let force = self.law.gain * state.controls[vehicle.controls[self.slot]] + self.law.bias;
         match self.law.meaning {
             Meaning::Thrust(gear) => force * gear,
             Meaning::Speed(_) | Meaning::Throttle { .. } => T::ZERO,
@@ -358,7 +358,7 @@ impl<T: Real> Airframe<T> {
         let command = |state: &mut State<T>, factor: T| {
             for rotor in &self.rotors {
                 let control = rotor.control(rotor.lift * weight * factor);
-                state.controls[vehicle.actuators[rotor.slot]] = control;
+                state.controls[vehicle.controls[rotor.slot]] = control;
             }
         };
         let numbers: Vec<usize> = (0..model.rotors().len())
@@ -473,9 +473,10 @@ fn most_thrusts<T: Real>(
         ..State::new(model)
     };
     full.variation.wind = -model.options().wind;
-    for (control, actuator) in full.controls.iter_mut().zip(model.actuators()) {
-        if let Some(range) = actuator.control_range {
-            *control = if actuator.gain[0] < T::ZERO { range.lower } else { range.upper };
+    for actuator in model.actuators() {
+        if let (Some(range), 1) = (actuator.control_range, actuator.controls.len()) {
+            full.controls[actuator.controls.start] =
+                if actuator.gain[0] < T::ZERO { range.lower } else { range.upper };
         }
     }
     settle_rotors(model, stages, &mut full, &mut Workspace::new(model))

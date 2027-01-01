@@ -1,6 +1,8 @@
 //! Files that are damaged or made to do harm.
 
+use std::cell::Cell;
 use std::fmt::Write as _;
+use std::time::{Duration, Instant};
 
 use rustaerial_format::{LoadError, Loaded, Loader, Memory};
 
@@ -131,16 +133,46 @@ fn large_files_load_in_reasonable_time() {
     assert!(start.elapsed().as_secs() < 30, "{:?}", start.elapsed());
 }
 
+/// How long this machine takes now to load a file with very many usual elements.
+fn usual_time() -> Duration {
+    let mut bodies = String::new();
+    for body in 0..20_000 {
+        writeln!(bodies, "<body name='b{body}'><joint name='j{body}'/>{MASS}</body>").unwrap();
+    }
+    let text = format!("<mujoco><worldbody>{bodies}</worldbody></mujoco>");
+    let start = Instant::now();
+    load(&text).unwrap();
+    start.elapsed()
+}
+
 /// Small files that ask for much more work or memory than they have letters. The
 /// time must not grow with the square of a number in them.
 #[test]
 fn small_files_cannot_ask_for_too_much() {
-    let start = std::time::Instant::now();
+    /// How many times longer than a usual large file each of these can take. Up to 36 was
+    /// measured. Without the limits, or with names that are compared one by one, each takes some
+    /// hundred times longer or needs all memory.
+    const MOST: u32 = 120;
+    let usual = Cell::new(usual_time());
     let refuse = |files: &Memory, text: &str| {
-        let error = Loader::new().with_files(files).load_file("a.xml").unwrap_err();
-        let messages = error.report.messages();
-        assert!(messages.iter().any(|m| m.text.contains(text)), "{text}: {:?}", messages.first());
-        messages.len()
+        // The speed of the machine counts on both sides. Other programs can still disturb one of
+        // them, so a file that seems slow gets two more chances.
+        for attempt in 1.. {
+            let start = Instant::now();
+            let error = Loader::new().with_files(files).load_file("a.xml").unwrap_err();
+            let time = start.elapsed();
+            let messages = error.report.messages();
+            let is_there = messages.iter().any(|message| message.text.contains(text));
+            assert!(is_there, "{text}: {:?}", messages.first());
+            let now = usual_time();
+            let most = usual.replace(now).max(now) * MOST;
+            println!("{text}: {time:?} of {most:?}");
+            if time < most {
+                return messages.len();
+            }
+            assert!(attempt < 3, "{text}: {time:?} instead of {most:?}");
+        }
+        unreachable!()
     };
     let only = |text: String| Memory::new().with("a.xml", text);
     let world = |inside: &str, rest: &str| {
@@ -197,9 +229,6 @@ fn small_files_cannot_ask_for_too_much() {
     refuse(&only(format!("<mujoco>{more}</mujoco>")), "XML namespaces");
     let texts = "<text name='rustaerial' x='' data='&lt;a/>'/>".repeat(50_000);
     refuse(&only(format!("<mujoco><custom>{texts}</custom></mujoco>")), "an aerial block begins");
-
-    // Some seconds in a debug build. Each of these took longer than that before.
-    assert!(start.elapsed().as_secs() < 60, "{:?}", start.elapsed());
 }
 
 #[test]

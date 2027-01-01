@@ -1,0 +1,41 @@
+<mujoco>
+  <default>
+    <pid kp="3" ki="0.5" imax="2" kv="0.1" posrange="-2 2" input="pos"/>
+    <default class="fast">
+      <pid slewmax="4"/>
+      <default class="ratio"><pid dampratio="0.5" ki="0" inheritrange="1"/></default>
+    </default>
+    <default class="motor">
+      <dcmotor motorconst="0.1" resistance="2" saturation="3 0 7" inductance="0 0.1"
+               controller="1 2 3 4 5 6" input="pos" thermal="1 2" lugre="1 2 3 4 5"/>
+    </default>
+    <default class="turn"><orientation kp="7" kv="0.5" input="quat"/></default>
+    <default class="stick"><adhesion gain="5" ctrlrange="0 2"/></default>
+    <default class="general">
+      <general gaintype="pid" biastype="affine" dyntype="pid" gainprm="9" biasprm="0 -8 -7" dynprm="6 5"/>
+      <default class="servo"><position kp="2"/></default>
+    </default>
+  </default>
+  <worldbody>
+    <body name="b">
+      <joint name="hinge" range="-30 60"/>
+      <geom size="0.1"/>
+      <body pos="0.2 0 0"><joint name="ball" type="ball"/><geom size="0.05"/></body>
+    </body>
+  </worldbody>
+  <actuator>
+    <pid joint="hinge"/>
+    <pid joint="hinge" class="fast" posrange="-1 1"/>
+    <pid joint="hinge" class="ratio"/>
+    <pid joint="hinge" class="motor" ki="1"/>
+    <pid joint="hinge" class="general"/>
+    <pid joint="hinge" class="servo" kv="3"/>
+    <general joint="hinge" class="general" input="pos vel ff"/>
+    <dcmotor joint="hinge" class="motor"/>
+    <dcmotor joint="hinge" class="motor" saturation="0 0 1" inductance="0.4" thermal="0 0" lugre="0"
+             controller="0 0 0 0" input="voltage"/>
+    <orientation joint="ball" class="turn" kv="0.7"/>
+    <orientation joint="ball"/>
+    <adhesion body="b" class="stick"/>
+  </actuator>
+</mujoco>

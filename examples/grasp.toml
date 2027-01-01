@@ -1,0 +1,88 @@
+# Take a box from the ground with a suction cup, and hold it at a point in the air.
+#
+# How a policy could cheat, and why it does not pay:
+# - Hover over the box without taking it. That earns about a third of what the box earns at
+#   its place.
+# - Stand on the ground beside the box. That earns as little. **But the published policy does just
+#   this**, because `touching` cannot tell the ground from the box. See `docs/learning.md`.
+# - Push or throw the box toward the point. It only earns while it is there, and it falls.
+# - Turn over, so that the box lies on the drone. That ends the episode.
+name = "grasp"
+model = "suction_drone.xml"
+# Contact is what this task is about, so it has to be calculated.
+contact = "solve"
+sensors = false
+# Ten times per second. Velocities that change more often make the drone shake, and then it climbs.
+steps_per_action = 50
+time_limit = 8
+vehicles = ["chassis"]
+observation = [
+  { term = "target_offset", body = "box", target = "goal" },
+  { term = "target_offset", name = "box", target = "box" },
+  { term = "velocity_offset", target = "box" },
+  "velocity",
+  "attitude",
+  "touching",
+  "last_action",
+]
+
+# With `tools`, the action has a number for the suction too.
+[action]
+term = "velocity"
+most_speed = [1, 1, 1]
+tools = true
+
+# The place for the box, another one in every episode.
+[[command]]
+term = "position"
+name = "goal"
+position = [0, 0, 0.6]
+spread = [0.3, 0.3, 0.2]
+
+# Where the drone is if its cup is on the box.
+[[command]]
+term = "body"
+name = "box"
+body = "box"
+offset = [0, 0, 0.245]
+
+[[random]]
+term = "start_position"
+spread = [0.4, 0.4, 0.1]
+
+# That the drone is at the box earns little. What counts is that the box is at its place.
+[[reward]]
+term = "closeness"
+name = "reach"
+target = "box"
+width = 0.3
+weight = 0.3
+
+# Without this one, policies hovered a centimetre above the box for ever. It does not help enough.
+[[reward]]
+term = "touching"
+weight = 0.3
+
+# The wide one rewards every centimetre from the ground, and the narrow one the exact place.
+[[reward]]
+term = "closeness"
+body = "box"
+target = "goal"
+width = 0.35
+weight = 3
+
+[[reward]]
+term = "closeness"
+name = "precision"
+body = "box"
+target = "goal"
+width = 0.1
+
+[[end]]
+term = "too_far"
+target = "box"
+distance = 2
+
+[[end]]
+term = "tilted"
+angle = 1.2

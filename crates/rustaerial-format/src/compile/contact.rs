@@ -463,7 +463,7 @@ pub(super) fn belong_together(a: &Meant, b: &Meant, source: usize) -> bool {
 
 /// What an attribute can mean. What was not attached is left out, but the main file must
 /// name something that exists.
-fn meant(
+pub(super) fn meant(
     context: &mut Context<'_, '_>,
     source: usize,
     kind: Kind,

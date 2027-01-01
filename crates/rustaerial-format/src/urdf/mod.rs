@@ -86,6 +86,7 @@ pub(crate) fn to_mujoco(
     let shapes = Shapes::new(robot, files, &settings, assets, report);
     let mut converter = Converter { report, result, shapes, has_mass_from_shapes };
     converter.add_links(&links, world);
+    joints::follow(robot, &mut converter.result, converter.report);
     Some(converter.result)
 }
 

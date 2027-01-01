@@ -1,0 +1,44 @@
+<mujoco>
+  <worldbody>
+    <site name="base" pos="0 0 2"/>
+    <body name="b">
+      <joint name="hinge" range="-30 60"/>
+      <geom size="0.1"/>
+      <site name="tip" pos="0.1 0 0"/>
+      <body pos="0.2 0 0"><joint name="ball" type="ball"/><geom size="0.05"/></body>
+      <body name="slider" pos="0 0.2 0"><joint name="slide" type="slide"/><geom size="0.05"/></body>
+    </body>
+  </worldbody>
+  <tendon><fixed name="t" range="-1 3"><joint joint="slide" coef="2"/></fixed></tendon>
+  <actuator>
+    <pid name="plain" joint="hinge" kp="3" kv="0.2"/>
+    <pid joint="hinge" kp="3" dampratio="0.7" ki="2" imax="0.4" slewmax="5" posrange="-1 1"
+         velrange="-2 2" ffrange="-3 3" input="pos vel ff" forcerange="-9 9" gear="2"/>
+    <pid joint="slide" ki="2" input="pos"/>
+    <pid joint="slide" slewmax="2" imax="7" inheritrange="0"/>
+    <pid tendon="t" inheritrange="0.5" input="pos ff"/>
+    <pid joint="slide" kv="3" kp="0" input="vel" ctrlrange="-1 1"/>
+    <general joint="slide" gaintype="pid" biastype="affine" dyntype="pid" gainprm="2"
+             biasprm="0.5 -3 -0.1" dynprm="0.3 0" velrange="0 1"/>
+    <orientation name="attitude" joint="ball" kp="5" kv="0.3"/>
+    <orientation site="tip" refsite="base" kp="5" input="quat" forcerange="0 2" ctrlrange="-3 3"/>
+    <general joint="ball" gaintype="so3" biastype="so3" dyntype="integrator" gainprm="4"
+             biasprm="0 -4 -1"/>
+    <adhesion name="cup" body="b" gain="12" ctrlrange="0 1"/>
+    <general body="slider" gainprm="3"/>
+    <dcmotor name="plain motor" joint="hinge" motorconst="0.02" resistance="0.5"/>
+    <dcmotor joint="hinge" motorconst="0.02 0.03" resistance="0.5" saturation="0 5 100"
+             inductance="0.01" cogging="0.001 12 0.3" input="pos vel ff voltage"
+             controller="1 2 0.1 3 0.5 24" thermal="2 0 60 0.004 25 20"
+             lugre="100 1 0.01 0.02 0.1" ctrlrange="-1 1"/>
+    <dcmotor joint="hinge" nominal="12 0.5 300" damping="0.0001"/>
+    <dcmotor joint="hinge" nominal="12 0.5 300"/>
+    <dcmotor joint="hinge" nominal="12 0 300" resistance="0.7" damping="0.0001" saturation="0.4"/>
+    <dcmotor joint="hinge" resistance="1" input="none" lugre="10 1 1 1 1"/>
+    <dcmotor joint="slide" motorconst="1" resistance="1" inductance="0 0.02" thermal="0 3 9"/>
+    <motor name="last" joint="hinge"/>
+  </actuator>
+  <keyframe>
+    <key ctrl="1 2 3 4 5 6 7 8 9" act="1 2 3"/>
+  </keyframe>
+</mujoco>

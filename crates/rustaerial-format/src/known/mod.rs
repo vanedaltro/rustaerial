@@ -33,7 +33,8 @@ pub enum Status {
     /// It gives no warning, for this reason. Either it does not change what is
     /// simulated, or the warning of something else covers it.
     Quiet(&'static str),
-    /// It gives a warning until this change is done.
+    /// It gives a warning until this change is done. Nothing in MuJoCo files has to wait now, but
+    /// other formats and later changes use it.
     Later(&'static str),
     /// It gives a warning, and no change will bring it.
     NotPlanned,

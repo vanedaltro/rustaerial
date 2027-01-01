@@ -1,11 +1,12 @@
 //! What can be seen of a model, and where it is now.
 
+use std::ops::Range;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use rustaerial_dynamics::{Workspace, motion};
-use rustaerial_math::{Frame, Vec3};
-use rustaerial_model::scene::{Light, LightKind, Material, Scene, Shape};
+use rustaerial_math::{Frame, Mat3, Vec3};
+use rustaerial_model::scene::{Light, LightKind, Material, Scene, Shape, TendonLook};
 use rustaerial_model::{BodyMotion, Model, State};
 
 use crate::geometry::Geometry;
@@ -19,7 +20,7 @@ use crate::{Camera, Highlight, RenderError};
 /// How many groups of shapes there are, as in MuJoCo. Higher numbers count as the last.
 pub const GROUPS: usize = 6;
 
-/// The shapes, cameras and lights of a model, placed as one state has them.
+/// The shapes, tendons, cameras and lights of a model, placed as one state has them.
 ///
 /// Make it once for a model, and call [`update`](Self::update) for each new state, which
 /// allocates no memory.
@@ -38,6 +39,8 @@ pub struct World {
     /// geometry, then those that let light through.
     parts: Vec<Part>,
     solid_parts: usize,
+    /// The straight parts of each tendon in `parts`. They are beside each other.
+    ropes: Vec<Range<usize>>,
     groups: [bool; GROUPS],
     cameras: Vec<Eye>,
     /// Those that shine.
@@ -51,6 +54,29 @@ pub struct World {
     left_out: Vec<String>,
 }
 
+/// Gives the parts of each tendon one after the other, without looking at those before: a tendon
+/// can have hundreds of thousands. The straight pieces of a tendon must come together.
+struct NextPart<'a> {
+    ropes: &'a [Range<usize>],
+    tendon: Option<usize>,
+    left: Range<usize>,
+}
+
+impl<'a> NextPart<'a> {
+    fn new(ropes: &'a [Range<usize>]) -> Self {
+        Self { ropes, tendon: None, left: 0..0 }
+    }
+
+    /// The next part of this tendon, or nothing if it has no more.
+    fn of(&mut self, tendon: usize) -> Option<usize> {
+        if self.tendon != Some(tendon) {
+            self.tendon = Some(tendon);
+            self.left = self.ropes.get(tendon).cloned().unwrap_or_default();
+        }
+        self.left.next()
+    }
+}
+
 /// A camera of the model.
 struct Eye {
     name: String,
@@ -59,11 +85,11 @@ struct Eye {
     stretch: f64,
 }
 
-/// A shape.
+/// A shape, or a straight part of a tendon.
 #[derive(Clone, Debug)]
 struct Part {
-    /// Its number in the scene.
-    shape: usize,
+    /// What it belongs to.
+    owner: Owner,
     body: usize,
     group: usize,
     pose: Frame<f64>,
@@ -75,6 +101,15 @@ struct Part {
     casts_shadow: bool,
     /// Whether it lets light through.
     is_clear: bool,
+    /// Whether it is not there now, because a tendon can have fewer parts than places.
+    is_hidden: bool,
+}
+
+/// A number in the scene.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Owner {
+    Shape(usize),
+    Tendon(usize),
 }
 
 /// A run of instances with the same triangles and picture.
@@ -128,6 +163,7 @@ impl World {
             workspace: Workspace::new(&model),
             parts: Vec::new(),
             solid_parts: 0,
+            ropes: Vec::new(),
             groups: [true, true, true, false, false, false],
             cameras: Vec::new(),
             lights: Vec::new(),
@@ -142,6 +178,9 @@ impl World {
         for (number, shape) in scene.shapes.iter().enumerate() {
             world.add_shape(number, shape, scene, &mut builder);
         }
+        for (number, look) in scene.tendons.iter().enumerate().take(world.model.tendons().len()) {
+            world.add_tendon(number, look, scene);
+        }
         world.sky =
             looks::sky(&scene.textures).and_then(|texture| builder.show(texture, false, scene));
         builder.compare(scene);
@@ -152,6 +191,14 @@ impl World {
             (part.is_clear, !part.casts_shadow, part.picture, part.form.geometry)
         });
         world.solid_parts = world.parts.partition_point(|part| !part.is_clear);
+        world.ropes = vec![0..0; world.model.tendons().len()];
+        for (number, part) in world.parts.iter().enumerate() {
+            if let Owner::Tendon(tendon) = part.owner {
+                let range = &mut world.ropes[tendon];
+                let first = if range.start == range.end { number } else { range.start };
+                *range = first..number + 1;
+            }
+        }
 
         // Views that keep a distance have it from the reference pose.
         let start = State::new(&world.model);
@@ -203,7 +250,7 @@ impl World {
         let (picture, mapping) = builder.picture(shape, material, scene);
         let shown = picture.checked_sub(1).and_then(|picture| builder.pictures.get(picture));
         self.parts.push(Part {
-            shape: number,
+            owner: Owner::Shape(number),
             body: shape.body,
             group: usize::try_from(shape.group).unwrap_or(0).min(GROUPS - 1),
             pose: Frame::new(shape.attitude, shape.position),
@@ -213,6 +260,49 @@ impl World {
             picture,
             mapping,
             casts_shadow: shape.casts_shadow,
+            is_hidden: false,
+        });
+    }
+
+    /// Makes room for the straight parts of a tendon, of which each place ends at most one.
+    fn add_tendon(&mut self, number: usize, tendon: &TendonLook, scene: &Scene) {
+        let own = &self.model.tendons()[number];
+        let usual = Material::default();
+        let material = tendon.material.and_then(|material| scene.materials.get(material));
+        let look = looks::look(tendon.color, material.unwrap_or(&usual));
+        if !own.is_spatial || look.color[3] <= 0.0 {
+            return;
+        }
+        let part = Part {
+            owner: Owner::Tendon(number),
+            body: 0,
+            group: 0,
+            pose: Frame::IDENTITY,
+            form: Builder::rope(tendon.width),
+            is_clear: look.color[3] < 1.0,
+            look,
+            picture: 0,
+            mapping: Mapping::None,
+            casts_shadow: true,
+            is_hidden: true,
+        };
+        self.parts.extend(std::iter::repeat_n(part, own.parts.len()));
+    }
+
+    /// Puts the parts of all tendons between their places.
+    fn move_tendons(&mut self) {
+        let Self { model, workspace, parts, ropes, .. } = self;
+        for range in &*ropes {
+            parts[range.clone()].iter_mut().for_each(|part| part.is_hidden = true);
+        }
+        let mut next = NextPart::new(ropes);
+        workspace.visit_tendons(model, |tendon, [from, to]| {
+            let Some(part) = next.of(tendon).and_then(|at| parts.get_mut(at)) else { return };
+            let (half, width) = ((to - from) * 0.5, part.form.size.x);
+            part.is_hidden = false;
+            part.form.half_length = half.norm();
+            part.form.radius = part.form.half_length + width;
+            part.pose = Frame { rotation: along(half), position: from + half };
         });
     }
 
@@ -232,6 +322,9 @@ impl World {
             .map_err(|error| RenderError::State(error.to_string()))?;
         if self.needs_centers {
             self.find_centers(state);
+        }
+        if !self.ropes.is_empty() {
+            self.move_tendons();
         }
         Ok(())
     }
@@ -351,7 +444,7 @@ impl World {
 
     fn visible<'p>(&self, parts: &'p [Part]) -> impl Iterator<Item = &'p Part> {
         let groups = self.groups;
-        parts.iter().filter(move |part| groups[part.group])
+        parts.iter().filter(move |part| groups[part.group] && !part.is_hidden)
     }
 
     fn pose(&self, body: usize) -> Frame<f64> {
@@ -419,12 +512,16 @@ impl World {
             }
             pose.position -= eye;
             let mut look = part.look;
-            for highlight in highlights.iter().filter(|it| it.body == part.body) {
-                look = highlighted(part.look, highlight);
+            if matches!(part.owner, Owner::Shape(_)) {
+                for highlight in highlights.iter().filter(|it| it.body == part.body) {
+                    look = highlighted(part.look, highlight);
+                }
             }
-            let instance = Instance::new(&pose, size, half_length, &look);
-            let instance = instance.with_picture(mapping).with_numbers(part.body, part.shape);
-            instances.push(instance.0);
+            let instance = Instance::new(&pose, size, half_length, &look).with_picture(mapping);
+            instances.push(match part.owner {
+                Owner::Shape(shape) => instance.with_numbers(part.body, shape).0,
+                Owner::Tendon(_) => instance.without_numbers().0,
+            });
         };
         let (solid, clear) = self.parts.split_at(self.solid_parts);
         for part in self.visible(solid) {
@@ -433,7 +530,8 @@ impl World {
             add(instances, part);
         }
         order.clear();
-        for (number, part) in clear.iter().enumerate().filter(|(_, part)| self.groups[part.group]) {
+        let is_shown = |part: &Part| self.groups[part.group] && !part.is_hidden;
+        for (number, part) in clear.iter().enumerate().filter(|(_, part)| is_shown(part)) {
             let center = (self.pose(part.body) * part.pose).position;
             order.push(((center - eye).norm(), number));
         }
@@ -448,8 +546,11 @@ impl World {
     }
 
     /// The numbers in [`Scene::shapes`] of what can be drawn.
-    pub fn shapes(&self) -> impl ExactSizeIterator<Item = usize> {
-        self.parts.iter().map(|part| part.shape)
+    pub fn shapes(&self) -> impl Iterator<Item = usize> {
+        self.parts.iter().filter_map(|part| match part.owner {
+            Owner::Shape(shape) => Some(shape),
+            Owner::Tendon(_) => None,
+        })
     }
 }
 
@@ -508,6 +609,20 @@ fn highlighted(mut look: Look, highlight: &Highlight) -> Look {
     look
 }
 
+/// Axes of which z points along a vector. A tendon is round, so the others do not matter.
+fn along(vector: Vec3<f64>) -> Mat3<f64> {
+    let length = vector.norm();
+    if length < 1e-12 {
+        return Mat3::IDENTITY;
+    }
+    let z = vector * (1.0 / length);
+    // Any vector that is not nearly the same.
+    let other = if z.x.abs() < 0.5 { Vec3::new(1.0, 0.0, 0.0) } else { Vec3::new(0.0, 1.0, 0.0) };
+    let x = other.cross(z);
+    let x = x * (1.0 / x.norm());
+    Mat3::from_rows(x, z.cross(x), z).transpose()
+}
+
 fn each(a: Vec3<f64>, b: Vec3<f64>, choose: fn(f64, f64) -> f64) -> Vec3<f64> {
     Vec3::new(choose(a.x, b.x), choose(a.y, b.y), choose(a.z, b.z))
 }
@@ -517,6 +632,42 @@ mod tests {
     use rustaerial_math::Mat3;
 
     use super::*;
+
+    #[test]
+    fn each_piece_of_a_tendon_gets_the_next_part() {
+        let ropes = [2..5, 0..0, 0..2];
+        let mut next = NextPart::new(&ropes);
+        let all = [0, 0, 1, 2, 2, 2, 3].map(|tendon| next.of(tendon));
+        assert_eq!(all, [Some(2), Some(3), None, Some(0), Some(1), None, None]);
+    }
+
+    /// Each piece is between its own places, also in the middle and at the end of very many. A
+    /// search for the next free part would take minutes here.
+    #[test]
+    fn very_many_pieces_of_a_tendon_are_all_drawn() {
+        const ROUNDS: usize = 100_000;
+        let path = "<site site='a'/><site site='b'/>".repeat(ROUNDS);
+        let text = format!(
+            "<mujoco><worldbody><site name='a' pos='1 0 0'/><site name='b' pos='1 0 2'/>\
+             </worldbody><tendon><spatial><site site='b'/><site site='a'/></spatial>\
+             <spatial>{path}</spatial></tendon></mujoco>"
+        );
+        let loaded = rustaerial_format::Loader::new().load_text(&text, "").unwrap();
+        let model = Arc::new(loaded.model);
+        let mut world = World::new(Arc::clone(&model), &loaded.scene).unwrap();
+        world.update(&State::new(&model)).unwrap();
+        assert_eq!(world.ropes, [0..2, 2..2 + 2 * ROUNDS]);
+        for range in &world.ropes {
+            // Each place ends at most one piece, and the first one ends none.
+            let (last, others) = world.parts[range.clone()].split_last().unwrap();
+            assert!(last.is_hidden);
+            for part in others {
+                assert!(!part.is_hidden);
+                assert!((part.pose.position - Vec3::new(1.0, 0.0, 1.0)).norm() < 1e-12);
+                assert!((part.form.half_length - 1.0).abs() < 1e-12);
+            }
+        }
+    }
 
     /// The file from MuJoCo, made by `tests/data/cameras.py`.
     #[test]

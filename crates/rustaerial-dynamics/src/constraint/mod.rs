@@ -1,4 +1,4 @@
-//! The forces of contacts, joint limits and friction loss.
+//! The forces of contacts, equalities, joint limits and friction loss.
 //!
 //! The method is MuJoCo's ("Constraint model" in the chapter "Computation" of its
 //! documentation). The accelerations `a` are those that make this smallest:
@@ -24,10 +24,13 @@
 //!    [`Constraints::forces`] among the forces. Otherwise `a` is the result.
 
 mod cost;
+mod equality;
 mod jacobian;
+mod lines;
 mod matrix;
 mod newton;
 mod softness;
+mod tendon;
 mod weights;
 
 use rustaerial_math::Real;
@@ -36,6 +39,7 @@ use rustaerial_model::{Model, State};
 use crate::Workspace;
 pub(crate) use cost::relative_velocity;
 use cost::{Block, End, Row};
+use lines::Lines;
 use weights::Weights;
 
 /// How the search for the forces of contacts, joint limits and friction loss ended.
@@ -85,6 +89,8 @@ pub(crate) struct Constraints<T: Real> {
     rows: Vec<Row<T>>,
     /// The contacts that are active.
     blocks: Vec<Block<T>>,
+    /// Equalities, and what tendons need.
+    lines: Lines<T>,
     memory: newton::Memory<T>,
     report: SolverReport,
 }
@@ -99,13 +105,15 @@ impl<T: Real> Constraints<T> {
         let held: usize =
             model.friction_losses().iter().map(|l| model.joints()[l.joint].kind.velocities()).sum();
         let rows = 2 * model.limits().len() + held;
+        let memory = newton::Memory::new(model, rows);
         Self {
             forces: vec![T::ZERO; velocities],
             accelerations: vec![T::ZERO; velocities],
             weights: Weights::new(model),
             rows: Vec::with_capacity(rows),
             blocks: Vec::with_capacity(model.contact_capacity()),
-            memory: newton::Memory::new(model, rows),
+            lines: Lines::new(memory.line_size()),
+            memory,
             report: SolverReport::IDLE,
         }
     }
@@ -128,6 +136,7 @@ impl<T: Real> Constraints<T> {
             weights: Weights::none(),
             rows: Vec::new(),
             blocks: Vec::new(),
+            lines: Lines::default(),
             memory: newton::Memory::none(),
             report: SolverReport::IDLE,
         }
@@ -157,7 +166,7 @@ impl<T: Real> Constraints<T> {
     /// Whether any constraint acted in the last calculation.
     #[inline]
     pub fn is_active(&self) -> bool {
-        !(self.rows.is_empty() && self.blocks.is_empty())
+        !(self.rows.is_empty() && self.blocks.is_empty() && self.lines.list.is_empty())
     }
 
     /// Whether the model has constraints.
@@ -174,12 +183,23 @@ pub(crate) fn prepare<T: Real>(
     state: &State<T>,
     workspace: &mut Workspace<T>,
 ) -> bool {
-    let Workspace { bodies, axes, contacts, constraints, .. } = workspace;
-    let Constraints { weights, rows, blocks, memory, report, .. } = constraints;
+    let Workspace { bodies, links, axes, tendons, contacts, constraints, .. } = workspace;
+    let Constraints { weights, rows, blocks, lines, memory, report, .. } = constraints;
     *report = SolverReport::IDLE;
     memory.columns.clear();
     rows.clear();
     blocks.clear();
+    if model.has_equalities() {
+        lines.clear();
+        let scene = equality::Scene { model, state, bodies, links, axes, tendons, weights };
+        equality::add_equalities(&scene, lines);
+    }
+    if !model.tendons().is_empty() {
+        if !model.has_equalities() {
+            lines.clear();
+        }
+        tendon::add_lines(model, tendons, weights, lines);
+    }
     cost::add_friction_losses(model, state, weights, rows);
     cost::add_limits(model, state, weights, rows);
     cost::add_contacts(model, bodies, axes, &contacts.found, weights, blocks, &mut memory.columns);

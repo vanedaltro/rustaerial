@@ -107,6 +107,12 @@ impl Builder {
         }
     }
 
+    /// The triangles of a straight part of a tendon. Its length follows from the state.
+    pub fn rope(width: f64) -> Form {
+        let size = Vec3::splat(width);
+        Form { geometry: Solid::Capsule as usize, size, half_length: 0.0, radius: width }
+    }
+
     /// The picture on a shape with this material: its number, or 0 if it has none, and how it
     /// lies there.
     pub fn picture(

@@ -220,7 +220,7 @@ mod tests {
     #[test]
     fn what_is_not_supported_gives_one_warning() {
         let found = messages(
-            "<tendon><fixed name='a'><joint coef='1' joint='b'/></fixed></tendon>\n\
+            "<equality><flex class='a'/></equality>\n\
              <visual><map znear='1'/></visual>\n\
              <worldbody><body gravcomp='0.0'><joint frictionloss='0' margin='1'/></body>\n\
              <body gravcomp='1'><joint frictionloss='0.1'/></body></worldbody>",
@@ -228,8 +228,7 @@ mod tests {
         assert_eq!(
             found,
             [
-                "m:2:9: warning: <fixed>: this element is not supported yet and has no effect; \
-                 add-aerial-manipulation brings it",
+                "m:2:11: warning: <flex>: this element is not supported and has no effect",
                 "m:5:7: warning: <body>: attribute 'gravcomp' is not supported and has no effect",
             ]
         );

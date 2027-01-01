@@ -159,6 +159,17 @@ class Simulation:
         changes."""
         self._engine.change(_changes(changes), copy)
 
+    def attach(self, equality: str, copy: int | None = None) -> None:
+        """Lets an equality of two bodies, such as `equality/gripper`, hold them from now on as
+        they are, in one copy or all. Nothing jumps. The forces act at the first place of the
+        equality, and it does not matter how far away the other body is. So look at `contacts`
+        first: a load that is far away swings before it comes to rest."""
+        self._engine.attach(equality, copy)
+
+    def release(self, equality: str, copy: int | None = None) -> None:
+        """Lets go of what an equality holds, in one copy or all."""
+        self._engine.release(equality, copy)
+
     def __getitem__(self, path: str) -> Value:
         return self.read(path)
 

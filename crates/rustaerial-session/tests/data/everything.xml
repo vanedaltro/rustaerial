@@ -63,6 +63,15 @@
     <intvelocity name="integrator" joint="slide" kp="5" actrange="-0.1 0.1"/>
     <general name="between" site="hand" refsite="own" gear="1 0 0 0 0 0" gainprm="0.1"/>
   </actuator>
+  <tendon>
+    <fixed name="both" stiffness="2" damping="0.1" frictionloss="0.01" range="-1 1">
+      <joint joint="slide" coef="0.5"/>
+    </fixed>
+  </tendon>
+  <equality>
+    <weld name="held" body1="arm" body2="hand" active="false"/>
+    <joint joint1="slide"/>
+  </equality>
   <contact>
     <pair name="landing" geom1="floor" geom2="tool"/>
   </contact>

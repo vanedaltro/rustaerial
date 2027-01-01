@@ -4,6 +4,7 @@
 pub(crate) mod fields;
 mod sensors;
 mod states;
+mod ties;
 mod units;
 
 use std::collections::HashMap;
@@ -11,7 +12,8 @@ use std::collections::HashMap;
 use rustaerial::Model;
 use rustaerial::format::Files;
 use rustaerial::model::{
-    BodyHandle, CopyRef, JointKind, ModelBuilder, Quantity, SensorMemory, Variation,
+    Actuator, BodyHandle, CopyRef, EqualityKind, JointKind, Law, ModelBuilder, Quantity,
+    SensorMemory, Variation,
 };
 use serde::Serialize;
 
@@ -166,6 +168,13 @@ impl Values {
         }
         for number in 0..model.sensors().len() {
             list.sensor(model, number);
+        }
+        for number in 0..model.tendons().len() {
+            let path = format!("{}/", list.paths.tendons[number]);
+            list.parameters(Owner::Tendon(number), &path);
+        }
+        for number in 0..model.equalities().len() {
+            list.equality(model, number);
         }
         // These come last: whether they exist depends on parameters, and the numbers of
         // the others must stay.
@@ -361,6 +370,9 @@ fn element_paths(
     paths.batteries = batteries
         .map(|(number, spec)| format!("battery/{}", segment(&spec.name, number)))
         .collect();
+    let tendons = builder.tendons().iter().enumerate();
+    paths.tendons =
+        tendons.map(|(number, spec)| format!("tendon/{}", segment(&spec.name, number))).collect();
     bodies.sort_by_key(|(number, ..)| *number);
     (paths, bodies.into_iter().map(|(_, handle, path)| (handle, path)).collect())
 }
@@ -707,9 +719,26 @@ impl List<'_> {
             (_, UNKNOWN) => "Control value, whose meaning follows from gain and bias",
             _ => "Control value",
         };
-        let controls = (Quantity::Controls, number);
         let name = |name: &str| format!("{path}/{name}");
-        self.state(name("control"), ValueKind::Input, units.control, controls, ONE, description);
+        let actuator = &model.actuators()[number];
+        let law = model.law_of(actuator);
+        let Actuator { controls, activations, .. } = actuator;
+        let is_single = law == Law::Affine;
+        for (place, own) in controls.clone().zip(law.control_names()) {
+            let (own, unit, description) = if is_single {
+                (name(own), units.control, description)
+            } else {
+                (name(&format!("control_{own}")), UNKNOWN, "One of its control values")
+            };
+            let place = (Quantity::Controls, place);
+            self.state(own, ValueKind::Input, unit, place, ONE, description);
+        }
+        for (place, own) in activations.clone().zip(law.activation_names()) {
+            let place = (Quantity::Activations, place);
+            let own = name(&format!("activation_{own}"));
+            let description = "A part of its internal state";
+            self.state(own, ValueKind::State, UNKNOWN, place, ONE, description);
+        }
         if let Some(activation) = model.actuators()[number].activation {
             let activations = (Quantity::Activations, activation);
             let description = "Its internal state, which follows the control value";
@@ -717,6 +746,33 @@ impl List<'_> {
             self.state(name("activation"), state, units.input, activations, ONE, description);
         }
         self.parameters(Owner::Actuator(number), &name(""));
+    }
+
+    fn equality(&mut self, model: &Model<f64>, number: usize) {
+        let path = format!("equality/{}/", segment(model.equality_name(number), number));
+        let place = (Quantity::Equalities, number);
+        let shape = Shape(&[], Check::Flag, 1);
+        let description = "Whether it holds now; this attaches and releases";
+        self.state(format!("{path}active"), ValueKind::Input, "", place, shape, description);
+        let has_places = matches!(
+            model.equalities()[number].kind,
+            EqualityKind::Connect(_) | EqualityKind::Weld { .. }
+        );
+        let places = [
+            ("held_position", "m", 0, THREE, "Where it holds the second body, in the axes of that"),
+            (
+                "held_attitude",
+                "1",
+                3,
+                ATTITUDE,
+                "How it holds the second body turned, in the axes of that; only a weld needs it",
+            ),
+        ];
+        for (name, unit, offset, shape, description) in places.into_iter().filter(|_| has_places) {
+            let place = (Quantity::HeldPlaces, 7 * number + offset);
+            self.state(format!("{path}{name}"), ValueKind::Input, unit, place, shape, description);
+        }
+        self.parameters(Owner::Equality(number), &path);
     }
 
     fn rotor(&mut self, model: &Model<f64>, number: usize, path: &str) {

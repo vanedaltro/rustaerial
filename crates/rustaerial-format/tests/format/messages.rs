@@ -146,13 +146,19 @@ fn limits_are_explained() {
     }
     let keys = "<key/>".repeat(500);
     let motors = "<motor site='0' refsite='1'/>".repeat(500);
+    let rope = "<site site='0'/><site site='1'/>";
+    let tendons = |values: &str| format!("<spatial {values}>{rope}</spatial>").repeat(500);
+    let many_tendons =
+        "<spatial>: this model is too large for so many tendons with damping or armature";
     for (section, content, expected) in [
         ("keyframe", keys, "<key>: the keyframes have more than 16777216 numbers"),
         (
             "actuator",
             motors,
-            "<motor>: this model is too large for so many actuators between two sites",
+            "<motor>: this model is too large for so many actuators of tendons or between two sites",
         ),
+        ("tendon", tendons("damping='1'"), many_tendons),
+        ("tendon", tendons("armature='1'"), many_tendons),
     ] {
         let text = format!(
             "<mujoco><worldbody>{bodies}</worldbody><{section}>{content}</{section}></mujoco>"
@@ -160,6 +166,11 @@ fn limits_are_explained() {
         let found = messages(&Memory::new().with("main.xml", text));
         assert!(found.ends_with(expected), "{found}");
     }
+    // Those without both need no such memory.
+    let tendon = tendons("stiffness='1'");
+    let text = format!("<mujoco><worldbody>{bodies}</worldbody><tendon>{tendon}</tendon></mujoco>");
+    let loaded = Loader::new().load_text(&text, "main.xml").unwrap();
+    assert_eq!(loaded.model.tendons().len(), 500);
 }
 
 #[test]

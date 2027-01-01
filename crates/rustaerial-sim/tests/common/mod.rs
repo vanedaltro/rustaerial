@@ -9,11 +9,11 @@ use rustaerial_math::{Quat, Random, Real, SpatialForce, Vec3};
 use rustaerial_model::{
     ActuatorSpec, BatchState, BatterySpec, BodyHandle, BodySpec, CoefficientSpec, ContactFields,
     ContactMode, ContactReading, ContactReduction, ConvexMesh, DragSpec, Dynamics, EllipsoidSpec,
-    ForceStage, Forces, HeightFieldSpec, Integrator, Interpolation, JointKind, JointSpec, Limit,
-    MassProperties, Model, ModelBuilder, Motor, MountSpec, Place, Range, RayFields, RotorCommand,
-    RotorDrive, RotorSpec, SensorErrors, SensorFault, SensorKind, SensorObjectSpec, SensorSpec,
-    SensorTargetSpec, SensorTiming, ShapeSpec, Solid, Spin, StageInput, StageKind, Stages, State,
-    TargetSpec, ZoneSpec,
+    EqualityKindSpec, EqualitySpec, ForceStage, Forces, HeightFieldSpec, Integrator, Interpolation,
+    JointKind, JointSpec, Limit, MassProperties, Model, ModelBuilder, Motor, MountSpec, Place,
+    Range, RayFields, RotorCommand, RotorDrive, RotorSpec, SensorErrors, SensorFault, SensorKind,
+    SensorObjectSpec, SensorSpec, SensorTargetSpec, SensorTiming, ShapeSpec, Softness, Solid, Spin,
+    StageInput, StageKind, Stages, State, TargetSpec, ZoneSpec,
 };
 
 pub const INTEGRATORS: [Integrator; 3] =
@@ -496,4 +496,40 @@ pub fn gusts<T: Real>() -> Stages<T> {
     let mut stages = Stages::new();
     stages.add(StageKind::Aerodynamics, Gusts);
     stages
+}
+
+/// A carrier of 1 kg and a load of 0.3 kg half a metre below it, which a weld can hold.
+pub fn carrier<T: Real>(integrator: Integrator) -> Arc<Model<T>> {
+    Arc::new(carrier_builder(integrator).build().unwrap())
+}
+
+/// The same, to change it.
+pub fn carrier_builder(integrator: Integrator) -> ModelBuilder {
+    let mut builder = ModelBuilder::new();
+    builder.options.integrator = integrator;
+    builder.options.gravity = Vec3::ZERO;
+    let mut body = |mass, height| {
+        let mass = MassProperties {
+            mass,
+            principal: Vec3::new(0.01, 0.02, 0.015) * mass,
+            ..MassProperties::default()
+        };
+        let joints = vec![JointSpec { kind: JointKind::Free, ..JointSpec::default() }];
+        let position = Vec3::new(0.0, 0.0, height);
+        builder
+            .add_body(BodyHandle::WORLD, BodySpec { mass, joints, position, ..BodySpec::default() })
+    };
+    let (carrier, load) = (body(1.0, 0.5), body(0.3, 0.0));
+    let place =
+        |body, z| MountSpec { body, position: Vec3::new(0.0, 0.0, z), attitude: Quat::IDENTITY };
+    builder.add_equality(EqualitySpec {
+        name: "hook".into(),
+        kind: EqualityKindSpec::Weld {
+            places: [place(carrier, -0.5), place(load, 0.0)],
+            torque_scale: 1.0,
+        },
+        softness: Softness::default(),
+        is_active: false,
+    });
+    builder
 }

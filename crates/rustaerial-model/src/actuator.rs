@@ -1,8 +1,10 @@
 //! Actuators: what turns a control value into a force.
 
+use std::ops;
+
 use rustaerial_math::{Frame, MINIMUM, Quat, Real, Vec3};
 
-use crate::{BodyHandle, JointKind, Model};
+use crate::{BodyHandle, JointKind, Law, Model, Pid, TendonPart};
 
 /// A control value or force that is kept between two numbers.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -76,7 +78,7 @@ impl<T> Dynamics<T> {
 ///
 /// `length` and `velocity` are those of the target times the gear. This is
 /// MuJoCo's `general` actuator with affine gain and bias, and all the simpler
-/// ones are special cases of it.
+/// ones are special cases of it. With another [`Law`] the force comes from that.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ActuatorSpec {
     /// Empty, or a name that no other actuator has.
@@ -87,7 +89,9 @@ pub struct ActuatorSpec {
     /// uses the first number and a ball joint the first three. Others use three
     /// for the force and three for the torque.
     pub gear: [f64; 6],
-    /// How the control value becomes the input.
+    /// How the control values become the force.
+    pub law: Law<f64>,
+    /// How the control value becomes the input. Only for [`Law::Affine`].
     pub dynamics: Dynamics<f64>,
     /// The force for each unit of input: constant, per length, per velocity.
     pub gain: [f64; 3],
@@ -102,8 +106,8 @@ pub struct ActuatorSpec {
     /// Whether the input is the activation at the end of the step instead of the
     /// one at its start.
     pub acts_early: bool,
-    /// Damping of the motor itself. The joint gets it times the square of the
-    /// gear. Only for joints.
+    /// Damping of the motor itself. The joint or tendon gets it times the square of the
+    /// gear. Only for these two.
     pub damping: f64,
     /// Inertia of the motor itself, passed on in the same way.
     pub armature: f64,
@@ -119,6 +123,7 @@ impl Default for ActuatorSpec {
             name: String::new(),
             target: TargetSpec::Nothing,
             gear: [1.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+            law: Law::Affine,
             dynamics: Dynamics::None,
             gain: [1.0, 0.0, 0.0],
             bias: [0.0; 3],
@@ -157,6 +162,11 @@ pub enum TargetSpec {
         /// and the length is how far the site is from it.
         reference: Option<MountSpec>,
     },
+    /// A tendon, by its number in [`ModelBuilder::tendons`](crate::ModelBuilder::tendons). A
+    /// positive force makes it longer.
+    Tendon(usize),
+    /// All contacts of a body, which it pulls together. MuJoCo's `adhesion`.
+    Body(BodyHandle),
 }
 
 /// A place in a body.
@@ -177,9 +187,16 @@ pub struct Actuator<T> {
     pub target: Target<T>,
     /// Scales the force for each direction.
     pub gear: [T; 6],
+    /// The number of its [`Model::laws`]. `None` for one that has only a gain and a bias, which
+    /// is what every step asks first.
+    pub law: Option<usize>,
+    /// Its places among the control values.
+    pub controls: ops::Range<usize>,
+    /// Its places among the activations.
+    pub activations: ops::Range<usize>,
     /// How the control value becomes the input.
     pub dynamics: Dynamics<T>,
-    /// Its place among the activations, if it has one.
+    /// The activation of these dynamics, if they have one.
     pub activation: Option<usize>,
     /// The force for each unit of input.
     pub gain: [T; 3],
@@ -230,6 +247,10 @@ pub enum Target<T> {
         /// what is below it feels nothing. 0 for those that cannot move.
         feels: [usize; 3],
     },
+    /// A tendon in [`Model::tendons`].
+    Tendon(usize),
+    /// The contacts of a body.
+    Body(usize),
 }
 
 /// A compiled place in a body.
@@ -292,6 +313,23 @@ fn common_carrier<T: Real>(model: &Model<T>, mut a: usize, mut b: usize) -> usiz
     a
 }
 
+/// Which velocities the length of a tendon depends on.
+fn tendon_coupling<T: Real>(model: &Model<T>, tendon: usize) -> Coupling {
+    let body = |part: &TendonPart<T>| match part {
+        TendonPart::Joint { joint, .. } => model.joints[*joint].body,
+        TendonPart::Site(place) | TendonPart::Around { place, .. } => mover(model, place.body),
+        TendonPart::Pulley { .. } => 0,
+    };
+    let bodies = || model.tendon_parts[model.tendons[tendon].parts.clone()].iter().map(body);
+    let last = bodies().max().unwrap_or(0);
+    // All others must be on the way from the last one to the world.
+    match last {
+        0 => Coupling::Nothing,
+        _ if bodies().all(|body| common_carrier(model, body, last) == body) => Coupling::Chain,
+        _ => Coupling::Branches,
+    }
+}
+
 /// Adds a described actuator to a model that has all bodies.
 pub(crate) fn add_compiled<T: Real>(model: &mut Model<T>, spec: &ActuatorSpec) {
     let mount = |mount: &MountSpec| Mount::compiled(model, mount);
@@ -323,19 +361,35 @@ pub(crate) fn add_compiled<T: Real>(model: &mut Model<T>, spec: &ActuatorSpec) {
             let feels = std::array::from_fn(|i| if movers[i] == 0 { 0 } else { bodies[i] });
             (Target::SiteAgainst { site, reference, feels }, coupling)
         }
+        TargetSpec::Tendon(tendon) => (Target::Tendon(*tendon), tendon_coupling(model, *tendon)),
+        TargetSpec::Body(body) => (Target::Body(model.numbers[body.0]), Coupling::Nothing),
     };
-    let activation = spec.dynamics.has_activation().then_some(model.activations);
-    model.activations += usize::from(activation.is_some());
-    model.chains += usize::from(coupling == Coupling::Chain);
+    let has_activation = spec.law == Law::Affine && spec.dynamics.has_activation();
+    let first = model.activations;
+    model.activations += spec.law.activation_count() + usize::from(has_activation);
+    let activations = first..model.activations;
+    let first = model.controls;
+    model.controls += spec.law.control_count();
+    let controls = first..model.controls;
+    // An attitude has three outputs.
+    let outputs = if matches!(spec.law, Law::Orientation(_)) { 3 } else { 1 };
+    model.chains += if coupling == Coupling::Chain { outputs } else { 0 };
     let n = T::from_f64;
     // Zero would divide by zero. MuJoCo takes this too.
     let time = |time: f64| n(time.max(MINIMUM));
     let period = period(spec, |joint| model.joints[joint].kind == JointKind::Ball, target);
+    let square = spec.gear[0] * spec.gear[0];
+    let (damping, armature) = (n(spec.damping * square), n(spec.armature * square));
     if let Target::Joint { joint, .. } = target {
-        let square = spec.gear[0] * spec.gear[0];
-        model.joints[joint].damping += n(spec.damping * square);
-        model.joints[joint].armature += n(spec.armature * square);
+        model.joints[joint].damping += damping;
+        model.joints[joint].armature += armature;
     }
+    if let Target::Tendon(tendon) = target {
+        model.tendons[tendon].damping += damping;
+        model.tendons[tendon].armature += armature;
+    }
+    let law = (spec.law != Law::Affine).then_some(model.laws.len());
+    model.laws.extend(law.map(|_| spec.law.cast()));
     model.actuator_names.push(spec.name.clone());
     model.actuators.push(Actuator {
         target,
@@ -346,7 +400,10 @@ pub(crate) fn add_compiled<T: Real>(model: &mut Model<T>, spec: &ActuatorSpec) {
             Dynamics::Filter(constant) => Dynamics::Filter(time(constant)),
             Dynamics::ExactFilter(constant) => Dynamics::ExactFilter(time(constant)),
         },
-        activation,
+        activation: has_activation.then_some(activations.start),
+        law,
+        controls,
+        activations,
         gain: spec.gain.map(n),
         bias: spec.bias.map(n),
         control_range: spec.control_range.map(Range::cast),
@@ -368,7 +425,11 @@ fn period<T: Real>(
     target: Target<T>,
 ) -> Option<f64> {
     let ActuatorSpec { gear: [a, b, c, d, e, f], gain, bias, .. } = *spec;
-    let is_servo = gain == [-bias[1], 0.0, 0.0];
+    let is_servo = match spec.law {
+        Law::Affine => gain == [-bias[1], 0.0, 0.0],
+        Law::Pid(Pid { inputs, .. }) => inputs.position,
+        Law::DcMotor(_) | Law::Orientation(_) => false,
+    };
     let gear = match target {
         Target::Joint { joint, .. } if is_ball(joint) => Vec3::new(a, b, c),
         Target::SiteAgainst { .. } if [a, b, c] == [0.0; 3] => Vec3::new(d, e, f),

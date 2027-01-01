@@ -92,7 +92,8 @@ fn actuated(model: &Model<f64>, actuator: usize) -> usize {
         return rotor.body;
     }
     match model.actuators()[actuator].target {
-        Target::Nothing => 0,
+        Target::Nothing | Target::Tendon(_) => 0,
+        Target::Body(body) => body,
         Target::Joint { joint, .. } => model.joints()[joint].body,
         Target::Site(site) | Target::SiteAgainst { site, .. } => site.body,
     }

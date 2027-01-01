@@ -153,7 +153,7 @@
 </mujoco>
 > main.xml:4:21: error: <position>: the joint has no range to inherit
 > main.xml:5:21: error: <position>: 'inheritrange' is only possible for a hinge or slide joint
-> main.xml:6:20: error: <position>: 'inheritrange' is only possible together with 'joint'
+> main.xml:6:20: error: <position>: 'inheritrange' is only possible together with 'joint' or 'tendon'
 # Negative control of a damper
 <mujoco>
 <worldbody><body><joint name="j"/><joint name="s" type="slide"/><joint name="b" type="ball"/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/><site name="p"/></body></worldbody>
@@ -178,8 +178,8 @@
 <motor site="p" armature="1"/>
 </actuator>
 </mujoco>
-> main.xml:4:1: error: <motor>: only an actuator of a joint can have damping or armature
-> main.xml:5:1: error: <motor>: only an actuator of a joint can have damping or armature
+> main.xml:4:1: error: <motor>: only an actuator of a joint or tendon can have damping or armature
+> main.xml:5:1: error: <motor>: only an actuator of a joint or tendon can have damping or armature
 # Two actuators with one name
 <mujoco>
 <worldbody><body><joint name="j"/><joint name="s" type="slide"/><joint name="b" type="ball"/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/><site name="p"/></body></worldbody>
@@ -257,14 +257,6 @@
 > main.xml:2:11: error: <position>: 'kv' must not be negative
 > main.xml:3:8: error: <motor>: attribute 'ctrlrange' needs 2 numbers, not 1
 > main.xml:4:10: error: <general>: attribute 'input' must be 'none', 'expmap', 'quat', or some of 'pos', 'vel', 'ff', 'voltage' and 'pressure' in this order
-# Damping and armature of an actuator of a tendon
-<mujoco>
-  <worldbody><body><joint name="j"/><geom size="1"/></body></worldbody>
-  <tendon><fixed name="t"><joint joint="j" coef="1"/></fixed></tendon>
-  <actuator><motor tendon="t" armature="1" damping="1"/></actuator>
-</mujoco>
-> main.xml:3:11: warning: <fixed>: this element is not supported yet and has no effect; add-aerial-manipulation brings it
-> main.xml:4:20: warning: <motor>: attribute 'tendon' is not supported yet and has no effect; add-aerial-manipulation brings it
 # Site that is copied without its reference
 <mujoco>
   <worldbody>
@@ -288,8 +280,6 @@
 > main.xml:4:42: warning: <general>: actuators with 'muscle' are not supported and have no effect
 > main.xml:4:60: warning: <general>: actuators with 'muscle' are not supported and have no effect
 > main.xml:5:24: warning: <general>: actuators with 'user' are not supported and have no effect
-> main.xml:6:24: warning: <general>: actuators with 'pid' are not supported yet and have no effect; add-aerial-manipulation brings them
-> main.xml:8:18: warning: <key>: 'ctrl' has 4 numbers and is ignored, because the actuators that are simulated have 3
 > main.xml:8:39: warning: <key>: 'act' has 1 numbers and is ignored, because the actuators that are simulated have 0
 # Range that a filter cannot inherit
 <mujoco>

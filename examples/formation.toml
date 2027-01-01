@@ -1,0 +1,71 @@
+# Fly 32 drones into a grid that turns and moves. Each drone is an agent with its own observation
+# and reward, and sees only its four nearest neighbours. One policy can fly all of them.
+#
+# How a policy could cheat, and why it does not pay:
+# - Take the place of another drone. Each has its own.
+# - Push others away. To touch one ends the episode for all, and to be near one costs.
+name = "formation"
+model = "formation.xml"
+integrator = "euler"
+# To touch anything ends the episode, so nobody has to calculate how it would bounce.
+contact = "detect"
+sensors = false
+# Ten times per second. Velocities that change more often make the drone shake, and then it climbs.
+steps_per_action = 50
+time_limit = 8
+observation = [
+  "target_offset",
+  "velocity_offset",
+  "velocity",
+  "attitude",
+  { term = "nearest", count = 4, scale = 0.5 },
+  "last_action",
+]
+
+[action]
+term = "velocity"
+most_speed = [1.5, 1.5, 1.5]
+
+[[command]]
+term = "formation"
+position = [0, 0, 1.5]
+columns = 8
+# The balls around two drones touch at 0.7 m.
+spacing = 1.2
+heading = [-0.5, 0.5]
+speed = [0, 1]
+
+[[random]]
+term = "start_position"
+spread = [0.3, 0.3, 0.3]
+
+# If the grid turns, some drones begin 3 m from their places. The wide one shows them the way, and
+# the narrow ones bring them there exactly.
+[[reward]]
+term = "closeness"
+width = 2
+weight = 0.5
+
+[[reward]]
+term = "closeness"
+name = "near"
+width = 0.5
+weight = 0.5
+
+[[reward]]
+term = "closeness"
+name = "precision"
+width = 0.1
+weight = 0.5
+
+[[reward]]
+term = "crowding"
+distance = 1
+weight = -1
+
+[[end]]
+term = "touching"
+
+[[end]]
+term = "too_far"
+distance = 6

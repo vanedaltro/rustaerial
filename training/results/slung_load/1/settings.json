@@ -1,0 +1,200 @@
+{
+  "seed": 1,
+  "steps": 4000000,
+  "training": {
+    "task": "slung_load",
+    "envs": 1024,
+    "steps": 4000000,
+    "most_log_std": [
+      0.0,
+      -2.5
+    ],
+    "ppo": {
+      "n_steps": 32,
+      "batch_size": 2048,
+      "n_epochs": 8,
+      "gamma": 0.98,
+      "gae_lambda": 0.95,
+      "learning_rate": [
+        0.001,
+        0.0001
+      ],
+      "clip_range": 0.2,
+      "ent_coef": 0.0,
+      "vf_coef": 0.5,
+      "max_grad_norm": 0.5
+    },
+    "policy": {
+      "net_arch": [
+        64,
+        64
+      ],
+      "log_std_init": -0.5
+    },
+    "success": {
+      "observation": "target_offset",
+      "at_most": 0.1,
+      "after": 5.0
+    }
+  },
+  "full_task": {
+    "name": "slung_load",
+    "model": "slung_load.xml",
+    "timestep": 0.002,
+    "integrator": "euler",
+    "contact": "detect",
+    "sensors": false,
+    "steps_per_action": 10,
+    "time_limit": 8,
+    "vehicles": [
+      "drone_chassis"
+    ],
+    "action": {
+      "term": "velocity",
+      "attitude_gain": 7.5,
+      "controller_rate": 500,
+      "most_rate": [
+        5,
+        5,
+        2
+      ],
+      "most_speed": [
+        2,
+        2,
+        1.5
+      ],
+      "most_tilt": 0.6,
+      "rate_gain": 30,
+      "velocity_gain": 2.5,
+      "yaw_gain": 18.4
+    },
+    "command": [
+      {
+        "term": "position",
+        "name": "goal",
+        "from": "world",
+        "position": [
+          0,
+          0,
+          1
+        ],
+        "spread": [
+          1,
+          1,
+          0.4
+        ]
+      },
+      {
+        "term": "body",
+        "name": "load",
+        "body": "load",
+        "offset": [
+          0,
+          0,
+          0
+        ]
+      }
+    ],
+    "random": [
+      {
+        "term": "start_motion",
+        "turn_rate": [
+          -0.5,
+          0.5
+        ],
+        "velocity": [
+          -0.5,
+          0.5
+        ]
+      }
+    ],
+    "observation": [
+      {
+        "term": "target_offset",
+        "axes": "world",
+        "body": "load",
+        "history": 1,
+        "scale": 1,
+        "target": "goal"
+      },
+      {
+        "term": "target_offset",
+        "name": "load",
+        "axes": "world",
+        "history": 1,
+        "scale": 1,
+        "target": "load"
+      },
+      {
+        "term": "velocity_offset",
+        "axes": "world",
+        "history": 1,
+        "scale": 1,
+        "target": "load"
+      },
+      {
+        "term": "velocity",
+        "axes": "world",
+        "history": 1,
+        "scale": 1
+      },
+      {
+        "term": "attitude",
+        "history": 1,
+        "scale": 1
+      },
+      {
+        "term": "last_action",
+        "history": 1,
+        "scale": 1
+      }
+    ],
+    "reward": [
+      {
+        "term": "closeness",
+        "body": "load",
+        "target": "goal",
+        "weight": 1,
+        "width": 0.5
+      },
+      {
+        "term": "closeness",
+        "name": "precision",
+        "body": "load",
+        "target": "goal",
+        "weight": 0.5,
+        "width": 0.1
+      },
+      {
+        "term": "speed",
+        "body": "load",
+        "weight": -0.1
+      }
+    ],
+    "end": [
+      {
+        "term": "too_far",
+        "body": "load",
+        "distance": 3,
+        "target": "goal"
+      },
+      {
+        "term": "touching",
+        "what": "anything"
+      }
+    ]
+  },
+  "versions": {
+    "rustaerial": "0.0.0",
+    "stable-baselines3": "2.9.2",
+    "torch": "2.16.0",
+    "numpy": "2.6.0",
+    "gymnasium": "1.4.0"
+  },
+  "machine": "Darwin arm64, 1 threads",
+  "seconds": 744,
+  "load_average": [
+    58.6,
+    83.8
+  ]
+}

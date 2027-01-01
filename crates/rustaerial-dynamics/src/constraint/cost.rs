@@ -48,21 +48,26 @@ pub(super) struct Row<T> {
 
 impl<T: Real> Row<T> {
     pub fn respond(&self, error: T) -> Response<T, T, T> {
-        let stiffness = self.stiffness;
-        let none = Response { cost: T::ZERO, force: T::ZERO, curvature: T::ZERO };
-        match self.most {
-            None if error >= T::ZERO => none,
-            // The joint slides.
-            Some(most) if stiffness * error.abs() >= most => {
-                let cost = most * (error.abs() - T::HALF * most / stiffness);
-                Response { cost, force: if error > T::ZERO { -most } else { most }, ..none }
-            }
-            _ => Response {
-                cost: T::HALF * stiffness * error * error,
-                force: -stiffness * error,
-                curvature: stiffness,
-            },
+        respond(self.stiffness, self.most, error)
+    }
+}
+
+/// What a spring does that only pushes, or with `most` one that gives way at that force.
+#[inline]
+pub(super) fn respond<T: Real>(stiffness: T, most: Option<T>, error: T) -> Response<T, T, T> {
+    let none = Response { cost: T::ZERO, force: T::ZERO, curvature: T::ZERO };
+    match most {
+        None if error >= T::ZERO => none,
+        // The joint slides.
+        Some(most) if stiffness * error.abs() >= most => {
+            let cost = most * (error.abs() - T::HALF * most / stiffness);
+            Response { cost, force: if error > T::ZERO { -most } else { most }, ..none }
         }
+        _ => Response {
+            cost: T::HALF * stiffness * error * error,
+            force: -stiffness * error,
+            curvature: stiffness,
+        },
     }
 }
 

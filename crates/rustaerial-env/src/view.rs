@@ -3,6 +3,7 @@ use std::ops::Range;
 use rustaerial_math::{Quat, Real, Vec3};
 use rustaerial_model::State;
 
+use crate::setup::vector;
 use crate::{Setup, Touch, Vehicle};
 
 /// What a term sees: one agent in one environment at one moment.
@@ -99,10 +100,6 @@ impl<'a, T: Real> View<'a, T> {
     pub fn command_vector(&self, columns: &Range<usize>) -> Vec3<T> {
         vector(self.commands(), columns.start)
     }
-}
-
-fn vector<T: Real>(numbers: &[T], start: usize) -> Vec3<T> {
-    Vec3::new(numbers[start], numbers[start + 1], numbers[start + 2])
 }
 
 fn row<T>(numbers: &[T], agent: usize, agents: usize) -> &[T] {

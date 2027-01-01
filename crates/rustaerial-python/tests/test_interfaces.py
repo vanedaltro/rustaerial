@@ -65,9 +65,11 @@ def test_every_task_works_with_every_action_level(task: str, level: str) -> None
     changed = {**rustaerial.load_task(task), "action": level}
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        env = RustaerialEnv(changed)
-        check_env(env)
-        check_env_of_sb3(env)
+        # Gymnasium has no environments with several agents.
+        if task in SINGLE:
+            env = RustaerialEnv(changed)
+            check_env(env)
+            check_env_of_sb3(env)
         parallel_api_test(RustaerialParallelEnv(changed), num_cycles=300)
         parallel_seed_test(lambda: RustaerialParallelEnv(changed), num_cycles=100)
     # Without a name in a registry there is nothing to make it again from.
@@ -79,8 +81,13 @@ def test_every_task_works_with_every_action_level(task: str, level: str) -> None
         reasons |= {batch.reason_names[reason] for reason in batch.reasons}
     assert "not_finite" not in reasons
     if level in ("velocity", "position"):
-        # The controllers keep the drone in the air. A target that moves can still leave it.
-        assert reasons <= {"running", "too_far"}
+        # The controllers keep the drone in the air. A target that moves can still leave it, and
+        # some episodes have less than 100 actions.
+        allowed = {"running", "too_far", "time_limit"}
+        if level == "position" and task not in SINGLE:
+            # These actions of zero send all vehicles to the same point, where they meet.
+            allowed.add("touching")
+        assert reasons <= allowed
 
 
 @pytest.mark.parametrize("mode", MODES)

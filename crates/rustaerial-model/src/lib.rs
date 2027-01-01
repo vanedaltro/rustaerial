@@ -15,8 +15,11 @@
 //!    [`ShapePair`] for each two, and what holds then. The dynamics find the contacts.
 //! 8. A [`Sensor`] is part of the model as well. The dynamics measure during a step, and
 //!    the state holds the readings.
-//! 9. A [`Scene`](scene::Scene) holds what a file says about a model and the
-//!    engine does not need.
+//! 9. An [`Equality`] holds two things together, and a [`Tendon`] is a length that depends
+//!    on several joints or places. Both are part of the model. Each copy switches its
+//!    equalities on and off.
+//! 10. A [`Scene`](scene::Scene) holds what a file says about a model and the
+//!     engine does not need.
 //!
 //! # Conventions
 //!
@@ -35,6 +38,7 @@ mod actuator;
 mod batch;
 mod builder;
 mod contact;
+mod equality;
 mod error;
 mod force;
 mod mass;
@@ -43,7 +47,9 @@ mod place;
 mod propulsion;
 pub mod scene;
 mod sensor;
+mod servo;
 mod state;
+mod tendon;
 mod variation;
 
 #[cfg(test)]
@@ -59,6 +65,10 @@ pub use contact::{
     ConvexMesh, ConvexPart, Dimensions, Form, FrictionLoss, FrictionMix, HeightField,
     HeightFieldSpec, JointFrictionLoss, JointLimit, Limit, MeshFace, PairSpec, Shape, ShapePair,
     ShapeSpec, Softness, SoftnessMix, Solid, Visibility, convex_hull, most_contacts_between,
+};
+pub use equality::{
+    DescribedPoses, Equality, EqualityKind, EqualityKindSpec, EqualitySpec, HeldPlace, JointPlace,
+    Polynomial,
 };
 pub use error::{BuildError, Element, MassError, StateError};
 pub use force::{
@@ -78,5 +88,7 @@ pub use sensor::{
     SensorStatus, SensorTarget, SensorTargetKind, SensorTargetSpec, SensorTiming, SlowNoise,
     ZoneSpec,
 };
+pub use servo::{Bristles, DcMotor, Heat, Inputs, Law, Orientation, Pid};
 pub use state::{Quantity, RandomKey, SENSOR_STREAM, State};
+pub use tendon::{Drum, Tendon, TendonPart, TendonPathSpec, TendonPointSpec, TendonSpec};
 pub use variation::{BatteryVariation, RotorVariation, Variation};

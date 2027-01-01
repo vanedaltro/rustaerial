@@ -45,6 +45,10 @@ pub enum Element {
     HeightField(usize),
     /// A sensor. They count from 0.
     Sensor(usize),
+    /// An equality. They count from 0.
+    Equality(usize),
+    /// A tendon. They count from 0.
+    Tendon(usize),
 }
 
 /// A model that cannot be built. The text names the part that is wrong.
@@ -94,6 +98,8 @@ impl Display for BuildError {
             Element::Exclusion(exclusion) => write!(f, "exclusion {exclusion}: {problem}"),
             Element::HeightField(field) => write!(f, "height field {field}: {problem}"),
             Element::Sensor(sensor) => write!(f, "sensor {sensor} '{name}': {problem}"),
+            Element::Equality(equality) => write!(f, "equality {equality} '{name}': {problem}"),
+            Element::Tendon(tendon) => write!(f, "tendon {tendon} '{name}': {problem}"),
         }
     }
 }
@@ -164,6 +170,18 @@ pub enum StateError {
         /// The number of sensors.
         sensors: usize,
     },
+    /// The model has fewer equalities.
+    NoSuchEquality {
+        /// The equality asked for.
+        equality: usize,
+        /// The number of equalities.
+        equalities: usize,
+    },
+    /// The equality is about joints or tendons, so it cannot hold bodies where they are.
+    HoldsNoPlaces {
+        /// The equality asked for.
+        equality: usize,
+    },
     /// No body can have this mass.
     Mass(MassError),
     /// A factor of a [`Variation`](crate::Variation) is not above zero.
@@ -210,6 +228,17 @@ impl Display for StateError {
             Self::NoSuchSensor { sensor, sensors } => {
                 write!(f, "there is no sensor {sensor}: the model has {sensors}, counted from 0")
             }
+            Self::NoSuchEquality { equality, equalities } => {
+                write!(
+                    f,
+                    "there is no equality {equality}: the model has {equalities}, counted from 0"
+                )
+            }
+            Self::HoldsNoPlaces { equality } => write!(
+                f,
+                "equality {equality} is about joints or tendons; only those of two places can \
+                 attach a body where it is"
+            ),
             Self::Mass(error) => error.fmt(f),
             Self::Variation => f.write_str("every factor of the variation must be above zero"),
             Self::NoSuchCopy { copy, copies } => {

@@ -385,7 +385,7 @@ fn parts_open_close_and_are_found() {
     flight.press(Key::Escape);
     assert!(shown(&mut flight, SMALLEST).contains("of rear_right"));
     flight.press(Key::Escape);
-    assert!(shown(&mut flight, SMALLEST).contains("Values (306)"));
+    assert!(shown(&mut flight, SMALLEST).contains("Values (307)"));
     // Chosen elsewhere, for example in the view, although it is hidden.
     flight.press(Key::Char('g'));
     let part = flight.document.parts().iter().position(|part| part.name == "gyro");

@@ -19,8 +19,9 @@ use rustaerial_math::{Real, SpatialForce, Vec3};
 
 use crate::state::{FORCE_SIZE, check_sizes};
 use crate::{
-    Battery, BatteryState, BatteryVariation, ConstraintRecord, MassProperties, Model, Quantity,
-    RandomKey, RotorState, Sensor, SensorFault, SensorStatus, State, StateError, Variation,
+    Battery, BatteryState, BatteryVariation, ConstraintRecord, HeldPlace, MassProperties, Model,
+    Quantity, RandomKey, RotorState, Sensor, SensorFault, SensorStatus, State, StateError,
+    Variation,
 };
 
 const N: usize = Quantity::COUNT;
@@ -585,6 +586,18 @@ impl<'a, T: Real> CopyRef<'a, T> {
         self.quantity(Quantity::SensorFaults).group(sensor).map(SensorFault::from_array)
     }
 
+    /// Whether an equality holds. `None` if there are fewer.
+    #[must_use]
+    pub fn equality(&self, equality: usize) -> Option<bool> {
+        self.quantity(Quantity::Equalities).get(equality).map(|number| number != T::ZERO)
+    }
+
+    /// Where an equality holds its second body. `None` if there are fewer.
+    #[must_use]
+    pub fn held_place(&self, equality: usize) -> Option<HeldPlace<T>> {
+        self.quantity(Quantity::HeldPlaces).group(equality).map(HeldPlace::from_array)
+    }
+
     /// Reads everything into `state`. Allocates only if `state` was smaller.
     pub fn load(&self, state: &mut State<T>) {
         let State {
@@ -607,6 +620,8 @@ impl<'a, T: Real> CopyRef<'a, T> {
             sensor_memory,
             sensor_faults,
             variation,
+            equalities,
+            held_places,
         } = state;
         *time = self.time();
         *time_carry = self.quantity(Quantity::TimeCarry).get(0).unwrap_or_default();
@@ -636,6 +651,12 @@ impl<'a, T: Real> CopyRef<'a, T> {
         let numbers = self.quantity(Quantity::Variation);
         let counts = [rotors.len(), batteries.len(), sensor_faults.len()];
         variation.read(numbers.iter(), numbers.len(), counts);
+        let active = self.quantity(Quantity::Equalities);
+        if active.len() + equalities.len() > 0 {
+            refill(equalities, active.iter().map(|number| number != T::ZERO));
+            let places = self.quantity(Quantity::HeldPlaces).groups();
+            refill(held_places, places.map(HeldPlace::from_array));
+        }
     }
 }
 
@@ -759,6 +780,35 @@ impl<'a, T: Real> CopyMut<'a, T> {
             .map_err(|sensors| StateError::NoSuchSensor { sensor, sensors })
     }
 
+    /// Switches an equality on or off. It holds from the next step on, or does nothing. If the
+    /// places that it holds together are apart then, it pulls them to each other as fast as its
+    /// softness says.
+    ///
+    /// # Errors
+    ///
+    /// When there is no such equality.
+    pub fn set_equality(&mut self, equality: usize, is_active: bool) -> Result<(), StateError> {
+        let number = if is_active { T::ONE } else { T::ZERO };
+        self.write_group(Quantity::Equalities, equality, [number])
+            .map_err(|equalities| StateError::NoSuchEquality { equality, equalities })
+    }
+
+    /// Changes where an equality holds its second body. The attitude gets length one. To hold
+    /// bodies where they are now, `rustaerial_sim::Simulation::attach` finds the place.
+    ///
+    /// # Errors
+    ///
+    /// When there is no such equality.
+    pub fn set_held_place(
+        &mut self,
+        equality: usize,
+        place: &HeldPlace<T>,
+    ) -> Result<(), StateError> {
+        let numbers = place.with_unit_attitude().to_array();
+        self.write_group(Quantity::HeldPlaces, equality, numbers)
+            .map_err(|equalities| StateError::NoSuchEquality { equality, equalities })
+    }
+
     /// Writes everything from `state`, except its random key: that belongs to the
     /// place in the batch. The attitudes of the principal axes get length one, as
     /// in [`set_mass`](Self::set_mass).
@@ -784,6 +834,11 @@ impl<'a, T: Real> CopyMut<'a, T> {
         let faults = sensor_faults.iter().flat_map(|fault| fault.to_array());
         self.quantity_mut(Quantity::SensorFaults).write(0, faults);
         self.quantity_mut(Quantity::Variation).write(0, state.variation.numbers());
+        let active = state.equalities.iter().map(|&on| if on { T::ONE } else { T::ZERO });
+        self.quantity_mut(Quantity::Equalities).write(0, active);
+        let places = state.held_places.iter();
+        let places = places.flat_map(|place| place.with_unit_attitude().to_array());
+        self.quantity_mut(Quantity::HeldPlaces).write(0, places);
         Ok(())
     }
 

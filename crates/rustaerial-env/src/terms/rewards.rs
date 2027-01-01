@@ -2,7 +2,7 @@ use std::ops::Range;
 
 use rustaerial_math::{Real, Vec3};
 
-use super::{Space, What};
+use super::{Space, Subject, What};
 use crate::registry::{Entry, Reward};
 use crate::{EnvError, Settings, Setup, View};
 
@@ -10,11 +10,13 @@ pub(crate) fn list<T: Real>() -> Vec<Entry<T, dyn Reward<T>>> {
     vec![
         Entry {
             name: "closeness",
-            summary: "1 at the commanded position, and exp(-1/2) at the distance `width` from it",
+            summary: "1 if the vehicle, or another `body`, is at the commanded position, and \
+                      exp(-1/2) at the distance `width` from it",
             make: |settings, setup| {
                 let target = setup.position_command(settings, "target")?;
+                let subject = Subject::read(settings, setup)?;
                 let width = T::from_f64(settings.positive("width", 0.5)?);
-                Ok(Box::new(Closeness { target, width }))
+                Ok(Box::new(Closeness { target, subject, width }))
             },
         },
         Entry {
@@ -43,8 +45,9 @@ pub(crate) fn list<T: Real>() -> Vec<Entry<T, dyn Reward<T>>> {
         },
         Entry {
             name: "speed",
-            summary: "The square of the speed in (m/s)^2; give it a negative weight",
-            make: |_, _| Ok(Box::new(Speed)),
+            summary: "The square of the speed in (m/s)^2 of the vehicle, or of another `body`; \
+                      give it a negative weight",
+            make: |settings, setup| Ok(Box::new(Speed(Subject::read(settings, setup)?))),
         },
         Entry {
             name: "action_change",
@@ -67,6 +70,14 @@ pub(crate) fn list<T: Real>() -> Vec<Entry<T, dyn Reward<T>>> {
             summary: "1 if the vehicle has left the box in the world between `low` and `high`; \
                       give it a negative weight",
             make: |settings, _| Ok(Box::new(Outside(Space::read(settings)?))),
+        },
+        Entry {
+            name: "crowding",
+            summary: "How much other vehicles are closer than `distance`: from 0 there to 1 at \
+                      the same place, added up; give it a negative weight",
+            make: |settings, _| {
+                Ok(Box::new(Crowding(T::from_f64(settings.positive("distance", 1.0)?))))
+            },
         },
         Entry {
             name: "impact",
@@ -100,12 +111,13 @@ fn bell<T: Real>(difference: Vec3<T>, width: T) -> T {
 
 struct Closeness<T> {
     target: Range<usize>,
+    subject: Subject,
     width: T,
 }
 
 impl<T: Real> Reward<T> for Closeness<T> {
     fn reward(&self, view: &View<'_, T>) -> T {
-        bell(view.command_vector(&self.target) - view.position(), self.width)
+        bell(view.command_vector(&self.target) - self.subject.position(view), self.width)
     }
 }
 
@@ -145,11 +157,12 @@ impl<T: Real> Reward<T> for Turning<T> {
     }
 }
 
-struct Speed;
+struct Speed(Subject);
 
 impl<T: Real> Reward<T> for Speed {
     fn reward(&self, view: &View<'_, T>) -> T {
-        view.velocity().dot(view.velocity())
+        let velocity = self.0.velocity(view);
+        velocity.dot(velocity)
     }
 }
 
@@ -183,6 +196,19 @@ struct Outside<T>(Space<T>);
 impl<T: Real> Reward<T> for Outside<T> {
     fn reward(&self, view: &View<'_, T>) -> T {
         if self.0.has(view.position()) { T::ZERO } else { T::ONE }
+    }
+}
+
+/// With the distance at which it begins.
+struct Crowding<T>(T);
+
+impl<T: Real> Reward<T> for Crowding<T> {
+    fn reward(&self, view: &View<'_, T>) -> T {
+        let others = (0..view.setup.vehicles.len()).filter(|&agent| agent != view.agent);
+        others.fold(T::ZERO, |sum, agent| {
+            let distance = (view.of(agent).position() - view.position()).norm();
+            sum + distance.select_less(self.0, T::ONE - distance / self.0, T::ZERO)
+        })
     }
 }
 

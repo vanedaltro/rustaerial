@@ -47,7 +47,7 @@ pub(super) fn compile(context: &mut Context<'_, '_>) {
         let ease = mobility.actuator(actuator).unwrap_or(0.0);
         let mass = if ease > MINIMUM { 1.0 / ease } else { 0.0 };
         if let Some(spec) = context.builder.actuators_mut().get_mut(actuator) {
-            spec.bias[2] = -ratio * 2.0 * (spec.gain[0] * mass).sqrt();
+            spec.bias[2] = -ratio * 2.0 * (-spec.bias[1] * mass).sqrt();
         }
     }
 }

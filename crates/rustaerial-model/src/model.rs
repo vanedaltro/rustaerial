@@ -6,8 +6,8 @@ use rustaerial_math::{Quat, Real, SpatialMotion, Vec3};
 use crate::state::Sizes;
 use crate::{
     Actuator, Battery, ConstraintOptions, ContactMode, ContactParameters, ConvexPart, CurvePoint,
-    Drag, HeightField, JointFrictionLoss, JointLimit, MassProperties, MeshFace, Place, Range,
-    Rotor, Sensor, Shape, ShapePair,
+    Drag, Equality, HeightField, JointFrictionLoss, JointLimit, Law, MassProperties, MeshFace,
+    Place, Range, Rotor, Sensor, Shape, ShapePair, Tendon, TendonPart,
 };
 
 /// How a step is made.
@@ -261,10 +261,15 @@ pub struct Model<T> {
     pub(crate) zones: Vec<Shape<T>>,
     pub(crate) sensors: Vec<Sensor<T>>,
     pub(crate) sensor_value_count: usize,
+    pub(crate) equalities: Vec<Equality<T>>,
+    pub(crate) tendons: Vec<Tendon<T>>,
+    pub(crate) tendon_parts: Vec<TendonPart<T>>,
+    pub(crate) laws: Vec<Law<T>>,
     pub(crate) sensor_memory: Vec<T>,
     pub(crate) reference_positions: Vec<T>,
     pub(crate) spring_positions: Vec<T>,
     pub(crate) velocities: usize,
+    pub(crate) controls: usize,
     pub(crate) activations: usize,
     /// How many actuators have [`Coupling::Chain`](crate::Coupling::Chain).
     pub(crate) chains: usize,
@@ -275,6 +280,8 @@ pub struct Model<T> {
     pub(crate) battery_names: Vec<String>,
     pub(crate) shape_names: Vec<String>,
     pub(crate) sensor_names: Vec<String>,
+    pub(crate) equality_names: Vec<String>,
+    pub(crate) tendon_names: Vec<String>,
     /// The number of each body, by the order in which it was added.
     pub(crate) numbers: Vec<usize>,
     /// How many numbers a state has of each quantity.
@@ -334,7 +341,7 @@ impl<T: Real> Model<T> {
     }
 
     /// All actuators, in the order in which they were added. That is also the
-    /// order of the control values.
+    /// order of the control values. Most have one, see [`Actuator::controls`].
     #[inline]
     #[must_use]
     pub fn actuators(&self) -> &[Actuator<T>] {
@@ -511,9 +518,83 @@ impl<T: Real> Model<T> {
         !self.limits.is_empty()
             || !self.friction_losses.is_empty()
             || (contact == ContactMode::Solve && !self.shape_pairs.is_empty())
+            || self.has_equalities()
+            || self.tendons.iter().any(Tendon::has_constraints)
     }
 
-    /// How many actuators have an activation.
+    /// The equalities, by number.
+    #[inline]
+    #[must_use]
+    pub fn equalities(&self) -> &[Equality<T>] {
+        &self.equalities
+    }
+
+    /// Whether equalities can do something: there are some, and
+    /// [`ConstraintOptions::equalities`](crate::ConstraintOptions::equalities) is on.
+    #[inline]
+    #[must_use]
+    pub fn has_equalities(&self) -> bool {
+        self.options.constraints.equalities && !self.equalities.is_empty()
+    }
+
+    /// The tendons, by number.
+    #[inline]
+    #[must_use]
+    pub fn tendons(&self) -> &[Tendon<T>] {
+        &self.tendons
+    }
+
+    /// How those actuators make their force that have a controller or a motor inside, see
+    /// [`Actuator::law`].
+    #[must_use]
+    pub fn laws(&self) -> &[Law<T>] {
+        &self.laws
+    }
+
+    /// The law of an actuator, [`Law::Affine`] for one that is not in [`laws`](Self::laws).
+    #[must_use]
+    pub fn law_of(&self, actuator: &Actuator<T>) -> Law<T> {
+        actuator.law.and_then(|law| self.laws.get(law).copied()).unwrap_or_default()
+    }
+
+    /// The parts of all tendons. Each has its [`Tendon::parts`].
+    #[inline]
+    #[must_use]
+    pub fn tendon_parts(&self) -> &[TendonPart<T>] {
+        &self.tendon_parts
+    }
+
+    /// The name of an equality, empty if it has none or does not exist.
+    #[must_use]
+    pub fn equality_name(&self, equality: usize) -> &str {
+        self.equality_names.get(equality).map_or("", String::as_str)
+    }
+
+    /// The equality with this name.
+    #[must_use]
+    pub fn equality_named(&self, name: &str) -> Option<usize> {
+        find(&self.equality_names, name)
+    }
+
+    /// The name of a tendon, empty if it has none or does not exist.
+    #[must_use]
+    pub fn tendon_name(&self, tendon: usize) -> &str {
+        self.tendon_names.get(tendon).map_or("", String::as_str)
+    }
+
+    /// The tendon with this name.
+    #[must_use]
+    pub fn tendon_named(&self, name: &str) -> Option<usize> {
+        find(&self.tendon_names, name)
+    }
+
+    /// How many control values all actuators have together.
+    #[must_use]
+    pub fn control_count(&self) -> usize {
+        self.controls
+    }
+
+    /// How many activations all actuators have together.
     #[must_use]
     pub fn activation_count(&self) -> usize {
         self.activations
@@ -569,7 +650,8 @@ impl<T: Real> Model<T> {
         self.actuator_names.get(actuator).map_or("", String::as_str)
     }
 
-    /// The number of the actuator with this name. Its control value has the same.
+    /// The number of the actuator with this name. [`Actuator::controls`] has the places of its
+    /// control values.
     #[must_use]
     pub fn actuator_named(&self, name: &str) -> Option<usize> {
         find(&self.actuator_names, name)

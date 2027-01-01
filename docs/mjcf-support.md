@@ -12,21 +12,21 @@ The table says which change reads what. The same table in code, with every attri
 | `asset`: `skin` | `add-viewer` | Ignored |
 | `worldbody`, `body`, `inertial`, `joint`, `freejoint`, `geom`, `site`, `camera`, `light` | `add-model-format` | Mass from shapes included |
 | `actuator`: `general`, `motor`, `position`, `velocity`, `intvelocity`, `damper` | `add-model-format` | On joints and sites |
-| `actuator`: `pid`, `dcmotor`, `orientation` | `add-aerial-manipulation` | |
-| `actuator`: `adhesion` | `add-aerial-manipulation` | Suction grippers |
+| `actuator`: `pid`, `dcmotor`, `orientation` | `add-aerial-manipulation` | On joints, sites and tendons |
+| `actuator`: `adhesion` | `add-aerial-manipulation` | Suction grippers. It pulls at what its body touches |
 | `actuator`: `cylinder`, `muscle`, `plugin` | Not planned | |
 | `sensor`: `accelerometer`, `velocimeter`, `gyro`, `magnetometer`, `rangefinder`, `insidesite`, `clock` | `add-sensors` | At a site |
 | `sensor`: `jointpos`, `jointvel`, `jointactuatorfrc`, `ballquat`, `ballangvel`, `actuatorpos`, `actuatorvel`, `actuatorfrc` | `add-sensors` | Of joints and actuators |
 | `sensor`: `framepos`, `framequat`, `framexaxis`, `frameyaxis`, `framezaxis`, `framelinvel`, `frameangvel`, `framelinacc`, `frameangacc`, `subtreecom`, `subtreelinvel`, `subtreeangmom`, `e_potential`, `e_kinetic` | `add-sensors` | Of bodies and the whole model |
 | `sensor`: `touch`, `force`, `torque`, `contact`, `distance`, `normal`, `fromto`, `jointlimitpos`, `jointlimitvel`, `jointlimitfrc` | `add-sensors` | Of contacts and limits |
-| `sensor`: `tendonpos`, `tendonvel`, `tendonactuatorfrc`, `tendonlimitpos`, `tendonlimitvel`, `tendonlimitfrc` | `add-aerial-manipulation` | |
+| `sensor`: `tendonpos`, `tendonvel`, `tendonactuatorfrc`, `tendonlimitpos`, `tendonlimitvel`, `tendonlimitfrc` | `add-aerial-manipulation` | Of tendons |
 | `sensor`: `camprojection`, `tactile`, `user`, `plugin` | Not planned | |
 | `keyframe` | `add-model-format` | Starting states |
 | `custom` | `add-model-format` | Carries the aerial block |
 | `contact` | `add-contact` | `pair`, `exclude`. The values of `geom` and `joint` for contacts, limits and friction loss too |
-| `equality`: `connect`, `weld`, `joint`, `tendon` | `add-aerial-manipulation` | |
+| `equality`: `connect`, `weld`, `joint`, `tendon` | `add-aerial-manipulation` | `active` can change while the simulation runs, and `connect` and `weld` can take a body where it is. See [below](#equalities-and-tendons) |
 | `equality`: `flex`, `flexstrain` | Not planned | Soft bodies |
-| `tendon` | `add-aerial-manipulation` | Slung loads |
+| `tendon` | `add-aerial-manipulation` | `fixed` and `spatial`, with pulleys, spheres and cylinders, springs, damping, limits, friction loss and armature. See [below](#equalities-and-tendons) and [Ropes and grippers](manipulation.md) |
 | `visual` | `add-viewer` | `headlight` is used. The rest is about MuJoCo's own window |
 | Fluid forces: inertia and ellipsoid models | `add-flight-core` | The forces work and agree with MuJoCo. Off for a body with a `drag` element, so that drag is not counted twice. Later also for bodies with wings |
 | `deformable`: `flex` | Not planned | Soft bodies |
@@ -53,6 +53,18 @@ The colours are not exactly those of MuJoCo: light is added up as amounts of lig
 
 All textures of a model together can have up to 1 GiB. More is an error with its place in the file, as is a file that is missing or broken.
 
+## Equalities and tendons
+
+| What | Here | In MuJoCo |
+|---|---|---|
+| `connect` or `weld` between a site in a `replicate` and one outside of it | One for each copy | Left out without a message |
+| Infinite numbers, and a negative `stiffness`, `damping` or `armature` | An error | Accepted |
+| `armature` of a tendon that joins two branches of a body | Complete | Without what couples the branches, with a warning |
+| Sensors of an `orientation` actuator | One number, with a warning: the angle, the turning speed or the size of the torque | Three numbers |
+| Velocity in the bias of a `general` actuator with `body` | Acts, but is no part of the implicit damping | The same force, as implicit damping |
+
+How hard an equality holds follows from `solref` and `solimp`, as in MuJoCo. With the normal values, the light four-bar linkage of our tests opens by 10 mm when it turns fast, here and there; with `solref="0.004 1" solimp="0.9999 0.9999"` by 0.02 mm.
+
 ## Attributes that stay without effect
 
 | Attribute | Where | When it comes |
@@ -71,9 +83,8 @@ All textures of a model together can have up to 1 GiB. More is an error with its
 | `camera` | `rangefinder` | Not planned. The sensor is left out |
 | `enclosed` | `insidesite` | Not planned. The sensor is left out |
 | Cameras that follow something | `framepos` and others | Not planned. The sensor is left out |
-| `tendon`, `body` | actuators | `add-aerial-manipulation` |
 | `cranksite`, `delay` | actuators | Not planned |
-| Types of `general`: `dcmotor`, `pid`, `so3` | actuators | `add-aerial-manipulation` |
+| `capstan`, `turns`, `springyield` | `tendon` | Not planned |
 | Types of `general`: `muscle`, `user` | actuators | Not planned |
 | `gravcomp` | `body` | Not planned |
 | `scale`, `massscale` | `frame` | Not planned |
@@ -115,6 +126,7 @@ An actuator without effect keeps its place, so that control values have the same
 - Meshes so large that their volume is no longer a number.
 - More than 500 levels of elements, counted with all includes, more than a million elements after copying, more than 1000 attached models or 50 levels of them, more than 16,777,216 numbers in all keyframes, and files above 1 GiB.
 - More than 8,388,608 pairs of shapes to look at: the shapes that can move, times all shapes, without those whose collision type and affinity are both 0. Free bodies with one shape each reach this at about 2,900. MuJoCo needs no list of the pairs.
+- More than 8,388,608 as the number of velocities times the number of tendons with `damping` or `armature`, or times that of actuators that act on a tendon or have a `refsite`. An `orientation` counts three times.
 - More than 33,554,432 heights in all height fields together, and heights that differ by more than 32 bits can hold.
 - A negative `delay` of a sensor, `num` above 65535 for `contact`, more than 1,048,576 numbers of all sensors together, and more than 16,777,216 that they must remember for their delays.
 - Names with more than 100,000,000 letters together after copying, more than 10,000,000 defaults that act on all elements together, and more than 2000 XML namespaces in a file. The last counts the word `xmlns`.
@@ -147,7 +159,7 @@ A file that begins with `<robot>` is read as URDF. It becomes the same kind of m
 | `lower`, `upper` | Read and simulated. Without `lower` or `upper`, or with `lower` not below `upper`, a joint has no limits |
 | `effort` | Limits the force of actuators on the joint. URDF itself has none |
 | `velocity` | Not planned |
-| `mimic` | `add-aerial-manipulation`. The joint moves freely until then |
+| `mimic` | Becomes a joint equality, as in MuJoCo. Only between `revolute`, `continuous` and `prismatic` joints. Otherwise, or if the other joint is not there, it has no effect and gives a warning |
 | `visual`, `collision`, `material` | Read as shapes. Those of `collision` can touch others |
 | `mujoco` with `compiler`, `option` and `size` | Read as MuJoCo does. Angles stay in radians |
 | `calibration`, `safety_controller` | Ignored: they are for the real robot |

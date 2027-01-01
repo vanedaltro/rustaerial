@@ -173,7 +173,8 @@ impl DepthImage {
     }
 }
 
-/// Which body and shape is at each pixel. Rows from top to bottom. -1 where nothing is.
+/// Which body and shape is at each pixel. Rows from top to bottom. -1 where nothing is,
+/// or a tendon.
 ///
 /// As in a [`DepthImage`], shapes that let light through do not count.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

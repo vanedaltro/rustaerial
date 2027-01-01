@@ -150,8 +150,8 @@ impl<T: Real> Pilot<T> {
             touches: &[Touch::default()],
         };
         self.action.control(&view, &mut self.memory, &mut self.controls);
-        for (&actuator, control) in self.setup.vehicles[0].actuators.iter().zip(&self.controls) {
-            state.controls[actuator] = *control;
+        for (&place, control) in self.setup.vehicles[0].controls.iter().zip(&self.controls) {
+            state.controls[place] = *control;
         }
     }
 

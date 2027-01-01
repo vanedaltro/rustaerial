@@ -1,0 +1,88 @@
+<!-- A larger quadrotor with an arm and a gripper, and a box that it can carry. With the angles
+     a, -2a and a of its three joints, the arm reaches straight down. -->
+<mujoco model="arm drone">
+  <compiler angle="radian"/>
+  <option timestep="0.002" integrator="implicitfast" cone="elliptic" impratio="10"/>
+  <custom>
+    <text name="rustaerial"><![CDATA[
+<aerial version="1">
+  <battery name="pack" cells="6" capacity="5 Ah" resistance="0.012"/>
+  <default>
+    <rotor diameter="0.33" inertia="1.5e-4" ct="0.11" cp="0.045" battery="pack">
+      <motor kv="420 rpm/V" resistance="0.08" no_load_current="0.6"/>
+    </rotor>
+  </default>
+  <rotor name="front_left"  actuator="m1" spin="cw"/>
+  <rotor name="rear_left"   actuator="m2" spin="ccw"/>
+  <rotor name="rear_right"  actuator="m3" spin="cw"/>
+  <rotor name="front_right" actuator="m4" spin="ccw"/>
+  <drag body="chassis" area="0.02 0.02 0.05" cd="1.1"/>
+</aerial>
+    ]]></text>
+  </custom>
+  <default>
+    <default class="arm">
+      <joint type="hinge" axis="0 1 0" range="-2.6 2.6" damping="0.05" armature="0.002"/>
+      <geom type="capsule" fromto="0 0 0 0 0 -0.15" size="0.01" mass="0.08"/>
+    </default>
+    <default class="finger">
+      <joint type="slide" range="0 0.035" damping="2" armature="0.01"/>
+      <geom type="box" size="0.005 0.012 0.025" mass="0.02" friction="1 0.02 0.001"
+            rgba="0.2 0.2 0.2 1"/>
+    </default>
+  </default>
+  <worldbody>
+    <light pos="0 0 3"/>
+    <geom name="floor" type="plane" size="5 5 0.1"/>
+    <body name="chassis" pos="0 0 0.8">
+      <freejoint/>
+      <inertial pos="0 0 0" mass="2" diaginertia="0.025 0.025 0.045"/>
+      <geom type="box" size="0.12 0.12 0.03"/>
+      <site name="s1" pos=" 0.2  0.2 0.03"/>
+      <site name="s2" pos="-0.2  0.2 0.03"/>
+      <site name="s3" pos="-0.2 -0.2 0.03"/>
+      <site name="s4" pos=" 0.2 -0.2 0.03"/>
+      <body name="upper_arm" pos="0 0 -0.045" childclass="arm">
+        <joint name="shoulder"/>
+        <geom/>
+        <body name="forearm" pos="0 0 -0.15">
+          <joint name="elbow"/>
+          <geom/>
+          <body name="hand" pos="0 0 -0.15">
+            <joint name="wrist"/>
+            <geom type="box" fromto="0 0 0 0 0 -0.02" size="0.02" mass="0.06"/>
+            <body name="left_finger" pos="0.02 0 -0.05" childclass="finger">
+              <joint name="left_finger" axis="1 0 0"/>
+              <geom/>
+            </body>
+            <body name="right_finger" pos="-0.02 0 -0.05" childclass="finger">
+              <joint name="right_finger" axis="-1 0 0"/>
+              <geom/>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+    <body name="box" pos="0 0 0.025">
+      <freejoint/>
+      <geom name="box" type="box" size="0.025 0.025 0.025" mass="0.2" rgba="0.9 0.5 0.1 1"/>
+    </body>
+  </worldbody>
+  <equality>
+    <!-- One motor moves both fingers. -->
+    <joint name="fingers" joint1="right_finger" joint2="left_finger"/>
+  </equality>
+  <actuator>
+    <!-- Control is thrust in newtons, the angle of a joint, and the way of a finger from the
+         middle. The gripper closes with at most 20 N. -->
+    <motor name="m1" site="s1" gear="0 0 1 0 0  0.021" ctrlrange="0 15"/>
+    <motor name="m2" site="s2" gear="0 0 1 0 0 -0.021" ctrlrange="0 15"/>
+    <motor name="m3" site="s3" gear="0 0 1 0 0  0.021" ctrlrange="0 15"/>
+    <motor name="m4" site="s4" gear="0 0 1 0 0 -0.021" ctrlrange="0 15"/>
+    <position name="shoulder" joint="shoulder" kp="15" dampratio="1" ctrlrange="-2.6 2.6"/>
+    <position name="elbow" joint="elbow" kp="15" dampratio="1" ctrlrange="-2.6 2.6"/>
+    <position name="wrist" joint="wrist" kp="8" dampratio="1" ctrlrange="-2.6 2.6"/>
+    <position name="gripper" joint="left_finger" kp="2000" dampratio="1" ctrlrange="0 0.035"
+              forcerange="-20 20"/>
+  </actuator>
+</mujoco>

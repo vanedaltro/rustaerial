@@ -2,10 +2,11 @@ use std::sync::Arc;
 
 use rustaerial_format::{Loaded, Loader, Memory};
 use rustaerial_math::Quat;
-use rustaerial_model::{Actuator, Dynamics, Joint, Mount, Range, State, Target};
+use rustaerial_model::{Actuator, Dynamics, Joint, Law, Mount, Range, State, Target};
 use rustaerial_sim::Simulation;
 
 use crate::compare::{self, Expected, number};
+use crate::servos;
 
 /// Compares actuators and keyframes.
 pub fn compare(loaded: &Loaded, expected: &mut Expected<'_>) {
@@ -19,6 +20,12 @@ fn in_mujoco(loaded: &Loaded) -> usize {
     loaded.model.actuators().len() - rotors.count()
 }
 
+/// How many control values those have together.
+fn controls(loaded: &Loaded) -> usize {
+    let actuators = &loaded.model.actuators()[..in_mujoco(loaded)];
+    actuators.last().map_or(0, |last| last.controls.end)
+}
+
 fn actuators(loaded: &Loaded, expected: &mut Expected<'_>) {
     let model = &loaded.model;
     let actuators = &model.actuators()[..in_mujoco(loaded)];
@@ -27,27 +34,43 @@ fn actuators(loaded: &Loaded, expected: &mut Expected<'_>) {
     expected.same("actuator_actearly", actuators.iter().map(|a| f64::from(a.acts_early)));
     expected.same(
         "actuator_actnum",
-        actuators.iter().map(|actuator| f64::from(actuator.activation.is_some())),
+        actuators.iter().map(|actuator| number(actuator.activations.len())),
     );
-    let address = |actuator: &Actuator<f64>| actuator.activation.map_or(-1.0, number);
+    let address = |actuator: &Actuator<f64>| match actuator.activations.clone() {
+        own if own.is_empty() => -1.0,
+        own => number(own.start),
+    };
     expected.same("actuator_actadr", actuators.iter().map(address));
 
+    servos::compare(model, expected);
+    // Those with another law are done.
+    let kinds = expected.numbers("actuator_dyntype");
     let dynamics = |actuator: &Actuator<f64>| match actuator.dynamics {
         Dynamics::None => (0.0, None),
         Dynamics::Integrator => (1.0, None),
         Dynamics::Filter(time) => (2.0, Some(time)),
         Dynamics::ExactFilter(time) => (3.0, Some(time)),
     };
-    expected.same("actuator_dyntype", actuators.iter().map(|actuator| dynamics(actuator).0));
+    let is_affine = |actuator: &Actuator<f64>| actuator.law.is_none();
+    let ours: Vec<_> = actuators
+        .iter()
+        .zip(&kinds)
+        .map(|(own, &kind)| if is_affine(own) { dynamics(own).0 } else { kind })
+        .collect();
+    expected.close("actuator_dyntype", &kinds, &ours);
     // MuJoCo keeps numbers that have no effect.
     let times: Vec<_> = expected.numbers("actuator_dynprm").chunks(10).map(|row| row[0]).collect();
     let ours: Vec<_> =
         actuators.iter().zip(&times).map(|(a, &time)| dynamics(a).1.unwrap_or(time)).collect();
     expected.close("actuator_dynprm", &times, &ours);
-    parameters(expected, "gain", 1, actuators.iter().map(|actuator| actuator.gain));
-    parameters(expected, "bias", 0, actuators.iter().map(|actuator| actuator.bias));
+    parameters(expected, "gain", 1, actuators.iter().map(|own| is_affine(own).then_some(own.gain)));
+    parameters(expected, "bias", 0, actuators.iter().map(|own| is_affine(own).then_some(own.bias)));
 
-    limits(expected, "actuator_ctrl", actuators.iter().map(|actuator| actuator.control_range));
+    limits(
+        expected,
+        "actuator_ctrl",
+        actuators.iter().flat_map(|own| servos::control_ranges(model, own)),
+    );
     limits(expected, "actuator_force", actuators.iter().map(|actuator| actuator.force_range));
     limits(expected, "actuator_act", actuators.iter().map(|actuator| actuator.activation_range));
     limits(expected, "jnt_actfrc", model.joints().iter().map(|joint| joint.actuator_force_range));
@@ -60,16 +83,20 @@ fn parameters(
     expected: &mut Expected<'_>,
     name: &str,
     constant: usize,
-    ours: impl Iterator<Item = [f64; 3]>,
+    ours: impl Iterator<Item = Option<[f64; 3]>>,
 ) {
     let kinds = expected.numbers(&format!("actuator_{name}type"));
     let array = format!("actuator_{name}prm");
     let rows = expected.numbers(&array);
-    let theirs = rows.chunks(10).zip(kinds).flat_map(|(row, kind)| {
-        let count = if kind == 1.0 { 3 } else { constant };
-        (0..3).map(move |index| if index < count { row[index] } else { 0.0 })
-    });
-    expected.close(&array, &theirs.collect::<Vec<_>>(), &ours.flatten().collect::<Vec<_>>());
+    let theirs = rows.chunks(10).zip(kinds).zip(ours);
+    let (theirs, ours): (Vec<_>, Vec<_>) = theirs
+        .filter_map(|((row, kind), ours)| {
+            let count = if kind == 1.0 { 3 } else { constant };
+            let part = |index| if index < count { row[index] } else { 0.0 };
+            ours.map(|ours| (std::array::from_fn::<_, 3, _>(part), ours))
+        })
+        .unzip();
+    expected.close(&array, theirs.as_flattened(), ours.as_flattened());
 }
 
 /// Compares limits. MuJoCo also keeps those that have no effect.
@@ -104,14 +131,20 @@ fn targets(loaded: &Loaded, expected: &mut Expected<'_>) {
                     && turn.rotation_vector().norm() < 1e-9
             })
         };
+        // One that turns something has a type of its own.
+        let law = actuator.law.map(|law| loaded.model.laws()[law]);
+        let is_turn = matches!(law, Some(Law::Orientation(_)));
+        let [joint_kind, site_kind] = if is_turn { [6.0; 2] } else { [0.0, 4.0] };
         let is_same = match &actuator.target {
             Target::Nothing => false,
+            Target::Tendon(tendon) => row == [3.0, number(*tendon), -1.0],
+            Target::Body(body) => row == [5.0, number(*body), -1.0],
             Target::Joint { joint, in_parent } => {
-                row == [f64::from(*in_parent), number(*joint), -1.0]
+                row == [joint_kind + f64::from(*in_parent), number(*joint), -1.0]
             }
             Target::Site(site) => row[0] == 4.0 && is_site(row[1], site) && row[2] == -1.0,
             Target::SiteAgainst { site, reference, .. } => {
-                row[0] == 4.0 && is_site(row[1], site) && is_site(row[2], reference)
+                row[0] == site_kind && is_site(row[1], site) && is_site(row[2], reference)
             }
         };
         if !is_same {
@@ -146,7 +179,7 @@ fn keyframes(loaded: &Loaded, expected: &mut Expected<'_>) {
     expected.same("key_qpos", keys.iter().flat_map(|key| key.positions.clone()));
     expected.same("key_qvel", keys.iter().flat_map(|key| key.velocities.clone()));
     expected
-        .same("key_ctrl", keys.iter().flat_map(|key| key.controls[..in_mujoco(loaded)].to_vec()));
+        .same("key_ctrl", keys.iter().flat_map(|key| key.controls[..controls(loaded)].to_vec()));
     expected.same("key_act", keys.iter().flat_map(|key| key.activations.clone()));
 }
 
@@ -263,8 +296,8 @@ fn what_is_not_simulated_keeps_its_place_and_gives_a_warning() {
     let is_enabled: Vec<_> = loaded.model.actuators().iter().map(|a| a.is_enabled).collect();
     let targets = loaded.model.actuators().iter().map(|a| !matches!(a.target, Target::Nothing));
     let has_effect: Vec<_> = is_enabled.iter().zip(targets).map(|(a, b)| *a && b).collect();
-    assert_eq!(has_effect, [false, true, false, false, false, false, true, false]);
-    for line in [1, 3, 4, 5, 6, 8] {
+    assert_eq!(has_effect, [false, true, true, true, false, false, true, false]);
+    for line in [1, 5, 6, 8] {
         let start = format!("a.xml:{line}:");
         let warnings: Vec<_> = loaded.warnings.messages().iter().map(ToString::to_string).collect();
         assert!(warnings.iter().any(|w| w.starts_with(&start)), "{line}: {warnings:#?}");

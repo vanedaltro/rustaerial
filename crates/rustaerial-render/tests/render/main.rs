@@ -10,6 +10,7 @@ mod errors;
 mod mujoco;
 mod places;
 mod stored;
+mod tendons;
 
 use std::sync::Arc;
 

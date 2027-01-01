@@ -7,6 +7,7 @@ mod control;
 mod entries;
 mod episodes;
 mod examples;
+mod manipulation;
 mod own;
 mod tasks;
 mod variety;

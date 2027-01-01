@@ -38,7 +38,9 @@ KINDS = {
     "mesh": (mujoco.mjtObj.mjOBJ_MESH, "nmesh"),
     "material": (mujoco.mjtObj.mjOBJ_MATERIAL, "nmat"),
     "texture": (mujoco.mjtObj.mjOBJ_TEXTURE, "ntex"),
-    "actuator": (mujoco.mjtObj.mjOBJ_ACTUATOR, "nu"),
+    "tendon": (mujoco.mjtObj.mjOBJ_TENDON, "ntendon"),
+    "equality": (mujoco.mjtObj.mjOBJ_EQUALITY, "neq"),
+    "actuator": (mujoco.mjtObj.mjOBJ_ACTUATOR, "nactuator"),
     "sensor": (mujoco.mjtObj.mjOBJ_SENSOR, "nsensor"),
     "key": (mujoco.mjtObj.mjOBJ_KEY, "nkey"),
 }
@@ -70,6 +72,17 @@ ARRAYS = """
     sensor_dim sensor_adr sensor_cutoff sensor_interval sensor_delay
     key_time key_qpos key_qvel key_act key_ctrl
 """.split()
+
+# Only for models that have ties or such actuators.
+TIES = """
+    eq_type eq_objtype eq_obj1id eq_obj2id eq_active0 eq_solref eq_solimp eq_data
+    tendon_type tendon_num tendon_limited tendon_range tendon_margin
+    tendon_solref_lim tendon_solimp_lim tendon_solref_fri tendon_solimp_fri
+    tendon_stiffness tendon_damping tendon_frictionloss tendon_lengthspring tendon_armature
+    tendon_actfrclimited tendon_actfrcrange tendon_length0 tendon_width tendon_rgba tendon_matid
+    wrap_type wrap_objid wrap_prm
+""".split()
+SERVOS = "actuator_ctrlnum actuator_ctrlspec".split()
 
 OPTIONS = """
     timestep gravity wind magnetic density viscosity integrator disableflags disableactuator
@@ -109,6 +122,14 @@ def compiled(model):
         array = np.asarray(getattr(model, name))
         if array.size:
             values[name] = array.astype(float if array.dtype.kind == "f" else int).tolist()
+    has_servos = (np.asarray(model.actuator_gaintype) > 2).any()
+    for name in TIES + (SERVOS if has_servos else []):
+        array = np.asarray(getattr(model, name))
+        if array.size:
+            values[name] = array.astype(float if array.dtype.kind == "f" else int).tolist()
+    if model.nactuator:
+        # Some have a gear for each of three outputs, but it is the same.
+        values["actuator_gear"] = model.actuator_gear[model.actuator_outadr].tolist()
     if model.nsensor:
         values |= readings(model)
     return values

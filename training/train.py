@@ -8,7 +8,7 @@ that PPO is told, and what counts as a success. Into the folder `--out` go:
 - `policy.npz`: the policy as plain numbers, which `evaluate.py` flies with NumPy alone
 - `settings.json`: the complete task and training, with the versions of the programs
 - `curve.csv`: how the training went
-- `evaluation.json`: how the policy flies in 1,000 other episodes
+- `evaluation.json`: how the policy flies in 1,000 other episodes, or in `episodes` of them
 
 With `--watch`, `rustaerial tui --training` shows the training while it runs.
 """
@@ -30,7 +30,7 @@ from typing import Any
 
 import numpy as np
 import torch
-from evaluate import Policy, evaluate
+from evaluate import EPISODES, Policy, evaluate
 from numpy.typing import NDArray
 from stable_baselines3 import PPO
 from stable_baselines3.common.callbacks import BaseCallback
@@ -43,7 +43,9 @@ from rustaerial.gymnasium import spaces
 
 
 class Environments(VecEnv):
-    """A `rustaerial.Batch` in the form that Stable-Baselines3 asks for."""
+    """A `rustaerial.Batch` in the form that Stable-Baselines3 asks for. It knows no environments
+    with several vehicles, so there each vehicle counts as one: all of them learn the same policy,
+    each from its own observations and rewards."""
 
     def __init__(
         self,
@@ -56,7 +58,7 @@ class Environments(VecEnv):
         self.broadcast = broadcast
         self.fly(taught(settings, stage(settings, 0)))
         self.render_mode = None
-        super().__init__(settings["envs"], *spaces(self.batch))
+        super().__init__(settings["envs"] * self.agents, *spaces(self.batch))
         self.begin = time.perf_counter()
 
     def fly(self, task: rustaerial.TaskLike) -> None:
@@ -64,34 +66,40 @@ class Environments(VecEnv):
         self.batch = rustaerial.Batch(
             task, self.settings["envs"], seed=self.seed_of_all, threads=self.threads
         )
+        self.agents = len(self.batch.agents)
         if self.broadcast:
             self.broadcast.show(self.batch)
 
     def reset(self) -> NDArray[Any]:
         self.batch.reset()
-        return self.batch.observations[:, 0].copy()
+        return self.seen()
+
+    def seen(self) -> NDArray[Any]:
+        """What each vehicle sees now. PPO keeps it while the next step overwrites the array."""
+        return self.batch.observations.reshape(self.num_envs, -1).copy()
 
     def step_async(self, actions: NDArray[Any]) -> None:
-        self.batch.actions[:, 0] = actions
+        self.batch.actions[:] = actions.reshape(self.batch.actions.shape)
 
     def step_wait(self) -> tuple[NDArray[Any], NDArray[Any], NDArray[np.bool_], list[Any]]:
         batch = self.batch
         batch.step()
-        over = batch.ended | batch.timed_out
+        # An episode is over for all vehicles of an environment at once.
+        over = np.repeat(batch.ended | batch.timed_out, self.agents)
         infos: list[dict[str, Any]] = [{} for _ in range(self.num_envs)]
-        for env in np.flatnonzero(over):
-            infos[env] = {
-                "terminal_observation": batch.final_observations[env, 0].copy(),
+        for number in np.flatnonzero(over):
+            env, agent = divmod(number, self.agents)
+            infos[number] = {
+                "terminal_observation": batch.final_observations[env, agent].copy(),
                 # PPO then estimates what would have come after the time limit.
                 "TimeLimit.truncated": bool(batch.timed_out[env]),
                 "episode": {
-                    "r": float(batch.final_returns[env, 0]),
+                    "r": float(batch.final_returns[env, agent]),
                     "l": int(batch.final_lengths[env]),
                     "t": time.perf_counter() - self.begin,
                 },
             }
-        # Copies, because PPO keeps them while the next step overwrites the arrays.
-        return batch.observations[:, 0].copy(), batch.rewards[:, 0].copy(), over, infos
+        return self.seen(), batch.rewards.reshape(-1).copy(), over, infos
 
     def close(self) -> None:
         pass
@@ -163,7 +171,7 @@ class Progress(BaseCallback):
         self.next += self.every
         found = evaluate(
             policy_of(self.model, self.normal), self.settings["task"], self.settings["success"],
-            episodes=200, seed=TEST_SEED + 1,
+            episodes=episodes_of(self.settings) // 5, seed=TEST_SEED + 1,
         )  # fmt: skip
         for name in ("success", "return", "seconds"):
             self.logger.record(f"test/{name}", found[name])
@@ -197,6 +205,11 @@ def shorten(progress: Path, curve: Path) -> None:
 
 TEST_SEED = 1_000_000
 """Of the episodes that test a policy. Training uses small seeds, so it never sees them."""
+
+
+def episodes_of(settings: dict[str, Any]) -> int:
+    """How many episodes test the policy at the end."""
+    return int(settings.get("episodes", EPISODES))
 
 
 def stage(settings: dict[str, Any], done: float) -> dict[str, Any] | None:
@@ -263,7 +276,7 @@ def train(
         "machine": f"{platform.system()} {platform.machine()}, {torch.get_num_threads()} threads",
     }
     model.set_logger(configure(str(out), ["csv"]))
-    updates = steps // (settings["envs"] * model.n_steps)
+    updates = steps // (environments.num_envs * model.n_steps)
     begin, before = time.perf_counter(), load()
     # About 60 rows for the curve.
     model.learn(
@@ -305,7 +318,10 @@ def main(arguments: Sequence[str]) -> None:
     if broadcast:
         broadcast.close()
     print(f"trained for {time.perf_counter() - begin:.0f} s")
-    found = evaluate(policy, settings["task"], settings["success"], seed=TEST_SEED)
+    found = evaluate(
+        policy, settings["task"], settings["success"],
+        episodes=episodes_of(settings), seed=TEST_SEED,
+    )  # fmt: skip
     (given.out / "evaluation.json").write_text(json.dumps(found, indent=2) + "\n", "utf-8")
     print(json.dumps(found, indent=2))
 

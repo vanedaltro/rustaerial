@@ -22,7 +22,7 @@ mod tests;
 
 pub(crate) use check::check_solid;
 pub(crate) use check::{check_exclusion, check_field, check_options, check_pair, check_shape};
-pub(crate) use check::{check_friction_loss, check_limit};
+pub(crate) use check::{check_friction_loss, check_limit, check_softness};
 pub use choose::{ShapePair, most_contacts_between};
 pub(crate) use choose::{choose, tested_pairs};
 pub use hull::convex_hull;

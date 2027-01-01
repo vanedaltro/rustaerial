@@ -1,0 +1,210 @@
+{
+  "seed": 1,
+  "steps": 2000000,
+  "training": {
+    "task": "grasp",
+    "envs": 1024,
+    "steps": 2000000,
+    "most_log_std": [
+      -1.0,
+      -2.5
+    ],
+    "ppo": {
+      "n_steps": 16,
+      "batch_size": 2048,
+      "n_epochs": 8,
+      "gamma": 0.97,
+      "gae_lambda": 0.95,
+      "learning_rate": [
+        0.001,
+        0.0001
+      ],
+      "clip_range": 0.2,
+      "ent_coef": 0.0,
+      "vf_coef": 0.5,
+      "max_grad_norm": 0.5
+    },
+    "policy": {
+      "net_arch": [
+        64,
+        64
+      ],
+      "log_std_init": -1.0
+    },
+    "success": {
+      "observation": "target_offset",
+      "at_most": 0.1,
+      "after": 6.0
+    }
+  },
+  "full_task": {
+    "name": "grasp",
+    "model": "suction_drone.xml",
+    "timestep": 0.002,
+    "integrator": "implicitfast",
+    "contact": "solve",
+    "sensors": false,
+    "steps_per_action": 50,
+    "time_limit": 8,
+    "vehicles": [
+      "chassis"
+    ],
+    "action": {
+      "term": "velocity",
+      "attitude_gain": 7.5,
+      "controller_rate": 500,
+      "most_rate": [
+        5,
+        5,
+        2
+      ],
+      "most_speed": [
+        1,
+        1,
+        1
+      ],
+      "most_tilt": 0.6,
+      "rate_gain": 30,
+      "tools": true,
+      "velocity_gain": 2.5,
+      "yaw_gain": 19.1
+    },
+    "command": [
+      {
+        "term": "position",
+        "name": "goal",
+        "from": "world",
+        "position": [
+          0,
+          0,
+          0.6
+        ],
+        "spread": [
+          0.3,
+          0.3,
+          0.2
+        ]
+      },
+      {
+        "term": "body",
+        "name": "box",
+        "body": "box",
+        "offset": [
+          0,
+          0,
+          0.245
+        ]
+      }
+    ],
+    "random": [
+      {
+        "term": "start_position",
+        "spread": [
+          0.4,
+          0.4,
+          0.1
+        ]
+      }
+    ],
+    "observation": [
+      {
+        "term": "target_offset",
+        "axes": "world",
+        "body": "box",
+        "history": 1,
+        "scale": 1,
+        "target": "goal"
+      },
+      {
+        "term": "target_offset",
+        "name": "box",
+        "axes": "world",
+        "history": 1,
+        "scale": 1,
+        "target": "box"
+      },
+      {
+        "term": "velocity_offset",
+        "axes": "world",
+        "history": 1,
+        "scale": 1,
+        "target": "box"
+      },
+      {
+        "term": "velocity",
+        "axes": "world",
+        "history": 1,
+        "scale": 1
+      },
+      {
+        "term": "attitude",
+        "history": 1,
+        "scale": 1
+      },
+      {
+        "term": "touching",
+        "history": 1,
+        "scale": 1,
+        "what": "anything"
+      },
+      {
+        "term": "last_action",
+        "history": 1,
+        "scale": 1
+      }
+    ],
+    "reward": [
+      {
+        "term": "closeness",
+        "name": "reach",
+        "target": "box",
+        "weight": 0.3,
+        "width": 0.3
+      },
+      {
+        "term": "touching",
+        "weight": 0.3,
+        "what": "anything"
+      },
+      {
+        "term": "closeness",
+        "body": "box",
+        "target": "goal",
+        "weight": 3,
+        "width": 0.35
+      },
+      {
+        "term": "closeness",
+        "name": "precision",
+        "body": "box",
+        "target": "goal",
+        "weight": 1,
+        "width": 0.1
+      }
+    ],
+    "end": [
+      {
+        "term": "too_far",
+        "distance": 2,
+        "target": "box"
+      },
+      {
+        "term": "tilted",
+        "angle": 1.2
+      }
+    ]
+  },
+  "versions": {
+    "rustaerial": "0.0.0",
+    "stable-baselines3": "2.9.2",
+    "torch": "2.16.0",
+    "numpy": "2.6.0",
+    "gymnasium": "1.4.0"
+  },
+  "machine": "Darwin arm64, 2 threads",
+  "seconds": 1269,
+  "load_average": [
+    89.0,
+    100.5
+  ]
+}
