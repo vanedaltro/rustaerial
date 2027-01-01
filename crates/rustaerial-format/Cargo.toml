@@ -11,6 +11,7 @@ repository.workspace = true
 png.workspace = true
 roxmltree.workspace = true
 rustaerial-dynamics.workspace = true
+rustaerial-flight.workspace = true
 rustaerial-math.workspace = true
 rustaerial-model.workspace = true
 

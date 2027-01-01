@@ -4,6 +4,7 @@ use std::collections::HashSet;
 
 use crate::document::{Document, Element, Node, NodeId};
 use crate::files::Files;
+use crate::jsbsim;
 use crate::memory::reserve_xml;
 use crate::paths;
 use crate::report::{Message, Place, Report};
@@ -41,6 +42,10 @@ pub(crate) fn read_text(
     let root = document.root_id();
     // An `include` in URDF belongs to another program and has another meaning.
     if document.root().name() == "robot" {
+        return Some(document);
+    }
+    if document.root().name() == "fdm_config" {
+        jsbsim::files::attach(&mut document, files, report);
         return Some(document);
     }
     // Elements that were not looked at yet, with their depth.
@@ -174,7 +179,7 @@ pub(crate) fn candidates(file: &str, element: Element<'_>, main_folder: &str) ->
 
 /// Files should be UTF-8. MuJoCo does not look, so a comment in an old encoding
 /// must not keep a model from loading.
-fn to_text(content: Vec<u8>, path: &str, report: &mut Report) -> String {
+pub(crate) fn to_text(content: Vec<u8>, path: &str, report: &mut Report) -> String {
     match String::from_utf8(content) {
         Ok(text) => text,
         Err(error) => {

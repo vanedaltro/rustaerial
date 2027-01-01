@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<!-- Version 2 with a distance from the centre of the Earth, which JSBSim takes as if the aircraft
+     was above the equator. -->
+<initialize name="center" version="2.0">
+  <position frame="ECEF">
+    <radius unit="FT"> 20930000 </radius>
+    <latitude unit="DEG"> 47 </latitude>
+    <longitude unit="DEG"> 8 </longitude>
+  </position>
+  <orientation frame="LOCAL" unit="DEG"> <roll> 5 </roll> <pitch> 3 </pitch> <yaw> 60 </yaw> </orientation>
+  <velocity frame="BODY" unit="FT/SEC"> <x> 110 </x> <y> 3 </y> <z> 6 </z> </velocity>
+</initialize>

@@ -54,7 +54,8 @@ struct ElementData {
     /// For an `include`: the root element of its file. What is inside that
     /// belongs to the `include` now.
     included: Option<NodeId>,
-    /// For a custom text: the root element of the aerial block in it.
+    /// For a custom text: the root element of the aerial block in it. For a part of a JSBSim
+    /// aircraft: the root element of the file that it names.
     block: Option<NodeId>,
 }
 
@@ -364,7 +365,8 @@ impl<'a> Element<'a> {
     }
 
     /// The aerial block that this custom text holds: as CDATA, as an attribute, or
-    /// in the file that it names. Everything in it has its place in the real file.
+    /// in the file that it names. Everything in it has its place in the real file. A part
+    /// of a JSBSim aircraft has the root element of the file that it names here.
     /// It is not among the [`children`](Self::children).
     #[must_use]
     pub fn block(&self) -> Option<Self> {

@@ -1,0 +1,83 @@
+<?xml version="1.0"?>
+<!-- A glider on a skid, a tilted strut and a free tail wheel, made up to compare the rarer
+     parts of landing gear with JSBSim. -->
+<fdm_config name="glider" version="2.0" release="BETA">
+  <metrics>
+    <wingarea unit="M2"> 12 </wingarea>
+    <wingspan unit="M"> 15 </wingspan>
+    <chord unit="M"> 0.8 </chord>
+  </metrics>
+
+  <mass_balance negated_crossproduct_inertia="false">
+    <ixx unit="KG*M2"> 900 </ixx>
+    <iyy unit="KG*M2"> 620 </iyy>
+    <izz unit="KG*M2"> 1400 </izz>
+    <emptywt unit="KG"> 360 </emptywt>
+    <location name="CG" unit="M"> <x> 2.1 </x> <y> 0.01 </y> <z> 0.1 </z> </location>
+  </mass_balance>
+
+  <ground_reactions>
+    <!-- Its friction is what JSBSim takes without other orders. -->
+    <contact type="STRUCTURE" name="skid">
+      <location unit="M"> <x> 0.6 </x> <y> 0 </y> <z> -0.55 </z> </location>
+      <spring_coeff unit="N/M"> 15000 </spring_coeff>
+      <damping_coeff unit="N/M/SEC"> 800 </damping_coeff>
+    </contact>
+    <!-- Without a spring it only tells when it touches the ground. -->
+    <contact type="STRUCTURE" name="feeler">
+      <location unit="M"> <x> 2.3 </x> <y> 0.3 </y> <z> -0.7 </z> </location>
+    </contact>
+    <contact type="BOGEY" name="main">
+      <location unit="M"> <x> 2.3 </x> <y> 0 </y> <z> -0.7 </z> </location>
+      <orientation unit="DEG"> <roll> 3 </roll> <pitch> 12 </pitch> <yaw> 2 </yaw> </orientation>
+      <static_friction> 0.7 </static_friction>
+      <rolling_friction> 0.03 </rolling_friction>
+      <spring_coeff unit="N/M"> 42000 </spring_coeff>
+      <damping_coeff unit="N/M2/SEC2" type="SQUARE"> 5000 </damping_coeff>
+      <brake_group> CENTER </brake_group>
+      <table name="CORNERING_COEFF" type="internal">
+        <tableData>
+          -90 -0.5
+          -8  -0.65
+          0    0
+          8    0.7
+          90   0.6
+        </tableData>
+      </table>
+    </contact>
+    <contact type="BOGEY" name="tail">
+      <location unit="M"> <x> 6.4 </x> <y> 0 </y> <z> -0.3 </z> </location>
+      <static_friction> 0.7 </static_friction>
+      <rolling_friction> 0.03 </rolling_friction>
+      <spring_coeff unit="N/M"> 20000 </spring_coeff>
+      <damping_coeff unit="N/M/SEC"> 900 </damping_coeff>
+      <max_steer unit="DEG"> 360 </max_steer>
+    </contact>
+    <contact type="STRUCTURE" name="left wing">
+      <location unit="M"> <x> 2.2 </x> <y> -7.5 </y> <z> 0.2 </z> </location>
+      <static_friction> 0.5 </static_friction>
+      <dynamic_friction> 0.4 </dynamic_friction>
+      <spring_coeff unit="N/M"> 9000 </spring_coeff>
+      <damping_coeff unit="N/M/SEC"> 500 </damping_coeff>
+    </contact>
+    <contact type="STRUCTURE" name="right wing">
+      <location unit="M"> <x> 2.2 </x> <y> 7.5 </y> <z> 0.2 </z> </location>
+      <static_friction> 0.5 </static_friction>
+      <dynamic_friction> 0.4 </dynamic_friction>
+      <spring_coeff unit="N/M"> 9000 </spring_coeff>
+      <damping_coeff unit="N/M/SEC"> 500 </damping_coeff>
+    </contact>
+  </ground_reactions>
+
+  <aerodynamics>
+    <axis name="DRAG">
+      <function name="aero/force/drag">
+        <product>
+          <property> aero/qbar-psf </property>
+          <property> metrics/Sw-sqft </property>
+          <value> 0.02 </value>
+        </product>
+      </function>
+    </axis>
+  </aerodynamics>
+</fdm_config>

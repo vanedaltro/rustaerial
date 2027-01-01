@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<!-- A climb with calibrated airspeed and wind. -->
+<initialize name="climb">
+  <latitude unit="DEG"> 47.3 </latitude>
+  <longitude unit="DEG"> 8.5 </longitude>
+  <altitude unit="FT"> 6000 </altitude>
+  <elevation unit="FT"> 1400 </elevation>
+  <phi unit="DEG"> 5 </phi>
+  <theta unit="DEG"> 8 </theta>
+  <psi unit="DEG"> 290 </psi>
+  <vc unit="KTS"> 95 </vc>
+  <gamma unit="DEG"> 4 </gamma>
+  <vwind unit="KTS"> 12 </vwind>
+  <winddir unit="DEG"> 200 </winddir>
+  <xwind unit="KTS"> -5 </xwind>
+</initialize>

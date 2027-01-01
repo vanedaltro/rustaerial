@@ -86,6 +86,18 @@ impl<T: Real> MassProperties<T> {
         Ok(())
     }
 
+    /// The same check for the body of an aircraft, where one moment of inertia can be larger
+    /// than the sum of the others. No real body has that, but the estimates in the files of
+    /// some aircraft do. The energy of a motion is still positive, so it needs no other care.
+    ///
+    /// # Errors
+    ///
+    /// Says what else is wrong.
+    pub fn check_estimate(&self) -> Result<(), MassError> {
+        // It is what `check` looks at last.
+        self.check().or_else(|error| (error == MassError::Triangle).then_some(()).ok_or(error))
+    }
+
     /// The same properties with an attitude of length one. An attitude that has
     /// it already, except for rounding, is not touched: writing back what was
     /// read must not change any bit.

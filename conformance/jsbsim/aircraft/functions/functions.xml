@@ -1,0 +1,167 @@
+<?xml version="1.0"?>
+<!--
+  Every operation of functions and every kind of table, for
+  conformance/references/aerodynamics_with_jsbsim.py. The values of in/ are set from outside.
+-->
+<fdm_config name="functions" version="2.0" release="BETA">
+  <metrics/>
+  <mass_balance>
+    <ixx unit="SLUG*FT2"> 12 </ixx>
+    <iyy unit="SLUG*FT2"> 17 </iyy>
+    <izz unit="SLUG*FT2"> 23 </izz>
+    <emptywt unit="LBS"> 300 </emptywt>
+  </mass_balance>
+  <ground_reactions/>
+  <aerodynamics>
+    <property>in/a</property>
+    <property>in/b</property>
+    <property>in/c</property>
+    <property>in/d</property>
+    <property>in/e</property>
+    <property>in/f</property>
+    <property>in/positive</property>
+    <property>in/small</property>
+    <!-- Not zero: a whole number modulo zero ends JSBSim on processors of Intel. -->
+    <property value="1">in/whole</property>
+    <property>in/choice</property>
+    <property>in/row</property>
+    <property>in/column</property>
+    <property>in/table</property>
+    <property>in/copy</property>
+
+    <function name="out/sum"><sum><p>in/a</p><p>in/b</p><p>in/c</p><p>in/d</p></sum></function>
+    <function name="out/product"><product><p>in/a</p><p>in/b</p><p>in/c</p><p>in/d</p></product></function>
+    <function name="out/difference"><difference><p>in/a</p><p>in/b</p><p>in/c</p><p>in/d</p></difference></function>
+    <function name="out/avg"><avg><p>in/a</p><p>in/b</p><p>in/c</p><p>in/d</p></avg></function>
+    <function name="out/min"><min><p>in/a</p><p>in/b</p><p>in/c</p><p>in/d</p></min></function>
+    <function name="out/max"><max><p>in/a</p><p>in/b</p><p>in/c</p><p>in/d</p></max></function>
+    <!-- The arc sine of most inputs is not a number. -->
+    <function name="out/min-first"><min><asin><p>in/a</p></asin><p>in/b</p></min></function>
+    <function name="out/min-last"><min><p>in/b</p><asin><p>in/a</p></asin></min></function>
+    <function name="out/max-first"><max><asin><p>in/a</p></asin><p>in/b</p></max></function>
+    <function name="out/max-last"><max><p>in/b</p><asin><p>in/a</p></asin></max></function>
+    <function name="out/quotient"><quotient><p>in/a</p><p>in/b</p></quotient></function>
+    <function name="out/pow"><pow><p>in/a</p><p>in/b</p></pow></function>
+    <function name="out/atan2"><atan2><p>in/a</p><p>in/b</p></atan2></function>
+    <function name="out/fmod"><fmod><p>in/a</p><p>in/b</p></fmod></function>
+    <function name="out/lt"><lt><p>in/a</p><p>in/b</p></lt></function>
+    <function name="out/le"><le><p>in/a</p><p>in/b</p></le></function>
+    <function name="out/gt"><gt><p>in/a</p><p>in/b</p></gt></function>
+    <function name="out/ge"><ge><p>in/a</p><p>in/b</p></ge></function>
+    <function name="out/eq"><eq><p>in/a</p><p>in/b</p></eq></function>
+    <function name="out/nq"><nq><p>in/a</p><p>in/b</p></nq></function>
+    <function name="out/quotient-by-constant"><quotient><p>in/a</p><v>3</v></quotient></function>
+    <function name="out/pow-positive"><pow><p>in/positive</p><p>in/small</p></pow></function>
+    <function name="out/eq-same"><eq><p>in/a</p><p>in/a</p></eq></function>
+    <function name="out/mod"><mod><p>in/a</p><p>in/whole</p></mod></function>
+    <function name="out/exp"><exp><p>in/a</p></exp></function>
+    <function name="out/sin"><sin><p>in/a</p></sin></function>
+    <function name="out/cos"><cos><p>in/a</p></cos></function>
+    <function name="out/tan"><tan><p>in/a</p></tan></function>
+    <function name="out/atan"><atan><p>in/a</p></atan></function>
+    <function name="out/abs"><abs><p>in/a</p></abs></function>
+    <function name="out/sign"><sign><p>in/a</p></sign></function>
+    <function name="out/floor"><floor><p>in/a</p></floor></function>
+    <function name="out/ceil"><ceil><p>in/a</p></ceil></function>
+    <function name="out/integer"><integer><p>in/a</p></integer></function>
+    <function name="out/fraction"><fraction><p>in/a</p></fraction></function>
+    <function name="out/toradians"><toradians><p>in/a</p></toradians></function>
+    <function name="out/todegrees"><todegrees><p>in/a</p></todegrees></function>
+    <function name="out/sqrt"><sqrt><p>in/positive</p></sqrt></function>
+    <function name="out/sqrt-any"><sqrt><p>in/a</p></sqrt></function>
+    <function name="out/ln"><ln><p>in/positive</p></ln></function>
+    <function name="out/ln-any"><ln><p>in/a</p></ln></function>
+    <function name="out/log2"><log2><p>in/positive</p></log2></function>
+    <function name="out/log2-any"><log2><p>in/a</p></log2></function>
+    <function name="out/log10"><log10><p>in/positive</p></log10></function>
+    <function name="out/log10-any"><log10><p>in/a</p></log10></function>
+    <function name="out/asin"><asin><p>in/small</p></asin></function>
+    <function name="out/asin-any"><asin><p>in/a</p></asin></function>
+    <function name="out/acos"><acos><p>in/small</p></acos></function>
+    <function name="out/acos-any"><acos><p>in/a</p></acos></function>
+    <function name="out/roundmultiple"><roundmultiple><p>in/a</p></roundmultiple></function>
+    <function name="out/roundmultiple-of"><roundmultiple><p>in/a</p><p>in/b</p></roundmultiple></function>
+    <function name="out/and"><and><lt><p>in/a</p><p>in/b</p></lt><lt><p>in/c</p><p>in/d</p></lt><lt><p>in/e</p><p>in/f</p></lt></and></function>
+    <function name="out/or"><or><lt><p>in/a</p><p>in/b</p></lt><lt><p>in/c</p><p>in/d</p></lt><lt><p>in/e</p><p>in/f</p></lt></or></function>
+    <function name="out/not"><not><lt><p>in/a</p><p>in/b</p></lt></not></function>
+    <function name="out/ifthen"><ifthen><lt><p>in/a</p><p>in/b</p></lt><p>in/c</p><p>in/d</p></ifthen></function>
+    <function name="out/switch"><switch><p>in/choice</p><p>in/a</p><p>in/b</p><v>7</v><p>in/c</p></switch></function>
+    <function name="out/interpolate1d"><interpolate1d><p>in/a</p><v>-3</v><p>in/b</p><v>0</v><v>4</v><v>2.5</v><p>in/c</p><v>9</v><v>-1</v></interpolate1d></function>
+    <function name="out/pi"><product><pi/><p>in/a</p></product></function>
+    <function name="out/negative"><sum><p>-in/a</p><p>-in/b</p></sum></function>
+    <function name="out/rotation-alpha"><rotation_alpha_local><p>in/a</p><p>in/b</p><p>in/c</p><p>in/d</p><p>in/e</p><p>in/f</p></rotation_alpha_local></function>
+    <function name="out/rotation-beta"><rotation_beta_local><p>in/a</p><p>in/b</p><p>in/c</p><p>in/d</p><p>in/e</p><p>in/f</p></rotation_beta_local></function>
+    <function name="out/rotation-gamma"><rotation_gamma_local><p>in/a</p><p>in/b</p><p>in/c</p><p>in/d</p><p>in/e</p><p>in/f</p></rotation_gamma_local></function>
+    <function name="out/rotation-bf-to-wf-1"><rotation_bf_to_wf><p>in/a</p><p>in/b</p><p>in/c</p><p>in/d</p><p>in/e</p><p>in/f</p><v>1</v></rotation_bf_to_wf></function>
+    <function name="out/rotation-bf-to-wf-2"><rotation_bf_to_wf><p>in/a</p><p>in/b</p><p>in/c</p><p>in/d</p><p>in/e</p><p>in/f</p><v>2</v></rotation_bf_to_wf></function>
+    <function name="out/rotation-bf-to-wf-3"><rotation_bf_to_wf><p>in/a</p><p>in/b</p><p>in/c</p><p>in/d</p><p>in/e</p><p>in/f</p><v>3</v></rotation_bf_to_wf></function>
+    <function name="out/rotation-wf-to-bf-1"><rotation_wf_to_bf><p>in/a</p><p>in/b</p><p>in/c</p><p>in/d</p><p>in/e</p><p>in/f</p><v>1</v></rotation_wf_to_bf></function>
+    <function name="out/rotation-wf-to-bf-2"><rotation_wf_to_bf><p>in/a</p><p>in/b</p><p>in/c</p><p>in/d</p><p>in/e</p><p>in/f</p><v>2</v></rotation_wf_to_bf></function>
+    <function name="out/rotation-wf-to-bf-3"><rotation_wf_to_bf><p>in/a</p><p>in/b</p><p>in/c</p><p>in/d</p><p>in/e</p><p>in/f</p><v>3</v></rotation_wf_to_bf></function>
+
+    <function name="random/normal"><random/></function>
+    <function name="random/uniform"><urandom/></function>
+    <function name="random/own-normal"><random mean="3" stddev="0.5"/></function>
+    <function name="random/own-uniform"><urandom lower="2" upper="7"/></function>
+
+    <!-- A part with a name is a value for others, also before its turn. -->
+    <function name="out/reads-inner"><product><v>2</v><p>out/inner</p></product></function>
+    <function name="out/has-inner">
+      <sum><product name="out/inner"><p>in/a</p><p>in/b</p></product><p>in/c</p></sum>
+    </function>
+    <function name="square" type="template"><product><p>#</p><p>#</p></product></function>
+    <function name="out/template">
+      <sum><p apply="square">in/a</p><p apply="square">in/b</p></sum>
+    </function>
+    <function name="out/copied" copyto="in/copy"><sum><p>in/a</p><v>1</v></sum></function>
+
+    <function name="out/table-1">
+      <table name="out/table-with-name">
+        <independentVar lookup="row">in/row</independentVar>
+        <tableData>
+          -2.0   1.5
+          -0.5  -3.25
+           0.0   0.1
+           1.5   7.0
+           3.0   2.0
+        </tableData>
+      </table>
+    </function>
+    <function name="out/table-2">
+      <table>
+        <independentVar lookup="row">in/row</independentVar>
+        <independentVar lookup="column">in/column</independentVar>
+        <tableData>
+                 -1.0    0.0    2.0
+          -2.0    1.5    0.3   -4.0
+          -0.5   -3.25   1.1    6.0
+           0.0    0.1    9.0    2.5
+           3.0    2.0   -7.5    0.7
+        </tableData>
+      </table>
+    </function>
+    <function name="out/table-3">
+      <table>
+        <independentVar lookup="row">in/row</independentVar>
+        <independentVar lookup="column">in/column</independentVar>
+        <independentVar lookup="table">in/table</independentVar>
+        <tableData breakPoint="-1.0">
+                 -1.0    2.0
+          -2.0    1.5   -4.0
+           3.0    2.0    0.7
+        </tableData>
+        <tableData breakPoint="0.5">
+                 -0.5    0.5    3.0
+          -1.0    4.5    0.2    1.0
+           0.0   -2.0    3.3   -8.0
+           2.0    1.25   5.0    0.9
+        </tableData>
+        <tableData breakPoint="2.0">
+                 -1.0    2.0
+          -2.0   -6.5    1.0
+           3.0    3.0   -0.4
+        </tableData>
+      </table>
+    </function>
+  </aerodynamics>
+</fdm_config>

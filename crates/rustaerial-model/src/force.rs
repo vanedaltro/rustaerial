@@ -3,6 +3,7 @@ use std::ops::RangeBounds;
 
 use rustaerial_math::{Frame, Real, SpatialForce, SpatialMatrix, SpatialMotion, Vec3};
 
+use crate::aircraft::AircraftWork;
 use crate::{BatteryState, Model, RotorState, Sensor, State};
 
 /// Where a body is and how it moves.
@@ -127,6 +128,7 @@ pub struct JointLoad<T> {
 pub struct Forces<T> {
     bodies: Vec<BodyLoad<T>>,
     joints: Vec<JointLoad<T>>,
+    aircraft: Vec<AircraftWork<T>>,
     wants_damping: bool,
 }
 
@@ -137,6 +139,7 @@ impl<T: Real> Forces<T> {
         Self {
             bodies: vec![BodyLoad::default(); model.bodies().len()],
             joints: vec![JointLoad::default(); model.velocity_count()],
+            aircraft: model.aircraft().iter().map(AircraftWork::new).collect(),
             wants_damping: false,
         }
     }
@@ -153,6 +156,9 @@ impl<T: Real> Forces<T> {
             }
         }
         self.joints.fill(JointLoad::default());
+        for work in &mut self.aircraft {
+            work.reset();
+        }
         self.wants_damping = wants_damping;
     }
 
@@ -176,6 +182,19 @@ impl<T: Real> Forces<T> {
     #[inline]
     pub fn bodies_mut(&mut self) -> &mut [BodyLoad<T>] {
         &mut self.bodies
+    }
+
+    /// What each aircraft computed, by its number.
+    #[inline]
+    #[must_use]
+    pub fn aircraft(&self) -> &[AircraftWork<T>] {
+        &self.aircraft
+    }
+
+    /// The memory of each aircraft, together with the load of each body.
+    #[inline]
+    pub fn aircraft_mut(&mut self) -> (&mut [AircraftWork<T>], &mut [BodyLoad<T>]) {
+        (&mut self.aircraft, &mut self.bodies)
     }
 
     /// The load along each velocity.
@@ -231,6 +250,24 @@ pub trait ForceStage<T: Real>: Send + Sync {
         next: &mut RotorsMut<'_, T>,
     ) {
         let _ = (input, step, commands, next);
+    }
+
+    /// Notes in `next`, the [`State::properties`] after this step, what the step after it
+    /// needs from the start of this one. `forces` are what [`apply`](Self::apply) left, and
+    /// `accelerations` what followed from all forces, one for each velocity.
+    ///
+    /// This is called once in each step of a model with aircraft. It returns whether this
+    /// is the first step, for which nothing was noted yet. Then the start is computed again
+    /// with what it noted.
+    fn remember(
+        &self,
+        input: &StageInput<'_, T>,
+        forces: &Forces<T>,
+        accelerations: &[T],
+        next: &mut [T],
+    ) -> bool {
+        let _ = (input, forces, accelerations, next);
+        false
     }
 
     /// Writes the true values of a sensor if this stage knows them better than the
@@ -311,6 +348,20 @@ impl<T: Real> Stages<T> {
         for (_, stage) in &self.list {
             stage.advance_rotors(input, step, commands, next);
         }
+    }
+
+    /// Lets every stage note what the next step needs. Returns whether one of them wants the
+    /// calculation again, see [`ForceStage::remember`].
+    pub fn remember(
+        &self,
+        input: &StageInput<'_, T>,
+        forces: &Forces<T>,
+        accelerations: &[T],
+        next: &mut [T],
+    ) -> bool {
+        self.list.iter().fold(false, |again, (_, stage)| {
+            stage.remember(input, forces, accelerations, next) || again
+        })
     }
 
     /// Lets the first stage that can do it write the true values of a sensor. Returns

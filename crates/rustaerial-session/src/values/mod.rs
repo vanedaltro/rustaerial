@@ -1,6 +1,7 @@
 //! Every state, input and parameter of a model, with a path, a unit and a
 //! description.
 
+mod aircraft;
 pub(crate) mod fields;
 mod sensors;
 mod states;
@@ -8,8 +9,10 @@ mod units;
 
 use std::collections::HashMap;
 
+pub(crate) use aircraft::Scale;
 use rustaerial::Model;
 use rustaerial::format::Files;
+use rustaerial::model::aircraft::View;
 use rustaerial::model::{
     BodyHandle, CopyRef, JointKind, ModelBuilder, Quantity, SensorMemory, Variation,
 };
@@ -90,6 +93,10 @@ pub(crate) enum Source {
     ChargeLeft(usize),
     /// How long ago the reading of a sensor was measured.
     SensorAge(usize),
+    /// A number in the state of each copy, in another unit.
+    Scaled { slots: Slots, scale: Scale },
+    /// What follows from the motion of an aircraft and the forces on it.
+    Aircraft { number: usize, view: View },
 }
 
 /// Some numbers of a quantity, one after the other.
@@ -166,6 +173,9 @@ impl Values {
         }
         for number in 0..model.sensors().len() {
             list.sensor(model, number);
+        }
+        for number in 0..model.aircraft().len() {
+            list.aircraft(model, number);
         }
         // These come last: whether they exist depends on parameters, and the numbers of
         // the others must stay.
@@ -244,14 +254,14 @@ impl Values {
     /// Where a value is in the state now, if it is there.
     pub fn slots(&self, selected: Selected) -> Option<Slots> {
         match self.entry(selected).source {
-            Source::State { slots, .. } => Some(slots),
+            Source::State { slots, .. } | Source::Scaled { slots, .. } => Some(slots),
             _ => None,
         }
     }
 
     /// Whether [`read`](Self::read) needs the motion of bodies for this value.
     pub fn needs_motions(&self, selected: Selected) -> bool {
-        matches!(self.entry(selected).source, Source::Motion { .. })
+        self.entry(selected).source.needs_motions()
     }
 
     /// What a value, or one of its components, is in a copy with this seed and number.

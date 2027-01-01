@@ -41,8 +41,8 @@ impl Server {
         let folders: Vec<_> =
             self.state.folders.names().map(|name| name.display().to_string()).collect();
         format!(
-            "Simulates vehicles that fly, from MuJoCo XML files with an <aerial> block, or from \
-             URDF files. Units are SI: x is forward, y left and z up.\n\
+            "Simulates vehicles that fly, from MuJoCo XML files with an <aerial> block, from \
+             URDF files, or from aircraft of JSBSim. Units are SI: x is forward, y left and z up.\n\
              Files can only be used in these folders: {}. A path that is not complete begins in \
              the first one.\n\
              Resources: a guide with a complete first model, guides to units, mistakes and \

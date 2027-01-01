@@ -47,6 +47,9 @@ pub(super) fn check(block: Element<'_>, report: &mut Report) {
     let mut waiting = vec![(block, &AERIAL, false)];
     while let Some((element, entry, in_defaults)) = waiting.pop() {
         check_attributes(element, entry, in_defaults, report);
+        if entry.is_foreign() {
+            continue;
+        }
         // Also what an `include` brings, with the `include` itself.
         let mut nodes: Vec<_> = element.nodes().collect();
         while let Some(node) = nodes.pop() {

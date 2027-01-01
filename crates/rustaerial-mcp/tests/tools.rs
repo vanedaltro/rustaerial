@@ -462,20 +462,34 @@ async fn a_cancelled_run_leaves_the_model_usable() {
     assistant.write("ball.xml", BALL);
     assistant.ask("load_model", json!({ "file": "ball.xml" })).await;
     let endless = json!({ "model": "model-1", "steps": 9_000_000_000_000_u64 });
-    let request =
-        CallToolRequestParams::new("run").with_arguments(endless.as_object().unwrap().clone());
-    let request = ClientRequest::CallToolRequest(CallToolRequest::new(request));
-    let options = PeerRequestOptions::no_options();
-    let running = assistant.client.send_cancellable_request(request, options).await.unwrap();
+    let send = async || {
+        let arguments = endless.as_object().unwrap().clone();
+        let request = CallToolRequestParams::new("run").with_arguments(arguments);
+        let request = ClientRequest::CallToolRequest(CallToolRequest::new(request));
+        let options = PeerRequestOptions::no_options();
+        assistant.client.send_cancellable_request(request, options).await.unwrap()
+    };
     let list = json!({ "model": "model-1", "path": "simulation/time" });
-    let until = async |is_busy: bool| {
-        while assistant.call("list_values", list.clone()).await.is_error != is_busy {
+    let is_busy = async || assistant.call("list_values", list.clone()).await.is_error;
+    let mut running = send().await;
+    let begun = async {
+        while !is_busy().await {
+            // A list that is being made when the run arrives also refuses it. Nobody cancels what
+            // has an answer, so it is asked for again.
+            if running.rx.try_recv().is_ok() {
+                running = send().await;
+            }
             tokio::time::sleep(Duration::from_millis(1)).await;
         }
     };
-    tokio::time::timeout(LONG, until(true)).await.unwrap();
+    tokio::time::timeout(LONG, begun).await.unwrap();
     running.cancel(None).await.unwrap();
-    tokio::time::timeout(LONG, until(false)).await.unwrap();
+    let ended = async {
+        while is_busy().await {
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+    };
+    tokio::time::timeout(LONG, ended).await.unwrap();
     // Nothing is kept of it, and the next run can begin.
     let next = assistant.ask("run", json!({ "model": "model-1", "steps": 1 })).await;
     assert!(next.words.contains("result-1"), "{}", next.words);

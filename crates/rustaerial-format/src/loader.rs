@@ -9,7 +9,7 @@ use crate::files::{Disk, Files};
 use crate::known::MUJOCO;
 use crate::report::{LoadError, Message, Place, Report};
 use crate::write::{Form, WrittenFile};
-use crate::{check, compile, include, memory, urdf};
+use crate::{check, compile, include, jsbsim, memory, urdf};
 
 /// A model that was loaded.
 #[derive(Clone, Debug)]
@@ -54,6 +54,7 @@ pub struct Loaded {
 pub struct Loader<'f> {
     files: &'f dyn Files,
     is_strict: bool,
+    start: Option<&'f str>,
 }
 
 impl Default for Loader<'_> {
@@ -66,7 +67,7 @@ impl<'f> Loader<'f> {
     /// Reads files from the disk and allows warnings.
     #[must_use]
     pub fn new() -> Self {
-        Self { files: &Disk, is_strict: false }
+        Self { files: &Disk, is_strict: false, start: None }
     }
 
     /// The same, but with files from somewhere else. All files are read this way:
@@ -80,6 +81,16 @@ impl<'f> Loader<'f> {
     #[must_use]
     pub fn strict(self) -> Self {
         Self { is_strict: true, ..self }
+    }
+
+    /// The same, but an aircraft of JSBSim begins with the initial conditions in this file,
+    /// which is in its folder. `.xml` can be missing in the name.
+    ///
+    /// The scene then has a keyframe with this name, and the world is at its place on Earth,
+    /// with its wind. For other models this has no effect.
+    #[must_use]
+    pub fn with_start(self, name: &'f str) -> Self {
+        Self { start: Some(name), ..self }
     }
 
     /// Loads a file.
@@ -149,6 +160,59 @@ impl<'f> Loader<'f> {
         Ok((files, report))
     }
 
+    /// Reads an aircraft of JSBSim and gives it as a model in our own format, with a name for
+    /// the new file. It flies in the same way, and begins with the
+    /// [initial conditions](Self::with_start) if there are any. What is not simulated is left
+    /// out, and the report says so.
+    ///
+    /// # Errors
+    ///
+    /// If something is wrong with the files, or if it is another kind of model.
+    pub fn convert_aircraft(
+        &self,
+        path: impl AsRef<Path>,
+        new: &str,
+        form: Form,
+    ) -> Result<(WrittenFile, Report), LoadError> {
+        let (document, mut report) = self.read_document(path)?;
+        let root = document.root();
+        if root.name() != "fdm_config" {
+            report.error(root, "only an aircraft of JSBSim, an <fdm_config>, can be converted so");
+        }
+        let has_errors = report.has_errors();
+        let compiled =
+            if has_errors { None } else { self.compile_aircraft(&document, &mut report) };
+        let report = report.finish(self.is_strict)?;
+        // Without a result there is an error in the report.
+        let failed = |report: &Report| LoadError { report: report.clone() };
+        let compiled = compiled.ok_or_else(|| failed(&report))?;
+        if let Err(problem) = memory::reserve_copy_of(self.files, &document) {
+            let mut report = report;
+            report.error(root, problem);
+            return Err(LoadError { report });
+        }
+        let model = jsbsim::convert::to_mujoco(&document, &compiled, new);
+        let text = model.converted(form).swap_remove(0).text;
+        Ok((WrittenFile { path: new.to_owned(), text }, report))
+    }
+
+    fn compile_aircraft(
+        &self,
+        document: &Document,
+        report: &mut Report,
+    ) -> Option<jsbsim::Compiled> {
+        if let Err((element, problem)) = jsbsim::files::reserve(document.root(), self.files) {
+            report.error(element, problem);
+            return None;
+        }
+        let start = match self.start {
+            Some(name) => Some((name, jsbsim::files::start(document, name, self.files, report)?)),
+            None => None,
+        };
+        let start = start.as_ref().map(|(name, file)| (*name, file));
+        Some(jsbsim::compile(document, start, self.files, report))
+    }
+
     fn document_of(&self, path: &Path, report: &mut Report) -> Option<Document> {
         let Some(path) = path.to_str() else {
             let place = Place::whole_file(&path.to_string_lossy());
@@ -196,6 +260,13 @@ impl<'f> Loader<'f> {
             "robot" => {
                 let converted = urdf::to_mujoco(document, self.files, report)?;
                 return Some(compile::compile(&converted, self.files, report));
+            }
+            "fdm_config" => {
+                if report.has_errors() {
+                    return None;
+                }
+                let compiled = self.compile_aircraft(document, report)?;
+                return Some((compiled.builder, compiled.scene));
             }
             _ => {
                 check::wrong_root(root, report);

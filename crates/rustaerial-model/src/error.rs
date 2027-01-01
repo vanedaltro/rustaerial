@@ -45,6 +45,8 @@ pub enum Element {
     HeightField(usize),
     /// A sensor. They count from 0.
     Sensor(usize),
+    /// An aircraft. They count from 0.
+    Aircraft(usize),
 }
 
 /// A model that cannot be built. The text names the part that is wrong.
@@ -94,6 +96,7 @@ impl Display for BuildError {
             Element::Exclusion(exclusion) => write!(f, "exclusion {exclusion}: {problem}"),
             Element::HeightField(field) => write!(f, "height field {field}: {problem}"),
             Element::Sensor(sensor) => write!(f, "sensor {sensor} '{name}': {problem}"),
+            Element::Aircraft(aircraft) => write!(f, "aircraft {aircraft} '{name}': {problem}"),
         }
     }
 }

@@ -7,14 +7,14 @@
 > main.xml:1:1: error: the XML is malformed: the document does not have a root node
 # Another program's file
 <sdf/>
-> main.xml:1:1: error: <sdf>: a model begins with <mujoco>, or with <robot> in URDF
+> main.xml:1:1: error: <sdf>: a model begins with <mujoco>, with <robot> in URDF, or with <fdm_config> in JSBSim
 # Two roots (accepted by MuJoCo)
 <mujoco/>
 <mujoco/>
 > main.xml:2:1: error: the XML is malformed: unknown token
 # Capital letters in the root
 <MuJoCo/>
-> main.xml:1:1: error: <MuJoCo>: a model begins with <mujoco>, or with <robot> in URDF; did you mean 'mujoco'?
+> main.xml:1:1: error: <MuJoCo>: a model begins with <mujoco>, with <robot> in URDF, or with <fdm_config> in JSBSim; did you mean 'mujoco'?
 # A text without its quotes
 <mujoco model=a/>
 > main.xml:1:15: error: the XML is malformed: expected a quote not 'a'
@@ -97,4 +97,6 @@
 > main.xml:1:1: error: the XML is malformed: entity declarations are not supported
 # JSBSim file
 <fdm_config/>
-> main.xml:1:1: error: <fdm_config>: JSBSim files are not supported yet; add-jsbsim-models brings them
+> main.xml:1:1: error: <fdm_config>: the aircraft needs a <metrics> section
+> main.xml:1:1: error: <fdm_config>: the aircraft needs a <mass_balance> section
+> main.xml:1:1: error: <fdm_config>: the aircraft needs a <ground_reactions> section

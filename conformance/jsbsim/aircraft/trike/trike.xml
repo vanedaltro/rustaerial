@@ -1,0 +1,161 @@
+<?xml version="1.0"?>
+<!-- A light aircraft with a nose wheel, made up to compare its mass, its landing gear and
+     forces from outside with JSBSim. Every number is different, so that no mistake in an axis
+     stays hidden. -->
+<fdm_config name="trike" version="2.0" release="BETA">
+  <metrics>
+    <wingarea unit="FT2"> 160 </wingarea>
+    <wingspan unit="FT"> 35 </wingspan>
+    <chord unit="FT"> 4.7 </chord>
+    <location name="AERORP" unit="IN"> <x> 41 </x> <y> 0 </y> <z> 55 </z> </location>
+  </metrics>
+
+  <mass_balance>
+    <ixx unit="SLUG*FT2"> 930 </ixx>
+    <iyy unit="SLUG*FT2"> 1310 </iyy>
+    <izz unit="SLUG*FT2"> 1920 </izz>
+    <ixz unit="SLUG*FT2"> 23 </ixz>
+    <emptywt unit="LBS"> 1480 </emptywt>
+    <location name="CG" unit="IN"> <x> 40 </x> <y> 0 </y> <z> 37 </z> </location>
+    <pointmass name="pilot">
+      <weight unit="KG"> 81 </weight>
+      <location unit="IN"> <x> 36 </x> <y> -14 </y> <z> 24 </z> </location>
+      <form shape="tube"> <radius unit="FT"> 0.6 </radius> <length unit="FT"> 2.9 </length> </form>
+    </pointmass>
+    <pointmass name="bag">
+      <weight unit="LBS"> 60 </weight>
+      <location unit="M"> <x> 2.4 </x> <y> 0.2 </y> <z> 0.7 </z> </location>
+      <form shape="cylinder"> <radius> 0.8 </radius> <length> 2.1 </length> </form>
+    </pointmass>
+    <pointmass name="ballast">
+      <weight unit="LBS"> 22 </weight>
+      <location unit="IN"> <x> 210 </x> <y> 0 </y> <z> 50 </z> </location>
+      <form shape="ball"> <radius unit="IN"> 5 </radius> </form>
+    </pointmass>
+    <pointmass name="buoy">
+      <weight unit="LBS"> 15 </weight>
+      <location unit="IN"> <x> 90 </x> <y> 22 </y> <z> 41 </z> </location>
+      <form shape="sphere"> <radius unit="FT"> 1.5 </radius> </form>
+    </pointmass>
+    <pointmass name="antenna">
+      <weight unit="LBS"> 9 </weight>
+      <location unit="IN"> <x> 60 </x> <y> 0 </y> <z> 70 </z> </location>
+      <ixx unit="SLUG*FT2"> 3 </ixx>
+      <iyy unit="SLUG*FT2"> 4 </iyy>
+      <izz unit="SLUG*FT2"> 5 </izz>
+      <ixy unit="SLUG*FT2"> 0.4 </ixy>
+      <iyz unit="SLUG*FT2"> 0.6 </iyz>
+    </pointmass>
+  </mass_balance>
+
+  <propulsion>
+    <tank type="FUEL">
+      <location unit="IN"> <x> 56 </x> <y> -112 </y> <z> 59.4 </z> </location>
+      <drain_location unit="IN"> <x> 52 </x> <y> -30 </y> <z> 57 </z> </drain_location>
+      <capacity unit="LBS"> 130 </capacity>
+      <contents unit="LBS"> 100 </contents>
+    </tank>
+    <tank type="FUEL">
+      <location unit="IN"> <x> 56 </x> <y> 112 </y> <z> 59.4 </z> </location>
+      <radius unit="IN"> 14 </radius>
+      <inertia_factor> 0.7 </inertia_factor>
+      <capacity unit="LBS"> 130 </capacity>
+      <contents unit="LBS"> 110 </contents>
+    </tank>
+    <tank type="FUEL">
+      <grain_config type="CYLINDRICAL">
+        <length unit="IN"> 38 </length>
+        <bore_diameter unit="IN"> 3 </bore_diameter>
+      </grain_config>
+      <location unit="IN"> <x> 170 </x> <y> 0 </y> <z> 44 </z> </location>
+      <radius unit="IN"> 4 </radius>
+      <capacity unit="LBS"> 50 </capacity>
+      <contents unit="LBS"> 31 </contents>
+    </tank>
+    <tank type="FUEL">
+      <grain_config type="ENDBURNING"> <length unit="IN"> 30 </length> </grain_config>
+      <location unit="IN"> <x> -20 </x> <y> 0 </y> <z> 30 </z> </location>
+      <radius unit="IN"> 5 </radius>
+      <capacity unit="LBS"> 40 </capacity>
+      <contents unit="LBS"> 25 </contents>
+    </tank>
+  </propulsion>
+
+  <ground_reactions>
+    <contact type="BOGEY" name="nose">
+      <location unit="IN"> <x> -7 </x> <y> 0 </y> <z> -20 </z> </location>
+      <static_friction> 0.8 </static_friction>
+      <dynamic_friction> 0.5 </dynamic_friction>
+      <rolling_friction> 0.02 </rolling_friction>
+      <spring_coeff unit="LBS/FT"> 1800 </spring_coeff>
+      <damping_coeff unit="LBS/FT/SEC"> 600 </damping_coeff>
+      <max_steer unit="DEG"> 10 </max_steer>
+      <brake_group> NONE </brake_group>
+      <retractable> 0 </retractable>
+    </contact>
+    <contact type="BOGEY" name="left">
+      <location unit="IN"> <x> 58 </x> <y> -43 </y> <z> -16 </z> </location>
+      <static_friction> 0.8 </static_friction>
+      <dynamic_friction> 0.5 </dynamic_friction>
+      <rolling_friction> 0.02 </rolling_friction>
+      <spring_coeff unit="LBS/FT"> 5400 </spring_coeff>
+      <damping_coeff unit="LBS/FT/SEC"> 160 </damping_coeff>
+      <damping_coeff_rebound unit="LBS/FT/SEC"> 320 </damping_coeff_rebound>
+      <max_steer unit="DEG"> 0 </max_steer>
+      <brake_group> LEFT </brake_group>
+      <retractable> 1 </retractable>
+    </contact>
+    <contact type="BOGEY" name="right">
+      <location unit="M"> <x> 1.4732 </x> <y> 1.0922 </y> <z> -0.4064 </z> </location>
+      <static_friction> 0.8 </static_friction>
+      <dynamic_friction> 0.5 </dynamic_friction>
+      <rolling_friction> 0.02 </rolling_friction>
+      <spring_coeff unit="N/M"> 78800 </spring_coeff>
+      <damping_coeff unit="N/M/SEC"> 2340 </damping_coeff>
+      <damping_coeff_rebound unit="LBS/FT2/SEC2" type="SQUARE"> 90 </damping_coeff_rebound>
+      <max_steer unit="DEG"> 0 </max_steer>
+      <brake_group> RIGHT </brake_group>
+      <retractable> 1 </retractable>
+    </contact>
+    <contact type="STRUCTURE" name="tail">
+      <location unit="IN"> <x> 228 </x> <y> 0 </y> <z> 20 </z> </location>
+      <static_friction> 0.4 </static_friction>
+      <dynamic_friction> 0.3 </dynamic_friction>
+      <spring_coeff unit="LBS/FT"> 9000 </spring_coeff>
+      <damping_coeff unit="LBS/FT/SEC"> 700 </damping_coeff>
+    </contact>
+  </ground_reactions>
+
+  <external_reactions>
+    <force name="tow" frame="BODY">
+      <location unit="IN"> <x> -7 </x> <y> 0 </y> <z> 12 </z> </location>
+      <direction> <x> 1 </x> <y> 0 </y> <z> 0 </z> </direction>
+    </force>
+    <force name="rope" frame="LOCAL">
+      <location unit="IN"> <x> 210 </x> <y> 3 </y> <z> 30 </z> </location>
+      <direction> <x> 1 </x> <y> 2 </y> <z> 2 </z> </direction>
+    </force>
+    <force name="parachute" frame="WIND">
+      <location unit="FT"> <x> 17 </x> <y> 0 </y> <z> 4 </z> </location>
+      <direction> <x> -1 </x> <y> 0 </y> <z> 0 </z> </direction>
+      <function>
+        <product> <property> aero/qbar-psf </property> <value> 42 </value> </product>
+      </function>
+    </force>
+    <moment name="twist" frame="LOCAL">
+      <direction> <x> 0 </x> <y> 3 </y> <z> -4 </z> </direction>
+    </moment>
+  </external_reactions>
+
+  <aerodynamics>
+    <axis name="DRAG">
+      <function name="aero/force/drag">
+        <product>
+          <property> aero/qbar-psf </property>
+          <property> metrics/Sw-sqft </property>
+          <value> 0.03 </value>
+        </product>
+      </function>
+    </axis>
+  </aerodynamics>
+</fdm_config>

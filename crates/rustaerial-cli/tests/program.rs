@@ -8,7 +8,9 @@ use std::path::Path;
 use std::process::Stdio;
 use std::time::{Duration, Instant};
 
-use common::{DRAWING, EXAMPLE, HOVER, Outcome, can_draw, finish, folder, program, run, words};
+use common::{
+    DRAWING, EXAMPLE, HOVER, Outcome, SAILPLANE, can_draw, finish, folder, program, run, words,
+};
 use rustaerial_session::{Change, Length, LoadRequest, RecordRate, RecordRequest, Session, Speed};
 use serde_json::{Value, json};
 
@@ -434,6 +436,38 @@ fn a_model_is_converted_there_and_back() {
     assert_eq!(names, ["22.csv", "8.csv", "examples", "mine.xml", "plain.xml"]);
 }
 
+/// An aircraft of JSBSim works where other models do.
+#[test]
+fn an_aircraft_of_jsbsim_is_checked_flown_and_converted() {
+    let folder = folder();
+    let checked = run(folder.path(), &["check", SAILPLANE, "--strict", "--json"]);
+    assert_eq!(checked.code, 0, "{checked:?}");
+    let to = ["--to", "portable", "--output", "new.xml", "--keyframe", "launch", "--json"];
+    let converted = run(folder.path(), &[&["convert", SAILPLANE][..], &to].concat());
+    assert_eq!(converted.code, 0, "{converted:?}");
+    assert_eq!(converted.json()["written"], json!(["new.xml"]));
+    let fly = |file: &str, record: &str| {
+        let flight = ["--keyframe", "launch", "--seconds", "20", "--record", record];
+        let set = ["--set", "fcs/elevator-pos-rad=-0.01", "--json"];
+        let end = run(folder.path(), &[&["run", file][..], &flight, &set].concat());
+        assert_eq!(end.code, 0, "{end:?}");
+        fs::read_to_string(folder.path().join(record)).unwrap()
+    };
+    let (before, after) = (fly(SAILPLANE, "before.csv"), fly("new.xml", "after.csv"));
+    // To the last digit, which is more than the 1e-9 that the specification asks for.
+    assert!(before.lines().count() > 1000 && before == after);
+    // JSBSim could not read its file any more.
+    let refused = run(folder.path(), &["convert", SAILPLANE, "--to", "plain", "--in-place"]);
+    assert!(refused.code == 2 && refused.err.contains("name a new file"), "{refused:?}");
+
+    if can_draw(folder.path()) {
+        let draw = ["render", SAILPLANE, "--keyframe", "launch", "--size", "64x48"];
+        let drawn = run(folder.path(), &[&draw[..], &["--output", "a.png"]].concat());
+        assert_eq!(drawn.code, 0, "{drawn:?}");
+        assert_eq!(png_size(&folder.path().join("a.png")), [64, 48]);
+    }
+}
+
 #[test]
 fn the_examples_in_the_help_work() {
     let folder = folder();
@@ -459,7 +493,7 @@ fn the_examples_in_the_help_work() {
             count += 1;
         }
     }
-    assert_eq!(count, 19);
+    assert_eq!(count, 20);
     let help = run(folder.path(), &["--help"]).out;
     for (code, meaning) in [(0, "Success"), (2, "Wrong use"), (3, "The model"), (4, "The sim")] {
         assert!(help.contains(&format!("\n  {code}  {meaning}")), "{help}");

@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<!-- Version 2 with a velocity that contains the turning of the Earth. -->
+<initialize name="sky" version="2.0">
+  <position frame="ECI" unit="KM"> <x> 4300 </x> <y> 1900 </y> <z> 4322 </z> </position>
+  <orientation frame="LOCAL" unit="DEG"> <pitch> 5 </pitch> <yaw> 70 </yaw> </orientation>
+  <velocity frame="ECI" unit="M/SEC"> <x> -130 </x> <y> 370 </y> <z> 21 </z> </velocity>
+</initialize>

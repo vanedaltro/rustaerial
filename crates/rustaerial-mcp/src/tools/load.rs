@@ -52,7 +52,8 @@ pub struct LoadArguments {
     /// What all random numbers depend on.
     #[serde(default)]
     seed: u64,
-    /// The keyframe of the file to start from: its name, or its number as @0.
+    /// The keyframe of the file to start from: its name, or its number as @0. For an aircraft
+    /// of JSBSim, the name of a file with initial conditions beside it.
     #[serde(default)]
     keyframe: Option<String>,
     /// Whether rotors already turn at the start as their control values ask. Otherwise they

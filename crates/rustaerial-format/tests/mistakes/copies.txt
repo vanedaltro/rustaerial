@@ -80,7 +80,7 @@
 </mujoco>
 @ part.xml
 <sdf/>
-> part.xml:1:1: error: <sdf>: a model begins with <mujoco>, or with <robot> in URDF
+> part.xml:1:1: error: <sdf>: a model begins with <mujoco>, with <robot> in URDF, or with <fdm_config> in JSBSim
 # Body that attaches itself (accepted by MuJoCo)
 <mujoco><worldbody><body name="a"><attach body="a" prefix="b"/></body></worldbody></mujoco>
 > main.xml:1:35: error: <attach>: the body 'a' cannot contain itself

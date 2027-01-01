@@ -26,6 +26,7 @@ mod defaults;
 mod document;
 mod files;
 mod include;
+mod jsbsim;
 pub mod known;
 mod loader;
 mod memory;

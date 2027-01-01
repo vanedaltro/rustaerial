@@ -15,8 +15,10 @@
 //!    [`ShapePair`] for each two, and what holds then. The dynamics find the contacts.
 //! 8. A [`Sensor`] is part of the model as well. The dynamics measure during a step, and
 //!    the state holds the readings.
-//! 9. A [`Scene`](scene::Scene) holds what a file says about a model and the
-//!    engine does not need.
+//! 9. An [`Aircraft`](aircraft::Aircraft) gives a body named values and the forces that
+//!    functions and tables describe.
+//! 10. A [`Scene`](scene::Scene) holds what a file says about a model and the
+//!     engine does not need.
 //!
 //! # Conventions
 //!
@@ -32,6 +34,7 @@
 //! | slide | 1 distance | 1 |
 
 mod actuator;
+pub mod aircraft;
 mod batch;
 mod builder;
 mod contact;
