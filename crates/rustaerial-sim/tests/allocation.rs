@@ -4,12 +4,18 @@
 #![allow(unsafe_code)]
 
 mod common;
+#[path = "common/ropes.rs"]
+mod ropes;
+#[path = "common/servos.rs"]
+mod servos;
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use common::{INTEGRATORS, aircraft, drone, drone_in_room, gusts, pile, scatter, tricycle};
+use common::{
+    INTEGRATORS, aircraft, carrier, drone, drone_in_room, gusts, pile, scatter, tricycle,
+};
 use rustaerial_dynamics::{Workspace, forward, step_accelerations};
 use rustaerial_math::{Random, Vec3};
 use rustaerial_model::{
@@ -87,6 +93,38 @@ fn ten_thousand_steps_allocate_nothing() {
         let model = free_body(integrator);
         let simulation = Simulation::new(Arc::clone(&model), 1).unwrap();
         assert_eq!(count_steps(simulation), 0, "free body, {integrator:?}");
+
+        // A load that is attached and released again and again.
+        let mut simulation = Simulation::new(carrier::<f64>(integrator), 2).unwrap();
+        simulation.step(1).unwrap();
+        let allocated = count(|| {
+            for step in 0..200 {
+                let mut copy = simulation.states_mut().copy_mut(step % 2).unwrap();
+                copy.set_equality(0, step % 5 < 3).unwrap();
+                simulation.step(1).unwrap();
+            }
+        });
+        assert_eq!(allocated, 0, "with an equality, {integrator:?}");
+        // The same load, taken where it is then.
+        let allocated = count(|| {
+            for step in 0..200 {
+                simulation.attach(step % 2, 0).unwrap();
+                simulation.step(1).unwrap();
+            }
+        });
+        assert_eq!(allocated, 0, "attached where it is, {integrator:?}");
+
+        // Controllers, motors, servos for attitudes and suction.
+        let model = servos::servos::<f64>(integrator);
+        let mut simulation = Simulation::new(Arc::clone(&model), 1).unwrap();
+        simulation.states_mut().store(0, &servos::moving(&model, 0.0)).unwrap();
+        assert_eq!(count_steps(simulation), 0, "with servos, {integrator:?}");
+
+        // Every kind of tendon.
+        let model = ropes::ropes::<f64>(integrator);
+        let mut simulation = Simulation::new(Arc::clone(&model), 1).unwrap();
+        simulation.states_mut().store(0, &ropes::swinging(&model, 0.0)).unwrap();
+        assert_eq!(count_steps(simulation), 0, "with tendons, {integrator:?}");
 
         let simulation = Simulation::new(aircraft(integrator), 2).unwrap();
         assert_eq!(count_steps(simulation), 0, "aircraft, {integrator:?}");

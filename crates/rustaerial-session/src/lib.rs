@@ -84,6 +84,11 @@
 //! [`RunSummary::warnings`], if there were more contacts than fit, or if the solver did
 //! not finish.
 //!
+//! # Taking and dropping a load
+//!
+//! [`Session::attach`] lets an equality of the model hold two bodies where they are at that
+//! moment, for example a gripper and what is between its fingers. [`Session::release`] lets go.
+//!
 //! # Earlier moments
 //!
 //! [`Session::keep_history`] remembers complete states during a run, within a limit for the
@@ -130,6 +135,7 @@
 //! A run gives the same result to the last bit for any number of threads, at any
 //! speed, with and without a recording, and also if it is interrupted and continued.
 
+mod attach;
 mod autopilot;
 mod bench;
 mod contact;

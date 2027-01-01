@@ -1,0 +1,17 @@
+{
+ "Equalities that do not say what they hold": "XML Error: Schema violation: one of ('site1', 'site2'), ('body1', 'anchor') must be specified Element 'connect', line 8",
+ "Equalities of what is not there": "Error: unknown element 'bb' in equality constraint Element name '', id 0, line 8",
+ "Bodies and sites together": "XML Error: Schema violation: at most one of ('site1', 'site2'), ('body1', 'body2', 'anchor') can be specified Element 'connect', line 8",
+ "Body that is held to itself": "Error: element 'b' is repeated in equality constraint 0 Element name '', id 0, line 8",
+ "World that is held to itself": "Error: element 'world' is repeated in equality constraint 0 Element name '', id 0, line 8",
+ "Joint that follows itself": "Error: element 'j' is repeated in equality constraint 0 Element name '', id 0, line 8",
+ "Ball joint that follows": "Error: only HINGE and SLIDE joint allowed in constraint Element name '', id 0, line 8",
+ "Joint that follows a free joint": "Error: only HINGE and SLIDE joint allowed in constraint Element name '', id 0, line 8",
+ "Wrong values of equalities": "XML Error: attribute 'anchor' does not have enough data Element 'connect', line 8",
+ "Two equalities with one name": "XML Error: Error: repeated name 'a' in equality Element 'joint', line 9",
+ "Values of equalities that are not finite (accepted by MuJoCo)": null,
+ "Equality of soft bodies": "XML Error: Schema violation: unrecognized element Element 'flexvert', line 8",
+ "URDF: joints that cannot follow each other": null,
+ "URDF: a joint that follows nothing": "XML Error: required attribute missing: 'joint' Element 'mimic', line 2",
+ "URDF: a joint that follows itself": "Error: element 'j' is repeated in equality constraint 0 Element name '', id 0"
+}

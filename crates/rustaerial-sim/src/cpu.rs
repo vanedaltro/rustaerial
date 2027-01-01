@@ -3,7 +3,7 @@ use std::mem;
 use std::panic::resume_unwind;
 use std::sync::Arc;
 
-use rustaerial_dynamics::{Contact, Workspace, forward, measure, settle_rotors, step};
+use rustaerial_dynamics::{Contact, Workspace, attach, forward, measure, settle_rotors, step};
 use rustaerial_flight::{AircraftForces, AreaDrag, Propulsion, SimpleFluid, Surroundings};
 use rustaerial_math::Real;
 use rustaerial_model::{BlocksMut, CopyMut, CopyRef, Model, StageKind, Stages, State, StateError};
@@ -61,6 +61,19 @@ impl<T: Real> CpuBackend<T> {
         copy.load(state);
         forward(model, stages, state, workspace)?;
         Ok(workspace.contacts())
+    }
+
+    /// Lets an equality hold its bodies where they are in this copy.
+    pub(crate) fn attach(
+        &mut self,
+        copy: &mut CopyMut<'_, T>,
+        equality: usize,
+    ) -> Result<(), StateError> {
+        let [Part { state, workspace }, ..] = &mut self.parts[..] else { return Ok(()) };
+        copy.as_ref().load(state);
+        attach(&self.physics.model, state, workspace, equality)?;
+        copy.set_held_place(equality, &state.held_places[equality])?;
+        copy.set_equality(equality, true)
     }
 
     /// What the sensors would show in this state without errors.

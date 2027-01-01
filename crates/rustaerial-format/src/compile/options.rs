@@ -2,7 +2,7 @@
 
 use rustaerial_math::Vec3;
 use rustaerial_model::{
-    Cone, ConstraintOptions, ContactMode, ContactOverride, FrictionMix, Integrator, Options,
+    Cone, ConstraintOptions, ContactMode, ContactOverride, FrictionMix, Integrator, Law, Options,
     PairSpec, SoftnessMix,
 };
 
@@ -167,7 +167,7 @@ pub(super) fn apply_flags(context: &mut Context<'_, '_>) {
 
     let has_constraints = has("constraint");
     let (contact, limits) = (has("contact"), has("limit"));
-    let friction_loss = has("frictionloss");
+    let (friction_loss, equalities) = (has("frictionloss"), has("equality"));
     let (warm_start, skip_parents) = (has("warmstart"), has("filterparent"));
     let (safe_reference, several_contacts) = (has("refsafe"), has("multiccd"));
     // This one is off if it is not given.
@@ -182,6 +182,7 @@ pub(super) fn apply_flags(context: &mut Context<'_, '_>) {
         contact: if has_constraints && contact { ContactMode::Solve } else { ContactMode::Off },
         limits: has_constraints && limits,
         friction_loss: has_constraints && friction_loss,
+        equalities: has_constraints && equalities,
         skip_parents,
         several_contacts,
         safe_reference,
@@ -199,6 +200,9 @@ pub(super) fn apply_flags(context: &mut Context<'_, '_>) {
     for actuator in builder.actuators_mut() {
         if !clamps {
             actuator.control_range = None;
+            if let Law::Pid(pid) = &mut actuator.law {
+                (pid.velocity_range, pid.input_force_range) = (None, None);
+            }
         }
         if !damper {
             actuator.damping = 0.0;
@@ -206,6 +210,10 @@ pub(super) fn apply_flags(context: &mut Context<'_, '_>) {
     }
     if spring && damper {
         return;
+    }
+    for tendon in builder.tendons_mut() {
+        tendon.stiffness = if spring { tendon.stiffness } else { 0.0 };
+        tendon.damping = if damper { tendon.damping } else { 0.0 };
     }
     let bodies: Vec<_> = builder.bodies().map(|(body, _)| body).collect();
     for body in bodies {

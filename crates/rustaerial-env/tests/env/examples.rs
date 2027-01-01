@@ -1,4 +1,4 @@
-//! The five tasks that come with the engine.
+//! The tasks that come with the engine. `manipulation` has more about the last three.
 
 use rustaerial_env::{EnvBatch, Registry, ResetMode, Task, TermSpec, Value};
 use rustaerial_format::Loader;
@@ -14,7 +14,8 @@ pub fn load(name: &str) -> (Task, ModelBuilder) {
     (task, model)
 }
 
-const TASKS: [&str; 5] = ["hover", "trajectory", "race", "landing", "motor_failure"];
+const TASKS: [&str; 8] =
+    ["hover", "trajectory", "race", "landing", "motor_failure", "slung_load", "grasp", "formation"];
 
 #[test]
 fn all_tasks_run_and_do_not_depend_on_threads() {
@@ -26,9 +27,10 @@ fn all_tasks_run_and_do_not_depend_on_threads() {
             EnvBatch::<f32>::new(&task, &model, &options, Registry::default()).unwrap()
         };
         let (mut batch, mut other) = (new(1), new(5));
-        for call in 0..400 {
+        // Some tasks act less often. 8 s are an episode of those.
+        for call in 0..(4000 / task.steps_per_action).clamp(81, 400) {
             for batch in [&mut batch, &mut other] {
-                act(batch, call);
+                act(batch, call.into());
                 batch.step().unwrap();
                 assert!(!batch.reasons().contains(&2), "{name}: something is not finite");
             }

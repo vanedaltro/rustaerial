@@ -26,8 +26,18 @@ const ACTUATORS: [&str; 12] = [
     "dcmotor",
 ];
 
-fn kind(tag: &str) -> &str {
-    if ACTUATORS.contains(&tag) { "actuator" } else { tag }
+/// Which elements share their defaults with this one. An equality of joints has the name of a
+/// joint, so it counts where the element is.
+fn kind(element: Element<'_>) -> &str {
+    let tag = element.name();
+    let is_equality = |parent: Element<'_>| parent.name() == "equality";
+    match tag {
+        "joint" | "tendon" if element.parent().is_some_and(is_equality) => "equality",
+        _ if ACTUATORS.contains(&tag) => "actuator",
+        "connect" | "weld" => "equality",
+        "spatial" | "fixed" => "tendon",
+        _ => tag,
+    }
 }
 
 /// A class of a [`Classes`].
@@ -92,7 +102,7 @@ impl<'a> Classes<'a> {
     fn fill(&mut self, class: ClassId, section: Element<'a>, report: &mut Report) {
         let mut seen = HashSet::new();
         for element in section.children().filter(|element| element.name() != "default") {
-            let kind = kind(element.name());
+            let kind = kind(element);
             let weaker = self.all[class.0].get(kind).copied();
             let depth = weaker.map_or(1, |layer| self.layers[layer].depth + 1);
             if depth > MAX_LAYERS {
@@ -162,7 +172,7 @@ impl<'a> Classes<'a> {
     ) -> Layers<'a> {
         let class = self.named(element, "class", around, report);
         let mut layers = vec![element];
-        let mut next = self.all[class.0].get(kind(element.name())).copied();
+        let mut next = self.all[class.0].get(kind(element)).copied();
         while let Some(layer) = next {
             layers.push(self.layers[layer].element);
             next = self.layers[layer].weaker;

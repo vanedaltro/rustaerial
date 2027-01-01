@@ -26,6 +26,8 @@ pub(crate) enum Check {
     Mass,
     /// A word for what is wrong with a sensor.
     Fault,
+    /// 1 for true and 0 for false.
+    Flag,
 }
 
 impl Slots {
@@ -40,6 +42,7 @@ impl Slots {
     pub fn data(&self, numbers: &[f64]) -> Data {
         match (self.check, numbers) {
             (Check::Fault, [number]) => word(FAULTS, number),
+            (Check::Flag, [number]) => Data::Flag(*number != 0.0),
             _ => Data::from_numbers(numbers),
         }
     }
@@ -54,6 +57,12 @@ impl Slots {
             let none = Data::Text("none".into());
             let word = if *data == Data::Nothing { &none } else { data };
             return Ok(vec![choose(FAULTS, word)?]);
+        }
+        if self.check == Check::Flag {
+            return match data {
+                Data::Flag(flag) => Ok(vec![f64::from(*flag)]),
+                _ => Err("it is either true or false".into()),
+            };
         }
         let count = if component.is_some() { 1 } else { self.count };
         let numbers = data.exactly(count)?;

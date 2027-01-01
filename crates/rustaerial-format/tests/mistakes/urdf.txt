@@ -142,7 +142,7 @@
 > main.xml:8:3: warning: <link>: no joint connects this link with the first one, so it is fixed to the world by itself
 > main.xml:13:5: warning: <limit>: the limits have no effect, because 'lower' must be given and below 'upper'
 > main.xml:13:32: warning: <limit>: the limit of the velocity is not supported and has no effect
-> main.xml:14:5: warning: <mimic>: a joint that follows another is not supported yet, so this one moves freely; add-aerial-manipulation brings it
+> main.xml:14:12: warning: <mimic>: there is no joint 'k', so this one moves freely
 > main.xml:16:3: warning: <transmission>: elements of this name are not read here and have no effect
 > main.xml:18:3: warning: <gazebo>: elements of this name are not read here and have no effect
 # URDF: limits

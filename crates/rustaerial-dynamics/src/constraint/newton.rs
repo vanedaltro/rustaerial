@@ -20,7 +20,8 @@ use rustaerial_math::{Real, SpatialInertia};
 use rustaerial_model::{Model, State};
 
 use super::cost::{Block, Row};
-use super::jacobian::{Column, Couplings, couple, fill_mass_matrix};
+use super::jacobian::{Column, Couplings, add_armature, couple, fill_mass_matrix};
+use super::lines::{Line, Lines, Size, Term};
 use super::matrix::{Layout, dot};
 use super::softness::max;
 use super::{Constraints, SolverReport};
@@ -71,9 +72,11 @@ pub(super) struct Memory<T: Real> {
     /// The errors of all rows and contacts, `J a - r`, and how the direction changes them.
     pub rows: Vec<[T; 2]>,
     pub blocks: Vec<[[T; 6]; 2]>,
+    lines: Vec<[T; 2]>,
     /// The second derivative of the cost of each row and contact.
     row_curvatures: Vec<T>,
     block_curvatures: Vec<[[T; 6]; 6]>,
+    line_curvatures: Vec<T>,
 }
 
 impl<T: Real> Memory<T> {
@@ -100,8 +103,10 @@ impl<T: Real> Memory<T> {
             moved_sizes: zeros,
             rows: vec![[T::ZERO; 2]; rows],
             blocks: vec![[[T::ZERO; 6]; 2]; contacts],
+            lines: vec![[T::ZERO; 2]; couplings.lines.lines],
             row_curvatures: vec![T::ZERO; rows],
             block_curvatures: vec![[[T::ZERO; 6]; 6]; contacts],
+            line_curvatures: vec![T::ZERO; couplings.lines.lines],
             couplings,
             layout,
         }
@@ -114,7 +119,15 @@ impl<T: Real> Memory<T> {
         let columns = couplings.columns.saturating_mul(size_of::<Column<T>>());
         let contact = columns.saturating_add(48 * size_of::<T>());
         let matrices = 2 * size_of::<T>() * Layout::new(&couplings.widest).size();
-        contacts.saturating_mul(contact).saturating_add(matrices)
+        contacts
+            .saturating_mul(contact)
+            .saturating_add(matrices)
+            .saturating_add(couplings.lines.bytes::<T>())
+    }
+
+    /// How many lines can act at once.
+    pub fn line_size(&self) -> Size {
+        self.couplings.lines
     }
 
     pub fn none() -> Self {
@@ -136,8 +149,10 @@ impl<T: Real> Memory<T> {
             moved_sizes: Vec::new(),
             rows: Vec::new(),
             blocks: Vec::new(),
+            lines: Vec::new(),
             row_curvatures: Vec::new(),
             block_curvatures: Vec::new(),
+            line_curvatures: Vec::new(),
         }
     }
 
@@ -149,13 +164,18 @@ impl<T: Real> Memory<T> {
 }
 
 pub(super) fn solve<T: Real>(model: &Model<T>, state: &State<T>, workspace: &mut Workspace<T>) {
-    let Workspace { bodies, links, axes, added, accelerations: free, constraints, .. } = workspace;
+    let Workspace { bodies, links, axes, added, tendons, accelerations: free, constraints, .. } =
+        workspace;
     let Contacts { found: contacts, .. } = &mut workspace.contacts;
-    let Constraints { forces, accelerations, rows, blocks, memory, report, .. } = constraints;
+    let Constraints { forces, accelerations, rows, blocks, lines, memory, report, .. } =
+        constraints;
     let options = &model.options().constraints;
     let Memory { whole, layout, mass, .. } = memory;
     fill_mass_matrix(model, state, bodies, links, axes, added, whole, layout, mass);
-    let mut search = Search { rows, blocks, free, accelerations, forces, memory };
+    if !model.tendons().is_empty() {
+        add_armature(model, tendons, layout, mass);
+    }
+    let mut search = Search { rows, blocks, lines, free, accelerations, forces, memory };
     search.couple();
 
     // Either from the accelerations of the last step, or from those without constraints
@@ -220,11 +240,15 @@ pub(super) fn solve<T: Real>(model: &Model<T>, state: &State<T>, workspace: &mut
     for (block, [error, _]) in blocks.iter().zip(&memory.blocks) {
         contacts[block.contact].force = block.respond(error).force;
     }
+    for (line, [error, _]) in lines.list.iter_mut().zip(&memory.lines) {
+        line.force = line.respond(*error).force;
+    }
 }
 
 struct Search<'a, T: Real> {
     rows: &'a [Row<T>],
     blocks: &'a [Block<T>],
+    lines: &'a Lines<T>,
     /// The accelerations without constraints, `a0`.
     free: &'a [T],
     /// The present ones, `a`.
@@ -246,6 +270,12 @@ impl<T: Real> Search<'_, T> {
                 couple(last, *velocity..velocity + 1, &mut end);
             }
         }
+        for line in &self.lines.list {
+            let mut end = None;
+            for Term { velocity, .. } in &self.lines.terms[line.terms.clone()] {
+                couple(last, *velocity..velocity + 1, &mut end);
+            }
+        }
     }
 
     /// Goes to these accelerations, or to those without constraints.
@@ -261,7 +291,11 @@ impl<T: Real> Search<'_, T> {
         for (row, own) in self.rows.iter().zip(rows) {
             own[0] += row.offset;
         }
-        for (block, own) in self.blocks.iter().zip(blocks) {
+        look_at_lines(self.lines, self.accelerations, &mut self.memory.lines, 0);
+        for (line, own) in self.lines.list.iter().zip(&mut self.memory.lines) {
+            own[0] += line.offset;
+        }
+        for (block, own) in self.blocks.iter().zip(&mut self.memory.blocks) {
             for (own, offset) in own[0].iter_mut().zip(block.offset) {
                 *own += offset;
             }
@@ -280,8 +314,10 @@ impl<T: Real> Search<'_, T> {
             noise,
             rows,
             blocks,
+            lines,
             row_curvatures,
             block_curvatures,
+            line_curvatures,
             ..
         } = &mut *self.memory;
         let mut cost = T::HALF * dot(change, momentum);
@@ -312,6 +348,18 @@ impl<T: Real> Search<'_, T> {
                     self.forces[*velocity] += force;
                     noise[*velocity] += force.abs();
                 }
+            }
+        }
+        for ((line, [error, _]), curvature) in
+            self.lines.list.iter().zip(lines).zip(line_curvatures)
+        {
+            let response = line.respond(*error);
+            *curvature = response.curvature;
+            cost += response.cost;
+            for Term { velocity, along } in &self.lines.terms[line.terms.clone()] {
+                let force = *along * response.force;
+                self.forces[*velocity] += force;
+                noise[*velocity] += force.abs();
             }
         }
         for ((own, momentum), force) in gradient.iter_mut().zip(&*momentum).zip(&*self.forces) {
@@ -350,6 +398,7 @@ impl<T: Real> Search<'_, T> {
             columns,
             row_curvatures,
             block_curvatures,
+            line_curvatures,
             ..
         } = &mut *self.memory;
         for (row, (&last, &heavy)) in last.iter().zip(&couplings.by_mass).enumerate() {
@@ -390,6 +439,19 @@ impl<T: Real> Search<'_, T> {
                 }
             }
         }
+        for (line, &stiffness) in self.lines.list.iter().zip(&*line_curvatures) {
+            if stiffness == T::ZERO {
+                continue;
+            }
+            let terms = &self.lines.terms[line.terms.clone()];
+            for (i, Term { velocity, along }) in terms.iter().enumerate() {
+                let force = stiffness * *along;
+                // Those of smaller velocities come later.
+                for other in &terms[i..] {
+                    curvature[layout.at(other.velocity, *velocity)] += force * other.along;
+                }
+            }
+        }
     }
 
     /// Finds the direction to go. Returns how much the cost is expected to fall, in terms
@@ -409,6 +471,7 @@ impl<T: Real> Search<'_, T> {
             moved_sizes,
             rows,
             blocks,
+            lines,
             ..
         } = &mut *self.memory;
         layout.factor(curvature, last);
@@ -419,6 +482,7 @@ impl<T: Real> Search<'_, T> {
         layout.multiply(mass, &couplings.by_mass, direction, moved, moved_sizes);
 
         look_at((self.rows, self.blocks), direction, columns, (rows, blocks), 1);
+        look_at_lines(self.lines, direction, lines, 1);
         let Memory { gradient, direction, .. } = &*self.memory;
         self.in_accelerations(gradient.iter().zip(direction).map(|(own, way)| *own * *way))
     }
@@ -483,6 +547,12 @@ impl<T: Real> Search<'_, T> {
                 size += (response.force * *change).abs();
                 curvature += response.curvature * *change * *change;
             }
+            for (line, [now, change]) in self.lines.list.iter().zip(&self.memory.lines) {
+                let response = line.respond(*now + *change * step);
+                slope -= response.force * *change;
+                size += (response.force * *change).abs();
+                curvature += response.curvature * *change * *change;
+            }
             for (block, [now, change]) in self.blocks.iter().zip(&self.memory.blocks) {
                 let at = std::array::from_fn(|axis| now[axis] + change[axis] * step);
                 let response = block.respond(&at);
@@ -528,7 +598,7 @@ impl<T: Real> Search<'_, T> {
     /// following from the accelerations again. So their rounding becomes smaller with the
     /// steps, and the forces of hard constraints are exact.
     fn advance(&mut self, step: T) {
-        let Memory { change, momentum, sizes, direction, moved, moved_sizes, rows, blocks, .. } =
+        let Memory { change, momentum, sizes, direction, moved, moved_sizes, rows, .. } =
             &mut *self.memory;
         for (index, change) in change.iter_mut().enumerate() {
             *change += direction[index] * step;
@@ -539,7 +609,10 @@ impl<T: Real> Search<'_, T> {
         for [error, change] in &mut rows[..self.rows.len()] {
             *error += *change * step;
         }
-        for [error, change] in &mut blocks[..self.blocks.len()] {
+        for [error, change] in &mut self.memory.lines[..self.lines.list.len()] {
+            *error += *change * step;
+        }
+        for [error, change] in &mut self.memory.blocks[..self.blocks.len()] {
             for (error, change) in error.iter_mut().zip(change) {
                 *error += *change * step;
             }
@@ -566,5 +639,19 @@ fn look_at<T: Real>(
                 own[place][axis] += motion[axis] * velocities[*velocity];
             }
         }
+    }
+}
+
+/// [`look_at`] for lines.
+fn look_at_lines<T: Real>(
+    lines: &Lines<T>,
+    velocities: &[T],
+    numbers: &mut [[T; 2]],
+    place: usize,
+) {
+    for (Line { terms, .. }, own) in lines.list.iter().zip(numbers) {
+        let terms = &lines.terms[terms.clone()];
+        own[place] =
+            terms.iter().fold(T::ZERO, |sum, term| sum + term.along * velocities[term.velocity]);
     }
 }

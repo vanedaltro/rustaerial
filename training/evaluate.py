@@ -24,6 +24,10 @@ from numpy.typing import NDArray
 import rustaerial
 
 
+EPISODES = 1000
+"""With which a policy is tested, if the settings of its training have no `episodes`."""
+
+
 @dataclass(frozen=True)
 class Policy:
     """A small network with `tanh` between its layers."""
@@ -73,11 +77,13 @@ class Success:
     - `reward`, `at_least` and `after`: from `after` seconds on, every single action earns at
       least so much of this term, without its weight.
     - `reward` and `at_least`: the sum of this term, without its weight, is at least so much.
+
+    With several vehicles, each of them has to do it.
     """
 
     def __init__(self, batch: rustaerial.Batch, wanted: dict[str, Any]) -> None:
         self.batch, self.wanted = batch, wanted
-        self.is_good = np.ones(batch.envs, np.bool_)
+        self.is_good = np.ones((batch.envs, len(batch.agents)), np.bool_)
         if "observation" in wanted:
             name = wanted["observation"]
             fields = [field.name for field in batch.observation_fields]
@@ -90,26 +96,26 @@ class Success:
     def look(self, flying: NDArray[np.bool_]) -> None:
         """After each step. `flying` says which episodes were not over before it."""
         batch, wanted = self.batch, self.wanted
-        self.is_good &= ~(flying & batch.ended)
+        self.is_good &= ~(flying & batch.ended)[:, None]
         if "after" not in wanted:
             return
         if "observation" in wanted:
             seen = np.where(
-                batch.ended[:, None], batch.final_observations[:, 0], batch.observations[:, 0]
+                batch.ended[:, None, None], batch.final_observations, batch.observations
             )
-            length = np.linalg.norm(seen[:, self.columns], axis=1) / self.scale
+            length = np.linalg.norm(seen[:, :, self.columns], axis=2) / self.scale
             holds = length <= wanted["at_most"]
         else:
-            holds = batch.term_rewards[:, 0, self.column] / self.weight >= wanted["at_least"] - 1e-3
+            holds = batch.term_rewards[:, :, self.column] / self.weight >= wanted["at_least"] - 1e-3
         counts = flying & (batch.actions_made * batch.action_time >= wanted["after"])
-        self.is_good &= holds | ~counts
+        self.is_good &= holds | ~counts[:, None]
 
     def result(self) -> NDArray[np.bool_]:
         if "after" in self.wanted:
-            return self.is_good
-        done = self.batch.final_term_returns[:, 0, self.column] / self.weight
+            return self.is_good.all(axis=1)
+        done = self.batch.final_term_returns[:, :, self.column] / self.weight
         # A sum of 32-bit numbers.
-        return np.asarray(self.is_good & (done >= self.wanted["at_least"] - 1e-3))
+        return np.asarray((self.is_good & (done >= self.wanted["at_least"] - 1e-3)).all(axis=1))
 
 
 def evaluate(
@@ -117,11 +123,12 @@ def evaluate(
     task: rustaerial.TaskLike,
     success: dict[str, Any],
     *,
-    episodes: int = 1000,
+    episodes: int = EPISODES,
     seed: int = 1_000_000,
     precise: bool = False,
 ) -> dict[str, Any]:
-    """One episode in each of `episodes` environments, without noise in the actions."""
+    """One episode in each of `episodes` environments, without noise in the actions. One policy
+    flies all vehicles of an environment, and returns are those of a vehicle."""
     batch = rustaerial.Batch(
         more_exact(task) if precise else task,
         episodes,
@@ -136,7 +143,7 @@ def evaluate(
         judge.look(flying)
         flying &= ~(batch.ended | batch.timed_out)
     reasons = np.bincount(batch.reasons, minlength=len(batch.reason_names))
-    terms = batch.final_term_returns[:, 0].mean(axis=0)
+    terms = batch.final_term_returns.mean(axis=(0, 1))
     return {
         "episodes": episodes,
         "seed": seed,
@@ -186,7 +193,7 @@ def differs(
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("folders", type=Path, nargs="+", help="what train.py has written")
-    parser.add_argument("--episodes", type=int, default=1000)
+    parser.add_argument("--episodes", type=int, help="instead of those of the settings")
     parser.add_argument("--seed", type=int, default=1_000_000)
     parser.add_argument("--precise", action="store_true", help="fly in a more exact simulation")
     parser.add_argument("--check", action="store_true", help="compare with evaluation.json")
@@ -200,7 +207,11 @@ def main() -> None:
     for folder in given.folders:
         settings = json.loads((folder / "settings.json").read_text("utf-8"))["training"]
         policy = Policy.load(folder / "policy.npz")
-        judge = {"episodes": given.episodes, "seed": given.seed, "precise": given.precise}
+        judge = {
+            "episodes": given.episodes or settings.get("episodes", EPISODES),
+            "seed": given.seed,
+            "precise": given.precise,
+        }
         if not given.check:
             found = evaluate(policy, settings["task"], settings["success"], **judge)
             print(json.dumps(found, indent=2))

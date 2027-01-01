@@ -157,10 +157,13 @@ jobs:
       - run: python crates/rustaerial-flight/tests/data/atmosphere.py --check
       - run: python crates/rustaerial-format/tests/data/compile.py --check
       - run: python crates/rustaerial-format/tests/data/contact.py --check
+      - run: python crates/rustaerial-format/tests/data/equality.py --check
       - run: python crates/rustaerial-format/tests/data/flight.py --check
       - run: python crates/rustaerial-format/tests/data/meshes.py --check
       - run: python crates/rustaerial-format/tests/data/saved.py --check
       - run: python crates/rustaerial-format/tests/data/schema.py --check
+      - run: python crates/rustaerial-format/tests/data/servo.py --check
+      - run: python crates/rustaerial-format/tests/data/tendon.py --check
       - run: python crates/rustaerial-render/tests/data/cameras.py --check
       # MuJoCo draws with OpenGL. Mesa has one that needs neither a card nor a display.
       - run: |

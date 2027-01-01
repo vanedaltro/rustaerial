@@ -162,7 +162,7 @@ fn check_friction<T: Real>(friction: &[f64]) -> Check {
     }
 }
 
-fn check_softness<T: Real>(softness: &Softness<f64>) -> Check {
+pub(crate) fn check_softness<T: Real>(softness: &Softness<f64>) -> Check {
     if fits::<T>(&softness.reference) && fits::<T>(&softness.impedance) {
         Ok(())
     } else {

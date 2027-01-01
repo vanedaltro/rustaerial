@@ -21,8 +21,8 @@ pub(crate) struct Memory<T> {
     mean_rates: Vec<T>,
     mean_accelerations: Vec<T>,
     mean_activation_rates: Vec<T>,
-    /// The length of each actuator at the start of the step.
-    lengths: Vec<T>,
+    /// The length and velocity of each actuator at the start of the step.
+    drives: Vec<[T; 2]>,
     /// The numbers of aircraft at the start of the step, and after it.
     properties: [Vec<T>; 2],
 }
@@ -38,7 +38,7 @@ impl<T: Real> Memory<T> {
             mean_rates: zeros.clone(),
             mean_accelerations: zeros,
             mean_activation_rates: vec![T::ZERO; model.activation_count()],
-            lengths: vec![T::ZERO; model.actuators().len()],
+            drives: vec![[T::ZERO; 2]; model.actuators().len()],
             properties: [model.property_start().to_vec(), model.property_start().to_vec()],
         }
     }
@@ -225,9 +225,9 @@ fn euler<T: Real>(
     add(&memory.velocities, accelerations, time, &mut state.velocities);
     move_positions(model, &memory.positions, &state.velocities, time, &mut state.positions);
     if !state.activations.is_empty() {
-        let lengths = actuation.drives.iter().map(|drive| drive.length);
+        let starts = actuation.drives.iter().map(|drive| [drive.length, drive.velocity]);
         let Memory { activations, .. } = &*memory;
-        advance(model, activations, &actuation.rates, lengths, &mut state.activations);
+        advance(model, activations, &actuation.rates, starts, &mut state.activations);
     }
 }
 
@@ -272,8 +272,8 @@ fn runge_kutta<T: Real>(
         let Workspace { accelerations, actuation, memory, .. } = &mut *workspace;
         if has_activations {
             if part == T::ZERO {
-                for (length, drive) in memory.lengths.iter_mut().zip(&actuation.drives) {
-                    *length = drive.length;
+                for (start, drive) in memory.drives.iter_mut().zip(&actuation.drives) {
+                    *start = [drive.length, drive.velocity];
                 }
             }
             for (mean, rate) in memory.mean_activation_rates.iter_mut().zip(&actuation.rates) {
@@ -292,8 +292,8 @@ fn runge_kutta<T: Real>(
     add(&memory.velocities, &memory.mean_accelerations, step, &mut state.velocities);
     move_positions(model, &memory.positions, &memory.mean_rates, step, &mut state.positions);
     if has_activations {
-        let Memory { activations, mean_activation_rates: rates, lengths, .. } = memory;
-        advance(model, activations, rates, lengths.iter().copied(), &mut state.activations);
+        let Memory { activations, mean_activation_rates: rates, drives, .. } = memory;
+        advance(model, activations, rates, drives.iter().copied(), &mut state.activations);
     }
 }
 

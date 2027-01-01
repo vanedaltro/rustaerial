@@ -24,6 +24,8 @@ pub(crate) enum Kind {
     HeightField,
     Pair,
     Exclusion,
+    Equality,
+    Tendon,
     Actuator,
     Sensor,
     /// Only in aerial blocks.
@@ -53,6 +55,8 @@ impl Display for Kind {
             Self::HeightField => "hfield",
             Self::Pair => "pair",
             Self::Exclusion => "exclude",
+            Self::Equality => "equality",
+            Self::Tendon => "tendon",
             Self::Actuator => "actuator",
             Self::Sensor => "sensor",
             Self::Rotor => "rotor",

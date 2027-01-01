@@ -33,7 +33,7 @@ impl Session {
         let fall = gravity.norm() * model.options().timestep;
         let is_free = model.joints().first().is_some_and(|joint| joint.kind == JointKind::Free);
         // One step says nothing about a force that follows its control value slowly.
-        let is_slow = model.actuators().iter().any(|actuator| actuator.activation.is_some());
+        let is_slow = model.actuators().iter().any(|actuator| !actuator.activations.is_empty());
         if !is_free || model.actuators().is_empty() || is_slow || fall == 0.0 {
             return Ok(None);
         }

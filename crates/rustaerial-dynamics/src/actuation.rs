@@ -6,16 +6,25 @@
 //! `mjd_actuator_vel` were the source for the order of clamping, for angles that
 //! are reached the short way round, and for which damping is implicit. See
 //! THIRD-PARTY.md.
+//!
+//! Actuators with a [`Law`] of their own are in [`laws`] and
+//! [`turning`], and those that pull a body to what it touches in [`suction`].
+
+mod laws;
+mod suction;
+pub(crate) mod turning;
 
 use rustaerial_math::{Mat3, Quat, Real, SpatialForce, SpatialInertia, SymMat3, Vec3};
 use rustaerial_model::{
-    Actuator, BodyMotion, Coupling, Dynamics, Forces, Joint, JointKind, JointLoad, Model, Options,
-    State, Target,
+    Actuator, BodyMotion, Coupling, Dynamics, Forces, Joint, JointKind, JointLoad, Law, Model,
+    Options, State, Target,
 };
 
 use crate::Workspace;
 use crate::kinematics::{attitude, vector};
+use crate::tendon::Tendons;
 use crate::tree::{self, Axis, Link, Response};
+use suction::Pull;
 
 /// Memory for the actuators. Empty if the model has none.
 #[derive(Clone, Debug)]
@@ -39,6 +48,17 @@ pub(crate) struct Actuation<T: Real> {
     moments: Vec<T>,
     responses: Vec<T>,
     response: Response<T>,
+    /// One for each tendon, if any of them limits the force of its actuators.
+    tensions: Vec<Tension<T>>,
+}
+
+/// What all actuators of a tendon that limits them do together.
+#[derive(Clone, Copy, Debug)]
+struct Tension<T> {
+    /// The sum of their forces, without what the bearings and magnets of motors do.
+    force: T,
+    /// What is left of each, so that the sum is not beyond the limits.
+    share: T,
 }
 
 /// What an actuator does at one moment.
@@ -78,19 +98,25 @@ impl<T: Real> Actuation<T> {
             moments: chains.clone(),
             responses: chains,
             response: Response::new(some(model.bodies().len())),
+            tensions: vec![Tension { force: T::ZERO, share: T::ONE }; tensions_for(model)],
         }
     }
 
     /// What decides how much memory there is.
-    pub fn sizes(&self) -> [usize; 3] {
-        [self.rates.len(), self.drives.len(), self.moments.len()]
+    pub fn sizes(&self) -> [usize; 4] {
+        [self.rates.len(), self.drives.len(), self.moments.len(), self.tensions.len()]
     }
 }
 
 /// The sizes that [`Actuation::sizes`] gives for this model.
-pub(crate) fn sizes_for<T: Real>(model: &Model<T>) -> [usize; 3] {
+pub(crate) fn sizes_for<T: Real>(model: &Model<T>) -> [usize; 4] {
     let chains = model.chain_count() * model.velocity_count();
-    [model.activation_count(), model.actuators().len(), chains]
+    [model.activation_count(), model.actuators().len(), chains, tensions_for(model)]
+}
+
+fn tensions_for<T: Real>(model: &Model<T>) -> usize {
+    let is_limited = model.tendons().iter().any(|tendon| tendon.actuator_force_range.is_some());
+    if is_limited { model.tendons().len() } else { 0 }
 }
 
 impl<T: Real> Drive<T> {
@@ -101,12 +127,18 @@ impl<T: Real> Drive<T> {
         actuator: &Actuator<T>,
         state: &State<T>,
         bodies: &[BodyMotion<T>],
+        tendons: &Tendons<T>,
     ) -> Self {
         let [a, b, c, d, e, f] = actuator.gear;
         let (first, second) = (Vec3::new(a, b, c), Vec3::new(d, e, f));
         let mut drive = Self::default();
         match actuator.target {
-            Target::Nothing => {}
+            // [`Pull`] does what acts on contacts.
+            Target::Nothing | Target::Body(_) => {}
+            Target::Tendon(tendon) => {
+                let motion = &tendons.motions[tendon];
+                (drive.length, drive.velocity) = (a * motion.length, a * motion.velocity);
+            }
             Target::Joint { joint, in_parent } => {
                 let joint = &model.joints()[joint];
                 drive.body = joint.body;
@@ -176,15 +208,14 @@ impl<T: Real> Drive<T> {
         drive
     }
 
-    /// Sets the force and its damping for this input.
+    /// Sets the force before its limits, and the damping, for this input.
     #[inline]
     fn push(&mut self, actuator: &Actuator<T>, input: T) {
         let of_target = |[constant, by_length, by_velocity]: [T; 3]| {
             constant + by_length * self.length + by_velocity * self.velocity
         };
         let input = nearest_turn(actuator, input, self.length);
-        let force = of_target(actuator.gain) * input + of_target(actuator.bias);
-        self.force = limited(force, actuator.force_range);
+        self.force = of_target(actuator.gain) * input + of_target(actuator.bias);
         self.damping = -(actuator.gain[2] * input + actuator.bias[2]);
     }
 
@@ -208,39 +239,172 @@ impl<T: Real> Drive<T> {
 /// it. Also computes how fast the activations change. Those that command rotors
 /// push nothing, and [`command`] has computed their force for the whole step.
 pub(crate) fn apply<T: Real>(model: &Model<T>, state: &State<T>, workspace: &mut Workspace<T>) {
-    let Workspace { bodies, links, axes, forces, actuation, .. } = workspace;
+    let Workspace { bodies, links, axes, forces, tendons, actuation, contacts, .. } = workspace;
     let has_actuation = model.options().actuation;
-    let has_limits = has_limits(model);
-    if has_limits {
+    let keeps_efforts = keeps_efforts(model);
+    if keeps_efforts {
         actuation.pushes.fill(SpatialForce::ZERO);
         actuation.efforts.fill(T::ZERO);
     }
+    if !actuation.tensions.is_empty() {
+        share_tendons(model, state, bodies, tendons, actuation);
+    }
     for (number, actuator) in model.actuators().iter().enumerate() {
-        let (input, rate) = input(model, actuator, state.controls[number], &state.activations);
+        if let Some(law) = actuator.law {
+            let law = &model.laws()[law];
+            let scene = Scene { model, state, bodies, tendons };
+            let (mut drive, rest) = follow(scene, actuator, law, &mut actuation.rates);
+            if actuator.commands_rotor {
+                continue;
+            }
+            limit(actuator, &mut drive, &mut actuation.tensions);
+            drive.force += rest;
+            add_force(actuator, &drive, tendons, forces);
+            if keeps_efforts {
+                let Actuation { pushes, efforts, .. } = &mut *actuation;
+                add_efforts(actuator, &drive, tendons, pushes, efforts);
+            }
+            actuation.drives[number] = drive;
+            continue;
+        }
+        let (input, rate) = input(model, actuator, state);
         if let Some(at) = actuator.activation {
             actuation.rates[at] = rate;
         }
         if actuator.commands_rotor {
             continue;
         }
-        let mut drive = Drive::of(model, actuator, state, bodies);
-        if actuator.is_enabled && has_actuation {
+        let mut drive = Drive::of(model, actuator, state, bodies, tendons);
+        if let Target::Body(body) = actuator.target {
+            let pull = Pull::new(model, bodies, &contacts.found, body);
+            drive.velocity = pull.speed();
+            if actuator.is_enabled && has_actuation {
+                drive.push(actuator, input);
+                drive.force = limited(drive.force, actuator.force_range);
+                let force = drive.force;
+                pull.visit(|body, push| {
+                    forces.bodies_mut()[body].force += push * force;
+                    actuation.pushes[body] += push * force;
+                });
+            }
+        } else if actuator.is_enabled && has_actuation {
             drive.push(actuator, input);
-            add_force(&drive, forces);
-            if has_limits {
-                add_efforts(&drive, &mut actuation.pushes, &mut actuation.efforts);
+            limit(actuator, &mut drive, &mut actuation.tensions);
+            add_force(actuator, &drive, tendons, forces);
+            if keeps_efforts {
+                let Actuation { pushes, efforts, .. } = &mut *actuation;
+                add_efforts(actuator, &drive, tendons, pushes, efforts);
             }
         }
         actuation.drives[number] = drive;
     }
-    if has_limits {
+    if keeps_efforts {
         let Actuation { pushes, efforts, .. } = &mut *actuation;
         tree::project(model, bodies, links, axes, pushes, efforts);
         limit_joints(model, efforts, forces);
     }
     if forces.wants_damping() {
-        add_damping(model, actuation, has_limits, forces);
+        add_damping(model, actuation, keeps_efforts, forces);
     }
+}
+
+/// What [`follow`] looks at.
+#[derive(Clone, Copy)]
+struct Scene<'a, T: Real> {
+    model: &'a Model<T>,
+    state: &'a State<T>,
+    bodies: &'a [BodyMotion<T>],
+    tendons: &'a Tendons<T>,
+}
+
+/// What an actuator with a law of its own does before its limits, and the part of its force
+/// that no limit holds back.
+// Most models have none, and then this should not be in the way of the rest.
+#[inline(never)]
+fn follow<T: Real>(
+    scene: Scene<'_, T>,
+    actuator: &Actuator<T>,
+    law: &Law<T>,
+    rates: &mut [T],
+) -> (Drive<T>, T) {
+    let Scene { model, state, bodies, tendons } = scene;
+    let (mut drive, mut rest) = if let Law::Orientation(servo) = law {
+        (turning::follow(model, *servo, actuator, state, bodies, rates), T::ZERO)
+    } else {
+        let mut drive = Drive::of(model, actuator, state, bodies, tendons);
+        let rest = drive.follow(model, law, actuator, state, rates);
+        (drive, rest)
+    };
+    if !actuator.is_enabled || !model.options().actuation {
+        (drive.force, drive.damping, rest) = (T::ZERO, T::ZERO, T::ZERO);
+        rates[actuator.activations.clone()].fill(T::ZERO);
+    }
+    (drive, rest)
+}
+
+/// Keeps the force of an actuator in its limits, after those of its tendon.
+#[inline]
+fn limit<T: Real>(actuator: &Actuator<T>, drive: &mut Drive<T>, tensions: &mut [Tension<T>]) {
+    if let Target::Tendon(tendon) = actuator.target
+        && let Some(tension) = tensions.get_mut(tendon)
+    {
+        drive.force = limited(drive.force * tension.share, actuator.force_range);
+        tension.force += drive.force;
+    } else {
+        drive.force = limited(drive.force, actuator.force_range);
+    }
+}
+
+/// Finds out what part of its force each actuator of a tendon keeps. Together they stay in the
+/// limits of the tendon.
+#[inline(never)]
+fn share_tendons<T: Real>(
+    model: &Model<T>,
+    state: &State<T>,
+    bodies: &[BodyMotion<T>],
+    tendons: &Tendons<T>,
+    actuation: &mut Actuation<T>,
+) {
+    let Actuation { tensions, rates, .. } = actuation;
+    tensions.fill(Tension { force: T::ZERO, share: T::ONE });
+    for actuator in model.actuators() {
+        let Target::Tendon(tendon) = actuator.target else { continue };
+        let is_on = actuator.is_enabled && model.options().actuation;
+        if !is_on || model.tendons()[tendon].actuator_force_range.is_none() {
+            continue;
+        }
+        let force = if let Some(law) = actuator.law {
+            let scene = Scene { model, state, bodies, tendons };
+            follow(scene, actuator, &model.laws()[law], rates).0.force
+        } else {
+            let mut drive = Drive::of(model, actuator, state, bodies, tendons);
+            drive.push(actuator, input(model, actuator, state).0);
+            drive.force
+        };
+        tensions[tendon].force += force;
+    }
+    for (tendon, Tension { force, share }) in model.tendons().iter().zip(tensions) {
+        if let Some(range) = tendon.actuator_force_range {
+            let allowed = range.clamp(*force);
+            // As in MuJoCo, limits that leave out zero do not make a force where there is none.
+            if allowed != *force && *force != T::ZERO {
+                *share = allowed / *force;
+            }
+        }
+        *force = T::ZERO;
+    }
+}
+
+/// Whether the actuators of a tendon are held back by its limits, so that their force does not
+/// change with the speed. The sum of what they keep differs from the limit by rounding.
+fn is_held<T: Real>(model: &Model<T>, target: Target<T>, tensions: &[Tension<T>]) -> bool {
+    let Target::Tendon(tendon) = target else { return false };
+    let Some(tension) = tensions.get(tendon) else { return false };
+    model.tendons()[tendon].actuator_force_range.is_some_and(|range| {
+        let near = |limit: T| limit.abs() * T::EPSILON * T::from_f64(64.0);
+        tension.force <= range.lower + near(range.lower)
+            || tension.force >= range.upper - near(range.upper)
+    })
 }
 
 /// The force of an actuator that commands a rotor, before its gear. Zero if it is off.
@@ -249,14 +413,25 @@ pub(crate) fn command<T: Real>(
     number: usize,
     state: &State<T>,
     bodies: &[BodyMotion<T>],
+    tendons: &Tendons<T>,
     actuation: &mut Actuation<T>,
 ) -> T {
     let actuator = &model.actuators()[number];
     let drive = &mut actuation.drives[number];
-    *drive = Drive::of(model, actuator, state, bodies);
+    if let Some(law) = actuator.law {
+        let law = &model.laws()[law];
+        let scene = Scene { model, state, bodies, tendons };
+        let (next, rest) = follow(scene, actuator, law, &mut actuation.rates);
+        *drive = next;
+        drive.force = limited(drive.force, actuator.force_range) + rest;
+        drive.damping = T::ZERO;
+        return drive.force;
+    }
+    *drive = Drive::of(model, actuator, state, bodies, tendons);
     if actuator.is_enabled && model.options().actuation {
-        let (input, _) = input(model, actuator, state.controls[number], &state.activations);
+        let (input, _) = input(model, actuator, state);
         drive.push(actuator, input);
+        drive.force = limited(drive.force, actuator.force_range);
         // It does not push the body, so it does not damp it either.
         drive.damping = T::ZERO;
     }
@@ -265,16 +440,11 @@ pub(crate) fn command<T: Real>(
 
 /// What the gain of an actuator multiplies, and how fast its activation changes.
 #[inline]
-fn input<T: Real>(
-    model: &Model<T>,
-    actuator: &Actuator<T>,
-    control: T,
-    activations: &[T],
-) -> (T, T) {
-    let control = limited(control, actuator.control_range);
+fn input<T: Real>(model: &Model<T>, actuator: &Actuator<T>, state: &State<T>) -> (T, T) {
+    let control = limited(state.controls[actuator.controls.start], actuator.control_range);
     let Some(at) = actuator.activation else { return (control, T::ZERO) };
     let Options { timestep, actuation, .. } = *model.options();
-    let activation = activations[at];
+    let activation = state.activations[at];
     let rate = if actuation { rate(actuator, control, activation) } else { T::ZERO };
     if actuator.acts_early {
         (next_activation(actuator, activation, rate, timestep), rate)
@@ -316,13 +486,13 @@ fn nearest_turn<T: Real>(actuator: &Actuator<T>, angle: T, to: T) -> T {
     angle - period * T::from_f64(((angle - to) / period).to_f64().round())
 }
 
-/// Moves the activations by a step. `rates` are those over the step, and
-/// `lengths` those of the targets at its start.
+/// Moves the activations by a step. `rates` are those over the step, and `starts` the lengths
+/// and velocities of the targets at its start.
 pub(crate) fn advance<T: Real>(
     model: &Model<T>,
     from: &[T],
     rates: &[T],
-    lengths: impl Iterator<Item = T>,
+    starts: impl Iterator<Item = [T; 2]>,
     to: &mut [T],
 ) {
     if !model.options().actuation {
@@ -330,8 +500,10 @@ pub(crate) fn advance<T: Real>(
         return;
     }
     let step = model.options().timestep;
-    for (actuator, length) in model.actuators().iter().zip(lengths) {
-        if let Some(at) = actuator.activation {
+    for (actuator, [length, speed]) in model.actuators().iter().zip(starts) {
+        if let Some(law) = actuator.law {
+            laws::advance(&model.laws()[law], actuator, from, rates, speed, step, to);
+        } else if let Some(at) = actuator.activation {
             let next = next_activation(actuator, from[at], rates[at], step);
             to[at] = nearest_turn(actuator, next, length);
         }
@@ -347,7 +519,16 @@ fn on_velocities<'v, T: Real, V>(
     values[drive.first..][..drive.velocities].iter_mut().zip(drive.on_joint)
 }
 
-fn add_force<T: Real>(drive: &Drive<T>, forces: &mut Forces<T>) {
+fn add_force<T: Real>(
+    actuator: &Actuator<T>,
+    drive: &Drive<T>,
+    tendons: &Tendons<T>,
+    forces: &mut Forces<T>,
+) {
+    if let Target::Tendon(tendon) = actuator.target {
+        tendons.push(tendon, actuator.gear[0] * drive.force, forces);
+        return;
+    }
     for (body, push) in drive.on_bodies {
         forces.bodies_mut()[body].force += push * drive.force;
     }
@@ -373,27 +554,50 @@ fn limit_joints<T: Real>(model: &Model<T>, efforts: &mut [T], forces: &mut Force
 fn add_damping<T: Real>(
     model: &Model<T>,
     actuation: &mut Actuation<T>,
-    has_limits: bool,
+    knows_efforts: bool,
     forces: &mut Forces<T>,
 ) {
-    let Actuation { drives, across, efforts, .. } = actuation;
+    let Actuation { drives, across, efforts, tensions, .. } = actuation;
     across.fill(T::ZERO);
     for (actuator, drive) in model.actuators().iter().zip(drives) {
-        // A force at its limit does not change with the velocity.
-        let is_free = actuator.force_range.is_none_or(|range| range.has_inside(drive.force));
+        if actuator.law.is_none() && drive.damping == T::ZERO {
+            continue;
+        }
+        let law = actuator.law.map(|law| &model.laws()[law]);
+        // A force at its limit does not change with the velocity. Motors and servos for
+        // attitudes have looked at this already.
+        let is_free = matches!(law, Some(Law::DcMotor(_) | Law::Orientation(_)))
+            || actuator.force_range.is_none_or(|range| range.has_inside(drive.force));
+        let is_free = is_free && !is_held(model, actuator.target, tensions);
         let joint = match actuator.target {
-            Target::Joint { joint, .. } if has_limits => Some(&model.joints()[joint]),
+            Target::Joint { joint, .. } if knows_efforts => Some(&model.joints()[joint]),
             _ => None,
         };
         let is_joint_free = joint.is_none_or(|joint| {
             let range = joint.actuator_force_range;
             range.is_none_or(|range| range.has_inside(efforts[joint.velocity]))
         });
-        if !is_free || !is_joint_free {
+        if !is_free {
+            drive.damping = T::ZERO;
+        }
+        if let Some(Law::DcMotor(motor)) = law
+            && motor.friction.stiffness > T::ZERO
+            && actuator.is_enabled
+            && !actuator.commands_rotor
+            && model.options().actuation
+        {
+            // The limits of a motor do not hold back its bearings.
+            drive.damping += motor.friction.damping;
+        }
+        if !is_joint_free {
             drive.damping = T::ZERO;
         }
         let damping = drive.damping;
         if damping == T::ZERO {
+            continue;
+        }
+        if let Some(Law::Orientation(_)) = law {
+            turning::add_damping(actuator.coupling, drive, damping, forces);
             continue;
         }
         match actuator.coupling {
@@ -431,7 +635,7 @@ fn turned_balls<'m, T: Real>(
 /// damping of a ball joint couples its velocities, this turns its axes to those
 /// in which it does not. `time` is that of implicit damping.
 pub(crate) fn turn_balls<T: Real>(model: &Model<T>, workspace: &mut Workspace<T>, time: T) {
-    let Workspace { axes, forces, added, actuation, .. } = workspace;
+    let Workspace { axes, forces, added, tendons, actuation, .. } = workspace;
     let Actuation { across, turns, .. } = actuation;
     for (at, turn) in turned_balls(model, across).zip(turns) {
         let [xy, xz, yz] = [0, 1, 2].map(|i| across[at + i] * time);
@@ -440,6 +644,7 @@ pub(crate) fn turn_balls<T: Real>(model: &Model<T>, workspace: &mut Workspace<T>
         added[at..at + 3].copy_from_slice(&values.to_array());
         *turn = vectors;
         turn_axes(&mut axes[at..at + 3], vectors);
+        tendons.turn(at, vectors);
         turn_loads(&mut forces.joints_mut()[at..at + 3], vectors);
     }
 }
@@ -461,11 +666,12 @@ fn turn_axes<T: Real>(axes: &mut [Axis<T>], turn: Mat3<T>) {
 
 /// Turns the accelerations back, and also the axes and forces, which sensors still need.
 pub(crate) fn turn_balls_back<T: Real>(model: &Model<T>, workspace: &mut Workspace<T>) {
-    let Workspace { axes, forces, accelerations, actuation, .. } = workspace;
+    let Workspace { axes, forces, accelerations, tendons, actuation, .. } = workspace;
     for (at, turn) in turned_balls(model, &actuation.across).zip(&actuation.turns) {
         let turned = *turn * vector(accelerations, at);
         accelerations[at..at + 3].copy_from_slice(&turned.to_array());
         turn_axes(&mut axes[at..at + 3], turn.transpose());
+        tendons.turn(at, turn.transpose());
         turn_loads(&mut forces.joints_mut()[at..at + 3], turn.transpose());
     }
 }
@@ -477,28 +683,44 @@ pub(crate) fn efforts<'w, T: Real>(
     bodies: &[BodyMotion<T>],
     links: &[Link<T>],
     axes: &[Axis<T>],
+    tendons: &Tendons<T>,
     actuation: &'w mut Actuation<T>,
 ) -> &'w [T] {
     let Actuation { drives, pushes, efforts, .. } = actuation;
-    if has_limits(model) {
+    if keeps_efforts(model) {
         // They are known already, together with the limits.
         return efforts;
     }
     pushes.fill(SpatialForce::ZERO);
     efforts.fill(T::ZERO);
     let drives = model.actuators().iter().zip(drives);
-    for (_, drive) in drives.filter(|(actuator, _)| !actuator.commands_rotor) {
-        add_efforts(drive, pushes, efforts);
+    for (actuator, drive) in drives.filter(|(actuator, _)| !actuator.commands_rotor) {
+        add_efforts(actuator, drive, tendons, pushes, efforts);
     }
     tree::project(model, bodies, links, axes, pushes, efforts);
     efforts
 }
 
-fn has_limits<T: Real>(model: &Model<T>) -> bool {
+/// Whether [`apply`] has to find out what the actuators do along each velocity: for the limits of
+/// joints, and because only there the pull on contacts is known.
+fn keeps_efforts<T: Real>(model: &Model<T>) -> bool {
     model.joints().iter().any(|joint| joint.actuator_force_range.is_some())
+        || model.actuators().iter().any(|actuator| matches!(actuator.target, Target::Body(_)))
 }
 
-fn add_efforts<T: Real>(drive: &Drive<T>, pushes: &mut [SpatialForce<T>], efforts: &mut [T]) {
+fn add_efforts<T: Real>(
+    actuator: &Actuator<T>,
+    drive: &Drive<T>,
+    tendons: &Tendons<T>,
+    pushes: &mut [SpatialForce<T>],
+    efforts: &mut [T],
+) {
+    if let Target::Tendon(tendon) = actuator.target {
+        for term in tendons.terms(tendon) {
+            efforts[term.velocity] += term.along * actuator.gear[0] * drive.force;
+        }
+        return;
+    }
     for (body, push) in drive.on_bodies {
         pushes[body] += push * drive.force;
     }
@@ -517,41 +739,50 @@ fn add_efforts<T: Real>(drive: &Drive<T>, pushes: &mut [SpatialForce<T>], effort
 /// given matrix", *Annals of Mathematical Statistics* 21(1), 1950. `time` is that
 /// of implicit damping.
 pub(crate) fn solve_chains<T: Real>(model: &Model<T>, workspace: &mut Workspace<T>, time: T) {
-    let Workspace { bodies, links, axes, added, accelerations, actuation, .. } = workspace;
+    let Workspace { bodies, links, axes, added, accelerations, tendons, actuation, .. } = workspace;
     let Actuation { drives, moments, responses, response, pushes, .. } = actuation;
     let size = model.velocity_count();
     let mut done = 0;
     let actuators = model.actuators().iter().zip(drives);
-    for (_, drive) in actuators.filter(|(actuator, _)| actuator.coupling == Coupling::Chain) {
+    for (actuator, drive) in actuators.filter(|(actuator, _)| actuator.coupling == Coupling::Chain)
+    {
         let strength = drive.damping * time;
         if strength == T::ZERO {
             continue;
         }
-        let (before, moments) = moments.split_at_mut(done * size);
-        let (responses_before, responses) = responses.split_at_mut(done * size);
-        let (moments, own) = (&mut moments[..size], &mut responses[..size]);
-        moments.fill(T::ZERO);
-        pushes.fill(SpatialForce::ZERO);
-        for (body, push) in drive.on_bodies {
-            pushes[body] += push;
+        let turns = turning::is_attitude(model, actuator);
+        for axis in turning::axes().into_iter().take(if turns { 3 } else { 1 }) {
+            let (before, moments) = moments.split_at_mut(done * size);
+            let (responses_before, responses) = responses.split_at_mut(done * size);
+            let (moments, own) = (&mut moments[..size], &mut responses[..size]);
+            moments.fill(T::ZERO);
+            pushes.fill(SpatialForce::ZERO);
+            // Together this is a unit force of the actuator.
+            let unit = if turns {
+                turning::torque(model, actuator, bodies, axis)
+            } else {
+                Drive { force: T::ONE, ..*drive }
+            };
+            add_efforts(actuator, &unit, tendons, pushes, moments);
+            tree::project(model, bodies, links, axes, pushes, moments);
+            response.solve(model, bodies, links, axes, added, time, moments, own);
+            tendons.correct(own);
+            // The change of those before is part of the matrix by now. Each response
+            // is kept with its strength over the divisor in it, so that this is one
+            // product.
+            let earlier = before.chunks_exact(size).zip(responses_before.chunks_exact(size));
+            for (moments, scaled) in earlier {
+                let along = dot(moments, own);
+                add_scaled(own, scaled, -along);
+            }
+            let along = dot(moments, accelerations);
+            let factor = strength / (T::ONE + strength * dot(moments, own));
+            for value in &mut *own {
+                *value *= factor;
+            }
+            add_scaled(accelerations, own, -along);
+            done += 1;
         }
-        tree::project(model, bodies, links, axes, pushes, moments);
-        response.solve(model, bodies, links, axes, added, true, moments, own);
-        // The change of those before is part of the matrix by now. Each response
-        // is kept with its strength over the divisor in it, so that this is one
-        // product.
-        for (moments, scaled) in before.chunks_exact(size).zip(responses_before.chunks_exact(size))
-        {
-            let along = dot(moments, own);
-            add_scaled(own, scaled, -along);
-        }
-        let along = dot(moments, accelerations);
-        let factor = strength / (T::ONE + strength * dot(moments, own));
-        for value in &mut *own {
-            *value *= factor;
-        }
-        add_scaled(accelerations, own, -along);
-        done += 1;
     }
 }
 

@@ -10,6 +10,8 @@ mod assets;
 pub(crate) mod attach;
 mod bodies;
 mod contact;
+mod copies;
+mod equalities;
 mod joints;
 mod keyframes;
 mod mass;
@@ -18,6 +20,7 @@ mod replicate;
 mod sensors;
 mod shapes;
 mod sites;
+mod tendons;
 mod tuning;
 mod views;
 
@@ -222,6 +225,8 @@ pub(crate) struct Origins {
     pub shapes: Vec<Origin>,
     pub pairs: Vec<Origin>,
     pub sensors: Vec<Origin>,
+    pub equalities: Vec<Origin>,
+    pub tendons: Vec<Origin>,
 }
 
 #[derive(Clone)]
@@ -264,6 +269,8 @@ impl Origins {
             Part::Shape(number) => self.shapes.get(number),
             Part::Pair(number) => self.pairs.get(number),
             Part::Sensor(number) => self.sensors.get(number),
+            Part::Equality(number) => self.equalities.get(number),
+            Part::Tendon(number) => self.tendons.get(number),
             // The reader checks all that the builder does.
             Part::Exclusion(_) | Part::HeightField(_) => None,
         }
@@ -319,6 +326,8 @@ pub(crate) fn compile(
     views::headlight(&mut context);
     bodies::compile(&mut context);
     contact::compile(&mut context);
+    tendons::compile(&mut context);
+    equalities::compile(&mut context);
     actuators::compile(&mut context);
     tuning::compile(&mut context);
     options::apply_flags(&mut context);
@@ -347,8 +356,10 @@ fn check_defaults(context: &mut Context<'_, '_>) {
                 "camera" | "light" => views::check_default(&layers, source, context.report),
                 "pair" => contact::check_default(&layers, context.report),
                 "mesh" | "texture" | "material" => assets::check_default(&layers, context.report),
-                // These give a warning, and nothing reads them.
-                "flex" | "equality" | "tendon" => {}
+                "equality" => equalities::check_default(&layers, context.report),
+                "tendon" => tendons::check_default(&layers, source, context.report),
+                // They give a warning, and nothing reads them.
+                "flex" => {}
                 _ => actuators::check_default(&layers, context.report),
             }
         }

@@ -3,7 +3,6 @@
 
 use super::{Attributes, Known, Status, attributes, quiet, reason, used};
 
-const ARMS: Status = Status::Later("add-aerial-manipulation");
 const COVERED: &str = "the element gives a warning";
 const DISPLAY: Status = Status::Quiet(reason::DISPLAY);
 
@@ -113,31 +112,29 @@ pub(super) const PAIR: Known = Known::new(
 );
 static PAIR_ELEMENT: Known = PAIR;
 
-const SHARED_EQUALITY: Attributes = quiet(COVERED, "active solimp solref");
-pub(super) static DEFAULT_EQUALITY: Known = covered("equality", &[SHARED_EQUALITY]).as_default();
+const SHARED_EQUALITY: Attributes = used("active solimp solref");
+pub(super) static DEFAULT_EQUALITY: Known =
+    Known::new("equality", Status::Used, &[SHARED_EQUALITY]).as_default();
 pub(super) static EQUALITY: Known = Known::new("equality", Status::Used, &[]).with(&[
     known!(Known::new(
         "connect",
-        ARMS,
-        &[SHARED_EQUALITY, quiet(COVERED, "anchor body1 body2 class name site1 site2")]
+        Status::Used,
+        &[SHARED_EQUALITY, used("anchor body1 body2 class name site1 site2")]
     )),
     known!(Known::new(
         "weld",
-        ARMS,
-        &[
-            SHARED_EQUALITY,
-            quiet(COVERED, "anchor body1 body2 class name relpose site1 site2 torquescale")
-        ]
+        Status::Used,
+        &[SHARED_EQUALITY, used("anchor body1 body2 class name relpose site1 site2 torquescale")]
     )),
     known!(Known::new(
         "joint",
-        ARMS,
-        &[SHARED_EQUALITY, quiet(COVERED, "class joint1 joint2 name polycoef")]
+        Status::Used,
+        &[SHARED_EQUALITY, used("class joint1 joint2 name polycoef")]
     )),
     known!(Known::new(
         "tendon",
-        ARMS,
-        &[SHARED_EQUALITY, quiet(COVERED, "class name polycoef tendon1 tendon2")]
+        Status::Used,
+        &[SHARED_EQUALITY, used("class name polycoef tendon1 tendon2")]
     )),
     known!(Known::new(
         "flex",
@@ -151,28 +148,45 @@ pub(super) static EQUALITY: Known = Known::new("equality", Status::Used, &[]).wi
     )),
 ]);
 
-const SHARED_TENDON: Attributes = quiet(
-    COVERED,
-    "actuatorfrclimited actuatorfrcrange armature damping frictionloss group limited margin range \
-     solimpfriction solimplimit solreffriction solreflimit springlength springyield stiffness user",
-);
-const DRAWN_TENDON: Attributes = quiet(COVERED, "material rgba tensionref width");
+const SHARED_TENDON: &[Attributes] = &[
+    used(
+        "actuatorfrclimited actuatorfrcrange armature damping frictionloss limited margin range \
+         solimpfriction solimplimit solreffriction solreflimit springlength stiffness",
+    ),
+    attributes(Status::NotPlanned, "springyield").unless("0"),
+    quiet(reason::DISPLAY, "group"),
+    quiet(reason::USER, "user"),
+    used("class name").not_in_defaults(),
+];
+/// Those of `spatial`, which a default class can also have.
+const DRAWN_TENDON: &[Attributes] = &[
+    SHARED_TENDON[0],
+    SHARED_TENDON[1],
+    SHARED_TENDON[2],
+    SHARED_TENDON[3],
+    SHARED_TENDON[4],
+    used("material rgba width"),
+    quiet("it only matters with `capstan`", "tensionref"),
+];
 pub(super) static DEFAULT_TENDON: Known =
-    covered("tendon", &[SHARED_TENDON, DRAWN_TENDON]).as_default();
+    Known::new("tendon", Status::Used, DRAWN_TENDON).as_default();
 pub(super) static TENDON: Known = Known::new("tendon", Status::Used, &[]).with(&[
-    known!(
-        Known::new("spatial", ARMS, &[SHARED_TENDON, DRAWN_TENDON, quiet(COVERED, "class name")])
-            .with(&[&TENDON_SITE, &TENDON_GEOM, &TENDON_PULLEY])
-    ),
-    known!(
-        Known::new("fixed", ARMS, &[SHARED_TENDON, quiet(COVERED, "class name")])
-            .with(&[&TENDON_JOINT])
-    ),
+    known!(Known::new("spatial", Status::Used, DRAWN_TENDON).with(&[
+        &TENDON_SITE,
+        &TENDON_GEOM,
+        &TENDON_PULLEY
+    ])),
+    known!(Known::new("fixed", Status::Used, SHARED_TENDON).with(&[&TENDON_JOINT])),
 ]);
-static TENDON_SITE: Known = covered("site", &[quiet(COVERED, "capstan site")]);
-static TENDON_GEOM: Known = covered("geom", &[quiet(COVERED, "capstan geom sidesite turns")]);
-static TENDON_PULLEY: Known = covered("pulley", &[quiet(COVERED, "divisor")]);
-static TENDON_JOINT: Known = covered("joint", &[quiet(COVERED, "coef joint")]);
+const CAPSTAN: Attributes = attributes(Status::NotPlanned, "capstan").unless("0");
+static TENDON_SITE: Known = Known::new("site", Status::Used, &[used("site"), CAPSTAN]);
+static TENDON_GEOM: Known = Known::new(
+    "geom",
+    Status::Used,
+    &[used("geom sidesite"), CAPSTAN, attributes(Status::NotPlanned, "turns")],
+);
+static TENDON_PULLEY: Known = Known::new("pulley", Status::Used, &[used("divisor")]);
+static TENDON_JOINT: Known = Known::new("joint", Status::Used, &[used("coef joint")]);
 
 const SHARED_FLEX: Attributes = quiet(COVERED, "flatskin group material radius rgba");
 const FLEX_PARTS: &[&Known] = &[&FLEX_CONTACT, &FLEX_EDGE, &FLEX_ELASTICITY];
@@ -275,21 +289,21 @@ pub(super) static SENSOR: Known = Known::new("sensor", Status::Used, &[]).with(&
     sensor!("rangefinder", "camera data site"),
     sensor!("jointpos", "joint"),
     sensor!("jointvel", "joint"),
-    other_sensor!("tendonpos", ARMS, "tendon"),
-    other_sensor!("tendonvel", ARMS, "tendon"),
+    sensor!("tendonpos", "tendon"),
+    sensor!("tendonvel", "tendon"),
     sensor!("actuatorpos", "actuator"),
     sensor!("actuatorvel", "actuator"),
     sensor!("actuatorfrc", "actuator"),
     sensor!("jointactuatorfrc", "joint"),
-    other_sensor!("tendonactuatorfrc", ARMS, "tendon"),
+    sensor!("tendonactuatorfrc", "tendon"),
     sensor!("ballquat", "joint"),
     sensor!("ballangvel", "joint"),
     sensor!("jointlimitpos", "joint"),
     sensor!("jointlimitvel", "joint"),
     sensor!("jointlimitfrc", "joint"),
-    other_sensor!("tendonlimitpos", ARMS, "tendon"),
-    other_sensor!("tendonlimitvel", ARMS, "tendon"),
-    other_sensor!("tendonlimitfrc", ARMS, "tendon"),
+    sensor!("tendonlimitpos", "tendon"),
+    sensor!("tendonlimitvel", "tendon"),
+    sensor!("tendonlimitfrc", "tendon"),
     sensor!("framepos", "objname objtype refname reftype"),
     sensor!("framequat", "objname objtype refname reftype"),
     sensor!("framexaxis", "objname objtype refname reftype"),

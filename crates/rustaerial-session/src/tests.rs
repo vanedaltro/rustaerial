@@ -44,6 +44,8 @@ fn find_every_number(mut session: Session) {
         velocities: _,
         activations: _,
         controls: _,
+        equalities: _,
+        held_places: _,
         joint_forces: _,
         body_forces: _,
         masses: _,
@@ -79,20 +81,30 @@ fn find_every_number(mut session: Session) {
                     *number = 2.0;
                     continue;
                 }
+                // It is only true or false, which the end of this test looks at.
+                if quantity == Quantity::Equalities {
+                    *number = 1.0 - *number;
+                    continue;
+                }
                 let has_axes = |sensor: usize| {
                     use rustaerial::model::SensorForm::{Distances, Numbers};
                     !matches!(model.sensors()[sensor].kind.info().form, Numbers | Distances)
                 };
                 *number = next;
-                let is_unused = is_of_fault && index % 4 > 1 && !has_axes(index / 4);
+                // Joints and tendons have no places.
+                let has_places = |equality: usize| {
+                    use rustaerial::model::EqualityKind::{Connect, Weld};
+                    matches!(model.equalities()[equality].kind, Connect(_) | Weld { .. })
+                };
                 // An aircraft also keeps results of the step before, which only a step uses.
                 let is_memory = |aircraft: &rustaerial::model::aircraft::Aircraft<f64>| {
                     let end = aircraft.loads.iter().filter_map(|load| load.remembered).min();
                     let named = aircraft.stored..end.unwrap_or(aircraft.numbers.end);
                     aircraft.numbers.contains(&index) && !named.contains(&index)
                 };
-                let is_unused = is_unused
-                    || quantity == Quantity::Properties && model.aircraft().iter().any(is_memory);
+                let is_unused = (is_of_fault && index % 4 > 1 && !has_axes(index / 4))
+                    || (quantity == Quantity::HeldPlaces && !has_places(index / 7))
+                    || (quantity == Quantity::Properties && model.aircraft().iter().any(is_memory));
                 if index >= of_world && !is_unused {
                     expected.insert(next.to_bits(), (quantity, index));
                 }
@@ -106,6 +118,14 @@ fn find_every_number(mut session: Session) {
         }
     }
     assert!(expected.is_empty(), "without a name: {:?}", expected.values());
+    // A pattern that finds nothing is an error.
+    if !model.equalities().is_empty() {
+        let equalities = session.read_all("equality/*/active", 1).unwrap();
+        assert_eq!(equalities.len(), model.equalities().len());
+        for (equality, active) in model.equalities().iter().zip(equalities) {
+            assert_eq!(active.data, Data::Flag(!equality.is_active));
+        }
+    }
     if model.sensors().is_empty() {
         return;
     }
@@ -138,6 +158,8 @@ fn every_part_of_a_description_has_parameters() {
         "meshes",
         "height_fields",
         "sensors",
+        "equalities",
+        "tendons",
         "aircraft",
     ];
     assert_eq!(parts, known, "a new part needs a place in `Owner` and `Values::new`");
@@ -167,6 +189,8 @@ fn every_part_of_a_description_has_parameters() {
         |owner| matches!(owner, Owner::Shape(_)),
         |owner| matches!(owner, Owner::Pair(_)),
         |owner| matches!(owner, Owner::Sensor(_)),
+        |owner| matches!(owner, Owner::Tendon(_)),
+        |owner| matches!(owner, Owner::Equality(_)),
     ] {
         assert!(has(&session, wanted) > 0);
     }

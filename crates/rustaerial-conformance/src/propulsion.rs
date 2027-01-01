@@ -206,7 +206,7 @@ impl RotorsFile {
         }
         let controls = start.controls.clone();
         for (entry, rotor) in self.rotors.iter().zip(model.rotors()) {
-            start.controls[rotor.actuator] = entry.control_before;
+            start.controls[model.actuators()[rotor.actuator].controls.start] = entry.control_before;
         }
         let settled = settle_rotors(model, &stages, start, &mut Workspace::new(model));
         start.controls = controls;

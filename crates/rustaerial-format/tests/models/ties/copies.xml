@@ -1,0 +1,30 @@
+<mujoco>
+  <asset><model name="arm" file="parts/arm.xml"/></asset>
+  <worldbody>
+    <site name="hook" pos="0 0 2"/>
+    <replicate count="3" offset="1 0 0" sep="-">
+      <body name="base">
+        <freejoint/>
+        <geom size="0.1"/>
+        <site name="base"/>
+        <replicate count="2" offset="0 1 0" sep="_">
+          <body name="tip" pos="0.2 0 0"><joint name="tip"/><geom size="0.05"/><site name="tip"/></body>
+        </replicate>
+      </body>
+    </replicate>
+    <attach model="arm" body="arm" prefix="left/"/>
+    <frame pos="0 1 0"><attach model="arm" body="arm" prefix="right/"/></frame>
+  </worldbody>
+  <tendon>
+    <spatial name="rope"><site site="base"/><site site="tip"/></spatial>
+    <spatial name="hang"><site site="hook"/><site site="base"/></spatial>
+    <fixed name="single"><joint joint="tip_0-1" coef="1"/></fixed>
+    <fixed name="turn"><joint joint="tip" coef="1"/></fixed>
+  </tendon>
+  <equality>
+    <weld name="tips" body1="tip"/>
+    <joint name="same" joint1="tip"/>
+    <connect name="one" body1="base-2" body2="tip_1-0" anchor="0 0 0"/>
+  </equality>
+  <actuator><motor name="pull" tendon="rope"/><motor name="turn" tendon="turn"/></actuator>
+</mujoco>

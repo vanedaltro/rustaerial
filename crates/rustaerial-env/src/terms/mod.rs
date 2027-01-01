@@ -12,7 +12,8 @@ mod tests;
 
 use rustaerial_math::{Real, Vec3};
 
-use crate::{EnvError, Settings, Touch, View};
+use crate::setup::FreeBody;
+use crate::{EnvError, Settings, Setup, Touch, View};
 
 /// The axes in which a vector is given.
 #[derive(Clone, Copy, Debug)]
@@ -34,6 +35,25 @@ impl Axes {
             Self::World => vector,
             Self::Body => view.attitude().inverse_rotate(vector),
         }
+    }
+}
+
+/// What a term is about: the vehicle, or another body, such as its load.
+#[derive(Clone, Copy, Debug)]
+struct Subject(Option<FreeBody>);
+
+impl Subject {
+    /// Reads the setting `body`. Without it, it is the vehicle.
+    fn read<T: Real>(settings: &mut Settings, setup: &Setup<T>) -> Result<Self, EnvError> {
+        Ok(Self(if settings.has("body") { Some(setup.free_body(settings)?) } else { None }))
+    }
+
+    fn position<T: Real>(self, view: &View<'_, T>) -> Vec3<T> {
+        self.0.map_or_else(|| view.position(), |body| body.position(view.state))
+    }
+
+    fn velocity<T: Real>(self, view: &View<'_, T>) -> Vec3<T> {
+        self.0.map_or_else(|| view.velocity(), |body| body.velocity(view.state))
     }
 }
 

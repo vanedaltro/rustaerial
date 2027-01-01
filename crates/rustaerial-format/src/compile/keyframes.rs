@@ -1,7 +1,7 @@
 //! `keyframe`: states that the model can start from.
 
 use rustaerial_model::scene::Keyframe;
-use rustaerial_model::{JointKind, JointSpec};
+use rustaerial_model::{JointKind, JointSpec, Law};
 
 use super::{Context, Scope};
 use crate::document::Element;
@@ -65,8 +65,13 @@ fn standard(context: &Context<'_, '_>) -> Keyframe {
         }
     }
     let actuators = context.builder.actuators();
-    let activations = actuators.iter().filter(|spec| spec.dynamics.has_activation()).count();
-    standard.controls = vec![0.0; actuators.len()];
+    let activations = actuators.iter().map(|spec| {
+        let of_dynamics = spec.law == Law::Affine && spec.dynamics.has_activation();
+        spec.law.activation_count() + usize::from(of_dynamics)
+    });
+    let activations = activations.sum();
+    let controls = actuators.iter().map(|spec| spec.law.control_count()).sum();
+    standard.controls = vec![0.0; controls];
     standard.activations = vec![0.0; activations];
     standard
 }

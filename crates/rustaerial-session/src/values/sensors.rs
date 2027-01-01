@@ -4,7 +4,7 @@
 use rustaerial::model::{
     ContactFields, ContactReading, ContactReduction, JointKind, ModelBuilder, RayFields,
     SensorErrors, SensorForm, SensorKind, SensorObjectSpec, SensorSpec, SensorTargetSpec,
-    SensorTiming, ZoneSpec,
+    SensorTiming, TendonPathSpec, ZoneSpec,
 };
 
 use super::When::{Always, AtStart, Never};
@@ -124,6 +124,12 @@ fn unit(builder: &ModelBuilder, spec: &SensorSpec) -> &'static str {
             let joint = body.and_then(|body| body.joints.get(joint));
             of_motion(info.unit, joint.map(|joint| joint.kind != JointKind::Slide))
         }
+        ("rad or m" | "rad/s or m/s" | "N*m or N", SensorTargetSpec::Tendon(tendon)) => {
+            // One that adds up joints can add up angles and distances.
+            let path = builder.tendons().get(tendon).map(|tendon| &tendon.path);
+            let is_way = matches!(path, Some(TendonPathSpec::Spatial(_)));
+            of_motion(info.unit, is_way.then_some(false))
+        }
         ("N*m or N", SensorTargetSpec::Actuator(actuator)) => {
             ForceUnits::of_actuator(builder, actuator).force
         }
@@ -236,6 +242,7 @@ fn target<'a>(target: &'a mut SensorTargetSpec, paths: &ElementPaths) -> Vec<Fie
             element("joint", paths.joints.get(&(*body, *joint)))
         }
         SensorTargetSpec::Actuator(number) => element("actuator", paths.actuators.get(*number)),
+        SensorTargetSpec::Tendon(number) => element("tendon", paths.tendons.get(*number)),
         SensorTargetSpec::Rotor(number) => element("rotor", paths.rotors.get(*number)),
         SensorTargetSpec::Battery(number) => element("battery", paths.batteries.get(*number)),
         SensorTargetSpec::Zone(zone) => self::zone(zone, paths, ZONE),
@@ -479,8 +486,17 @@ pub(crate) fn description(kind: SensorKind) -> &'static str {
         SensorKind::ActuatorVelocity => "Measured velocity of an actuator",
         SensorKind::ActuatorForce => "Measured force of an actuator, before its gear",
         SensorKind::JointLimitPosition => "Measured distance to the limit of a joint that pushes",
-        SensorKind::JointLimitVelocity => "How fast the distance to that limit changes, measured",
+        SensorKind::JointLimitVelocity | SensorKind::TendonLimitVelocity => {
+            "How fast the distance to that limit changes, measured"
+        }
         SensorKind::JointLimitForce => "Measured force of the limit of a joint",
+        SensorKind::TendonLength => "Measured length of a tendon",
+        SensorKind::TendonVelocity => "How fast the length of a tendon changes, measured",
+        SensorKind::TendonActuatorForce => {
+            "Measured force of all actuators on a tendon, before their gears"
+        }
+        SensorKind::TendonLimitPosition => "Measured distance to the limit of a tendon that pulls",
+        SensorKind::TendonLimitForce => "Measured force of the limit of a tendon",
         SensorKind::Force => "Reading of a load cell: force from the parent body, in its axes",
         SensorKind::Torque => "Reading of a load cell: torque from the parent body, in its axes",
         SensorKind::Touch => "Reading of a touch sensor: sum of the normal forces in its zone",

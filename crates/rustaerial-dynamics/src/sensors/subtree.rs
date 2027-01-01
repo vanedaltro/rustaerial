@@ -6,6 +6,7 @@ use rustaerial_math::{Real, Vec3};
 use rustaerial_model::{BodyMotion, MassProperties, Model, State};
 
 use crate::forward::displacement;
+use crate::tendon::Tendons;
 
 /// Where the centre of mass of a body is and how it moves, in the world.
 fn center<T: Real>(mass: &MassProperties<T>, motion: &BodyMotion<T>) -> (Vec3<T>, Vec3<T>) {
@@ -61,11 +62,12 @@ impl<T: Real> Subtree<T> {
     }
 }
 
-/// The energy of the weight above z = 0 and of the springs of the joints.
+/// The energy of the weight above z = 0 and of the springs of joints and tendons.
 pub(super) fn potential<T: Real>(
     model: &Model<T>,
     state: &State<T>,
     bodies: &[BodyMotion<T>],
+    tendons: &Tendons<T>,
 ) -> T {
     let mut sum = T::ZERO;
     for (mass, motion) in state.masses.iter().zip(bodies).skip(1) {
@@ -77,11 +79,20 @@ pub(super) fn potential<T: Real>(
         let square = stretch.iter().fold(T::ZERO, |sum, part| sum + *part * *part);
         sum += T::HALF * joint.stiffness * square;
     }
+    for (number, tendon) in model.tendons().iter().enumerate() {
+        sum += tendons.energy(number, tendon.stiffness);
+    }
     sum
 }
 
-/// The energy of the motion of all bodies, and of the inertia that joints have themselves.
-pub(super) fn kinetic<T: Real>(model: &Model<T>, state: &State<T>, bodies: &[BodyMotion<T>]) -> T {
+/// The energy of the motion of all bodies, and of the inertia that joints and tendons have
+/// themselves.
+pub(super) fn kinetic<T: Real>(
+    model: &Model<T>,
+    state: &State<T>,
+    bodies: &[BodyMotion<T>],
+    tendons: &Tendons<T>,
+) -> T {
     let mut sum = T::ZERO;
     for (mass, motion) in state.masses.iter().zip(bodies).skip(1) {
         let velocity = motion.velocity.at_point(mass.center);
@@ -92,6 +103,9 @@ pub(super) fn kinetic<T: Real>(model: &Model<T>, state: &State<T>, bodies: &[Bod
         for speed in &state.velocities[joint.velocity..][..joint.kind.velocities()] {
             sum += joint.armature * *speed * *speed;
         }
+    }
+    for (tendon, motion) in model.tendons().iter().zip(&tendons.motions) {
+        sum += tendon.armature * motion.velocity * motion.velocity;
     }
     sum * T::HALF
 }

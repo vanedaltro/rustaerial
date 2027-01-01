@@ -1,0 +1,31 @@
+<!-- Damping from the inertia that a tendon moves: in one chain, and in two branches of a tree. -->
+<mujoco>
+  <worldbody>
+    <body name="base">
+      <freejoint/>
+      <geom size="0.1"/>
+      <body name="left" pos="0 0.2 0">
+        <joint name="shoulder"/>
+        <geom size="0.05"/>
+        <body name="hand" pos="0.1 0.2 0"><joint name="wrist" axis="1 0 1"/><geom size="0.04"/></body>
+      </body>
+      <body name="right" pos="0 -0.2 0">
+        <joint name="other" type="slide" axis="1 0 0"/>
+        <geom size="0.06"/>
+      </body>
+    </body>
+  </worldbody>
+  <tendon>
+    <fixed name="chain">
+      <joint joint="shoulder" coef="0.5"/><joint joint="wrist" coef="-2"/>
+    </fixed>
+    <fixed name="branches">
+      <joint joint="wrist" coef="1"/><joint joint="other" coef="0.3"/>
+    </fixed>
+  </tendon>
+  <actuator>
+    <position tendon="chain" kp="7" dampratio="0.8"/>
+    <position tendon="branches" kp="3" dampratio="1" gear="2"/>
+    <pid tendon="branches" kp="3" ki="1" dampratio="1" gear="2"/>
+  </actuator>
+</mujoco>

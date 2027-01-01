@@ -45,6 +45,8 @@ pub enum SensorTarget<T> {
     Joint(usize),
     /// The number of an actuator.
     Actuator(usize),
+    /// The number of a tendon.
+    Tendon(usize),
     /// The number of a rotor.
     Rotor(usize),
     /// The number of a battery.
@@ -370,6 +372,7 @@ fn target<T: Real>(
             SensorTarget::Joint(model.bodies[model.numbers[body.0]].joints.start + joint)
         }
         SensorTargetSpec::Actuator(actuator) => SensorTarget::Actuator(*actuator),
+        SensorTargetSpec::Tendon(tendon) => SensorTarget::Tendon(*tendon),
         SensorTargetSpec::Rotor(rotor) => SensorTarget::Rotor(*rotor),
         SensorTargetSpec::Battery(battery) => SensorTarget::Battery(*battery),
         SensorTargetSpec::Zone(zone) => SensorTarget::Zone(add_zone(model, meshes, zone)),

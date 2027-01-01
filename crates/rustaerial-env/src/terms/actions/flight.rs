@@ -23,7 +23,7 @@
 //! They know the vehicle as the model has it, not what differs in an episode.
 
 use rustaerial_math::{Quat, Real, Vec3};
-use rustaerial_model::Stages;
+use rustaerial_model::{Range, Stages};
 
 use crate::airframe::{Airframe, Lifter, heading};
 use crate::registry::Action;
@@ -37,6 +37,9 @@ pub(super) enum Level {
     Velocity,
     Position,
 }
+
+/// How many numbers of an action are about flying.
+const FLYING: usize = 4;
 
 /// More rotors than this need no controller of ours.
 const MOST_ROTORS: usize = 32;
@@ -52,8 +55,18 @@ const OBSERVER_PER_LOOP: f64 = 0.5;
 /// it. That divides their delay by one more than this.
 const LEAD: f64 = 1.0;
 
+/// An actuator that lifts nothing, such as that of a gripper, which the action sets itself.
+struct Tool<T> {
+    /// Its place among the actuators of the vehicle.
+    slot: usize,
+    name: String,
+    range: Range<T>,
+}
+
 pub(super) struct Flight<T> {
     level: Level,
+    /// For each vehicle, if the action has numbers for them.
+    tools: Vec<Vec<Tool<T>>>,
     frames: Vec<Airframe<T>>,
     gravity: T,
     /// Work once in this many engine steps, and the time between.
@@ -186,8 +199,11 @@ impl<T: Real> Flight<T> {
             frame.most_yaw_torque.to_f64() / frame.inertia.to_mat3().z.z.to_f64() / 0.5
         });
         let yaw_gain = settings.positive("yaw_gain", round(yaw.min(rate_gain)))?;
+        let has_tools = settings.has("tools") && settings.flag("tools", false)?;
+        let tools = if has_tools { tools(settings, setup, &frames)? } else { Vec::new() };
         let mut flight = Self {
             level,
+            tools,
             gravity: T::from_f64(gravity),
             #[allow(
                 clippy::cast_possible_truncation,
@@ -408,6 +424,45 @@ impl<T: Real> Flight<T> {
     }
 }
 
+/// The actuators of each vehicle that lift nothing.
+fn tools<T: Real>(
+    settings: &Settings,
+    setup: &Setup<T>,
+    frames: &[Airframe<T>],
+) -> Result<Vec<Vec<Tool<T>>>, EnvError> {
+    let model = &setup.model;
+    let mut all: Vec<Vec<Tool<T>>> = Vec::new();
+    for (vehicle, frame) in setup.vehicles.iter().zip(frames) {
+        let mut own = Vec::new();
+        for (slot, &actuator) in vehicle.actuators.iter().enumerate() {
+            if frame.rotors.iter().any(|rotor| rotor.slot == slot) {
+                continue;
+            }
+            let name = match model.actuator_name(actuator) {
+                "" => format!("@{actuator}"),
+                name => name.to_owned(),
+            };
+            let range = model.actuators()[actuator].control_range.ok_or_else(|| {
+                let problem = "has no limits, so nothing says what 1 means; give it a ctrlrange";
+                settings.error(format!("actuator '{name}' {problem}"))
+            })?;
+            own.push(Tool { slot, name, range });
+        }
+        let wanted = all.first().map_or(own.len(), Vec::len);
+        if own.is_empty() || own.len() != wanted {
+            let problem = if own.is_empty() {
+                "has no actuator besides its rotors".to_owned()
+            } else {
+                format!("has {} actuators besides its rotors, and the first {wanted}", own.len())
+            };
+            let name = &vehicle.name;
+            return Err(settings.error(format!("'tools': vehicle '{name}' {problem}")));
+        }
+        all.push(own);
+    }
+    Ok(all)
+}
+
 fn within<T: Real>(value: T, most: T) -> T {
     let value = value.select_less(-most, -most, value);
     most.select_less(value, most, value)
@@ -443,23 +498,38 @@ impl<T: Real> Action<T> for Flight<T> {
             Level::Velocity => ["velocity_x", "velocity_y", "velocity_z", "heading_rate"],
             Level::Position => ["x", "y", "z", "heading"],
         };
-        names.map(|name| Field::new(name, "1").within([-1.0, 1.0])).into()
+        let tools = self.tools.first().into_iter().flatten().map(|tool| &tool.name[..]);
+        let names = names.into_iter().chain(tools);
+        names.map(|name| Field::new(name, "1").within([-1.0, 1.0])).collect()
     }
 
     fn memory(&self) -> usize {
         MEMORY
     }
 
-    /// To hover, or to be in the middle of the box.
+    /// To hover, or to be in the middle of the box, with tools as near to zero as they can be.
     fn start(&self, action: &mut [T]) {
         action.fill(T::ZERO);
+        let tools = self.tools.first().into_iter().flatten();
+        for (action, Tool { range, .. }) in action[FLYING..].iter_mut().zip(tools) {
+            let half = (range.upper - range.lower) * T::HALF;
+            if half > T::ZERO {
+                *action = within(-(range.lower + half) / half, T::ONE);
+            }
+        }
     }
 
     fn control(&self, view: &View<'_, T>, memory: &mut [T], controls: &mut [T]) {
-        for (control, &actuator) in controls.iter_mut().zip(&view.vehicle().actuators) {
+        for (control, &place) in controls.iter_mut().zip(&view.vehicle().controls) {
             // Those of the last time stay until the controller works again, and those of
             // actuators that lift nothing for ever.
-            *control = view.state.controls[actuator];
+            *control = view.state.controls[place];
+        }
+        if let Some(tools) = self.tools.get(view.agent) {
+            for (Tool { slot, range, .. }, action) in tools.iter().zip(&view.action()[FLYING..]) {
+                let share = (*action + T::ONE) * T::HALF;
+                controls[*slot] = range.lower + (range.upper - range.lower) * share;
+            }
         }
         // An episode begins with a multiple of 2^32 steps.
         let steps = view.state.steps & 0xffff_ffff;

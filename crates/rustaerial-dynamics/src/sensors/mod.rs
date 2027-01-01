@@ -42,6 +42,9 @@ pub(crate) struct Sensors<T> {
     efforts: Vec<T>,
     /// The forces of propellers and the like, for load cells.
     loads: Option<Forces<T>>,
+    /// The force of everything along each tendon, for load cells. Empty if none of them goes
+    /// through places.
+    tensions: Vec<T>,
     /// Memory for the distances between shapes.
     distances: Option<gap::Memory<T>>,
 }
@@ -89,12 +92,14 @@ impl<T: Real> Sensors<T> {
         let has = |needs: bool, count: usize| if needs { count } else { 0 };
         let needs = Needs::of_all(model);
         let (bodies, velocities) = (model.bodies().len(), model.velocity_count());
+        let is_pulled = needs.loads && model.tendons().iter().any(|tendon| tendon.is_spatial);
         Self {
             values: vec![T::ZERO; model.sensor_value_count()],
             bodies: vec![SpatialMotion::ZERO; has(needs.accelerations, bodies)],
             accelerations: vec![T::ZERO; has(needs.accelerations, velocities)],
             efforts: vec![T::ZERO; has(needs.efforts, velocities)],
             loads: needs.loads.then(|| Forces::new(model)),
+            tensions: vec![T::ZERO; has(is_pulled, model.tendons().len())],
             distances: needs.distances.then(gap::Memory::new),
         }
     }
@@ -225,12 +230,16 @@ fn measure_some<T: Real>(
             workspace.sensors.accelerations.copy_from_slice(&workspace.accelerations);
             make_explicit(model, state, workspace, implicit);
             truth::accelerate_bodies(model, workspace);
+            if !workspace.sensors.tensions.is_empty() {
+                load::find_tensions(model, workspace);
+            }
             workspace.accelerations.copy_from_slice(&workspace.sensors.accelerations);
         }
-        let Workspace { bodies, links, axes, actuation, rotors, sensors, .. } = &mut *workspace;
+        let Workspace { bodies, links, axes, tendons, actuation, rotors, sensors, .. } =
+            &mut *workspace;
         if needs.efforts && !done.efforts && !model.actuators().is_empty() {
             done.efforts = true;
-            let efforts = actuation::efforts(model, bodies, links, axes, actuation);
+            let efforts = actuation::efforts(model, bodies, links, axes, tendons, actuation);
             sensors.efforts.copy_from_slice(efforts);
         }
         let input = StageInput { model, state, bodies, rotor_accelerations: &rotors.accelerations };

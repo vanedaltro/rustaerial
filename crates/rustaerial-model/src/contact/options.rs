@@ -69,6 +69,8 @@ pub struct ConstraintOptions<T> {
     pub limits: bool,
     /// Whether joints have friction loss. MuJoCo's `frictionloss`.
     pub friction_loss: bool,
+    /// Whether equalities do something. MuJoCo's `equality`.
+    pub equalities: bool,
     /// Whether a body goes through its parent, unless that is fixed to the world.
     /// MuJoCo's `filterparent`.
     pub skip_parents: bool,
@@ -118,6 +120,7 @@ impl<T: Real> Default for ConstraintOptions<T> {
             contact: ContactMode::default(),
             limits: true,
             friction_loss: true,
+            equalities: true,
             skip_parents: true,
             several_contacts: true,
             contact_capacity: None,
@@ -144,6 +147,7 @@ impl ConstraintOptions<f64> {
             contact: self.contact,
             limits: self.limits,
             friction_loss: self.friction_loss,
+            equalities: self.equalities,
             skip_parents: self.skip_parents,
             several_contacts: self.several_contacts,
             contact_capacity: self.contact_capacity,

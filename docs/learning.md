@@ -20,7 +20,7 @@ This trains a network of two layers with 64 numbers each to hold a quadrotor at 
 
 To watch it while it learns, add `--watch`, and run `rustaerial tui --training` in another terminal of the same machine. It shows the returns, why episodes end, and how one of the environments flies. The training goes on as it would without, to the last bit. [The terminal app](terminal.md#watch-a-training) says more, also for programs of your own.
 
-The settings, curves and policies of all five tasks are published, see [below](#the-published-policies).
+The settings, curves and policies of all eight tasks are published, see [below](#the-published-policies).
 
 The folder `hover-1` has everything to repeat it:
 
@@ -37,6 +37,7 @@ A settings file can also change how a task is taught, not what is tested:
 
 | Setting | Meaning |
 |---|---|
+| `episodes` | In how many episodes the policy is judged at the end, 1,000 if not given |
 | `most_log_std = [first, last]` | A limit for the noise of the actions, which falls evenly. PPO explores with noise, and a policy can come to need it |
 | `[[lesson]]` | Changes the task for training only, until the part `until` of all steps is over. The next lesson follows, or the real task. In `lesson.random` one names a term and the settings of it that change |
 
@@ -44,9 +45,9 @@ A settings file can also change how a task is taught, not what is tested:
 
 ## The published policies
 
-With its published settings, each task was trained with three seeds. The settings are in [`training`](../training), and what came out in [`training/results`](../training/results). The table says how many of 1,000 episodes succeed that training had not seen, flown without noise. The first number is for the episodes by which we also chose the settings, the second for 1,000 fresh ones, which were flown once after everything was settled. For all but `hover`, whose settings are older, what a success is and the goal were written down before the first training. They did not change afterwards, but some rewards and settings did, see [below](#what-it-took).
+With its published settings, each task was trained with three seeds, and `slung_load` and `grasp` with one. The settings are in [`training`](../training), and what came out in [`training/results`](../training/results). The table says how many of 1,000 episodes succeed that training had not seen, flown without noise. The first number is for the episodes by which we also chose the settings, the second for 1,000 fresh ones, which were flown once after everything was settled. For all but `hover`, whose settings are older, what a success is and the goal were written down before the first training. They did not change afterwards, but some rewards and settings did, see [below](#what-it-took).
 
-**One of the three seeds of `landing` misses its goal**, with both sets of episodes.
+**One of the three seeds of `landing` misses its goal**, with both sets of episodes, **and `grasp` has not been learned**: its policy never lifts the box. It is published as it came out.
 
 | Task | An episode succeeds if the drone is, or has | Goal | Seed 1 | Seed 2 | Seed 3 |
 |---|---|---|---|---|---|
@@ -55,6 +56,11 @@ With its published settings, each task was trained with three seeds. The setting
 | `race` | 12 gates or more in the right order in 15 s, and no crash | 90 % | 95.8 / 98.2 % | 92.3 / 94.0 % | 96.4 / 96.0 % |
 | `landing` | stands on the place at every moment from 5 s to the end, at 8 s, and never met the ground with more than 1 m/s | 90 % | 97.2 / 97.1 % | 96.4 / 96.7 % | **89.8 / 89.2 %** |
 | `motor_failure` | within 0.5 m of the point at every moment from 2 s to the end, at 8 s, also while a rotor fails | 90 % | 100.0 / 100.0 % | 99.3 / 98.9 % | 99.8 / 99.7 % |
+| `slung_load` | the load within 0.1 m of its place at every moment from 5 s to the end, at 8 s | 90 % | 100.0 / 99.6 % | not trained | not trained |
+| `grasp` | the box within 0.1 m of its place in the air at every moment from 6 s to the end, at 8 s | 90 % | **0.0 / 0.0 %** | not trained | not trained |
+| `formation` | all 32 drones within 0.2 m of their places at every moment from 5 s to the end, at 8 s, and no two touched | 90 % | 99.0 / 100.0 % | 100.0 / 100.0 % | 99.0 / 100.0 % |
+
+An episode of `formation` has 32 drones and succeeds only if all of them do, so it was judged by 100 episodes, not 1,000. One of them is a whole percent there.
 
 One command flies all of them again and compares. It needs only NumPy and the package:
 
@@ -77,8 +83,11 @@ Rewards can hide a policy that cheats, so we looked at the flights as well:
 - **Race** goes through the gates in the right order in every episode, in one direction, with a round of four gates in about 3 s and up to 11 m/s. It typically passes 20 to 22 gates in 15 s. More than half of the crashes are at one of the first three gates, before the drone has found its rhythm. We also compared the place of the rotors with that of the bars at every action: in no successful episode does one touch the other. The commands jump a lot, by up to 0.72 between two actions on average, because nothing in this task costs that. A real drone would not like it.
 - **Landing** first touches the ground after about 1.7 s, typically at 0.4 to 0.6 m/s, and has stood for half a second after 2.5 to 2.7 s. Of the failures, a third to two thirds end outside of the 0.3 m, typically by 3 cm. Most of the others touch the ground but do not rest, or moved once more. 1 to 10 of 1,000 meet it with more than 1 m/s.
 - **Motor failure** holds its place when a rotor stops, typically never further than 7 to 12 cm away after 2 s. It then turns slowly about the vertical, as the task allows.
+- **Slung load** holds the load typically 4 cm from its place after 5 s, and in 99 % of the moments within 7 cm.
+- **Formation** holds its places typically within 2 cm after 5 s, and in 99 % of the moments within 4 cm. Of the two failures among the first episodes, one was two drones that touched, and in the other a drone was further than 0.2 m away.
+- **Grasp** flies to the box, and then stands on the ground beside it, in 96 % of the episodes. It gets the reward for touching something there, and never lifts the box. So this reward has to change: it must tell the box from the ground. A simple controller earns half as much again by lifting it.
 
-A policy can also live from the errors of a simulation. `evaluate.py --precise` flies the same episodes in 64 bit with Runge-Kutta 4 and steps of 0.5 ms instead of Euler's method and 2 ms. The success of each policy changes by at most 1.3 points, up or down. Contact is calculated in the same way in both, so this does not say how real a landing is.
+A policy can also live from the errors of a simulation. `evaluate.py --precise` flies the same episodes in 64 bit with Runge-Kutta 4 and steps of 0.5 ms instead of Euler's method and 2 ms. The success of each policy changes by at most 1.3 points, up or down. `grasp` was not flown in this way. Contact is calculated in the same way in both, so this does not say how real a landing is.
 
 ### What it took
 
@@ -90,11 +99,14 @@ A policy can also live from the errors of a simulation. `evaluate.py --precise` 
 - **Look at your controllers when learning becomes worse.** For a while the loop for the heading answered to every change of thrust. Step responses of one axis alone looked better than before, but `trajectory` fell from 99 to 75 % with two of three seeds.
 - **Pay for the first step to what is rare, and for rest.** Standing counts only after half a second, so one policy hovered a centimetre above the place for ever. A reward for touching the ground led it down. Others stood and rocked on an edge until steering cost something.
 - **Test without noise.** Noise in the thrust lifts a drone a little, because the range above hovering is larger than the one below, and because rotors gain thrust faster than they lose it. A policy learns to count on it. So the noise has to be small at the end.
+- **Let commands rest when many numbers jump.** With 50 velocities in a second, the noise of the training made drones climb at many metres per second. `grasp` and `formation` act ten times in a second and begin with less noise.
+- **One bad drone must not end the lesson of all.** In the first versions of `formation`, drones flew fast and began far from their places, so two of the 32 touched after about a second, and nobody learned what comes later. Slower flight and a wide `closeness` beside the narrow ones solved it.
+- **A reward for touching must say what to touch.** In `landing` it led policies to the ground. In `grasp` it did too, and there the ground is the wrong place.
 - **Say in the reward what counts.** A wide `closeness` hardly tells 5 cm from the middle. A narrow one beside it helped in hover and landing, and a wide one beside the narrow one helped in motor failure.
 
 ## Your own task
 
-A task is a file in TOML or JSON, or a dictionary in Python. Five come with the package: `hover`, `trajectory`, `race`, `landing` and `motor_failure`. Each file in [`examples`](../examples) says how a policy could cheat, and why that does not pay.
+A task is a file in TOML or JSON, or a dictionary in Python. Eight come with the package: `hover`, `trajectory`, `race`, `landing`, `motor_failure`, `slung_load`, `grasp` (not solved by a policy yet) and `formation`. Each file in [`examples`](../examples) says how a policy could cheat, and why that does not pay.
 
 ```python
 import numpy as np
@@ -142,9 +154,9 @@ All observations can have a `scale`, and a `history` of so many values.
 
 | List | Terms |
 |---|---|
-| `command` | `position`, `trajectory`, `gates`, `landing` |
-| `observation` | `target_offset`, `targets_ahead`, `gates`, `position`, `attitude`, `velocity`, `velocity_offset`, `turn_rate`, `last_action`, `touching`, `others`, `sensor`, `rotor_health` |
-| `reward` | `closeness`, `velocity_match`, `upright`, `alive`, `turning`, `speed`, `action_change`, `effort`, `touching`, `outside`, `impact`, `gate_passed`, `gate_progress`, `landed` |
+| `command` | `position`, `trajectory`, `gates`, `landing`, `body`, `formation` |
+| `observation` | `target_offset`, `targets_ahead`, `gates`, `position`, `attitude`, `velocity`, `velocity_offset`, `turn_rate`, `last_action`, `touching`, `others`, `nearest`, `sensor`, `rotor_health` |
+| `reward` | `closeness`, `velocity_match`, `upright`, `alive`, `turning`, `speed`, `action_change`, `effort`, `touching`, `outside`, `impact`, `gate_passed`, `gate_progress`, `landed`, `crowding` |
 | `end` | `too_far`, `outside`, `tilted`, `touching`, `impact`, `gate_missed`, `landed` |
 
 ## What an action means
@@ -160,6 +172,26 @@ All numbers of an action are from -1 to 1.
 | `position` | A place in a box, and the heading | The same, more slowly |
 
 All but `motor` use controllers inside the engine. Their gains follow from the mass, the inertia and the rotors of the model, so another drone needs no tuning. A thrust of 0 carries the vehicle. `batch.task["action"]` shows gains and limits, and each can be set.
+
+In `velocity` and `position`, `tools = true` adds a number for each actuator that is not part of the flight, such as an arm or a suction cup, from its least to its greatest control value.
+
+## Carry and fly together
+
+Three tasks are about more than one drone alone in the air. [Ropes, grippers and loads](manipulation.md) says how to build such models.
+
+| Task | What the policy gets and does |
+|---|---|
+| `slung_load` | The way of the load to its place, and where it hangs. Gives velocities |
+| `grasp` | The way to the box and the way of the box to its place, and whether the drone touches something. Gives velocities, and how hard the cup pulls |
+| `formation` | Each of 32 drones gets the way to its own place in the grid and where its four nearest neighbours are. Each gives its own velocity and has its own reward |
+
+These settings are made for them, and work in your own tasks too:
+
+- The command `body` is the place of a body, with an `offset`, so that a drone can find a box that moves. The command `formation` gives each agent a place in a grid that moves and turns.
+- `body` in `target_offset`, `closeness`, `speed` and `too_far` looks at that body instead of the vehicle. `spread` in `position` draws another place in every episode.
+- `nearest` shows the `count` nearest other vehicles, the nearest first. `crowding` counts how far others are inside of a `distance`.
+
+An environment with several vehicles is over for all at once. `train.py` lets each vehicle learn as if it were an environment of its own, and all share one policy. An episode then succeeds only if it does for every vehicle.
 
 ## What differs between episodes
 
@@ -190,7 +222,7 @@ If the numbers of an environment are no longer finite, it ends with the reason `
 - About z the rotors have little torque. The fastest turn that the settings allow takes the example quadrotor about 0.35 s and the hexarotor about 0.5 s to within 5 %, without overshoot. With little thrust the rotors have less torque still: it takes longer, and small turns overshoot.
 - Rotors gain thrust faster than they lose it, because the air alone slows them down. So a drone climbs when the commands jump all the time: in `rates` with noise of 0.15 by about 2 m/s in each second.
 - A thrust of 0 in `rates` and `attitude` carries the drone of the model in the air of the model. With another mass or battery it sinks or climbs; the policy, or `velocity`, has to correct that.
-- Only the drone of `race` has shapes for its rotors. That of the other tasks has one for its body, so a rotor could pass through something beside it. There is nothing beside it but the flat ground.
+- Only the drone of `race` has shapes for its rotors. That of the other tasks has one for its body, so a rotor could pass through something beside it. In `formation` the shape is a ball around the whole drone. There is no downwash yet: a drone below another one flies as in still air, and so does a load below its drone.
 - `sensor_delay` can shorten the delay in the model, not lengthen it. So write the longest into the model.
 - Until its first measurement, a sensor shows the true value without errors. A barometer does not notice another `density` of `air`.
 - The `inputs` of a term written in Python cannot have `history` or `scale`. Its function runs on one thread, and makes a step as slow as itself.

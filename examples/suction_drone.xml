@@ -1,0 +1,53 @@
+<!-- A quadrotor with a suction cup, and a box that it can carry. The drive is that of
+     quadrotor.xml. The cup sits on a spring, so that it can press on the box softly. -->
+<mujoco model="suction drone">
+  <option timestep="0.002" integrator="implicitfast"/>
+  <custom>
+    <text name="rustaerial"><![CDATA[
+<aerial version="1">
+  <battery name="pack" cells="4" capacity="1.5 Ah" resistance="0.012"/>
+  <default>
+    <rotor diameter="0.24" inertia="4e-5" ct="0.11" cp="0.045" battery="pack">
+      <motor kv="920 rpm/V" resistance="0.12" no_load_current="0.6"/>
+    </rotor>
+  </default>
+  <rotor name="front_left"  actuator="m1" spin="cw"/>
+  <rotor name="rear_left"   actuator="m2" spin="ccw"/>
+  <rotor name="rear_right"  actuator="m3" spin="cw"/>
+  <rotor name="front_right" actuator="m4" spin="ccw"/>
+  <drag body="chassis" area="0.012 0.012 0.035" cd="1.1"/>
+</aerial>
+    ]]></text>
+  </custom>
+  <worldbody>
+    <light pos="0 0 3"/>
+    <geom name="floor" type="plane" size="5 5 0.1"/>
+    <body name="chassis" pos="0 0 0.6">
+      <freejoint/>
+      <inertial pos="0 0 0" mass="1.2" diaginertia="0.01 0.01 0.02"/>
+      <geom type="box" size="0.1 0.1 0.02"/>
+      <!-- It only shows the tube in which the cup slides. -->
+      <geom type="cylinder" fromto="0 0 -0.02 0 0 -0.15" size="0.008" contype="0" conaffinity="0"/>
+      <site name="s1" pos=" 0.15  0.15 0.02"/>
+      <site name="s2" pos="-0.15  0.15 0.02"/>
+      <site name="s3" pos="-0.15 -0.15 0.02"/>
+      <site name="s4" pos=" 0.15 -0.15 0.02"/>
+      <body name="cup" pos="0 0 -0.2">
+        <joint name="plunger" type="slide" axis="0 0 1" range="0 0.03" stiffness="200" damping="4"/>
+        <geom name="cup" type="cylinder" size="0.025 0.005" mass="0.05" rgba="0.2 0.2 0.2 1"/>
+      </body>
+    </body>
+    <body name="box" pos="0 0 0.04">
+      <freejoint/>
+      <geom name="box" type="box" size="0.04 0.04 0.04" mass="0.2" rgba="0.9 0.5 0.1 1"/>
+    </body>
+  </worldbody>
+  <actuator>
+    <!-- Control is thrust in newtons, and for the cup the part of its greatest pull. -->
+    <motor name="m1" site="s1" gear="0 0 1 0 0  0.016" ctrlrange="0 8"/>
+    <motor name="m2" site="s2" gear="0 0 1 0 0 -0.016" ctrlrange="0 8"/>
+    <motor name="m3" site="s3" gear="0 0 1 0 0  0.016" ctrlrange="0 8"/>
+    <motor name="m4" site="s4" gear="0 0 1 0 0 -0.016" ctrlrange="0 8"/>
+    <adhesion name="suction" body="cup" ctrlrange="0 1" gain="15"/>
+  </actuator>
+</mujoco>

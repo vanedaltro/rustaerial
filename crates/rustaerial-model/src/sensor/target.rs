@@ -39,6 +39,17 @@ pub(crate) fn check_target<T: Real>(
         (SensorTargetKind::Actuator, SensorTargetSpec::Actuator(actuator)) => {
             known(*actuator < builder.actuators().len(), "actuator")
         }
+        (
+            kind @ (SensorTargetKind::Tendon | SensorTargetKind::LimitedTendon),
+            SensorTargetSpec::Tendon(tendon),
+        ) => {
+            let tendon = builder.tendons().get(*tendon).ok_or("there is no such tendon")?;
+            if kind == SensorTargetKind::LimitedTendon && tendon.limit.is_none() {
+                let kind = info.name;
+                return Err(format!("a sensor of this kind ({kind}) needs a tendon with limits"));
+            }
+            Ok(())
+        }
         (SensorTargetKind::Rotor, SensorTargetSpec::Rotor(rotor)) => {
             known(*rotor < builder.rotors().len(), "rotor")
         }

@@ -23,7 +23,6 @@
  "Flags": "XML Error: invalid keyword: 'off' Element 'flag', line 2",
  "Spring and damper of joints": "XML Error: attribute 'springdamper' does not have enough data Element 'joint', line 4",
  "Mistakes in defaults": "XML Error: kv cannot be negative Element 'position', line 2",
- "Damping and armature of an actuator of a tendon": null,
  "Site that is copied without its reference": null,
  "Kinds of general actuators that are not simulated": null,
  "Range that a filter cannot inherit": "Error: inheritrange only available for position and intvelocity actuators Element name '', id 0, line 3",

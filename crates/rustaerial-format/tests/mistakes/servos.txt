@@ -1,0 +1,339 @@
+# Actuator of a tendon that is not there
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<actuator>
+<motor tendon="u"/>
+</actuator>
+</mujoco>
+> main.xml:8:8: error: <motor>: there is no tendon 'u'
+# Adhesion of a body that is not there
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<actuator>
+<adhesion body="d" ctrlrange="0 1"/>
+</actuator>
+</mujoco>
+> main.xml:8:11: error: <adhesion>: there is no body 'd'
+# Adhesion without a body
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<actuator>
+<adhesion ctrlrange="0 1"/>
+</actuator>
+</mujoco>
+> main.xml:8:1: error: <adhesion>: an actuator needs something to act on, such as 'joint' or 'site'
+# Adhesion without a range
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<actuator>
+<adhesion body="b"/>
+</actuator>
+</mujoco>
+> main.xml:8:1: error: <adhesion>: 'ctrlrange' needs two numbers, the smaller one first
+# Adhesion that pushes
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<actuator>
+<adhesion body="b" ctrlrange="-1 1"/>
+</actuator>
+</mujoco>
+> main.xml:8:20: error: <adhesion>: the control value of adhesion must not be negative
+# Negative gain of adhesion
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<actuator>
+<adhesion body="b" ctrlrange="0 1" gain="-1"/>
+</actuator>
+</mujoco>
+> main.xml:8:36: error: <adhesion>: 'gain' must not be negative
+# Damping twice
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<actuator>
+<pid joint="j" kv="1" dampratio="1"/>
+</actuator>
+</mujoco>
+> main.xml:8:23: error: <pid>: only one of 'kv' and 'dampratio' can give the damping
+# Negative damping
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<actuator>
+<pid joint="j" kv="-1"/>
+</actuator>
+</mujoco>
+> main.xml:8:16: error: <pid>: 'kv' must not be negative
+# Range twice
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<actuator>
+<pid joint="j" inheritrange="1" posrange="0 1"/>
+</actuator>
+</mujoco>
+> main.xml:8:16: error: <pid>: only one of 'posrange' and 'inheritrange' can give the range
+# Unknown input
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<actuator>
+<pid joint="j" input="pos speed"/>
+</actuator>
+</mujoco>
+> main.xml:8:16: error: <pid>: attribute 'input' must be 'none', 'expmap', 'quat', or some of 'pos', 'vel', 'ff', 'voltage' and 'pressure' in this order
+# Voltage for a controller
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<actuator>
+<pid joint="j" input="voltage"/>
+</actuator>
+</mujoco>
+> main.xml:8:1: error: <pid>: the 'input' of a controller must be some of 'pos', 'vel' and 'ff'
+# Slew rate without a position
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<actuator>
+<pid joint="j" slewmax="1" input="vel"/>
+</actuator>
+</mujoco>
+> main.xml:8:1: error: <pid>: an integral and a slew rate need 'pos' in 'input'
+# Negative slew rate
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<actuator>
+<pid joint="j" slewmax="-1"/>
+</actuator>
+</mujoco>
+> main.xml:8:1: error: <pid>: the limits of the integral and of the slew rate must not be negative
+# Controller of an adhesion
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<actuator>
+<pid body="b"/>
+</actuator>
+</mujoco>
+> main.xml:8:1: error: <pid>: a controller cannot act on 'body'
+> main.xml:8:6: error: <pid>: unknown attribute 'body'
+# Motor without constants
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<actuator>
+<dcmotor joint="j"/>
+</actuator>
+</mujoco>
+> main.xml:8:1: error: <dcmotor>: it needs 'motorconst' or 'nominal', unless 'input' is 'none'
+# Motor without resistance
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<actuator>
+<dcmotor joint="j" motorconst="1"/>
+</actuator>
+</mujoco>
+> main.xml:8:1: error: <dcmotor>: it needs a 'resistance' above zero, or 'nominal'
+# Motor with a negative constant
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<actuator>
+<dcmotor joint="j" motorconst="-1" resistance="1"/>
+</actuator>
+</mujoco>
+> main.xml:8:1: error: <dcmotor>: the numbers of 'motorconst' must not be negative
+# Motor with a negative inductance
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<actuator>
+<dcmotor joint="j" motorconst="1" resistance="1" inductance="-1"/>
+</actuator>
+</mujoco>
+> main.xml:8:1: error: <dcmotor>: the numbers of 'inductance' must not be negative
+# Motor whose heat is not known
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<actuator>
+<dcmotor joint="j" motorconst="1" resistance="1" thermal="1"/>
+</actuator>
+</mujoco>
+> main.xml:8:1: error: <dcmotor>: 'thermal' needs two of its first three numbers above zero
+# Attitude of a hinge
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<actuator>
+<orientation joint="j"/>
+</actuator>
+</mujoco>
+> main.xml:8:1: error: <orientation>: only a ball joint can be turned to an attitude
+# Attitude of a site without a reference
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<actuator>
+<orientation site="p"/>
+</actuator>
+</mujoco>
+> main.xml:8:1: error: <orientation>: an actuator for the attitude of a site needs 'refsite'
+# Attitude with a wrong input (accepted by MuJoCo)
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<actuator>
+<orientation joint="ball" input="pos"/>
+</actuator>
+</mujoco>
+> main.xml:8:1: error: <orientation>: the 'input' of an attitude must be 'expmap' or 'quat'
+# Attitude with a negative torque
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<actuator>
+<orientation joint="ball" forcerange="-1 1"/>
+</actuator>
+</mujoco>
+> main.xml:8:1: error: <orientation>: the first number of 'forcerange' must be 0, because it limits the length of the torque
+# Dynamics of a controller without one
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<actuator>
+<general joint="j" dyntype="pid"/>
+</actuator>
+</mujoco>
+> main.xml:8:1: error: <general>: 'dyntype' can only be 'pid' together with 'gaintype'
+# Controller without a bias
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<actuator>
+<general joint="j" gaintype="pid"/>
+</actuator>
+</mujoco>
+> main.xml:8:1: error: <general>: with 'gaintype' 'pid', 'biastype' must be 'affine'
+# Half of a motor
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<actuator>
+<general joint="j" gaintype="dcmotor"/>
+</actuator>
+</mujoco>
+> main.xml:8:1: error: <general>: 'gaintype', 'biastype' and 'dyntype' must all be 'dcmotor', or none of them
+# Half of an attitude
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<actuator>
+<general joint="ball" gaintype="so3"/>
+</actuator>
+</mujoco>
+> main.xml:8:1: error: <general>: 'gaintype' and 'biastype' must both be 'so3', or none of them
+# Actuators that do nothing yet
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<actuator>
+<pid name="a" joint="j"/>
+<dcmotor joint="j" motorconst="1" resistance="1"/>
+<orientation joint="ball"/>
+<adhesion body="b" ctrlrange="0 1"/>
+</actuator>
+</mujoco>

@@ -5,7 +5,7 @@
 
 use rustaerial_math::{Frame, Quat, Real, SpatialMotion, Vec3};
 use rustaerial_model::{
-    BodyMotion, JointKind, Model, Mount, RayFields, Sensor, SensorKind, SensorTarget, State,
+    BodyMotion, JointKind, Model, Mount, RayFields, Sensor, SensorKind, SensorTarget, State, Target,
 };
 
 use super::ray::{self, Hit, Ray};
@@ -23,14 +23,18 @@ pub(super) fn measure<T: Real>(
     workspace: &mut Workspace<T>,
     sensor: &Sensor<T>,
 ) {
-    let Workspace { bodies, contacts, constraints, actuation, sensors, .. } = workspace;
-    let super::Sensors { values, bodies: felt, efforts, loads, distances, .. } = sensors;
+    let Workspace { bodies, tendons, contacts, constraints, actuation, sensors, .. } = workspace;
+    let super::Sensors { values, bodies: felt, efforts, loads, tensions, distances, .. } = sensors;
     let values = &mut values[sensor.values.clone()];
     let bodies = &bodies[..];
     match (sensor.kind, &sensor.target) {
         (SensorKind::Clock, _) => values[0] = state.time,
-        (SensorKind::PotentialEnergy, _) => values[0] = subtree::potential(model, state, bodies),
-        (SensorKind::KineticEnergy, _) => values[0] = subtree::kinetic(model, state, bodies),
+        (SensorKind::PotentialEnergy, _) => {
+            values[0] = subtree::potential(model, state, bodies, tendons);
+        }
+        (SensorKind::KineticEnergy, _) => {
+            values[0] = subtree::kinetic(model, state, bodies, tendons);
+        }
         (kind, SensorTarget::Site { site, reference }) => {
             let place = Place::new(bodies, site);
             let seen = Seen { model, state, bodies, felt, place, site, reference };
@@ -45,15 +49,14 @@ pub(super) fn measure<T: Real>(
                 SensorKind::Barometer => values[0] = T::ZERO,
                 SensorKind::FrameAttitude => values.copy_from_slice(&seen.attitude().to_array()),
                 SensorKind::Force | SensorKind::Torque => {
-                    let load = load::from_parent(
-                        model,
-                        state,
-                        bodies,
-                        felt,
-                        &contacts.found,
-                        loads.as_ref(),
-                        site,
-                    );
+                    let pushes = load::Pushes {
+                        contacts: &contacts.found,
+                        constraints,
+                        loads: loads.as_ref(),
+                        tendons,
+                        tensions,
+                    };
+                    let load = load::from_parent(model, state, bodies, felt, &pushes, site);
                     let is_force = kind == SensorKind::Force;
                     write(if is_force { load.linear } else { load.angular }, values);
                 }
@@ -101,6 +104,23 @@ pub(super) fn measure<T: Real>(
                 SensorKind::ActuatorLength => drive.length,
                 SensorKind::ActuatorVelocity => drive.velocity,
                 _ => drive.force,
+            };
+        }
+        (kind, &SensorTarget::Tendon(number)) => {
+            let limit = || constraints.tendon_limit(model, tendons, number);
+            values[0] = match kind {
+                SensorKind::TendonLength => tendons.motions[number].length,
+                SensorKind::TendonVelocity => tendons.motions[number].velocity,
+                SensorKind::TendonLimitPosition => limit().map_or(T::ZERO, |end| end.position),
+                SensorKind::TendonLimitVelocity => limit().map_or(T::ZERO, |end| end.velocity),
+                SensorKind::TendonLimitForce => limit().map_or(T::ZERO, |end| end.force),
+                _ => {
+                    let all = model.actuators().iter().zip(&actuation.drives);
+                    let own = all.filter(|(actuator, _)| {
+                        actuator.target == Target::Tendon(number) && !actuator.commands_rotor
+                    });
+                    own.fold(T::ZERO, |sum, (_, drive)| sum + drive.force)
+                }
             };
         }
         (_, &SensorTarget::Rotor(rotor)) => values[0] = state.rotors[rotor].speed,

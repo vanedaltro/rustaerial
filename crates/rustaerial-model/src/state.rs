@@ -1,12 +1,13 @@
 use rustaerial_math::{Random, Real, SpatialForce, Vec3};
 
 use crate::contact::RECORD_SIZE;
+use crate::equality::PLACE_SIZE;
 use crate::mass::MASS_SIZE;
 use crate::propulsion::{BATTERY_SIZE, ROTOR_SIZE};
 use crate::sensor::FAULT_SIZE;
 use crate::{
-    BatteryState, ConstraintRecord, MassProperties, Model, RotorState, Sensor, SensorFault,
-    SensorStatus, StateError, Variation,
+    BatteryState, ConstraintRecord, HeldPlace, MassProperties, Model, RotorState, Sensor,
+    SensorFault, SensorStatus, StateError, Variation,
 };
 
 /// The stream of random numbers that belongs to sensors.
@@ -72,6 +73,13 @@ pub struct State<T> {
     /// How the copy differs from the model in what a step does not change, such as wind and
     /// motors. It stays until changed.
     pub variation: Variation<T>,
+    /// Whether each equality holds, MuJoCo's `eq_active`. It stays until changed. To take a
+    /// load or drop it, switch one on or off.
+    pub equalities: Vec<bool>,
+    /// Where each equality of places has its second place now, in the second body. At first as
+    /// the model says. It stays until changed: whoever attaches a load where it is changes it.
+    /// Equalities without places have one that means nothing.
+    pub held_places: Vec<HeldPlace<T>>,
     /// The named numbers of all aircraft, and what they need from the step before, in SI
     /// units. Each has its part, [`Aircraft::numbers`](crate::aircraft::Aircraft::numbers).
     pub properties: Vec<T>,
@@ -90,7 +98,7 @@ impl<T: Real> State<T> {
             positions: model.reference_positions().to_vec(),
             velocities: vec![T::ZERO; model.velocity_count()],
             activations: vec![T::ZERO; model.activation_count()],
-            controls: vec![T::ZERO; model.actuators().len()],
+            controls: vec![T::ZERO; model.control_count()],
             joint_forces: vec![T::ZERO; model.velocity_count()],
             body_forces: vec![SpatialForce::ZERO; model.bodies().len()],
             masses: model.bodies().iter().map(|body| body.mass).collect(),
@@ -109,6 +117,8 @@ impl<T: Real> State<T> {
             sensor_memory: model.sensor_memory().to_vec(),
             sensor_faults: vec![SensorFault::None; model.sensors().len()],
             variation: Variation::new(model),
+            equalities: model.equalities().iter().map(|equality| equality.is_active).collect(),
+            held_places: model.equalities().iter().map(HeldPlace::of).collect(),
             properties: model.property_start().to_vec(),
         }
     }
@@ -203,9 +213,10 @@ impl<T: Real> State<T> {
                 self.sensor_faults.iter().all(|fault| list(&fault.to_array()))
             }
             Quantity::Variation => self.variation.numbers().all(Real::is_finite),
+            Quantity::HeldPlaces => self.held_places.iter().all(|place| list(&place.to_array())),
             Quantity::Properties => list(&self.properties),
             // Whole numbers always are.
-            Quantity::Record => true,
+            Quantity::Record | Quantity::Equalities => true,
         })
     }
 
@@ -242,6 +253,8 @@ impl<T: Real> State<T> {
             self.sensor_memory.len(),
             self.sensor_faults.len() * FAULT_SIZE,
             self.variation.size(),
+            self.equalities.len(),
+            self.held_places.len() * PLACE_SIZE,
             self.properties.len(),
         ]
     }
@@ -318,6 +331,10 @@ pub enum Quantity {
     /// fields: the wind, the factor of the density, 4 factors for each rotor, 3 for each
     /// battery, and one for each drag area and for the delay of each sensor.
     Variation,
+    /// For each equality 1 if it holds, and 0 if not.
+    Equalities,
+    /// For each equality 7 numbers, those of its [`HeldPlace`]: position, attitude.
+    HeldPlaces,
     /// The named numbers of all aircraft, and what they remember, one after the other.
     Properties,
 }
@@ -326,7 +343,7 @@ impl Quantity {
     /// How many there are.
     pub const COUNT: usize = Self::ALL.len();
     /// All of them, in the order in which they are stored.
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 20] = [
         Self::Time,
         Self::TimeCarry,
         Self::Positions,
@@ -344,6 +361,8 @@ impl Quantity {
         Self::SensorMemory,
         Self::SensorFaults,
         Self::Variation,
+        Self::Equalities,
+        Self::HeldPlaces,
         Self::Properties,
     ];
 
@@ -356,7 +375,7 @@ impl Quantity {
             Self::Positions => model.position_count(),
             Self::Velocities | Self::JointForces => model.velocity_count(),
             Self::Activations => model.activation_count(),
-            Self::Controls => model.actuators().len(),
+            Self::Controls => model.control_count(),
             Self::BodyForces => model.bodies().len() * FORCE_SIZE,
             Self::Masses => model.bodies().len() * MASS_SIZE,
             Self::Rotors => model.rotors().len() * ROTOR_SIZE,
@@ -370,6 +389,8 @@ impl Quantity {
             Self::SensorMemory => model.sensor_memory().len(),
             Self::SensorFaults => model.sensors().len() * FAULT_SIZE,
             Self::Variation => Variation::size_in(model),
+            Self::Equalities => model.equalities().len(),
+            Self::HeldPlaces => model.equalities().len() * PLACE_SIZE,
             Self::Properties => model.property_start().len(),
         }
     }

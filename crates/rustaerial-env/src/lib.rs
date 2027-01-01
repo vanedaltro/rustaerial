@@ -74,8 +74,8 @@
 //! an [`Entry`] in Rust, which works on one agent at a time in all threads; an [`OwnTerm`],
 //! which gets the whole batch; or writing [`EnvBatch::commands_mut`] between steps.
 //!
-//! `examples` has five tasks: hovering, following a trajectory, racing through gates, landing,
-//! and the failure of a rotor. Each says how a policy could cheat, and why that does not pay.
+//! `examples` has eight tasks: hovering, following a trajectory, racing through gates, landing,
+//! the failure of a rotor, a load on a rope, taking a box, and a formation of 32 drones. Each says how a policy could cheat, and why that does not pay.
 
 mod airframe;
 mod batch;

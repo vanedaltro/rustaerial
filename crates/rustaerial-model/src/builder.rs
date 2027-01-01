@@ -6,10 +6,16 @@ use crate::aircraft::{self, AircraftSpec};
 use crate::model::Id;
 use crate::{
     ActuatorSpec, BatterySpec, Body, BuildError, ConstraintOptions, ConvexMesh, DragSpec, Dynamics,
-    Element, Ellipsoid, FluidCoefficients, FrictionLoss, HeightFieldSpec, Joint, JointFrictionLoss,
-    JointKind, JointLimit, Limit, MassProperties, Model, MountSpec, Options, PairSpec, Quantity,
-    Range, RotorSpec, SensorSpec, ShapeSpec, TargetSpec, actuator, contact, propulsion, sensor,
+    Element, Ellipsoid, EqualitySpec, FluidCoefficients, FrictionLoss, HeightFieldSpec, Joint,
+    JointFrictionLoss, JointKind, JointLimit, Law, Limit, MassProperties, Model, MountSpec,
+    Options, PairSpec, Quantity, Range, RotorSpec, SensorSpec, ShapeSpec, TargetSpec, TendonSpec,
+    actuator, contact, equality, propulsion, sensor, tendon,
 };
+
+/// A step needs up to two numbers for each actuator or tendon that couples the velocities of its
+/// joints, times all velocities, and time in proportion to their product with the number of such
+/// actuators or tendons. Neither of both can have more than this.
+const MAX_COUPLED: usize = 1 << 23;
 
 /// A body that was added to a [`ModelBuilder`].
 /// [`Model::body_number`] gives its number in the compiled model.
@@ -147,6 +153,8 @@ pub struct ModelBuilder {
     meshes: Vec<ConvexMesh>,
     height_fields: Vec<HeightFieldSpec>,
     sensors: Vec<SensorSpec>,
+    equalities: Vec<EqualitySpec>,
+    tendons: Vec<TendonSpec>,
     aircraft: Vec<AircraftSpec>,
 }
 
@@ -234,6 +242,42 @@ impl ModelBuilder {
         self.sensors.len() - 1
     }
 
+    /// Adds an equality, and returns its number in the compiled model. Mistakes are reported
+    /// by [`build`](Self::build).
+    pub fn add_equality(&mut self, equality: EqualitySpec) -> usize {
+        self.equalities.push(equality);
+        self.equalities.len() - 1
+    }
+
+    /// The equalities so far.
+    #[must_use]
+    pub fn equalities(&self) -> &[EqualitySpec] {
+        &self.equalities
+    }
+
+    /// The equalities so far, to change them.
+    pub fn equalities_mut(&mut self) -> &mut [EqualitySpec] {
+        &mut self.equalities
+    }
+
+    /// Adds a tendon, and returns its number in the compiled model. Mistakes are reported by
+    /// [`build`](Self::build).
+    pub fn add_tendon(&mut self, tendon: TendonSpec) -> usize {
+        self.tendons.push(tendon);
+        self.tendons.len() - 1
+    }
+
+    /// The tendons so far.
+    #[must_use]
+    pub fn tendons(&self) -> &[TendonSpec] {
+        &self.tendons
+    }
+
+    /// The tendons so far, to change them.
+    pub fn tendons_mut(&mut self) -> &mut [TendonSpec] {
+        &mut self.tendons
+    }
+
     /// Adds an aircraft, and returns its number in the compiled model. Mistakes are
     /// reported by [`build`](Self::build).
     pub fn add_aircraft(&mut self, aircraft: AircraftSpec) -> usize {
@@ -288,6 +332,16 @@ impl ModelBuilder {
     /// world.
     pub fn bodies(&self) -> impl ExactSizeIterator<Item = (BodyHandle, &BodySpec)> {
         self.bodies.iter().enumerate().map(|(index, (_, body))| (BodyHandle(index + 1), body))
+    }
+
+    /// A body and its parent. `None` for the world.
+    pub(crate) fn parent_and_body(&self, body: BodyHandle) -> Option<(BodyHandle, &BodySpec)> {
+        self.bodies.get(body.0.checked_sub(1)?).map(|(parent, body)| (*parent, body))
+    }
+
+    /// All bodies but the world, each with its parent.
+    pub(crate) fn parents_and_bodies(&self) -> impl Iterator<Item = (BodyHandle, &BodySpec)> {
+        self.bodies.iter().map(|(parent, body)| (*parent, body))
     }
 
     /// A body, to change it. `None` for the world.
@@ -357,7 +411,8 @@ impl ModelBuilder {
 
     /// Everything that keeps [`build`](Self::build) from working: for each
     /// option set, body, joint, ellipsoid, actuator, rotor, battery, drag area, shape,
-    /// pair, exclusion, height field, sensor and aircraft the first thing that is wrong.
+    /// pair, exclusion, height field, sensor, tendon, equality and aircraft the first thing
+    /// that is wrong.
     #[must_use]
     pub fn problems<T: Real>(&self) -> Vec<BuildError> {
         let mut problems = Vec::new();
@@ -368,6 +423,7 @@ impl ModelBuilder {
         self.check_propulsion::<T>(&mut problems);
         self.check_contact::<T>(&mut problems);
         self.check_sensors::<T>(&mut problems);
+        self.check_ties::<T>(&mut problems);
         self.check_aircraft::<T>(&mut problems);
         problems
     }
@@ -387,9 +443,10 @@ impl ModelBuilder {
         order
     }
 
-    fn compile<T: Real>(&self) -> Model<T> {
+    /// The model with only the world in it, and space for everything else.
+    fn start<T: Real>(&self) -> Model<T> {
         let o = &self.options;
-        let mut model = Model {
+        Model {
             options: Options {
                 timestep: T::from_f64(o.timestep),
                 gravity: o.gravity.cast(),
@@ -437,12 +494,17 @@ impl ModelBuilder {
             zones: Vec::new(),
             sensors: Vec::with_capacity(self.sensors.len()),
             sensor_value_count: 0,
+            equalities: Vec::with_capacity(self.equalities.len()),
+            tendons: Vec::with_capacity(self.tendons.len()),
+            tendon_parts: Vec::new(),
+            laws: Vec::new(),
             sensor_memory: Vec::new(),
             aircraft: Vec::with_capacity(self.aircraft.len()),
             property_start: Vec::new(),
             reference_positions: Vec::new(),
             spring_positions: Vec::new(),
             velocities: 0,
+            controls: 0,
             activations: 0,
             chains: 0,
             body_names: vec!["world".into()],
@@ -452,17 +514,25 @@ impl ModelBuilder {
             battery_names: Vec::with_capacity(self.batteries.len()),
             shape_names: Vec::with_capacity(self.shapes.len()),
             sensor_names: Vec::with_capacity(self.sensors.len()),
+            equality_names: Vec::with_capacity(self.equalities.len()),
+            tendon_names: Vec::with_capacity(self.tendons.len()),
             aircraft_names: Vec::with_capacity(self.aircraft.len()),
             numbers: vec![0; self.bodies.len() + 1],
             state_sizes: [0; Quantity::COUNT],
             id: Id::new(),
-        };
+        }
+    }
+
+    fn compile<T: Real>(&self) -> Model<T> {
+        let mut model = self.start();
         for handle in self.depth_first().into_iter().skip(1) {
             model.numbers[handle] = model.bodies.len();
             let (parent, spec) = &self.bodies[handle - 1];
             let parent = model.numbers[parent.0];
             add_compiled(&mut model, parent, spec);
         }
+        self.tendons.iter().for_each(|spec| tendon::add_tendon(&mut model, spec));
+        self.equalities.iter().for_each(|spec| equality::add_equality(&mut model, spec));
         for spec in &self.actuators {
             actuator::add_compiled(&mut model, spec);
         }
@@ -477,7 +547,7 @@ impl ModelBuilder {
         }
         self.compile_contact(&mut model);
         for spec in &self.sensors {
-            sensor::add_sensor(&mut model, &self.meshes, spec, o.timestep);
+            sensor::add_sensor(&mut model, &self.meshes, spec, self.options.timestep);
         }
         for spec in &self.aircraft {
             aircraft::add_aircraft(&mut model, spec);
@@ -578,13 +648,14 @@ impl ModelBuilder {
         problems[first..].reverse();
     }
 
-    fn check_actuators<T: Real>(&self, problems: &mut Vec<BuildError>) {
-        /// A step of the implicit integrator needs two numbers for each of these
-        /// actuators and each velocity.
-        const MAX_COUPLED: usize = 1 << 23;
-        let mut names = HashSet::new();
+    fn velocity_count(&self) -> usize {
         let joints = self.bodies.iter().flat_map(|(_, body)| &body.joints);
-        let velocities: usize = joints.map(|joint| joint.kind.velocities()).sum();
+        joints.map(|joint| joint.kind.velocities()).sum()
+    }
+
+    fn check_actuators<T: Real>(&self, problems: &mut Vec<BuildError>) {
+        let mut names = HashSet::new();
+        let velocities = self.velocity_count();
         let mut coupled = 0;
         for (number, spec) in self.actuators.iter().enumerate() {
             let is_new = spec.name.is_empty() || names.insert(&spec.name);
@@ -593,14 +664,19 @@ impl ModelBuilder {
             } else {
                 Err("another actuator has the same name")
             };
-            let is_coupled = matches!(spec.target, TargetSpec::Site { reference: Some(_), .. });
-            coupled += if is_coupled { velocities } else { 0 };
-            let checked =
-                if is_coupled && (MAX_COUPLED..MAX_COUPLED + velocities).contains(&coupled) {
-                    Err("this model is too large for so many actuators between two sites")
-                } else {
-                    checked
-                };
+            let is_coupled = matches!(
+                spec.target,
+                TargetSpec::Site { reference: Some(_), .. } | TargetSpec::Tendon(_)
+            );
+            let outputs = if matches!(spec.law, Law::Orientation(_)) { 3 } else { 1 };
+            coupled += if is_coupled { outputs * velocities } else { 0 };
+            let checked = if is_coupled
+                && (MAX_COUPLED..MAX_COUPLED + outputs * velocities).contains(&coupled)
+            {
+                Err("this model is too large for so many actuators of tendons or between two sites")
+            } else {
+                checked
+            };
             if let Err(problem) = checked {
                 problems.push(BuildError::new(Element::Actuator(number), &spec.name, problem));
             }
@@ -608,6 +684,22 @@ impl ModelBuilder {
     }
 
     fn check_target(&self, spec: &ActuatorSpec) -> Result<(), &'static str> {
+        // It has three outputs, which only these can take.
+        if matches!(spec.law, Law::Orientation(_)) {
+            match &spec.target {
+                TargetSpec::Joint { body, joint, .. } => {
+                    let kind = self.joint_kind(crate::JointPlace { body: *body, joint: *joint });
+                    if kind.is_some_and(|kind| kind != JointKind::Ball) {
+                        return Err("only a ball joint can be turned to an attitude");
+                    }
+                }
+                TargetSpec::Site { reference: None, .. } => {
+                    return Err("an actuator for the attitude of a site needs 'refsite'");
+                }
+                TargetSpec::Tendon(_) => return Err("a tendon has no attitude"),
+                _ => {}
+            }
+        }
         let has_own_values = (spec.damping, spec.armature) != (0.0, 0.0);
         match &spec.target {
             TargetSpec::Joint { body, joint, .. } => {
@@ -618,8 +710,21 @@ impl ModelBuilder {
                     None => Err("there is no such joint"),
                 }
             }
-            _ if has_own_values => Err("only an actuator of a joint can have damping or armature"),
-            TargetSpec::Nothing => Ok(()),
+            TargetSpec::Tendon(tendon) => match self.tendons.get(*tendon) {
+                Some(tendon) if spec.armature != 0.0 && tendon.goes_around() => {
+                    Err("a tendon that goes around a shape cannot have armature")
+                }
+                Some(_) => Ok(()),
+                None => Err("there is no such tendon"),
+            },
+            _ if has_own_values => {
+                Err("only an actuator of a joint or tendon can have damping or armature")
+            }
+            TargetSpec::Body(body) if body.0 > self.bodies.len() => Err("there is no such body"),
+            TargetSpec::Body(_) if !matches!(spec.law, Law::Affine) => {
+                Err("the pull of adhesion is a gain times a single control value")
+            }
+            TargetSpec::Nothing | TargetSpec::Body(_) => Ok(()),
             TargetSpec::Site { site, reference } => {
                 [site].into_iter().chain(reference).try_for_each(|mount| self.check_mount(mount))
             }
@@ -705,6 +810,42 @@ impl ModelBuilder {
             };
             if let Err(problem) = checked {
                 problems.push(BuildError::new(Element::Drag(number), "", problem));
+            }
+        }
+    }
+
+    /// Checks tendons and equalities.
+    fn check_ties<T: Real>(&self, problems: &mut Vec<BuildError>) {
+        let mut names = HashSet::new();
+        let velocities = self.velocity_count();
+        let mut coupled = 0;
+        for (number, spec) in self.tendons.iter().enumerate() {
+            let checked = if !spec.name.is_empty() && !names.insert(&spec.name) {
+                Err("another tendon has the same name")
+            } else {
+                self.check_tendon::<T>(spec)
+            };
+            let is_coupled = spec.damping != 0.0 || spec.armature != 0.0;
+            coupled += if is_coupled { velocities } else { 0 };
+            let checked =
+                if is_coupled && (MAX_COUPLED..MAX_COUPLED + velocities).contains(&coupled) {
+                    Err("this model is too large for so many tendons with damping or armature")
+                } else {
+                    checked
+                };
+            if let Err(problem) = checked {
+                problems.push(BuildError::new(Element::Tendon(number), &spec.name, problem));
+            }
+        }
+        names.clear();
+        for (number, spec) in self.equalities.iter().enumerate() {
+            let checked = if !spec.name.is_empty() && !names.insert(&spec.name) {
+                Err("another equality has the same name")
+            } else {
+                self.check_equality::<T>(spec)
+            };
+            if let Err(problem) = checked {
+                problems.push(BuildError::new(Element::Equality(number), &spec.name, problem));
             }
         }
     }
@@ -1044,5 +1185,11 @@ fn check_actuator<T: Real>(spec: &ActuatorSpec) -> Result<(), &'static str> {
     if !ranges.into_iter().flatten().all(is_range::<T>) {
         return Err("a range must go from a smaller to a larger number");
     }
-    Ok(())
+    if let Law::Pid(pid) = &spec.law {
+        let ranges = [pid.velocity_range, pid.input_force_range];
+        if !ranges.into_iter().flatten().all(is_range::<T>) {
+            return Err("a range must go from a smaller to a larger number");
+        }
+    }
+    spec.law.check::<T>()
 }

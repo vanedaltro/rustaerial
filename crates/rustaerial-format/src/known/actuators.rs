@@ -2,7 +2,6 @@
 
 use super::{Attributes, Known, Status, attributes, other, quiet, reason, used};
 
-const ARMS: Status = Status::Later("add-aerial-manipulation");
 const COVERED: &str = "the element gives a warning";
 
 const SDF: &str = "sdf_iterations sdf_initpoints";
@@ -29,9 +28,8 @@ static FLAG: Known = Known::new(
     Status::Used,
     &[
         used("gravity spring damper clampctrl actuation eulerdamp"),
-        used("constraint contact limit frictionloss warmstart filterparent refsafe multiccd"),
+        used("constraint equality contact limit frictionloss warmstart filterparent refsafe multiccd"),
         used("override sensor"),
-        quiet("equality constraints give their own warning", "equality"),
         quiet("it only changes how fast MuJoCo is", "midphase island"),
         attributes(Status::NotPlanned, "nativeccd").unless("enable"),
         attributes(Status::NotPlanned, "diagexact ipc speculative primalnoslip").unless("disable"),
@@ -58,7 +56,7 @@ pub(super) static ACTUATOR: Known = Known::new("actuator", Status::Used, &[]).wi
 
 /// What an actuator acts on.
 const TARGET: Attributes = used("name class joint jointinparent site refsite").not_in_defaults();
-const TENDON: Attributes = attributes(ARMS, "tendon").not_in_defaults();
+const TENDON: Attributes = used("tendon").not_in_defaults();
 const CRANK: Attributes = attributes(Status::NotPlanned, "cranksite").not_in_defaults();
 const CRANK_PARTS: Attributes =
     quiet("they only matter with `cranksite`", "slidersite").not_in_defaults();
@@ -78,7 +76,7 @@ pub(super) const GENERAL: Known = Known::new(
     Status::Used,
     &[
         TARGET,
-        attributes(ARMS, "body").not_in_defaults(),
+        used("body").not_in_defaults(),
         TENDON,
         CRANK,
         CRANK_PARTS,
@@ -90,9 +88,8 @@ pub(super) const GENERAL: Known = Known::new(
         attributes(
             Status::Used,
             "ctrllimited actdim actearly actlimited actrange biasprm biastype dynprm dyntype \
-             gainprm gaintype inheritrange input",
+             gainprm gaintype inheritrange input ffrange velrange",
         ),
-        quiet("only `pid` uses them, which gives its own warning", "ffrange velrange"),
         USER,
     ],
 );
@@ -200,51 +197,67 @@ const COVERED_COMMON: Attributes = quiet(
 
 pub(super) const ORIENTATION: Known = Known::new(
     "orientation",
-    ARMS,
+    Status::Used,
     &[
-        quiet(COVERED, "name class joint site refsite").not_in_defaults(),
-        quiet(
-            COVERED,
-            "ctrlrange delay nsample interp group user dampratio forcelimited forcerange input kp \
-             kv",
-        ),
+        used("name class joint site refsite").not_in_defaults(),
+        used("ctrlrange forcelimited forcerange group input kp kv dampratio"),
+        DELAY,
+        SAMPLES,
+        USER,
     ],
 );
 
 pub(super) const PID: Known = Known::new(
     "pid",
-    ARMS,
+    Status::Used,
     &[
-        COVERED_TARGET,
-        COVERED_COMMON,
-        quiet(
-            COVERED,
-            "dampratio ffrange forcelimited forcerange imax inheritrange input ki kp kv posrange \
-             slewmax velrange",
+        TARGET,
+        TENDON,
+        CRANK,
+        CRANK_PARTS,
+        LENGTHS,
+        COMMON,
+        CRANK_LENGTH,
+        DELAY,
+        SAMPLES,
+        used(
+            "ctrllimited kp ki kv dampratio imax slewmax input posrange velrange ffrange \
+             inheritrange",
         ),
+        USER,
     ],
 );
 
 pub(super) const DCMOTOR: Known = Known::new(
     "dcmotor",
-    ARMS,
+    Status::Used,
     &[
-        COVERED_TARGET,
-        COVERED_COMMON,
-        quiet(
-            COVERED,
-            "cogging controller inductance input lugre motorconst nominal resistance saturation \
-             thermal",
+        TARGET,
+        TENDON,
+        CRANK,
+        CRANK_PARTS,
+        LENGTHS,
+        used("ctrlrange ctrllimited gear damping armature group"),
+        CRANK_LENGTH,
+        DELAY,
+        SAMPLES,
+        used(
+            "motorconst resistance nominal saturation inductance cogging controller thermal lugre \
+             input",
         ),
+        USER,
     ],
 );
 
 pub(super) const ADHESION: Known = Known::new(
     "adhesion",
-    ARMS,
+    Status::Used,
     &[
-        quiet(COVERED, "name class body").not_in_defaults(),
-        quiet(COVERED, "ctrlrange delay forcelimited forcerange gain group interp nsample user"),
+        used("name class body").not_in_defaults(),
+        used("ctrlrange forcelimited forcerange gain group"),
+        DELAY,
+        SAMPLES,
+        USER,
     ],
 );
 

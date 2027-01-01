@@ -1,0 +1,466 @@
+# Tendons without a path
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<tendon>
+<fixed name="a"/>
+</tendon>
+</mujoco>
+> main.xml:8:1: error: <fixed>: its path is empty
+# Spatial tendon without a path
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<tendon>
+<spatial/>
+</tendon>
+</mujoco>
+> main.xml:8:1: error: <spatial>: its path is empty
+# Spatial tendon with one place
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<tendon>
+<spatial><site site="p"/></spatial>
+</tendon>
+</mujoco>
+> main.xml:8:1: error: <spatial>: its path needs at least two points
+# Parts without what they need
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<tendon>
+<fixed><joint joint="j"/></fixed>
+<fixed><joint coef="1"/></fixed>
+<spatial><site/><geom/><pulley/></spatial>
+</tendon>
+</mujoco>
+> main.xml:8:8: error: <joint>: attribute 'coef' is missing
+> main.xml:9:8: error: <joint>: attribute 'joint' is missing
+> main.xml:10:10: error: <site>: attribute 'site' is missing
+> main.xml:10:17: error: <geom>: attribute 'geom' is missing
+> main.xml:10:24: error: <pulley>: attribute 'divisor' is missing
+# Parts that are not there
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<tendon>
+<fixed><joint joint="k" coef="1"/></fixed>
+<spatial><site site="hok"/><geom geom="weel" sidesite="r"/><site site="p"/></spatial>
+</tendon>
+</mujoco>
+> main.xml:8:15: error: <joint>: there is no joint 'k'
+> main.xml:9:16: error: <site>: there is no site 'hok'; did you mean 'hook'?
+# Joint twice in a tendon
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<tendon>
+<fixed><joint joint="j" coef="1"/><joint joint="j" coef="2"/></fixed>
+</tendon>
+</mujoco>
+> main.xml:8:1: error: <fixed>: a joint is in it twice
+# Ball joint in a tendon
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<tendon>
+<fixed><joint joint="ball" coef="1"/></fixed>
+</tendon>
+</mujoco>
+> main.xml:8:1: error: <fixed>: only hinge and slide joints can be in a tendon
+# Free joint in a tendon
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<tendon>
+<fixed><joint joint="free" coef="1"/></fixed>
+</tendon>
+</mujoco>
+> main.xml:8:1: error: <fixed>: only hinge and slide joints can be in a tendon
+# Tendon around a box
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<tendon>
+<spatial><site site="hook"/><geom geom="box"/><site site="p"/></spatial>
+</tendon>
+</mujoco>
+> main.xml:8:35: error: <geom>: a tendon can only go around a shape of type 'sphere' or 'cylinder'
+# Shape at the end of a tendon
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<tendon>
+<spatial><site site="hook"/><geom geom="wheel"/></spatial>
+</tendon>
+</mujoco>
+> main.xml:8:1: error: <spatial>: what it goes around must stand between two places
+# Shape at the start of a tendon
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<tendon>
+<spatial><geom geom="wheel"/><site site="hook"/><site site="p"/></spatial>
+</tendon>
+</mujoco>
+> main.xml:8:1: error: <spatial>: what it goes around must stand between two places
+# Two shapes in a row
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<tendon>
+<spatial><site site="hook"/><geom geom="wheel"/><geom geom="ball"/><site site="p"/></spatial>
+</tendon>
+</mujoco>
+> main.xml:8:1: error: <spatial>: only cylinders that all have a 'sidesite' can follow each other without a site between them
+# Cylinder and ball in a row
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<tendon>
+<spatial><site site="hook"/><geom geom="wheel" sidesite="hook"/><geom geom="ball" sidesite="p"/><site site="p"/></spatial>
+</tendon>
+</mujoco>
+> main.xml:8:1: error: <spatial>: only cylinders that all have a 'sidesite' can follow each other without a site between them
+# Place twice in a row
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<tendon>
+<spatial><site site="hook"/><site site="hook"/></spatial>
+</tendon>
+</mujoco>
+> main.xml:8:29: error: <site>: this site is also the one before it on the path
+# Pulley at the end
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<tendon>
+<spatial><site site="hook"/><site site="p"/><pulley divisor="2"/></spatial>
+</tendon>
+</mujoco>
+> main.xml:8:1: error: <spatial>: a pulley needs a place behind it, and not another pulley
+# Two pulleys in a row
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<tendon>
+<spatial><site site="hook"/><site site="p"/><pulley divisor="2"/><pulley divisor="2"/><site site="q"/><site site="p"/></spatial>
+</tendon>
+</mujoco>
+> main.xml:8:1: error: <spatial>: a pulley needs a place behind it, and not another pulley
+# Place alone between pulleys
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<tendon>
+<spatial><site site="hook"/><site site="p"/><pulley divisor="2"/><site site="q"/></spatial>
+</tendon>
+</mujoco>
+> main.xml:8:1: error: <spatial>: a place on its path stands alone between pulleys or ends
+# Pulley with the divisor zero
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<tendon>
+<spatial><site site="hook"/><site site="p"/><pulley divisor="0"/><site site="q"/><site site="p"/></spatial>
+</tendon>
+</mujoco>
+> main.xml:8:1: error: <spatial>: the divisor of a pulley must be finite and above zero
+# Tendon with armature around a shape
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<tendon>
+<spatial armature="1"><site site="hook"/><geom geom="wheel"/><site site="p"/></spatial>
+</tendon>
+</mujoco>
+> main.xml:8:1: error: <spatial>: a tendon that goes around a shape cannot have armature
+# Tendon without width
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<tendon>
+<spatial width="0"><site site="hook"/><site site="p"/></spatial>
+</tendon>
+</mujoco>
+> main.xml:8:10: error: <spatial>: 'width' must be above zero
+# Tendon with a wrong range
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<tendon>
+<fixed limited="true" range="1 0"><joint joint="j" coef="1"/></fixed>
+</tendon>
+</mujoco>
+> main.xml:8:23: error: <fixed>: 'range' needs two numbers, the smaller one first
+# Tendon with a limit without range
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<tendon>
+<fixed limited="true"><joint joint="j" coef="1"/></fixed>
+</tendon>
+</mujoco>
+> main.xml:8:1: error: <fixed>: 'range' needs two numbers, the smaller one first
+# Range of actuator forces without zero
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<tendon>
+<fixed actuatorfrcrange="1 2"><joint joint="j" coef="1"/></fixed>
+</tendon>
+</mujoco>
+> main.xml:8:1: error: <fixed>: the range of actuator forces must be finite and have zero in it
+# Length at rest in the wrong order
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<tendon>
+<fixed springlength="2 1"><joint joint="j" coef="1"/></fixed>
+</tendon>
+</mujoco>
+> main.xml:8:1: error: <fixed>: the length at rest must be finite, the smaller number first
+# Unknown material of a tendon
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<tendon>
+<spatial material="gold"><site site="hook"/><site site="p"/></spatial>
+</tendon>
+</mujoco>
+> main.xml:8:10: error: <spatial>: there is no material 'gold'
+# Wrong parts of a tendon
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<tendon>
+<fixed><site site="p"/></fixed>
+</tendon>
+</mujoco>
+> main.xml:8:1: error: <fixed>: its path is empty
+> main.xml:8:8: error: <site>: this element is unknown inside <fixed>
+# Two tendons with one name
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<tendon>
+<fixed name="a"><joint joint="j" coef="1"/></fixed>
+<fixed name="a"><joint joint="j" coef="2"/></fixed>
+</tendon>
+</mujoco>
+> main.xml:9:8: error: <fixed>: the name 'a' is already that of the tendon at main.xml:8:1
+# Actuator of a joint and a tendon
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<tendon>
+<fixed name="t"><joint joint="j" coef="1"/></fixed>
+</tendon>
+<actuator><motor joint="j" tendon="t"/></actuator>
+</mujoco>
+# What tendons cannot do yet
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<tendon>
+<spatial stiffness="1" range="0 1"><site site="hook"/><geom geom="wheel"/><site site="p"/></spatial>
+<fixed name="t" frictionloss="1"><joint joint="j" coef="1"/></fixed>
+</tendon>
+</mujoco>
+# Negative stiffness of a tendon (accepted by MuJoCo)
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<tendon>
+<fixed stiffness="-1"><joint joint="j" coef="1"/></fixed>
+</tendon>
+</mujoco>
+> main.xml:8:1: error: <fixed>: stiffness, damping and armature must be finite and not negative
+# Infinite coefficient of a tendon (accepted by MuJoCo)
+<mujoco>
+<worldbody>
+<site name="hook"/><geom name="wheel" type="cylinder" size="0.1 0.1"/><geom name="box" type="box" size="1 1 1"/>
+<body name="b"><joint name="j" range="0 90"/><geom name="ball" size="0.1"/><site name="p"/><body name="c"><joint name="ball" type="ball"/><geom size="0.1"/></body></body>
+<body name="f"><freejoint name="free"/><geom size="0.1"/><site name="q" pos="0 0 1"/></body>
+</worldbody>
+<tendon>
+<fixed><joint joint="j" coef="inf"/></fixed>
+</tendon>
+</mujoco>
+> main.xml:8:1: error: <fixed>: the coefficients of its joints must be finite
+# Damping and armature of an actuator of a tendon
+<mujoco>
+  <worldbody><body><joint name="j"/><geom size="1"/></body></worldbody>
+  <tendon><fixed name="t"><joint joint="j" coef="1"/></fixed></tendon>
+  <actuator><motor tendon="t" armature="1" damping="1"/></actuator>
+</mujoco>
+# Rope around a sphere and a cylinder
+<mujoco>
+<worldbody>
+<site name="l" pos="-1 0 0"/><site name="r" pos="1 0 0.1"/><site name="up" pos="0 0 1"/><site name="in" pos="0 0 0.01"/>
+<geom name="one" type="cylinder" size="0.1 1" euler="90 0 0"/><geom name="two" type="cylinder" size="0.1 1" euler="90 0 0" pos="0.4 0 0"/>
+<geom name="across" type="cylinder" size="0.1 1" pos="0.4 0 0"/><geom name="round" size="0.1"/>
+<body name="b" pos="0.7 0 0"><joint axis="0 0 1"/><geom name="three" type="cylinder" size="0.1 1" euler="90 0 0"/><site name="top" pos="0 0 1"/></body>
+</worldbody>
+<tendon>
+<spatial><site site="l"/><geom geom="one" sidesite="up"/><geom geom="round" sidesite="up"/><site site="r"/></spatial>
+</tendon>
+</mujoco>
+> main.xml:9:1: error: <spatial>: only cylinders that all have a 'sidesite' can follow each other without a site between them
+# Rope around cylinders that are not parallel
+<mujoco>
+<worldbody>
+<site name="l" pos="-1 0 0"/><site name="r" pos="1 0 0.1"/><site name="up" pos="0 0 1"/><site name="in" pos="0 0 0.01"/>
+<geom name="one" type="cylinder" size="0.1 1" euler="90 0 0"/><geom name="two" type="cylinder" size="0.1 1" euler="90 0 0" pos="0.4 0 0"/>
+<geom name="across" type="cylinder" size="0.1 1" pos="0.4 0 0"/><geom name="round" size="0.1"/>
+<body name="b" pos="0.7 0 0"><joint axis="0 0 1"/><geom name="three" type="cylinder" size="0.1 1" euler="90 0 0"/><site name="top" pos="0 0 1"/></body>
+</worldbody>
+<tendon>
+<spatial><site site="l"/><geom geom="one" sidesite="up"/><geom geom="across" sidesite="up"/><site site="r"/></spatial>
+</tendon>
+</mujoco>
+> main.xml:9:1: error: <spatial>: cylinders that follow each other without a site between them must have parallel axes
+# Rope around cylinders without sides
+<mujoco>
+<worldbody>
+<site name="l" pos="-1 0 0"/><site name="r" pos="1 0 0.1"/><site name="up" pos="0 0 1"/><site name="in" pos="0 0 0.01"/>
+<geom name="one" type="cylinder" size="0.1 1" euler="90 0 0"/><geom name="two" type="cylinder" size="0.1 1" euler="90 0 0" pos="0.4 0 0"/>
+<geom name="across" type="cylinder" size="0.1 1" pos="0.4 0 0"/><geom name="round" size="0.1"/>
+<body name="b" pos="0.7 0 0"><joint axis="0 0 1"/><geom name="three" type="cylinder" size="0.1 1" euler="90 0 0"/><site name="top" pos="0 0 1"/></body>
+</worldbody>
+<tendon>
+<spatial><site site="l"/><geom geom="one" sidesite="up"/><geom geom="two"/><site site="r"/></spatial>
+</tendon>
+</mujoco>
+> main.xml:9:1: error: <spatial>: only cylinders that all have a 'sidesite' can follow each other without a site between them
+# Rope around cylinders with a side inside
+<mujoco>
+<worldbody>
+<site name="l" pos="-1 0 0"/><site name="r" pos="1 0 0.1"/><site name="up" pos="0 0 1"/><site name="in" pos="0 0 0.01"/>
+<geom name="one" type="cylinder" size="0.1 1" euler="90 0 0"/><geom name="two" type="cylinder" size="0.1 1" euler="90 0 0" pos="0.4 0 0"/>
+<geom name="across" type="cylinder" size="0.1 1" pos="0.4 0 0"/><geom name="round" size="0.1"/>
+<body name="b" pos="0.7 0 0"><joint axis="0 0 1"/><geom name="three" type="cylinder" size="0.1 1" euler="90 0 0"/><site name="top" pos="0 0 1"/></body>
+</worldbody>
+<tendon>
+<spatial><site site="l"/><geom geom="one" sidesite="in"/><geom geom="two" sidesite="up"/><site site="r"/></spatial>
+</tendon>
+</mujoco>
+> main.xml:9:1: error: <spatial>: the 'sidesite' of a cylinder that follows another one without a site between them must be outside of it
+# Rope around a cylinder twice
+<mujoco>
+<worldbody>
+<site name="l" pos="-1 0 0"/><site name="r" pos="1 0 0.1"/><site name="up" pos="0 0 1"/><site name="in" pos="0 0 0.01"/>
+<geom name="one" type="cylinder" size="0.1 1" euler="90 0 0"/><geom name="two" type="cylinder" size="0.1 1" euler="90 0 0" pos="0.4 0 0"/>
+<geom name="across" type="cylinder" size="0.1 1" pos="0.4 0 0"/><geom name="round" size="0.1"/>
+<body name="b" pos="0.7 0 0"><joint axis="0 0 1"/><geom name="three" type="cylinder" size="0.1 1" euler="90 0 0"/><site name="top" pos="0 0 1"/></body>
+</worldbody>
+<tendon>
+<spatial><site site="l"/><geom geom="one" sidesite="up"/><geom geom="two" sidesite="up"/><geom geom="one" sidesite="up"/><site site="r"/></spatial>
+</tendon>
+</mujoco>
+> main.xml:9:1: error: <spatial>: a cylinder comes twice without a site between
+# Rope around cylinders that do not stay parallel
+<mujoco>
+<worldbody>
+<site name="l" pos="-1 0 0"/><site name="r" pos="1 0 0.1"/><site name="up" pos="0 0 1"/><site name="in" pos="0 0 0.01"/>
+<geom name="one" type="cylinder" size="0.1 1" euler="90 0 0"/><geom name="two" type="cylinder" size="0.1 1" euler="90 0 0" pos="0.4 0 0"/>
+<geom name="across" type="cylinder" size="0.1 1" pos="0.4 0 0"/><geom name="round" size="0.1"/>
+<body name="b" pos="0.7 0 0"><joint axis="0 0 1"/><geom name="three" type="cylinder" size="0.1 1" euler="90 0 0"/><site name="top" pos="0 0 1"/></body>
+</worldbody>
+<tendon>
+<spatial><site site="l"/><geom geom="two" sidesite="up"/><geom geom="three" sidesite="top"/><site site="r"/></spatial>
+</tendon>
+</mujoco>
+> main.xml:9:1: error: <spatial>: between cylinders that follow each other without a site, only slide joints and hinges along their axes can be

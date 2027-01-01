@@ -95,6 +95,20 @@ pub enum SensorKind {
     JointLimitVelocity,
     /// How hard the end pushes. MuJoCo's `jointlimitfrc`.
     JointLimitForce,
+    /// How long a tendon is. MuJoCo's `tendonpos`.
+    TendonLength,
+    /// How fast that changes. MuJoCo's `tendonvel`.
+    TendonVelocity,
+    /// The sum of the forces of all actuators on a tendon, before their gears. MuJoCo's
+    /// `tendonactuatorfrc`.
+    TendonActuatorForce,
+    /// How far a tendon is from the end of its range that pushes, minus the margin. Zero if none
+    /// does. MuJoCo's `tendonlimitpos`.
+    TendonLimitPosition,
+    /// How fast this changes. MuJoCo's `tendonlimitvel`.
+    TendonLimitVelocity,
+    /// How hard the end pushes. MuJoCo's `tendonlimitfrc`.
+    TendonLimitForce,
     /// The force from the parent of a body on the body, without what the axes of the joints
     /// carry, in the axes of a place. MuJoCo's `force`.
     ///
@@ -289,6 +303,10 @@ pub enum SensorTargetKind {
     BallJoint,
     /// A joint with limits.
     LimitedJoint,
+    /// A tendon.
+    Tendon,
+    /// A tendon with limits.
+    LimitedTendon,
     /// An actuator.
     Actuator,
     /// A rotor.
@@ -319,6 +337,8 @@ impl SensorTargetKind {
             Self::Rotor => "a rotor",
             Self::Battery => "a battery",
             Self::LimitedJoint => "a joint with limits",
+            Self::Tendon => "a tendon",
+            Self::LimitedTendon => "a tendon with limits",
             Self::Zone => "a zone in a body",
             Self::SiteInZone => "a place in a body and a zone",
             Self::Contact => "two things that can touch",
@@ -352,8 +372,8 @@ impl SensorKind {
     pub const fn info(self) -> SensorInfo {
         use SensorForm::{Attitude, Direction, Distances, Numbers, Vectors};
         use SensorTargetKind::{
-            Actuator, BallJoint, Battery, Between, Body, Contact, Frame, LimitedJoint, Model,
-            Rotor, SingleJoint, Site, SiteInZone, Zone,
+            Actuator, BallJoint, Battery, Between, Body, Contact, Frame, LimitedJoint,
+            LimitedTendon, Model, Rotor, SingleJoint, Site, SiteInZone, Tendon, Zone,
         };
         let (name, target, size, form, unit) = match self {
             Self::Accelerometer => ("accelerometer", Site, 3, Vectors, "m/s^2"),
@@ -400,6 +420,16 @@ impl SensorKind {
                 ("velocity to a joint limit", LimitedJoint, 1, Numbers, SPEED)
             }
             Self::JointLimitForce => ("force of a joint limit", LimitedJoint, 1, Numbers, FORCE),
+            Self::TendonLength => ("tendon length", Tendon, 1, Numbers, LENGTH),
+            Self::TendonVelocity => ("tendon velocity", Tendon, 1, Numbers, SPEED),
+            Self::TendonActuatorForce => ("actuator force on a tendon", Tendon, 1, Numbers, FORCE),
+            Self::TendonLimitPosition => {
+                ("distance to a tendon limit", LimitedTendon, 1, Numbers, LENGTH)
+            }
+            Self::TendonLimitVelocity => {
+                ("velocity to a tendon limit", LimitedTendon, 1, Numbers, SPEED)
+            }
+            Self::TendonLimitForce => ("force of a tendon limit", LimitedTendon, 1, Numbers, FORCE),
             Self::Force => ("force", Site, 3, Vectors, "N"),
             Self::Torque => ("torque", Site, 3, Vectors, "N*m"),
             Self::Touch => ("touch", Zone, 1, Distances, "N"),

@@ -2,7 +2,7 @@ use std::ops::Range;
 
 use rustaerial_math::Real;
 
-use super::{Space, What};
+use super::{Space, Subject, What};
 use crate::registry::{End, Entry};
 use crate::{CommandPlace, View};
 
@@ -10,11 +10,13 @@ pub(crate) fn list<T: Real>() -> Vec<Entry<T, dyn End<T>>> {
     vec![
         Entry {
             name: "too_far",
-            summary: "The vehicle is further than `distance` from the commanded position",
+            summary: "The vehicle, or another `body`, is further than `distance` from the \
+                      commanded position",
             make: |settings, setup| {
                 let target = setup.position_command(settings, "target")?;
+                let subject = Subject::read(settings, setup)?;
                 let distance = T::from_f64(settings.positive("distance", 2.0)?);
-                Ok(Box::new(TooFar { target, distance }))
+                Ok(Box::new(TooFar { target, subject, distance }))
             },
         },
         Entry {
@@ -63,12 +65,13 @@ pub(crate) fn list<T: Real>() -> Vec<Entry<T, dyn End<T>>> {
 
 struct TooFar<T> {
     target: Range<usize>,
+    subject: Subject,
     distance: T,
 }
 
 impl<T: Real> End<T> for TooFar<T> {
     fn has_ended(&self, view: &View<'_, T>) -> bool {
-        (view.command_vector(&self.target) - view.position()).norm() > self.distance
+        (view.command_vector(&self.target) - self.subject.position(view)).norm() > self.distance
     }
 }
 

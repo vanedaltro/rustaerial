@@ -1,0 +1,74 @@
+# Bring a load that hangs from a rope to a point, and keep it there without swinging.
+#
+# How a policy could cheat, and why it does not pay:
+# - Fly to the point itself. Only the place of the load counts, which is a rope below.
+# - Let the load swing through the point again and again. Near the point every moment earns, and
+#   its speed costs.
+# - Put the load down. Every point is above the ground.
+# - Throw the load or hang it over a rotor. The drone touches it then, or it is too far away soon,
+#   and either ends the episode.
+name = "slung_load"
+model = "slung_load.xml"
+integrator = "euler"
+# To touch anything ends the episode, so nobody has to calculate how it would bounce.
+contact = "detect"
+sensors = false
+steps_per_action = 10
+time_limit = 8
+vehicles = ["drone_chassis"]
+observation = [
+  { term = "target_offset", body = "load", target = "goal" },
+  { term = "target_offset", name = "load", target = "load" },
+  { term = "velocity_offset", target = "load" },
+  "velocity",
+  "attitude",
+  "last_action",
+]
+
+[action]
+term = "velocity"
+most_speed = [2, 2, 1.5]
+
+# The place for the load, another one in every episode.
+[[command]]
+term = "position"
+name = "goal"
+position = [0, 0, 1]
+spread = [1, 1, 0.4]
+
+# Where the load is.
+[[command]]
+term = "body"
+name = "load"
+body = "load"
+
+# The drone begins to move, and the load does not.
+[[random]]
+term = "start_motion"
+velocity = [-0.5, 0.5]
+
+[[reward]]
+term = "closeness"
+body = "load"
+width = 0.5
+
+# The wide one shows the way from far, but 5 cm beside the point it is still 0.995.
+[[reward]]
+term = "closeness"
+name = "precision"
+body = "load"
+width = 0.1
+weight = 0.5
+
+[[reward]]
+term = "speed"
+body = "load"
+weight = -0.1
+
+[[end]]
+term = "too_far"
+body = "load"
+distance = 3
+
+[[end]]
+term = "touching"

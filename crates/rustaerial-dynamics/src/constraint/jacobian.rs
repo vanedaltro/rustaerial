@@ -6,9 +6,11 @@ use std::ops::Range;
 use rustaerial_math::{Mat3, Real, SpatialInertia, SpatialMotion, Vec3};
 use rustaerial_model::{Body, BodyMotion, ContactMode, JointKind, Model, State};
 
+use super::lines::{Size, visit_possible};
 use super::matrix::Layout;
 use crate::collision::Contact;
 use crate::kinematics::free_motion;
+use crate::tendon::{Carriers, Tendons};
 use crate::tree::{Axis, Link};
 
 /// What one velocity does to a contact: a column of its Jacobian.
@@ -36,8 +38,27 @@ fn visit_carriers<T: Real>(
     }
 }
 
+/// Calls `visit` for each body that carries one of the two or both, and says which. Those with
+/// larger numbers come first.
+pub(super) fn visit_both<T: Real>(
+    model: &Model<T>,
+    mut ends: [usize; 2],
+    mut visit: impl FnMut(usize, &Body<T>, [bool; 2]),
+) {
+    loop {
+        let at = ends[0].max(ends[1]);
+        if at == 0 {
+            return;
+        }
+        let body = &model.bodies()[at];
+        let carries = ends.map(|end| end == at);
+        visit(at, body, carries);
+        ends = ends.map(|end| if end == at { body.parent } else { end });
+    }
+}
+
 /// How a unit velocity moves its body, in the axes of the body.
-fn unit_motion<T: Real>(
+pub(super) fn unit_motion<T: Real>(
     model: &Model<T>,
     body: &Body<T>,
     rotation: Mat3<T>,
@@ -87,6 +108,8 @@ pub(super) struct Couplings {
     pub widest: Vec<usize>,
     /// The most columns that a contact can have.
     pub columns: usize,
+    /// How much memory the lines need.
+    pub lines: Size,
 }
 
 impl Couplings {
@@ -101,6 +124,19 @@ impl Couplings {
             }
             ends[body.parent] = ends[body.parent].max(ends[number]);
         }
+        // The armature of a tendon is part of the mass matrix.
+        let mut carriers = Carriers::new(model);
+        let mut moved = Vec::new();
+        for (number, tendon) in model.tendons().iter().enumerate() {
+            if tendon.armature != T::ZERO {
+                moved.clear();
+                carriers.add_velocities(model, number, &mut moved);
+                let mut last = None;
+                for &velocity in &moved {
+                    couple(&mut by_mass, velocity..velocity + 1, &mut last);
+                }
+            }
+        }
         let (mut widest, mut columns) = (by_mass.clone(), 0);
         if model.options().constraints.contact == ContactMode::Solve {
             for pair in model.shape_pairs() {
@@ -114,7 +150,15 @@ impl Couplings {
                 columns = columns.max(count);
             }
         }
-        Self { by_mass, widest, columns }
+        let mut lines = Size::default();
+        visit_possible(model, |count, velocities| {
+            lines.add(count, velocities.len());
+            let mut last = None;
+            for &velocity in velocities {
+                couple(&mut widest, velocity..velocity + 1, &mut last);
+            }
+        });
+        Self { by_mass, widest, columns, lines }
     }
 }
 
@@ -169,6 +213,28 @@ pub(super) fn fill_mass_matrix<T: Real>(
         if body.parent != 0 {
             let passed = links[number].frame.inertia_to_parent(&whole[number]);
             whole[body.parent] += passed;
+        }
+    }
+}
+
+/// Adds the armature of tendons to the mass matrix.
+#[inline(never)]
+pub(super) fn add_armature<T: Real>(
+    model: &Model<T>,
+    tendons: &Tendons<T>,
+    layout: &Layout,
+    matrix: &mut [T],
+) {
+    for (number, tendon) in model.tendons().iter().enumerate() {
+        if tendon.armature == T::ZERO {
+            continue;
+        }
+        let terms = tendons.terms(number);
+        for (at, column) in terms.iter().enumerate() {
+            for row in &terms[at..] {
+                matrix[layout.at(row.velocity, column.velocity)] +=
+                    tendon.armature * row.along * column.along;
+            }
         }
     }
 }

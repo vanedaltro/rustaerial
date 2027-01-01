@@ -8,7 +8,7 @@ use rustaerial_math::{Quat, SymMat3, Vec3};
 use rustaerial_model::{Integrator, JointKind};
 use serde_json::Value;
 
-use crate::{actuators, sensors, shapes};
+use crate::{actuators, sensors, shapes, ties};
 
 /// The specification asks for 1e-9 relative. Both programs do a few dozen
 /// operations with 1e-16 each. Masses are compared with themselves, and inertias
@@ -142,6 +142,7 @@ fn compare(loaded: &Loaded, expected: &mut Expected<'_>) {
     sites(loaded, expected);
     shapes::compare(loaded, expected);
     actuators::compare(loaded, expected);
+    ties::compare(loaded, expected);
     sensors::compare(loaded, expected);
 }
 

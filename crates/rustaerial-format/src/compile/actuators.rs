@@ -6,9 +6,11 @@
 //! `xml_shortcut.cc` and `mjCActuator::Compile` in MuJoCo 4.2.0, see
 //! THIRD-PARTY.md.
 
+mod servos;
+
 use std::rc::Rc;
 
-use rustaerial_model::{ActuatorSpec, BodyHandle, Dynamics, JointKind, Range, TargetSpec};
+use rustaerial_model::{ActuatorSpec, BodyHandle, Dynamics, JointKind, Law, Range, TargetSpec};
 
 use super::joints::first_of_polynomial;
 use super::{Context, JointPlace, Origin, Scope, Source};
@@ -24,6 +26,9 @@ enum Shape {
     /// Not at all. A bias of this shape is zero.
     Plain,
     Affine,
+    Pid,
+    DcMotor,
+    Orientation,
     /// Something that we do not simulate, by its name.
     Other(&'static str),
 }
@@ -35,6 +40,8 @@ enum Flow {
     Integrator,
     Filter,
     ExactFilter,
+    Pid,
+    DcMotor,
     Other(&'static str),
 }
 
@@ -42,17 +49,17 @@ const GAINS: [(&str, Shape); 7] = [
     ("fixed", Shape::Plain),
     ("affine", Shape::Affine),
     ("muscle", Shape::Other("muscle")),
-    ("dcmotor", Shape::Other("dcmotor")),
-    ("so3", Shape::Other("so3")),
-    ("pid", Shape::Other("pid")),
+    ("dcmotor", Shape::DcMotor),
+    ("so3", Shape::Orientation),
+    ("pid", Shape::Pid),
     ("user", Shape::Other("user")),
 ];
 const BIASES: [(&str, Shape); 6] = [
     ("none", Shape::Plain),
     ("affine", Shape::Affine),
     ("muscle", Shape::Other("muscle")),
-    ("dcmotor", Shape::Other("dcmotor")),
-    ("so3", Shape::Other("so3")),
+    ("dcmotor", Shape::DcMotor),
+    ("so3", Shape::Orientation),
     ("user", Shape::Other("user")),
 ];
 const FLOWS: [(&str, Flow); 8] = [
@@ -61,8 +68,8 @@ const FLOWS: [(&str, Flow); 8] = [
     ("filter", Flow::Filter),
     ("filterexact", Flow::ExactFilter),
     ("muscle", Flow::Other("muscle")),
-    ("dcmotor", Flow::Other("dcmotor")),
-    ("pid", Flow::Other("pid")),
+    ("dcmotor", Flow::DcMotor),
+    ("pid", Flow::Pid),
     ("user", Flow::Other("user")),
 ];
 pub(super) const LIMITED: [(&str, Option<bool>); 3] =
@@ -133,6 +140,12 @@ struct Control<'a> {
     acts_early: bool,
     inputs: Limits,
     activation: Limits,
+    force: Limits,
+    /// The limits of the other inputs of a controller.
+    velocities: [f64; 2],
+    input_forces: [f64; 2],
+    /// That of the motor itself.
+    damping: f64,
 }
 
 /// `general` without attributes.
@@ -152,6 +165,10 @@ impl Default for Control<'_> {
             acts_early: false,
             inputs: Limits::default(),
             activation: Limits::default(),
+            force: Limits::default(),
+            velocities: [0.0; 2],
+            input_forces: [0.0; 2],
+            damping: 0.0,
         }
     }
 }
@@ -165,7 +182,13 @@ fn first(value: f64) -> [f64; 10] {
 /// Whether an actuator that is written with `tag` starts from the values of a
 /// class whose last actuator is this.
 fn inherits(from: &Control<'_>, tag: &str) -> bool {
-    let shape = if tag == "damper" { Shape::Affine } else { Shape::Plain };
+    let shape = match tag {
+        "damper" => Shape::Affine,
+        "pid" => Shape::Pid,
+        "orientation" => Shape::Orientation,
+        "dcmotor" => Shape::DcMotor,
+        _ => Shape::Plain,
+    };
     from.tag == tag || (from.tag == "general" && from.gain_shape == shape)
 }
 
@@ -201,9 +224,16 @@ impl<'a> Control<'a> {
         let layers = Layers::only(element);
         let mut next = classes.last().cloned().unwrap_or_default();
         let tag = element.name();
+        next.force.read(&layers, "force", report);
+        if element.attribute("damping").is_some() {
+            next.damping = first_of_polynomial(&layers, "damping", report);
+        }
+        next.velocities = layers.numbers("velrange", report).unwrap_or(next.velocities);
+        next.input_forces = layers.numbers("ffrange", report).unwrap_or(next.input_forces);
         match tag {
             "general" => next.read_general(&layers, report),
-            "motor" | "position" | "velocity" | "intvelocity" | "damper" => {
+            "motor" | "position" | "velocity" | "intvelocity" | "damper" | "pid"
+            | "orientation" | "dcmotor" | "adhesion" => {
                 next.inputs.read(&layers, "ctrl", report);
                 if tag == "intvelocity" {
                     next.activation.read(&layers, "act", report);
@@ -249,7 +279,28 @@ impl<'a> Control<'a> {
         let standard = Self { tag, ..Self::default() };
         match tag {
             "damper" => Self { gain: first(0.0), ..standard },
+            "pid" => {
+                let mut bias = [0.0; 10];
+                bias[1] = -1.0;
+                Self { gain: first(0.0), bias, time: first(0.0), ..standard }
+            }
+            "dcmotor" => Self { gain: first(0.0), time: first(0.0), ..standard },
             _ => standard,
+        }
+    }
+
+    /// What is left of the values before one of the short ways decides the others.
+    fn cleared(&self) -> Self {
+        Self {
+            tag: self.tag,
+            inputs: self.inputs,
+            activation: Limits { limited: None, ..self.activation },
+            inherited_range: self.inherited_range,
+            force: self.force,
+            velocities: self.velocities,
+            input_forces: self.input_forces,
+            damping: self.damping,
+            ..Self::default()
         }
     }
 
@@ -257,6 +308,11 @@ impl<'a> Control<'a> {
     /// comes from `source`.
     fn set(&mut self, tag: &str, source: &Self, element: Element<'a>, report: &mut Report) {
         let layers = Layers::only(element);
+        if matches!(tag, "pid" | "orientation" | "dcmotor" | "adhesion") {
+            *self = self.cleared();
+            self.set_servo(tag, source, element, report);
+            return;
+        }
         let mut number = |name: &str, otherwise: f64| {
             let given = layers.number(name, report);
             (given.unwrap_or(otherwise), given.is_some())
@@ -271,14 +327,7 @@ impl<'a> Control<'a> {
         let (time, has_time) = number("timeconst", source.time[0]);
         let has_time = has_time || source.flow == Flow::ExactFilter;
         let (part, has_part) = number("inheritrange", source.inherited_range);
-        let standard = Self {
-            tag: self.tag,
-            inputs: self.inputs,
-            activation: Limits { limited: None, ..self.activation },
-            inherited_range: self.inherited_range,
-            ..Self::default()
-        };
-        *self = standard;
+        *self = self.cleared();
 
         let mut mistake = |name: &str, text: &str| report.error_at(element, name, text);
         if matches!(tag, "position" | "intvelocity") {
@@ -363,6 +412,10 @@ impl<'a> Control<'a> {
 
     /// The checks that need all values.
     fn check(&self, element: Element<'_>, report: &mut Report) {
+        // The others have checks of their own.
+        if !matches!(self.gain_shape, Shape::Plain | Shape::Affine | Shape::Other(_)) {
+            return;
+        }
         let is_direct = self.flow == Flow::Direct;
         let single = matches!(self.input, "" | "pos" | "vel" | "pressure");
         if !single && !matches!(self.gain_shape, Shape::Other(_)) {
@@ -370,7 +423,7 @@ impl<'a> Control<'a> {
             report.error_at(element, "input", text);
         }
         let problem = match (self.activations, self.flow) {
-            (_, Flow::Other(_)) => return,
+            (_, Flow::Other(_) | Flow::Pid | Flow::DcMotor) => return,
             (2.., _) => "only 'user', 'dcmotor' and 'pid' can have several activations",
             (1, Flow::Direct) => "an actuator without dynamics has no activation",
             (0, _) if !is_direct => "an actuator with dynamics has one activation",
@@ -406,7 +459,6 @@ pub(super) fn check_default(layers: &Layers<'_>, report: &mut Report) {
 /// What all actuators have and take over from their classes one by one.
 struct Common {
     gear: [f64; 6],
-    force: Limits,
     damping: f64,
     armature: f64,
     group: i32,
@@ -414,11 +466,8 @@ struct Common {
 
 impl Common {
     fn read(layers: &Layers<'_>, report: &mut Report) -> Self {
-        let mut force = Limits::default();
-        force.read(layers, "force", report);
         Self {
             gear: layers.some_numbers("gear", [1.0, 0.0, 0.0, 0.0, 0.0, 0.0], report),
-            force,
             damping: first_of_polynomial(layers, "damping", report),
             armature: layers.number("armature", report).unwrap_or(0.0),
             group: layers.integer("group", report).unwrap_or(0),
@@ -478,13 +527,13 @@ fn items<'a>(context: &mut Context<'a, '_>) -> Vec<Item<'a>> {
             let kind = match attribute {
                 "joint" | "jointinparent" => Kind::Joint,
                 "site" | "cranksite" => Kind::Site,
-                "body" => Kind::Body,
-                // Tendons are not read.
-                _ => {
-                    items.push((original, item));
-                    continue;
-                }
+                "tendon" => Kind::Tendon,
+                _ => Kind::Body,
             };
+            if kind == Kind::Body && name == "world" && number == 0 {
+                items.push((original, Item { target: Some(0), ..item }));
+                continue;
+            }
             let copies = context.names.copies(kind, number, name).to_vec();
             if copies.is_empty() && number != 0 {
                 // What it acts on was not attached, so neither is the actuator.
@@ -590,7 +639,8 @@ fn add<'a>(
         acts_early: control.acts_early,
         ..ActuatorSpec::default()
     };
-    let is_known = is_simulated(element.name());
+    let is_known = is_read(element.name());
+    let mut has_effect = false;
     if is_known {
         control.check(*element, context.report);
         for (attribute, name) in control.unsupported() {
@@ -600,48 +650,34 @@ fn add<'a>(
         spec.target = place.target(*element, context);
         let joint = target.and_then(|joint| joints.get(joint)).map(|(_, _, kind)| *kind);
         inherit_range(context, *element, &mut control, *target, joint);
-    }
-    let report = &mut *context.report;
-    if is_known {
+        let report = &mut *context.report;
         spec.control_range = control.inputs.resolve(*element, "ctrl", source, report);
-        spec.force_range = common.force.resolve(*element, "force", source, report);
+        spec.force_range = control.force.resolve(*element, "force", source, report);
         spec.activation_range = control.activation.resolve(*element, "act", source, report);
         if spec.activation_range.is_some() && control.flow == Flow::Direct {
             let text = "an actuator without dynamics has no activation to limit";
             report.error_at(*element, "actrange", text);
         }
-    }
-    let has_effect = is_known && control.unsupported().next().is_none();
-    if has_effect {
-        let [a, b, c, ..] = control.gain;
-        spec.gain = if control.gain_shape == Shape::Affine { [a, b, c] } else { [a, 0.0, 0.0] };
-        let [d, e, f, ..] = control.bias;
-        spec.bias = if control.bias_shape == Shape::Affine { [d, e, f] } else { [0.0; 3] };
-        // Such damping depends on the inertia, which is known only later.
-        if a == -e && spec.bias[2] > 0.0 {
-            context.tuning.actuators.push((number, spec.bias[2]));
-            spec.bias[2] = 0.0;
+        match control.law(&spec) {
+            _ if control.unsupported().next().is_some() => {}
+            Ok(law) => {
+                has_effect = true;
+                spec.law = law;
+            }
+            Err(problem) => report.error(*element, problem),
         }
-        let time = control.time[0];
-        spec.dynamics = match control.flow {
-            Flow::Direct | Flow::Other(_) => Dynamics::None,
-            Flow::Integrator => Dynamics::Integrator,
-            // MuJoCo takes the smallest time for negative ones too.
-            Flow::Filter => Dynamics::Filter(time.max(0.0)),
-            Flow::ExactFilter => Dynamics::ExactFilter(time.max(0.0)),
-        };
+    }
+    if has_effect {
+        set_affine(context, number, &control, &mut spec);
     } else {
         // It only keeps its place, so that the control values are those of the
         // file. Damping and armature do not depend on what it does.
         spec.is_enabled = false;
+        context.has_other_actuators = true;
     }
     // Not that of something else, because the builder explains what is wrong then.
-    let moves_tendon = target_of(*element).is_some_and(|(attribute, _)| attribute == "tendon");
-    if !is_known || moves_tendon {
+    if !is_known {
         (spec.damping, spec.armature) = (0.0, 0.0);
-    }
-    if !has_effect {
-        context.has_other_actuators = true;
     }
     if common.group >= 0 && context.disabled_groups.contains(&common.group) {
         spec.is_enabled = false;
@@ -650,20 +686,52 @@ fn add<'a>(
     context.builder.add_actuator(spec);
 }
 
+/// Takes over gain, bias and dynamics.
+fn set_affine(
+    context: &mut Context<'_, '_>,
+    number: usize,
+    control: &Control<'_>,
+    spec: &mut ActuatorSpec,
+) {
+    let [a, b, c, ..] = control.gain;
+    let [d, e, f, ..] = control.bias;
+    spec.gain = match control.gain_shape {
+        Shape::Affine => [a, b, c],
+        Shape::Plain | Shape::Orientation => [a, 0.0, 0.0],
+        _ => [0.0; 3],
+    };
+    spec.bias = match control.bias_shape {
+        Shape::Affine | Shape::Orientation => [d, e, f],
+        _ => [0.0; 3],
+    };
+    // Such damping depends on the inertia, which is known only later.
+    if (a == -e || control.gain_shape == Shape::Pid) && spec.bias[2] > 0.0 {
+        context.tuning.actuators.push((number, spec.bias[2]));
+        spec.bias[2] = 0.0;
+    }
+    if spec.law != Law::Affine {
+        return;
+    }
+    let time = control.time[0];
+    spec.dynamics = match control.flow {
+        Flow::Direct | Flow::Pid | Flow::DcMotor | Flow::Other(_) => Dynamics::None,
+        Flow::Integrator => Dynamics::Integrator,
+        // MuJoCo takes the smallest time for negative ones too.
+        Flow::Filter => Dynamics::Filter(time.max(0.0)),
+        Flow::ExactFilter => Dynamics::ExactFilter(time.max(0.0)),
+    };
+}
+
 /// Whether actuators with this name are read. The others give a warning.
-fn is_simulated(tag: &str) -> bool {
+fn is_read(tag: &str) -> bool {
     let actuators = MUJOCO.child("actuator");
-    actuators.and_then(|all| all.child(tag)).is_some_and(|known| known.status == Status::Used)
+    let known = actuators.and_then(|all| all.child(tag));
+    known.is_some_and(|known| matches!(known.status, Status::Used))
 }
 
 fn warn_unsupported(element: Element<'_>, attribute: &str, name: &str, report: &mut Report) {
-    let is_planned = matches!(name, "dcmotor" | "pid" | "so3");
-    let rest = if is_planned {
-        "are not supported yet and have no effect; add-aerial-manipulation brings them"
-    } else {
-        "are not supported and have no effect"
-    };
-    report.warn_at(element, attribute, format!("actuators with '{name}' {rest}"));
+    let text = format!("actuators with '{name}' are not supported and have no effect");
+    report.warn_at(element, attribute, text);
 }
 
 /// What an actuator acts on, by number.
@@ -694,6 +762,10 @@ impl Place<'_> {
             let text = "'refsite' is only possible together with 'site'";
             report.error_at(element, "refsite", text);
         }
+        if attribute == "body" && element.attribute("body").is_some() {
+            let body = self.target.and_then(|body| self.handles.get(body));
+            return body.map_or(TargetSpec::Nothing, |body| TargetSpec::Body(*body));
+        }
         let mount = |site| context.mount(site, self.handles);
         // Names that were not found are reported already.
         match (attribute, self.target) {
@@ -707,6 +779,7 @@ impl Place<'_> {
                 Some(site) => TargetSpec::Site { site, reference: self.reference.and_then(mount) },
                 None => TargetSpec::Nothing,
             },
+            ("tendon", Some(tendon)) => TargetSpec::Tendon(tendon),
             _ => TargetSpec::Nothing,
         }
     }
@@ -721,28 +794,39 @@ fn inherit_range(
     kind: Option<JointKind>,
 ) {
     let part = control.inherited_range;
-    let is_servo = control.gain_shape == Shape::Plain
-        && control.bias_shape == Shape::Affine
-        && control.gain[0] == -control.bias[1];
+    let is_position = match control.gain_shape {
+        Shape::Plain => control.gain[0] == -control.bias[1],
+        shape => shape == Shape::Pid,
+    };
+    let is_servo = is_position && control.bias_shape == Shape::Affine;
     let Some((attribute, _)) = target_of(element) else { return };
     if !is_servo || part <= 0.0 {
         return;
     }
     let mut mistake = |text: &str| context.report.error_at(element, "inheritrange", text);
     let limits = match control.flow {
-        Flow::Direct | Flow::ExactFilter => &mut control.inputs,
+        Flow::Direct | Flow::ExactFilter | Flow::Pid => &mut control.inputs,
         Flow::Integrator => &mut control.activation,
         Flow::Filter => {
             mistake("'inheritrange' is not possible with the dynamics 'filter'");
             return;
         }
-        Flow::Other(_) => return,
+        Flow::DcMotor | Flow::Other(_) => return,
+    };
+    let mut inherit = |range: Range<f64>| {
+        let (middle, half) = (range.lower.midpoint(range.upper), 0.5 * (range.upper - range.lower));
+        limits.values = [middle - half * part, middle + half * part];
     };
     if attribute == "tendon" {
+        let Some(tendon) = target else { return };
+        match context.builder.tendons().get(tendon).and_then(|tendon| tendon.limit) {
+            Some(limit) => inherit(limit.range),
+            None => mistake("the tendon has no range to inherit"),
+        }
         return;
     }
     if attribute != "joint" {
-        mistake("'inheritrange' is only possible together with 'joint'");
+        mistake("'inheritrange' is only possible together with 'joint' or 'tendon'");
         return;
     }
     let Some(joint) = target else { return };
@@ -754,6 +838,5 @@ fn inherit_range(
         mistake("the joint has no range to inherit");
         return;
     };
-    let (middle, half) = (range.lower.midpoint(range.upper), 0.5 * (range.upper - range.lower));
-    limits.values = [middle - half * part, middle + half * part];
+    inherit(Range { lower: range.lower, upper: range.upper });
 }

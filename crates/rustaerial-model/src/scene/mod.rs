@@ -10,12 +10,14 @@
 mod keyframe;
 mod shape;
 mod site;
+mod tendon;
 mod texture;
 mod view;
 
 pub use keyframe::*;
 pub use shape::*;
 pub use site::*;
+pub use tendon::*;
 pub use texture::*;
 pub use view::*;
 
@@ -34,6 +36,8 @@ pub struct Scene {
     pub sites: Vec<Site>,
     /// Shapes, in the order of their bodies.
     pub shapes: Vec<Shape>,
+    /// How each tendon in [`Model::tendons`](crate::Model::tendons) looks.
+    pub tendons: Vec<TendonLook>,
     /// The meshes that shapes use.
     pub meshes: Vec<Mesh>,
     /// The terrain that shapes use.

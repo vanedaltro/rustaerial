@@ -1,0 +1,23 @@
+<mujoco>
+  <default><tendon stiffness="5"/><equality solref="0.05"/></default>
+  <worldbody>
+    <body name="arm" pos="0 0 1">
+      <joint name="shoulder"/>
+      <geom size="0.1"/>
+      <site name="arm"/>
+      <body name="hand" pos="0.3 0 0"><joint name="wrist"/><geom size="0.05"/><site name="hand"/></body>
+    </body>
+    <body name="left out"><joint name="left out"/><geom size="1"/></body>
+  </worldbody>
+  <tendon>
+    <spatial name="cord"><site site="arm"/><site site="hand"/></spatial>
+    <fixed name="both"><joint joint="shoulder" coef="1"/><joint joint="wrist" coef="-1"/></fixed>
+    <fixed name="gone"><joint joint="left out" coef="1"/></fixed>
+  </tendon>
+  <equality>
+    <joint name="mimic" joint1="wrist" joint2="shoulder"/>
+    <weld name="to the world" body1="hand"/>
+    <joint name="gone" joint1="left out"/>
+  </equality>
+  <actuator><motor name="wind" tendon="cord"/></actuator>
+</mujoco>

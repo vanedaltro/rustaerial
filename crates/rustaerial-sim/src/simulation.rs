@@ -74,6 +74,28 @@ impl<T: Real> Simulation<T> {
         self.backend.contacts(&state)
     }
 
+    /// Lets an equality of two places hold its bodies where they are now in a copy, for example
+    /// a gripper and the load between its fingers. Nothing jumps, and the momentum of both
+    /// together stays. [`CopyMut::set_equality`](rustaerial_model::CopyMut::set_equality)
+    /// releases them again.
+    ///
+    /// The forces act at the first place of the equality, for example between the fingers. How
+    /// far the other body is from there does not matter, so a program should first look
+    /// whether they touch, as with [`contacts`](Self::contacts): far away, the load swings like
+    /// on a long and soft lever before it comes to rest.
+    ///
+    /// # Errors
+    ///
+    /// When there is no such copy or equality, when the equality is about joints or tendons, or
+    /// when the state is not finite. Nothing is changed then.
+    pub fn attach(&mut self, copy: usize, equality: usize) -> Result<(), StateError> {
+        let states = &mut self.copies.states;
+        states.check(&self.model)?;
+        let copies = states.copies();
+        let mut state = states.copy_mut(copy).ok_or(StateError::NoSuchCopy { copy, copies })?;
+        self.backend.attach(&mut state, equality)
+    }
+
     /// What the sensors of a copy would show in its present state if they had no errors, no
     /// rate and no delay, in the order of their readings. The readings themselves are in the
     /// state: [`State::sensor_values`].

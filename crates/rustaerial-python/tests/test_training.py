@@ -29,7 +29,8 @@ RESULTS = sorted(path.parent for path in TRAINING.glob("results/*/*/policy.npz")
 def small(settings: Path) -> dict[str, Any]:
     """The settings of a real training, with little work."""
     read = tomllib.loads(settings.read_text("utf-8"))
-    read["envs"] = 32
+    # That many vehicles learn.
+    read["envs"] = 32 // len(rustaerial.Batch(read["task"]).agents)
     read["ppo"] |= {"n_steps": 16, "batch_size": 256, "n_epochs": 2}
     return read
 
@@ -128,6 +129,55 @@ def constant(action: list[float]) -> evaluate.Policy:
     weight = np.zeros((len(action), 18), np.float32)
     offset = np.array(action, np.float32)
     return evaluate.Policy(nothing, nothing + 1, np.float32(10), [weight], [offset])
+
+
+def test_each_of_several_vehicles_counts_as_an_environment() -> None:
+    settings = {"task": "formation", "envs": 2}
+    environments = train.Environments(settings, seed=1, threads=1)
+    batch = rustaerial.Batch("formation", 2, seed=1)
+    batch.reset()
+    assert environments.num_envs == 64
+    assert np.array_equal(environments.reset(), batch.observations.reshape(64, -1))
+    random = np.random.default_rng(1)
+    for _ in range(90):
+        # So slow that all episodes last to the time limit.
+        actions = random.uniform(-0.05, 0.05, (64, 4))
+        seen, rewards, over, infos = environments.step(actions)
+        batch.step(actions.reshape(2, 32, 4))
+        assert np.array_equal(seen, batch.observations.reshape(64, -1))
+        assert np.array_equal(rewards, batch.rewards.reshape(-1))
+        assert over.reshape(2, 32).all(axis=1).tolist() == batch.timed_out.tolist()
+        for number in np.flatnonzero(over):
+            env, agent = divmod(int(number), 32)
+            last = batch.final_observations[env, agent]
+            assert np.array_equal(infos[number]["terminal_observation"], last)
+            assert infos[number]["episode"]["r"] == batch.final_returns[env, agent]
+            assert infos[number]["TimeLimit.truncated"]
+    assert batch.episodes.tolist() == [2, 2]
+
+
+def test_all_vehicles_have_to_succeed() -> None:
+    def fly(lost: list[int]) -> bool:
+        batch = rustaerial.Batch("formation", 1, seed=1, autoreset="disabled")
+        names = [field.name for field in batch.observation_fields]
+        place = names.index("target_offset/x")
+        grid, own = names.index("velocity_offset/x"), names.index("velocity/x")
+        wanted = {"observation": "target_offset", "at_most": 0.2, "after": 5.0}
+        judge = evaluate.Success(batch, wanted)
+        flying = np.ones(1, np.bool_)
+        while flying.any():
+            seen = batch.observations[0]
+            speed = 1.5 * seen[:, place : place + 3]
+            speed += seen[:, grid : grid + 3] + seen[:, own : own + 3]
+            # These stop half a metre above their places.
+            speed[lost, 2] += 0.75
+            batch.step(np.pad(speed / 1.5, ((0, 0), (0, 1))).clip(-1, 1)[None])
+            judge.look(flying)
+            flying &= ~(batch.ended | batch.timed_out)
+        return bool(judge.result()[0])
+
+    assert fly([])
+    assert not fly([17])
 
 
 def test_success_is_judged_from_the_whole_episode() -> None:

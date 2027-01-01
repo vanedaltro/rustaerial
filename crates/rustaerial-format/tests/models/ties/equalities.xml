@@ -1,0 +1,46 @@
+<mujoco>
+  <compiler angle="degree"/>
+  <default>
+    <equality solref="0.04 0.8" active="false"/>
+    <default class="hard">
+      <equality solimp="0.95 0.99 0.002" active="true"/>
+    </default>
+  </default>
+  <worldbody>
+    <site name="hook" pos="0 0 3" euler="0 20 0"/>
+    <body name="a" pos="0.1 0.2 1" euler="10 20 30">
+      <freejoint/>
+      <geom size="0.1"/>
+      <site name="a" pos="0.1 0 0" quat="1 2 3 4"/>
+      <body name="b" pos="0.3 0 0" euler="0 45 0">
+        <joint name="hinge" ref="20" range="-40 90"/>
+        <geom size="0.1"/>
+        <site name="b" pos="0 0.1 0"/>
+        <body name="c" pos="0 0.2 0">
+          <joint name="slide" type="slide" axis="1 0 1" range="-0.1 0.2"/>
+          <geom size="0.05"/>
+        </body>
+      </body>
+    </body>
+    <body name="free" pos="1 1 1" quat="0 1 0.2 0"><freejoint/><geom size="0.1"/></body>
+  </worldbody>
+  <equality>
+    <connect name="world" body1="a" anchor="0.1 0.2 0.3"/>
+    <connect body1="c" body2="free" anchor="0.1 0.2 0.3" class="hard"/>
+    <connect name="sites" site1="a" site2="hook" active="true" solref="0.1"/>
+    <weld name="held" body1="b" body2="free"/>
+    <weld body1="b"/>
+    <weld body1="world" body2="c" anchor="0 0.1 0" torquescale="0.5"/>
+    <weld name="posed" body1="b" body2="free" anchor="0.1 0 0" relpose="1 2 3 0 2 0 1" solimp="0.8"/>
+    <weld body1="b" body2="free" anchor="0.1 0 0" relpose="1 2 3 0 0 0 0"/>
+    <weld site1="hook" site2="b" class="hard" torquescale="-2"/>
+    <joint name="lock" joint1="hinge"/>
+    <joint joint1="hinge" joint2="slide" polycoef="0.1 2 3" class="hard"/>
+    <tendon tendon1="t" polycoef="0.3"/>
+    <tendon tendon1="t" tendon2="u" polycoef="0 1 2 3 4"/>
+  </equality>
+  <tendon>
+    <fixed name="t"><joint joint="hinge" coef="2"/></fixed>
+    <fixed name="u"><joint joint="slide" coef="-1"/><joint joint="hinge" coef="0"/></fixed>
+  </tendon>
+</mujoco>

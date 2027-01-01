@@ -85,10 +85,10 @@ pub(crate) fn advance<T: Real>(
     workspace: &mut Workspace<T>,
     step: T,
 ) {
-    let Workspace { bodies, rotors, actuation, .. } = workspace;
+    let Workspace { bodies, rotors, tendons, actuation, .. } = workspace;
     let Rotors { commands, accelerations, start, start_batteries, next, next_batteries } = rotors;
     for (command, rotor) in commands.iter_mut().zip(model.rotors()) {
-        *command = actuation::command(model, rotor.actuator, state, bodies, actuation);
+        *command = actuation::command(model, rotor.actuator, state, bodies, tendons, actuation);
     }
     for (rotors, batteries) in [(start, start_batteries), (&mut *next, &mut *next_batteries)] {
         rotors.copy_from_slice(&state.rotors);

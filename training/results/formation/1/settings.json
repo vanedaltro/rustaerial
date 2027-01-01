@@ -1,0 +1,225 @@
+{
+  "seed": 1,
+  "steps": 2000000,
+  "training": {
+    "task": "formation",
+    "envs": 32,
+    "steps": 2000000,
+    "episodes": 100,
+    "most_log_std": [
+      -1.0,
+      -2.5
+    ],
+    "ppo": {
+      "n_steps": 16,
+      "batch_size": 2048,
+      "n_epochs": 8,
+      "gamma": 0.95,
+      "gae_lambda": 0.95,
+      "learning_rate": [
+        0.001,
+        0.0001
+      ],
+      "clip_range": 0.2,
+      "ent_coef": 0.0,
+      "vf_coef": 0.5,
+      "max_grad_norm": 0.5
+    },
+    "policy": {
+      "net_arch": [
+        64,
+        64
+      ],
+      "log_std_init": -1.0
+    },
+    "success": {
+      "observation": "target_offset",
+      "at_most": 0.2,
+      "after": 5.0
+    }
+  },
+  "full_task": {
+    "name": "formation",
+    "model": "formation.xml",
+    "timestep": 0.002,
+    "integrator": "euler",
+    "contact": "detect",
+    "sensors": false,
+    "steps_per_action": 50,
+    "time_limit": 8,
+    "vehicles": [
+      "drone_0_0",
+      "drone_1_0",
+      "drone_2_0",
+      "drone_3_0",
+      "drone_4_0",
+      "drone_5_0",
+      "drone_6_0",
+      "drone_7_0",
+      "drone_0_1",
+      "drone_1_1",
+      "drone_2_1",
+      "drone_3_1",
+      "drone_4_1",
+      "drone_5_1",
+      "drone_6_1",
+      "drone_7_1",
+      "drone_0_2",
+      "drone_1_2",
+      "drone_2_2",
+      "drone_3_2",
+      "drone_4_2",
+      "drone_5_2",
+      "drone_6_2",
+      "drone_7_2",
+      "drone_0_3",
+      "drone_1_3",
+      "drone_2_3",
+      "drone_3_3",
+      "drone_4_3",
+      "drone_5_3",
+      "drone_6_3",
+      "drone_7_3"
+    ],
+    "action": {
+      "term": "velocity",
+      "attitude_gain": 7.5,
+      "controller_rate": 500,
+      "most_rate": [
+        5,
+        5,
+        2
+      ],
+      "most_speed": [
+        1.5,
+        1.5,
+        1.5
+      ],
+      "most_tilt": 0.6,
+      "rate_gain": 30,
+      "velocity_gain": 2.5,
+      "yaw_gain": 18.4
+    },
+    "command": [
+      {
+        "term": "formation",
+        "columns": 8,
+        "from": "world",
+        "heading": [
+          -0.5,
+          0.5
+        ],
+        "position": [
+          0,
+          0,
+          1.5
+        ],
+        "spacing": 1.2,
+        "speed": [
+          0,
+          1
+        ]
+      }
+    ],
+    "random": [
+      {
+        "term": "start_position",
+        "spread": [
+          0.3,
+          0.3,
+          0.3
+        ]
+      }
+    ],
+    "observation": [
+      {
+        "term": "target_offset",
+        "axes": "world",
+        "history": 1,
+        "scale": 1,
+        "target": "formation"
+      },
+      {
+        "term": "velocity_offset",
+        "axes": "world",
+        "history": 1,
+        "scale": 1,
+        "target": "formation"
+      },
+      {
+        "term": "velocity",
+        "axes": "world",
+        "history": 1,
+        "scale": 1
+      },
+      {
+        "term": "attitude",
+        "history": 1,
+        "scale": 1
+      },
+      {
+        "term": "nearest",
+        "axes": "world",
+        "count": 4,
+        "history": 1,
+        "scale": 0.5
+      },
+      {
+        "term": "last_action",
+        "history": 1,
+        "scale": 1
+      }
+    ],
+    "reward": [
+      {
+        "term": "closeness",
+        "target": "formation",
+        "weight": 0.5,
+        "width": 2
+      },
+      {
+        "term": "closeness",
+        "name": "near",
+        "target": "formation",
+        "weight": 0.5,
+        "width": 0.5
+      },
+      {
+        "term": "closeness",
+        "name": "precision",
+        "target": "formation",
+        "weight": 0.5,
+        "width": 0.1
+      },
+      {
+        "term": "crowding",
+        "distance": 1,
+        "weight": -1
+      }
+    ],
+    "end": [
+      {
+        "term": "touching",
+        "what": "anything"
+      },
+      {
+        "term": "too_far",
+        "distance": 6,
+        "target": "formation"
+      }
+    ]
+  },
+  "versions": {
+    "rustaerial": "0.0.0",
+    "stable-baselines3": "2.9.2",
+    "torch": "2.16.0",
+    "numpy": "2.6.0",
+    "gymnasium": "1.4.0"
+  },
+  "machine": "Darwin arm64, 1 threads",
+  "seconds": 403,
+  "load_average": [
+    138.7,
+    87.6
+  ]
+}

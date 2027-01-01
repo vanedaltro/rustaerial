@@ -14,6 +14,7 @@ use crate::Workspace;
 use crate::actuation::Drive;
 use crate::forward::Implicit;
 use crate::free;
+use crate::tendon::Term;
 
 /// What the algorithm keeps for each body, in body axes and about its origin.
 #[derive(Clone, Copy, Debug, Default)]
@@ -173,7 +174,7 @@ pub(crate) fn project<T: Real>(
 }
 
 /// A force on a free body along the velocities of its joint.
-fn free_efforts<T: Real>(push: SpatialForce<T>, rotation: Mat3<T>) -> [T; 6] {
+pub(crate) fn free_efforts<T: Real>(push: SpatialForce<T>, rotation: Mat3<T>) -> [T; 6] {
     let (linear, angular) = (rotation * push.linear, push.angular);
     [linear.x, linear.y, linear.z, angular.x, angular.y, angular.z]
 }
@@ -188,15 +189,21 @@ fn free_response<T: Real>(
     link: &Link<T>,
     added: &[T],
     velocity: usize,
-    rotation: Mat3<T>,
+    (rotation, rate): (Mat3<T>, Vec3<T>),
     push: SpatialForce<T>,
-    has_damping: bool,
+    time: T,
 ) -> SpatialMotion<T> {
     let mut extra = free::added(added, velocity, rotation);
-    if has_damping {
-        extra += link.added.symmetric_part().into();
+    let mut turn = Vec3::ZERO;
+    if time > T::ZERO {
+        // The same matrix as in `solve`.
+        let symmetric = link.added.symmetric_part().into();
+        extra += if link.has_moving_parts { symmetric } else { link.added };
+        if !link.has_moving_parts {
+            turn = rate * time;
+        }
     }
-    free::implicit_motion(&link.inertia, &extra, Vec3::ZERO, push)
+    free::implicit_motion(&link.inertia, &extra, turn, push)
 }
 
 /// Memory for [`Response::solve`].
@@ -216,8 +223,8 @@ impl<T: Real> Response<T> {
     }
 
     /// The accelerations that forces along the velocities cause, with the inertia
-    /// that [`solve`] left. `has_damping` says whether that had damping of force stages. A free body that nothing is jointed to must have no
-    /// force, because its damping can be more than its symmetric part.
+    /// that [`solve`] left. `time` is that over which [`solve`] made the damping of force stages
+    /// and gyroscopic forces implicit.
     #[allow(clippy::too_many_arguments, reason = "these are the parts of a workspace")]
     pub fn solve(
         &mut self,
@@ -226,7 +233,7 @@ impl<T: Real> Response<T> {
         links: &[Link<T>],
         axes: &[Axis<T>],
         added: &[T],
-        has_damping: bool,
+        time: T,
         efforts: &[T],
         accelerations: &mut [T],
     ) {
@@ -235,11 +242,12 @@ impl<T: Real> Response<T> {
         for (number, body) in model.bodies().iter().enumerate().skip(1).rev() {
             let mut push = pushes[number];
             if let Some(velocity) = free_velocity(model, body) {
-                let rotation = bodies[number].pose.rotation;
-                let own = std::array::from_fn(|i| efforts[velocity + i]);
-                push += free_push(own, rotation);
+                let BodyMotion { pose, velocity: own } = &bodies[number];
+                let efforts = std::array::from_fn(|i| efforts[velocity + i]);
+                push += free_push(efforts, pose.rotation);
+                let moving = (pose.rotation, own.angular);
                 motions[number] =
-                    free_response(&links[number], added, velocity, rotation, push, has_damping);
+                    free_response(&links[number], added, velocity, moving, push, time);
                 continue;
             }
             for velocity in body.velocities.clone().rev() {
@@ -300,8 +308,8 @@ pub(crate) fn mobility<T: Real>(model: &Model<T>, workspace: &Workspace<T>, driv
         }
         let body = &model.bodies()[number];
         if let Some(velocity) = free_velocity(model, body) {
-            let rotation = bodies[number].pose.rotation;
-            let motion = free_response(&links[number], added, velocity, rotation, push, false);
+            let still = (bodies[number].pose.rotation, Vec3::ZERO);
+            let motion = free_response(&links[number], added, velocity, still, push, T::ZERO);
             sum += motion.dot(push);
             continue;
         }
@@ -315,6 +323,70 @@ pub(crate) fn mobility<T: Real>(model: &Model<T>, workspace: &Workspace<T>, driv
         if let Some(place) = pushes.iter_mut().find(|(body, _)| *body == 0) {
             *place = (body.parent, links[number].frame.force_to_parent(push));
         }
+    }
+    sum
+}
+
+/// How fast the point of attack of a drive moves along it for these velocities of the joints.
+pub(crate) fn speed_along<T: Real>(
+    model: &Model<T>,
+    workspace: &Workspace<T>,
+    drive: &Drive<T>,
+    velocities: &[T],
+) -> T {
+    let Workspace { bodies, links, axes, .. } = workspace;
+    let on_joint = velocities[drive.first..][..drive.velocities].iter().zip(drive.on_joint);
+    let mut sum = on_joint.fold(T::ZERO, |sum, (&velocity, along)| sum + velocity * along);
+    for (mut number, mut push) in drive.on_bodies {
+        while number != 0 {
+            let body = &model.bodies()[number];
+            if let Some(velocity) = free_velocity(model, body) {
+                let efforts = free_efforts(push, bodies[number].pose.rotation);
+                let own = efforts.into_iter().zip(&velocities[velocity..]);
+                sum = own.fold(sum, |sum, (effort, &velocity)| sum + effort * velocity);
+                break;
+            }
+            for velocity in body.velocities.clone() {
+                sum += axes[velocity].motion.dot(push) * velocities[velocity];
+            }
+            push = links[number].frame.force_to_parent(push);
+            number = body.parent;
+        }
+    }
+    sum
+}
+
+/// The same as [`mobility`] for a force along many velocities. It takes memory for all bodies, so it is only
+/// for the time when a model is loaded.
+pub(crate) fn mobility_along<T: Real>(
+    model: &Model<T>,
+    workspace: &Workspace<T>,
+    terms: &[Term<T>],
+) -> T {
+    let Workspace { bodies, links, axes, added, .. } = workspace;
+    let mut own = vec![T::ZERO; model.velocity_count()];
+    for term in terms {
+        own[term.velocity] = term.along;
+    }
+    let mut pushes = vec![SpatialForce::ZERO; model.bodies().len()];
+    let mut sum = T::ZERO;
+    for (number, body) in model.bodies().iter().enumerate().skip(1).rev() {
+        let mut push = pushes[number];
+        if let Some(velocity) = free_velocity(model, body) {
+            let rotation = bodies[number].pose.rotation;
+            push += free_push(std::array::from_fn(|at| own[velocity + at]), rotation);
+            let still = (rotation, Vec3::ZERO);
+            let motion = free_response(&links[number], added, velocity, still, push, T::ZERO);
+            sum += motion.dot(push);
+            continue;
+        }
+        for velocity in body.velocities.clone().rev() {
+            let axis = &axes[velocity];
+            let effort = own[velocity] + axis.motion.dot(push);
+            push -= axis.force * (effort * axis.inverse);
+            sum += effort * effort * axis.inverse;
+        }
+        pushes[body.parent] += links[number].frame.force_to_parent(push);
     }
     sum
 }
