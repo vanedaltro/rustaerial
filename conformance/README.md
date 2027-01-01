@@ -148,6 +148,7 @@ Some tests need many small examples instead of a motion. Their data and the scri
 | `crates/rustaerial-dynamics/tests/data/truth.py` | What all sensors show that MuJoCo has: on two vehicles with contacts, limits and actuators, 149 rays at all shapes, and 30 pairs of shapes at three distances |
 | `crates/rustaerial-flight/tests/data/fluid.py` | Fluid forces on 160 random bodies, from MuJoCo |
 | `crates/rustaerial-flight/tests/data/atmosphere.py` | The standard atmosphere, from JSBSim |
+| `crates/rustaerial-flight/tests/data/turbulence.py` | The strength of turbulence by height, and its spectra, from the formulas of the specification |
 | `crates/rustaerial-format/tests/data/schema.py` | The elements and attributes that MuJoCo knows |
 | `crates/rustaerial-format/tests/data/saved.py` | Our portable files after MuJoCo loaded and saved them, to see that the aerial block survives. It also lets MuJoCo fly `examples/quadrotor.xml` |
 | `crates/rustaerial-format/tests/data/compile.py` | What MuJoCo compiles from our test models, and how it refuses wrong files |
@@ -177,6 +178,8 @@ RUSTAERIAL_JSBSIM=$PWD/../jsbsim-aircraft cargo test -p rustaerial-format --test
 `conformance/references/ground_with_jsbsim.py` takes the same folder. It compares mass, centre of mass and inertia, where every file with initial conditions begins, and aircraft that stand, roll, brake, slide and are pulled. Both programs go through a step in a different way, so each motion is computed with steps of 1/120 and 1/960 s, and the difference has to shrink with the step.
 
 `conformance/references/glide_with_jsbsim.py` also takes it. It compares glides of 60 s: our sailplane, and with the folder three published aircraft. They have to stay within 1 ft and 0.1 degrees with the usual settings of both programs, and within a tenth of that on a large planet that stands still, with small steps. `--write` makes the flight that `crates/rustaerial-session/tests/jsbsim.rs` compares without Python.
+
+`conformance/references/air_with_jsbsim.py` compares wind and air by their names in JSBSim, at one moment or along a flight. Its cases are in `conformance/references/air_cases`, one file for each topic. These are steady wind, the standard atmosphere, days that differ from it, and gusts. Turbulence has other random numbers than JSBSim, so its strength and spectrum are compared, in records of 1,000 s.
 
 `conformance/references/speed_with_jsbsim.py` is no test. It measures the steps of both programs for [the benchmarks](../docs/benchmarks.md#aircraft-beside-jsbsim).
 

@@ -119,6 +119,7 @@ Without these two, at most 0.06 ft and 0.007° are left. [The script](../conform
 
 - A name that nothing defines, axes that do not fit together and unknown operations are errors. JSBSim goes on.
 - Units are exact, and those of JSBSim are rounded. Values can differ by 2e-5 of their size for that.
+- The wind can depend on the height, see [Air and wind](model-format.md#air-and-wind), and an aircraft has the one at its centre of mass. Wind that differs along its wing counts as turning air, see [Wind and weather](wind.md). The names of its weather work, such as `atmosphere/delta-T`, `SL-graded-delta-T`, `P-sl-psf` and `vapor-fraction-ppm`; `RH` and `dew-point-R` can only be read, and there is no `atmosphere/override`. The names of turbulence and gusts, such as `atmosphere/turb-type` and `atmosphere/cosine-gust/start`, can be set if the model asks for them with [`<turbulence>`](model-format.md#turbulence) or `<gust>` in its `<wind>`. [A note](notes/jsbsim-air.md) has what JSBSim does.
 - The air has the constants of the U.S. Standard Atmosphere, 1976. JSBSim's density is higher by 9e-6 of its size.
 
 ## Speed

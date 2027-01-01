@@ -2,6 +2,7 @@ use std::collections::HashSet;
 
 use rustaerial_math::{MINIMUM, Quat, Real, Vec3};
 
+use crate::air::{AirModel, AirSpec};
 use crate::aircraft::{self, AircraftSpec};
 use crate::model::Id;
 use crate::{
@@ -142,6 +143,8 @@ pub struct EllipsoidSpec {
 pub struct ModelBuilder {
     /// The settings of the model.
     pub options: Options<f64>,
+    /// Wind that is not the same everywhere, and whether the density follows the altitude.
+    pub air: AirSpec,
     bodies: Vec<(BodyHandle, BodySpec)>,
     actuators: Vec<ActuatorSpec>,
     rotors: Vec<RotorSpec>,
@@ -411,8 +414,8 @@ impl ModelBuilder {
 
     /// Everything that keeps [`build`](Self::build) from working: for each
     /// option set, body, joint, ellipsoid, actuator, rotor, battery, drag area, shape,
-    /// pair, exclusion, height field, sensor, tendon, equality and aircraft the first thing
-    /// that is wrong.
+    /// pair, exclusion, height field, sensor, tendon, equality, aircraft and part of the air the
+    /// first thing that is wrong.
     #[must_use]
     pub fn problems<T: Real>(&self) -> Vec<BuildError> {
         let mut problems = Vec::new();
@@ -425,6 +428,9 @@ impl ModelBuilder {
         self.check_sensors::<T>(&mut problems);
         self.check_ties::<T>(&mut problems);
         self.check_aircraft::<T>(&mut problems);
+        let air = self.air.problems::<T>(&self.options).into_iter();
+        problems
+            .extend(air.map(|(part, problem)| BuildError::new(Element::Air(part), "", problem)));
         problems
     }
 
@@ -501,6 +507,7 @@ impl ModelBuilder {
             sensor_memory: Vec::new(),
             aircraft: Vec::with_capacity(self.aircraft.len()),
             property_start: Vec::new(),
+            air: AirModel::empty(),
             reference_positions: Vec::new(),
             spring_positions: Vec::new(),
             velocities: 0,
@@ -552,6 +559,8 @@ impl ModelBuilder {
         for spec in &self.aircraft {
             aircraft::add_aircraft(&mut model, spec);
         }
+        let parts = (&*model.bodies, &*model.rotors, &*model.aircraft);
+        model.air = AirModel::new(&self.air, &self.options, parts);
         // Last, because they depend on everything.
         model.state_sizes = Quantity::ALL.map(|quantity| quantity.size(&model));
         model

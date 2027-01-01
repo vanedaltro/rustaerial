@@ -15,6 +15,12 @@
   </rotor>
   <drag body="arm" area="0.012 0.012 0.035" cd="1.1"/>
   <place latitude="45 deg" longitude="7 deg" altitude="300" heading="10 deg" year="2026.5"/>
+  <atmosphere/>
+  <wind profile="power" height="2 m" exponent="0.2">
+    <turbulence wind_speed="5"/>
+    <gust name="front" velocity="0.2 0 0" start="0.01" rise="0.1"/>
+    <gust velocity="0 0.2 0" axes="body" rise="0.1" begin="waits"/>
+  </wind>
   <default><sensor_errors rate="100 Hz" delay="20 ms"/></default>
   <barometer name="baro" site="own"/>
   <optical_flow name="flow" site="own"/>

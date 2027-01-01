@@ -4,6 +4,7 @@ use rustaerial_model::{
     RotorsMut, StageInput,
 };
 
+use crate::air::Flow;
 use crate::drivetrain::{Demand, Electric, follow, share_voltage};
 use crate::propeller::Air;
 
@@ -36,9 +37,10 @@ const PREPARED: usize = 8;
 /// rotor divided by that of the body, and nothing at a constant turning rate.
 ///
 /// The density of the air is the
-/// [`air_density`](rustaerial_model::Options::air_density) of the model, and wind
-/// counts. The [`Variation`](rustaerial_model::Variation) of a copy changes both, and its
-/// rotors, motors and batteries.
+/// [`air_density`](rustaerial_model::Options::air_density) of the model, or that at the altitude
+/// of the rotor if the model has an [atmosphere](rustaerial_model::air::AtmosphereSpec). Each
+/// rotor feels the wind at its own centre. The [`Variation`](rustaerial_model::Variation) of a
+/// copy changes both, and its rotors, motors and batteries.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Propulsion {
     /// The rotors with motors, those of each battery together.
@@ -159,18 +161,40 @@ struct Turning<'a, T> {
     load: RotorLoad<T>,
 }
 
-/// All rotors, in their order.
+/// Notes a step that ends where the curves of the rotor have no points.
 #[inline]
-fn turning<'a, T: Real>(input: &'a StageInput<'_, T>) -> impl Iterator<Item = Turning<'a, T>> + 'a {
-    let (variation, wind) = (&input.state.variation, input.state.wind(input.model));
-    let rotors = input.model.rotors().iter().zip(&input.state.rotors).zip(&variation.rotors);
-    rotors.zip(input.rotor_accelerations).map(move |(((rotor, state), factors), acceleration)| {
-        let airspeed = airspeed(rotor, input.bodies, wind);
-        let air = Air::new(input.model, rotor, airspeed, variation.density, factors);
-        let (rate, acceleration) = (input.bodies[rotor.body].velocity.angular, *acceleration);
+fn count_outside<T: Real>(air: &Air<'_, T>, state: &mut RotorState<T>) {
+    if air.is_outside(state.speed) {
+        state.steps_outside += T::ONE;
+    }
+}
+
+/// The air at a rotor.
+#[expect(clippy::inline_always, reason = "a call for each rotor costs 2 % of a step")]
+#[inline(always)]
+fn air<'a, T: Real>(input: &StageInput<'a, T>, flow: &Flow<'_, T>, number: usize) -> Air<'a, T> {
+    let rotor = &input.model.rotors()[number];
+    let (wind, density) = flow.around(rotor.body, rotor.position);
+    let airspeed = airspeed(rotor, input.bodies, wind);
+    Air::new(input.model, rotor, airspeed, density, &input.state.variation.rotors[number])
+}
+
+impl<'a, T: Real> Turning<'a, T> {
+    #[inline]
+    fn new(input: &'a StageInput<'_, T>, flow: &Flow<'_, T>, number: usize) -> Self {
+        let (rotor, state) = (&input.model.rotors()[number], &input.state.rotors[number]);
+        let air = air(input, flow, number);
+        let rate = input.bodies[rotor.body].velocity.angular;
+        let acceleration = input.rotor_accelerations[number];
         let load = RotorLoad::new(rotor, state, acceleration, &air, rate);
-        Turning { rotor, state, acceleration, air, rate, load }
-    })
+        Self { rotor, state, acceleration, air, rate, load }
+    }
+}
+
+/// All rotors, in their order.
+fn turning<'a, T: Real>(input: &'a StageInput<'_, T>) -> impl Iterator<Item = Turning<'a, T>> + 'a {
+    let flow = Flow::new(input);
+    (0..input.model.rotors().len()).map(move |number| Turning::new(input, &flow, number))
 }
 
 impl<T: Real> ForceStage<T> for Propulsion {
@@ -213,18 +237,14 @@ impl<T: Real> ForceStage<T> for Propulsion {
         next: &mut RotorsMut<'_, T>,
     ) {
         let (model, now) = (input.model, &input.state.rotors);
-        let (variation, wind) = (&input.state.variation, input.state.wind(model));
-        let air = |number: usize, rotor: &Rotor<T>| {
-            let airspeed = airspeed(rotor, input.bodies, wind);
-            Air::new(model, rotor, airspeed, variation.density, &variation.rotors[number])
-        };
+        let (variation, flow) = (&input.state.variation, Flow::new(input));
         // Where a comparison would hide a value that is not a number.
         let is_valid = |number: usize, air: &Air<'_, T>| {
             commands[number].is_finite() && now[number].speed.is_finite() && air.is_finite()
         };
         for (number, rotor) in model.rotors().iter().enumerate() {
             if let RotorDrive::Lag(time) = rotor.drive {
-                let air = air(number, rotor);
+                let air = air(input, &flow, number);
                 let time = time * variation.rotors[number].resistance;
                 let speed = match Demand::new(rotor, commands[number], &air) {
                     Demand::Speed(target) => follow(now[number].speed, target, time, step),
@@ -232,14 +252,16 @@ impl<T: Real> ForceStage<T> for Propulsion {
                     Demand::Share(_) => T::ZERO,
                 };
                 let is_valid = is_valid(number, &air);
-                next.rotors[number].speed = if is_valid { speed } else { T::from_f64(f64::NAN) };
+                let next = &mut next.rotors[number];
+                next.speed = if is_valid { speed } else { T::from_f64(f64::NAN) };
+                count_outside(&air, next);
             }
         }
         // `None` if a value is not finite.
         let prepare = |number: usize| {
             let rotor = &model.rotors()[number];
             let RotorDrive::Motor { motor, .. } = rotor.drive else { return None };
-            let (air, speed) = (air(number, rotor), now[number].speed);
+            let (air, speed) = (air(input, &flow, number), now[number].speed);
             let factors = &variation.rotors[number];
             let motor = Motor {
                 speed_constant: motor.speed_constant * factors.speed_constant,
@@ -282,12 +304,11 @@ impl<T: Real> ForceStage<T> for Propulsion {
                 (current, slope)
             });
             state.take(state.current * step);
-        }
-        for (number, (rotor, state)) in
-            model.rotors().iter().zip(next.rotors.iter_mut()).enumerate()
-        {
-            if air(number, rotor).is_outside(state.speed) {
-                state.steps_outside += T::ONE;
+            for (at, &number) in own.iter().enumerate() {
+                let electric = prepared.get(at).copied().unwrap_or_else(|| prepare(number));
+                if let Some(electric) = electric {
+                    count_outside(&electric.air, &mut next.rotors[number]);
+                }
             }
         }
     }

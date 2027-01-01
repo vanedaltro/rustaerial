@@ -1,0 +1,6 @@
+{
+ "Gusts without what they need (accepted by MuJoCo)": null,
+ "Wrong values of gusts (accepted by MuJoCo)": null,
+ "More gusts than a model can have (accepted by MuJoCo)": null,
+ "A gust that waits and has a start": null
+}

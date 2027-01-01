@@ -71,6 +71,7 @@ impl<T: Real> Workspace<T> {
             each(model.rotors().len(), few),
             // Each register can also have a program that fills it, and a load.
             each(registers, few),
+            each(model.air().start.len(), size_of::<T>()),
             each(each(model.chain_count(), velocities), 2 * size_of::<T>()),
             each(model.contact_capacity(), size_of::<Contact<T>>()),
             Tendons::bytes_for(model),
@@ -206,6 +207,7 @@ impl<T: Real> Workspace<T> {
             || self.rotors.sizes() != [model.rotors().len(), model.batteries().len()]
             || !self.sensors.fits(model)
             || self.memory.property_count() != model.property_start().len()
+            || self.memory.air_count() != model.air().start.len()
             // They keep more than sizes: how easily the bodies of the model move, the lengths
             // of its tendons, and the numbers in the functions of aircraft.
             || !(self.tendons.is_empty() && model.tendons().is_empty())

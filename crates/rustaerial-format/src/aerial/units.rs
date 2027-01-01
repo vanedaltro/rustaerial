@@ -35,6 +35,10 @@ pub(super) enum Quantity {
     AngularMomentum,
     Energy,
     Voltage,
+    // What only the air has.
+    /// A difference between two temperatures.
+    Temperature,
+    PressureGradient,
 }
 
 /// The number of a sensor can have the unit of its readings, or one that follows from it.
@@ -94,6 +98,8 @@ impl Quantity {
             Self::AngularMomentum => "angular momentum",
             Self::Energy => "energy",
             Self::Voltage => "voltage",
+            Self::Temperature => "difference of temperatures",
+            Self::PressureGradient => "pressure gradient",
         }
     }
 
@@ -153,6 +159,8 @@ impl Quantity {
             Self::AngularMomentum => &[("kg*m2/s", 1.0)],
             Self::Energy => &[("J", 1.0)],
             Self::Voltage => &[("V", 1.0), ("mV", 1e-3)],
+            Self::Temperature => &[("K", 1.0), ("degC", 1.0), ("degF", 5.0 / 9.0)],
+            Self::PressureGradient => &[("Pa/m", 1.0), ("hPa/km", 0.1)],
         }
     }
 

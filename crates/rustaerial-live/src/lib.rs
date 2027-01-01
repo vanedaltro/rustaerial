@@ -42,7 +42,7 @@ pub mod timeline;
 pub use document::{Document, OpenRequest, Origin, Recording};
 pub use drawing::{Drawing, Picture, Still, View};
 pub use flying::{FlightKey, Hands, Level, Sticks};
-pub use marks::{Mark, Marks};
+pub use marks::{Mark, Marks, marks_now};
 pub use orbit::Orbit;
 pub use plots::Plots;
 pub use simulation::{Controls, Simulation};

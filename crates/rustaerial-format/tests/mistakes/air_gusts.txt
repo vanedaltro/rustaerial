@@ -1,0 +1,41 @@
+# Gusts without what they need (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<wind><gust name="a" velocity="1 0 0" rise="1"/><gust name="a" velocity="5 0 0" rise="1"/><gust/></wind>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body></worldbody></mujoco>
+> main.xml:3:55: error: <gust>: the name 'a' is already that of the gust at main.xml:3:7
+> main.xml:3:91: error: <gust>: attribute 'velocity' is missing
+> main.xml:3:91: error: <gust>: attribute 'rise' is missing
+# Wrong values of gusts (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<wind><gust velocity="5 0" rise="-1 s" axes="wind" begin="now"/><gust velocity="1 0 0" rise="1 m" hold="-1" fall="x" start="-2"/></wind>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body></worldbody></mujoco>
+> main.xml:3:13: error: <gust>: attribute 'velocity' needs 3 numbers
+> main.xml:3:28: error: <gust>: attribute 'rise' must not be negative
+> main.xml:3:40: error: <gust>: attribute 'axes' must be 'world' or 'compass' or 'body' or 'flow'
+> main.xml:3:52: error: <gust>: attribute 'begin' must be 'time' or 'waits'
+> main.xml:3:88: error: <gust>: attribute 'rise' has the unit 'm', but a time is in s, ms; did you mean 'ms'?
+> main.xml:3:99: error: <gust>: attribute 'hold' must not be negative
+> main.xml:3:109: error: <gust>: attribute 'fall' needs one number, and 'x' is none
+> main.xml:3:118: error: <gust>: attribute 'start' must not be negative
+# More gusts than a model can have (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<wind><gust velocity="1 0 0" rise="1"/><gust velocity="1 0 0" rise="1"/><gust velocity="1 0 0" rise="1"/><gust velocity="1 0 0" rise="1"/><gust velocity="1 0 0" rise="1"/><gust velocity="1 0 0" rise="1"/><gust velocity="1 0 0" rise="1"/><gust velocity="1 0 0" rise="1"/><gust velocity="1 0 0" rise="1"/><gust velocity="1 0 0" rise="1"/><gust velocity="1 0 0" rise="1"/><gust velocity="1 0 0" rise="1"/><gust velocity="1 0 0" rise="1"/><gust velocity="1 0 0" rise="1"/><gust velocity="1 0 0" rise="1"/><gust velocity="1 0 0" rise="1"/><gust velocity="1 0 0" rise="1"/></wind>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body></worldbody></mujoco>
+> main.xml:3:535: error: <gust>: a model can have at most 16 gusts
+# A gust that waits and has a start
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<wind><gust velocity="5 0 0" rise="1" begin="waits" start="3 s"/></wind>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body></worldbody></mujoco>
+> main.xml:3:53: warning: <gust>: this has no effect: the gust waits until somebody starts it

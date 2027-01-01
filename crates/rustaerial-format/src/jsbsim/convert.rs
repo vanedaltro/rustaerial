@@ -67,6 +67,9 @@ pub(crate) fn to_mujoco(aircraft: &Document, compiled: &Compiled, path: &str) ->
         new.set(element, "altitude", &format!("{} m", earth.altitude));
         new.set(element, "heading", &format!("{} rad", earth.heading));
     }
+    if builder.air.atmosphere.is_some() {
+        new.add(block, "atmosphere");
+    }
     let element = new.add(block, "aircraft");
     new.set(element, "name", &spec.name);
     new.set(element, "body", &body.name);

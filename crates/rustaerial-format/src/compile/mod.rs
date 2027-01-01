@@ -24,8 +24,10 @@ mod tendons;
 mod tuning;
 mod views;
 
+use std::collections::HashMap;
 use std::rc::Rc;
 
+use rustaerial_model::air::AirPart;
 use rustaerial_model::scene::Scene;
 use rustaerial_model::scene::Site;
 use rustaerial_model::{
@@ -227,6 +229,7 @@ pub(crate) struct Origins {
     pub sensors: Vec<Origin>,
     pub equalities: Vec<Origin>,
     pub tendons: Vec<Origin>,
+    pub air: HashMap<AirPart, Origin>,
 }
 
 #[derive(Clone)]
@@ -271,6 +274,7 @@ impl Origins {
             Part::Sensor(number) => self.sensors.get(number),
             Part::Equality(number) => self.equalities.get(number),
             Part::Tendon(number) => self.tendons.get(number),
+            Part::Air(part) => self.air.get(&part),
             // The reader checks all that the builder does.
             Part::Exclusion(_) | Part::HeightField(_) => None,
         }

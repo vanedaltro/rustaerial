@@ -1,0 +1,18 @@
+{
+ "Winds with a velocity that is not clear (accepted by MuJoCo)": null,
+ "A speed without a direction (accepted by MuJoCo)": null,
+ "A direction without a speed (accepted by MuJoCo)": null,
+ "A direction beyond a full turn (accepted by MuJoCo)": null,
+ "Two winds and two atmospheres (accepted by MuJoCo)": null,
+ "A wind against the ground (accepted by MuJoCo)": null,
+ "Profiles without what they need (accepted by MuJoCo)": null,
+ "A roughness above the height of the wind (accepted by MuJoCo)": null,
+ "An exponent that is too large (accepted by MuJoCo)": null,
+ "What a profile does not use": null,
+ "A wind in the option and in the block (accepted by MuJoCo)": null,
+ "Elements that the wind does not have (accepted by MuJoCo)": null,
+ "A table of the wind without layers (accepted by MuJoCo)": null,
+ "Wrong layers (accepted by MuJoCo)": null,
+ "Layers that do not go up (accepted by MuJoCo)": null,
+ "Layers that nothing uses": null
+}

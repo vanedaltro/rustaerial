@@ -37,6 +37,7 @@ pub use ground::{
     Contact, ContactKind, ContactResult, ContactSpec, Damping, Friction, Ground, GroundSpec,
     GroundState, GroundValue,
 };
+pub(crate) use names::{FPS, FT, ONE, PSF, RAD_S, RANKINE, S, SLUG_FT3, Unit, air_name};
 pub use names::{NAMES, Name};
 pub use program::{Instruction, Operation, Program, run};
 pub use property::{Listed, Missing, Properties, Stored, tidy};
@@ -101,7 +102,7 @@ impl AircraftSpec {
             Source::Constant(value) => is_finite(value),
             Source::Stored(place) => place < stored.len(),
             Source::Ground(contact, _) => contact < self.ground.contacts.len(),
-            Source::Signal(_) | Source::Random { .. } => true,
+            Source::Signal(_) | Source::Air(_) | Source::Random { .. } => true,
             Source::Register(register) => register.index() < self.registers.contents().len(),
         };
         let contents = self.registers.contents();

@@ -440,6 +440,11 @@ fn keys_fly_the_vehicle(window: &mut Window) {
 /// but the driver of a real one.
 fn the_sticks_of_a_gamepad_fly_the_vehicle(window: &mut Window) {
     window.example();
+    // So high that it does not meet the ground while it is tilted, however slow the machine is.
+    window.document(|document| {
+        let position = document.search("body/chassis/position")[0];
+        document.change(position, "0 0 2000");
+    });
     let (gamepads, holder) = Gamepads::held_by_program();
     window.update(|studio, window, cx| {
         studio.use_gamepads(gamepads);

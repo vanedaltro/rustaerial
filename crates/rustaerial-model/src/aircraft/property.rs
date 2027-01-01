@@ -5,7 +5,7 @@ use std::hash::{DefaultHasher, Hasher};
 
 use super::geometry::Geometry;
 use super::ground::{self, ContactSpec};
-use super::names::{self, Behind, NAMES, Name};
+use super::names::{self, Behind, Name};
 use super::signal::Signal;
 use super::view::{Register, Source, View};
 
@@ -117,7 +117,7 @@ impl Properties {
     pub fn is_free(&self, name: &str) -> bool {
         let name = &*tidy(name);
         let is_taken = self.functions.contains_key(name) || self.view_places.contains_key(name);
-        !is_taken && !NAMES.iter().any(|known| known.name == name)
+        !is_taken && names::known(name).is_none()
     }
 
     /// Keeps a number for each copy and returns its place. The next new one is after it. If
@@ -135,7 +135,7 @@ impl Properties {
     /// Gives a name to a value, unless it stands for something already.
     pub(super) fn add_name(&mut self, mut listed: Listed<'static>) {
         let name = tidy(&listed.name).into_owned();
-        if !NAMES.iter().any(|known| known.name == name) && self.own(&name).is_none() {
+        if names::known(&name).is_none() && self.own(&name).is_none() {
             self.view_places.insert(name.clone(), self.views.len());
             listed.name = name.into();
             self.views.push(listed);
@@ -163,7 +163,7 @@ impl Properties {
     /// If nothing stands behind the name.
     pub fn find(&mut self, name: &str, contacts: &[ContactSpec]) -> Result<View, Missing> {
         let name = &*tidy(name);
-        if let Some(known) = NAMES.iter().find(|known| known.name == name) {
+        if let Some(known) = names::known(name) {
             let source = match known.behind {
                 Behind::Stored(key, unit, start) => Source::Stored(self.keep(key, unit, start)),
                 _ => self.present(known).ok_or(Missing::Unknown)?,
@@ -186,7 +186,7 @@ impl Properties {
     #[must_use]
     pub fn look_up(&self, name: &str, contacts: &[ContactSpec]) -> Option<View> {
         let name = &*tidy(name);
-        match NAMES.iter().find(|known| known.name == name) {
+        match names::known(name) {
             Some(known) => self.present(known).map(|source| known.view(source)),
             None => self.own(name).or_else(|| ground::find(name, contacts)),
         }
@@ -197,8 +197,8 @@ impl Properties {
         match known.behind {
             Behind::Signal(signal) => Some(Source::Signal(signal)),
             Behind::Stored(key, ..) => self.places.get(key).copied().map(Source::Stored),
-            Behind::Constant(value) => Some(Source::Constant(value)),
             Behind::Geometry(value) => Some(Source::Constant(value(&self.geometry))),
+            Behind::Air(value) => Some(Source::Air(value)),
         }
     }
 
@@ -213,7 +213,7 @@ impl Properties {
     /// nothing, if the name stands for something already.
     pub fn define(&mut self, name: &str, start: f64) -> bool {
         let name = &*tidy(name);
-        let is_new = !NAMES.iter().any(|known| known.name == name) && self.own(name).is_none();
+        let is_new = names::known(name).is_none() && self.own(name).is_none();
         if is_new {
             self.promised.remove(name);
             self.keep(name, "", start);
@@ -234,7 +234,7 @@ impl Properties {
     /// stands for nothing is [defined](Self::define).
     pub fn start_with(&mut self, name: &str, value: f64) -> bool {
         let name = &*tidy(name);
-        for known in NAMES {
+        for known in names::all() {
             if let Behind::Stored(key, unit, start) = known.behind
                 && key == name
             {
@@ -276,7 +276,7 @@ impl Properties {
             description: signal.description(),
             view: View::plain(Source::Signal(*signal)),
             // Whatever has a name of JSBSim that can be changed.
-            is_writable: NAMES.iter().any(|known| {
+            is_writable: names::all().any(|known| {
                 known.is_writable && matches!(known.behind, Behind::Signal(it) if it == *signal)
             }),
             is_si: true,
@@ -292,13 +292,14 @@ impl Properties {
             is_writable: true,
             is_si: true,
         });
-        let known = NAMES.iter().filter_map(|known| {
+        let known = names::all().filter_map(|known| {
             let source = self.present(known)?;
             Some(Listed {
                 name: known.name.into(),
                 unit: known.unit,
                 description: match source {
                     Source::Signal(signal) => signal.description(),
+                    Source::Air(value) => value.description(),
                     Source::Stored(_) => "A number that stays until it is changed",
                     _ => "A number that never changes",
                 },
@@ -338,7 +339,7 @@ impl Properties {
 
     /// All names that a function could mean, for suggestions.
     pub fn all_names(&self) -> impl Iterator<Item = &str> {
-        let known = NAMES.iter().map(|known| known.name);
+        let known = names::all().map(|known| known.name);
         let own = self.functions.keys().chain(self.places.keys()).chain(self.promised.keys());
         let own = own.chain(self.view_places.keys());
         known.chain(own.map(String::as_str))

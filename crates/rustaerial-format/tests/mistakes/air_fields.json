@@ -1,0 +1,11 @@
+{
+ "Downbursts without their values (accepted by MuJoCo)": null,
+ "Downbursts that are too large or too fast (accepted by MuJoCo)": null,
+ "Two downbursts with one name (accepted by MuJoCo)": null,
+ "Wind fields without a file (accepted by MuJoCo)": null,
+ "A wind field with another heading (accepted by MuJoCo)": null,
+ "A wind field with wrong rows (accepted by MuJoCo)": null,
+ "A wind field with a hole (accepted by MuJoCo)": null,
+ "A wind field with a row too many (accepted by MuJoCo)": null,
+ "A wind field with other distances (accepted by MuJoCo)": null
+}

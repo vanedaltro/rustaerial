@@ -3,6 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
+use rustaerial_live::Mark;
 use rustaerial_session::{
     BatterySettings, Change, LoadRequest, ModelForm, MotorSettings, SessionError, Unit,
 };
@@ -52,6 +53,10 @@ Examples:
     rustaerial run examples/quadrotor.xml --set body/chassis/mass=1.5 \\
       --set \"body/chassis/position=0 0 20\" --timestep 0.001 --seconds 1
 
+  Wind that comes after two seconds and goes after three:
+    rustaerial run examples/quadrotor.xml --set \"actuator/*/control=2.943\" \\
+      --settle-rotors --at \"2 air/wind=5 0 0\" --at \"3 air/wind=0 0 0\"
+
   Three copies, of which the last one is heavier:
     rustaerial run examples/quadrotor.xml --copies 3 --set 2:body/chassis/mass=1.5
 
@@ -68,7 +73,11 @@ Examples:
 
   As it is after two seconds, in another size:
     rustaerial render examples/quadrotor.xml --output later.png --size 640x480 \\
-      --set \"actuator/*/control=2.943\" --settle-rotors --seconds 2")]
+      --set \"actuator/*/control=2.943\" --settle-rotors --seconds 2
+
+  With arrows for the wind:
+    rustaerial render examples/quadrotor.xml --output wind.png --show wind \\
+      --set \"air/wind=5 0 0\"")]
     Render(Render),
 
     /// Change where a file has its aerial block, or convert an aircraft of JSBSim
@@ -189,6 +198,10 @@ pub struct Run {
     /// How many simulated seconds to fly
     #[arg(long, default_value_t = 5.0, allow_negative_numbers = true)]
     pub seconds: f64,
+    /// Change a value during the flight, so many simulated seconds after its beginning, such as
+    /// `--at "2 air/wind=5 0 0"`. Can be repeated. PATH=VALUE is that of `--set`
+    #[arg(long, value_name = "SECONDS PATH=VALUE")]
+    pub at: Vec<String>,
     /// How many steps to make, instead of a time
     #[arg(long, conflicts_with = "seconds")]
     pub steps: Option<u64>,
@@ -235,12 +248,51 @@ pub struct Render {
     /// Fly for so many simulated seconds first
     #[arg(long, default_value_t = 0.0, allow_negative_numbers = true)]
     pub seconds: f64,
+    /// Change a value during that flight, so many simulated seconds after its beginning, such as
+    /// `--at "2 air/wind=5 0 0"`. Can be repeated. PATH=VALUE is that of `--set`
+    #[arg(long, value_name = "SECONDS PATH=VALUE")]
+    pub at: Vec<String>,
+    /// Draw this on top, with commas between, as the desktop app does
+    #[arg(long, value_name = "MARKS", value_delimiter = ',')]
+    pub show: Vec<Shown>,
     /// Draw with the processor, even if there is a graphics card
     #[arg(long)]
     pub software: bool,
     /// Replace the picture if it exists
     #[arg(long)]
     pub overwrite: bool,
+}
+
+#[derive(Clone, Copy, Debug, ValueEnum)]
+pub enum Shown {
+    /// Arrows for the thrust of rotors, drag and other forces
+    Forces,
+    /// Arrows for torques
+    Torques,
+    /// Arcs for how fast rotors turn
+    Speeds,
+    /// Arrows for the wind at vehicles, and at rotors where it differs
+    Wind,
+    /// Where shapes touch, and the forces there
+    Contacts,
+    /// The centre of mass of each vehicle
+    Centers,
+    /// The axes of the world and of all bodies
+    Frames,
+}
+
+impl From<Shown> for Mark {
+    fn from(shown: Shown) -> Self {
+        match shown {
+            Shown::Forces => Self::Forces,
+            Shown::Torques => Self::Torques,
+            Shown::Speeds => Self::RotorSpeeds,
+            Shown::Wind => Self::Wind,
+            Shown::Contacts => Self::Contacts,
+            Shown::Centers => Self::Centers,
+            Shown::Frames => Self::Frames,
+        }
+    }
 }
 
 #[derive(Debug, Args)]

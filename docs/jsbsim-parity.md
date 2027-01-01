@@ -2,7 +2,7 @@
 
 The features of JSBSim, where each lands here, and what we would do better. The list was taken from JSBSim's source at commit `bc0b8b57` (29 December 2026), because its reference manual still has empty pages, among them the one about configuration files.
 
-No row is done yet. Those of `add-jsbsim-models` work, and [scripts](../conformance/README.md#references-beside-the-cases) compare them with JSBSim: mass, functions, tables, all axes, contact points, external forces, starts and the names of all these values. What is left of them is smooth interpolation, tables from CSV files, and the names that other parts of JSBSim give. [A guide](jsbsim-aircraft.md) shows how to fly such files. The parts of `add-flight-core` work: bodies and joints, three integrators, the standard atmosphere, constant wind, and repeatable random numbers. So do those of `add-rotor-propulsion`: electric motors, batteries, and propellers with tables, and those of `add-sensors`: accelerometers, gyroscopes, magnetometers and more, with noise, drift, delay, steps and failures. JSBSim's elements for sensors are not read yet. Of the rest, only the atmosphere and the thrust and power of propellers have been compared with JSBSim itself, and a row becomes *done* only when all of it has such a test.
+No row is done yet. Those of `add-jsbsim-models` work, and [scripts](../conformance/README.md#references-beside-the-cases) compare them with JSBSim: mass, functions, tables, all axes, contact points, external forces, starts and the names of all these values. What is left of them is smooth interpolation, tables from CSV files, and the names that other parts of JSBSim give. [A guide](jsbsim-aircraft.md) shows how to fly such files. The parts of `add-flight-core` work: bodies and joints, three integrators, the standard atmosphere, and repeatable random numbers. So do those of `add-rotor-propulsion`: electric motors, batteries, and propellers with tables, and those of `add-sensors`: accelerometers, gyroscopes, magnetometers and more, with noise, drift, delay, steps and failures. JSBSim's elements for sensors are not read yet. Wind, turbulence, gusts and weather of `add-atmosphere-and-wind` [work](wind.md) and are compared with JSBSim. Of the rest, only the thrust and power of propellers has been compared with JSBSim itself, and a row becomes *done* only when all of it has such a test.
 
 ## Equations of motion
 
@@ -75,9 +75,9 @@ No row is done yet. Those of `add-jsbsim-models` work, and [scripts](../conforma
 
 | JSBSim | Change | Improvement |
 |---|---|---|
-| Standard atmosphere 1976, with offsets, gradients and humidity | `add-flight-core`, offsets in `add-atmosphere-and-wind` | The standard table is computed, and compared with JSBSim and the printed tables |
+| Standard atmosphere 1976, with offsets, gradients and humidity | `add-flight-core`, offsets in `add-atmosphere-and-wind` | The standard table is computed, and compared with JSBSim and the printed tables. Rotors and drag areas can follow it. Days that differ from it work, and each copy can have its own |
 | MSIS and Mars atmospheres | `add-planet-model` | |
-| Steady wind, 1-cosine gust, turbulence (standard, Culp, Milspec, Tustin), downburst | `add-atmosphere-and-wind` | Wind that varies over the vehicle and in space; wind from a file |
+| Steady wind, 1-cosine gust, turbulence (standard, Culp, Milspec, Tustin), downburst | `add-atmosphere-and-wind` | Wind that varies over the vehicle and in space; wind from a file. All work and are compared with JSBSim, except downbursts, which have no effect in JSBSim 1.3.3. [The strength](notes/jsbsim-air.md#turbulence) of roll differs near the ground. Also von Kármán turbulence, and turbulence for what hovers |
 
 ## Other forces
 

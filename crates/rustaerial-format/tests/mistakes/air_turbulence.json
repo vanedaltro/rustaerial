@@ -1,0 +1,9 @@
+{
+ "Turbulence without what it needs (accepted by MuJoCo)": null,
+ "Wrong values of turbulence (accepted by MuJoCo)": null,
+ "Turbulence that is too strong (accepted by MuJoCo)": null,
+ "A model of Culp that is too fast (accepted by MuJoCo)": null,
+ "A model of Culp that is too strong (accepted by MuJoCo)": null,
+ "What a model of turbulence does not use": null,
+ "What Culp's model does not use": null
+}

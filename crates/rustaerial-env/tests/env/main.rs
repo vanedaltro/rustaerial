@@ -8,6 +8,7 @@ mod entries;
 mod episodes;
 mod examples;
 mod manipulation;
+mod outdoors;
 mod own;
 mod tasks;
 mod variety;

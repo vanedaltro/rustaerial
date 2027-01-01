@@ -82,8 +82,21 @@ impl Session {
     /// the file cannot be written or is one of the model, such as a texture, and [`SessionError::Request`] for a camera, copy or
     /// size that does not exist.
     pub fn render(&self, request: &RenderRequest) -> Result<RenderSummary, SessionError> {
+        self.render_under(request, &Overlay::new())
+    }
+
+    /// The same, with arrows and other marks on top, such as those of `rustaerial-live`.
+    ///
+    /// # Errors
+    ///
+    /// As for [`render`](Self::render).
+    pub fn render_under(
+        &self,
+        request: &RenderRequest,
+        overlay: &Overlay,
+    ) -> Result<RenderSummary, SessionError> {
         self.check_picture(request, &Disk)?;
-        let (image, summary) = self.draw(request)?;
+        let (image, summary) = self.draw_under(request, overlay)?;
         image.write_png(&request.path, request.overwrite)?;
         Ok(summary)
     }
@@ -149,6 +162,14 @@ impl Session {
     ///
     /// As for [`render`](Self::render), without those about files.
     pub fn draw(&self, request: &RenderRequest) -> Result<(Image, RenderSummary), SessionError> {
+        self.draw_under(request, &Overlay::new())
+    }
+
+    fn draw_under(
+        &self,
+        request: &RenderRequest,
+        overlay: &Overlay,
+    ) -> Result<(Image, RenderSummary), SessionError> {
         self.check_copy(request.copy)?;
         let mut world = World::new(self.model().clone(), self.scene())?;
         let mut state = State::new(self.model());
@@ -164,7 +185,7 @@ impl Session {
         let mut renderer = Renderer::new(Gpu::open(driver)?)?;
         let mut image = Image::default();
         let size = [request.width, request.height];
-        renderer.draw(&world, &camera, &Overlay::new(), size, PixelOrder::Rgba, &mut image)?;
+        renderer.draw(&world, &camera, overlay, size, PixelOrder::Rgba, &mut image)?;
         let info = renderer.gpu().info();
         let summary = RenderSummary {
             path: request.path.clone(),

@@ -155,6 +155,7 @@ jobs:
       - run: python crates/rustaerial-dynamics/tests/data/truth.py --check
       - run: python crates/rustaerial-flight/tests/data/fluid.py --check
       - run: python crates/rustaerial-flight/tests/data/atmosphere.py --check
+      - run: python crates/rustaerial-flight/tests/data/turbulence.py --check
       - run: python crates/rustaerial-format/tests/data/compile.py --check
       - run: python crates/rustaerial-format/tests/data/contact.py --check
       - run: python crates/rustaerial-format/tests/data/equality.py --check
@@ -186,6 +187,8 @@ jobs:
           python conformance/references/ground_with_jsbsim.py "$RUNNER_TEMP/jsbsim"
           python conformance/references/aerodynamics_with_jsbsim.py "$RUNNER_TEMP/jsbsim"
           python conformance/references/glide_with_jsbsim.py "$RUNNER_TEMP/jsbsim"
+          python conformance/references/air_with_jsbsim.py
+          python crates/rustaerial-flight/tests/data/weather.py --check
           cargo test --locked -p rustaerial-format --test format jsbsim
         env:
           RUSTAERIAL_JSBSIM: ${{ runner.temp }}/jsbsim

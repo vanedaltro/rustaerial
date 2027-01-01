@@ -55,6 +55,7 @@ impl Registers {
             Source::Stored(place) => (1, place, 0),
             Source::Ground(contact, value) => (2, contact, value as u8),
             Source::Random { number, is_normal } => (3, number as usize, u8::from(is_normal)),
+            Source::Air(value) => (4, value.number(), 0),
         };
         let View { factor, takes_size, .. } = view;
         let key = Key::View { kind, first, second, factor: factor.to_bits(), takes_size };

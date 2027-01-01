@@ -270,6 +270,14 @@ pub trait ForceStage<T: Real>: Send + Sync {
         false
     }
 
+    /// Notes in `next`, the [`State::air`] after this step of the length `step`, how turbulence
+    /// and the like go on. `next` begins as the numbers at the start of the step. This is called
+    /// once in each step, after everything was computed at its start, if the model keeps such
+    /// numbers.
+    fn advance_air(&self, input: &StageInput<'_, T>, step: T, next: &mut [T]) {
+        let _ = (input, step, next);
+    }
+
     /// Writes the true values of a sensor if this stage knows them better than the
     /// dynamics, such as those of the air. Returns whether it did. Later stages and the
     /// dynamics are not asked then.
@@ -362,6 +370,13 @@ impl<T: Real> Stages<T> {
         self.list.iter().fold(false, |again, (_, stage)| {
             stage.remember(input, forces, accelerations, next) || again
         })
+    }
+
+    /// Lets every stage move what the copy keeps of the air on.
+    pub fn advance_air(&self, input: &StageInput<'_, T>, step: T, next: &mut [T]) {
+        for (_, stage) in &self.list {
+            stage.advance_air(input, step, next);
+        }
     }
 
     /// Lets the first stage that can do it write the true values of a sensor. Returns

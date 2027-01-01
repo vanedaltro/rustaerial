@@ -2,6 +2,7 @@ use std::error::Error;
 use std::fmt::{self, Display, Formatter};
 
 use crate::Quantity;
+use crate::air::AirPart;
 
 /// The part of a description that an error is about.
 ///
@@ -51,6 +52,8 @@ pub enum Element {
     Tendon(usize),
     /// An aircraft. They count from 0.
     Aircraft(usize),
+    /// A part of the air.
+    Air(AirPart),
 }
 
 /// A model that cannot be built. The text names the part that is wrong.
@@ -103,6 +106,14 @@ impl Display for BuildError {
             Element::Equality(equality) => write!(f, "equality {equality} '{name}': {problem}"),
             Element::Tendon(tendon) => write!(f, "tendon {tendon} '{name}': {problem}"),
             Element::Aircraft(aircraft) => write!(f, "aircraft {aircraft} '{name}': {problem}"),
+            Element::Air(part) => match part {
+                AirPart::Wind => write!(f, "wind: {problem}"),
+                AirPart::Atmosphere => write!(f, "atmosphere: {problem}"),
+                AirPart::Turbulence => write!(f, "turbulence: {problem}"),
+                AirPart::Gust(gust) => write!(f, "gust {gust}: {problem}"),
+                AirPart::Downburst(downburst) => write!(f, "downburst {downburst}: {problem}"),
+                AirPart::Field(field) => write!(f, "wind field {field}: {problem}"),
+            },
         }
     }
 }
