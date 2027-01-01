@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>API - rustaerial</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="The command line, the Python package, the Rust crates, the model format and the server for assistants.">
+<meta name="theme-color" content="#8fcbe2">
+<meta property="og:title" content="API - rustaerial">
+<meta property="og:description" content="The command line, the Python package, the Rust crates, the model format and the server for assistants.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://vanedaltro.github.io/rustaerial/images/flight.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="images/icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top"><div class="in"><a class="brand" href="index.html" aria-label="rustaerial"><svg viewBox="0 0 30 30" aria-hidden="true"><g fill="none" stroke="#13242e" stroke-width="2.4"><path d="M8 8l14 14M22 8L8 22"/><circle cx="7" cy="7" r="4.6"/><circle cx="23" cy="23" r="4.6"/></g><g fill="none" stroke="#d6127e" stroke-width="2.4"><circle cx="23" cy="7" r="4.6"/><circle cx="7" cy="23" r="4.6"/></g><circle cx="15" cy="15" r="3" fill="#13242e"/></svg><span>rustaerial</span></a><nav aria-label="Pages"><a href="index.html#features">Features</a><a href="index.html#install">Install</a><a href="tutorial.html">Tutorial</a><a href="api.html" aria-current=page>API</a><a href="https://github.com/vanedaltro/rustaerial">GitHub</a></nav></div></header>
+<div class="doc"><aside aria-label="On this page"><a href="#command-line">Command line</a><a href="#paths">Names of values</a><a href="#python">Python</a><a href="#simulation">Simulation</a><a href="#batch">Batch</a><a href="#terms">Tasks and terms</a><a href="#environments">Gymnasium, PettingZoo</a><a href="#rust">Rust</a><a href="#format">Model format</a><a href="#assistants">Assistants (MCP)</a></aside><main id="main">
+<h1>API</h1><p class="lead">Five ways to the same engine. Names, units and numbers are the same in all of them: SI units, x forward, y left, z up, quaternions with the scalar first. Until version 1.0, names can still change.</p>
+<h2 id="command-line">Command line</h2><div class="scroll"><table class="stack"><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody><tr><td><code>rustaerial check</code></td><td>Say whether a model file is right, and what in it has no effect</td></tr><tr><td><code>rustaerial inspect</code></td><td>Show what a model has, and look for values that can be set or recorded</td></tr><tr><td><code>rustaerial run</code></td><td>Fly a model, in one or many copies, and record it</td></tr><tr><td><code>rustaerial render</code></td><td>Draw a picture of a model</td></tr><tr><td><code>rustaerial tui</code></td><td>Watch and control a simulation, a recording or a training in the terminal</td></tr><tr><td><code>rustaerial import</code></td><td>Make a model of a CAD file, or show what the file has</td></tr><tr><td><code>rustaerial convert</code></td><td>Change where a file has its aerial block, or convert an aircraft of JSBSim</td></tr><tr><td><code>rustaerial bench</code></td><td>Measure how long a step takes on this machine</td></tr><tr><td><code>rustaerial mcp</code></td><td>Let an assistant such as Claude use rustaerial</td></tr></tbody></table></div>
+<p>These options work wherever a model is flown:</p><div class="scroll"><table class="stack"><thead><tr><th>Option</th><th>Meaning</th></tr></thead><tbody><tr><td><code>--set PATH=VALUE</code></td><td>Another parameter, control value or start. Can be repeated. <code>2:</code> in front means only copy 2</td></tr><tr><td><code>--settle-rotors</code></td><td>Start with rotors that already turn</td></tr><tr><td><code>--keyframe NAME</code></td><td>Start from this keyframe of the file</td></tr><tr><td><code>--timestep SECONDS</code></td><td>Another length of a step</td></tr><tr><td><code>--seed SEED</code></td><td>What all random numbers depend on</td></tr><tr><td><code>--strict</code></td><td>Treat warnings about the model as errors</td></tr><tr><td><code>--json</code></td><td>Print the result as JSON, and nothing else</td></tr></tbody></table></div>
+<p>Exit codes: 0 success, 1 a file exists already or something else failed, 2 wrong use, 3 the model is wrong or cannot be read, 4 the simulation failed. <code>rustaerial run --help</code> shows every option with examples.</p><h2 id="paths">Names of values</h2><p>Everything has a path: masses, speeds, control values, settings. The same path works after <code>--set</code> and <code>--value</code>, in Python, in both apps and for assistants.</p><div class="scroll"><table class="stack"><thead><tr><th>Path</th><th>What it is</th></tr></thead><tbody><tr><td><code>body/chassis/position/z</code></td><td>Height of a body in m</td></tr><tr><td><code>body/chassis/mass</code></td><td>Its mass in kg</td></tr><tr><td><code>actuator/*/control</code></td><td>The control values of all actuators</td></tr><tr><td><code>rotor/front_left/speed</code></td><td>Speed of a rotor in rad/s</td></tr><tr><td><code>battery/pack/charge_left</code></td><td>Share of the charge that is left, from 0 to 1</td></tr><tr><td><code>sensor/gyro/value</code></td><td>What a sensor shows, with its errors</td></tr><tr><td><code>sensor/gyro/fault</code></td><td>A failure to try, such as <code>dropped</code></td></tr><tr><td><code>air/wind</code></td><td>Velocity of the air in m/s</td></tr><tr><td><code>contact/mode</code></td><td>Whether a touch is ignored, only noticed, or acts</td></tr></tbody></table></div>
+<p>To find more, give a word:</p><div class="code"><pre data-doc="docs/tutorial.md"><code>rustaerial inspect examples/quadrotor.xml battery</code></pre></div>
+<h2 id="python">Python</h2><p>The package needs NumPy and Python 3.11 or later. <a href="index.html#install">How to install it</a>.</p><h3 id="simulation">Simulation: one model, by name</h3><div class="code"><pre><code>import rustaerial
+
+drone = rustaerial.Simulation(
+    rustaerial.example("quadrotor.xml"),
+    {"actuator/*/control": 2.943},
+    settle_rotors=True,
+)
+drone.start_recording("flight.csv", ["body/chassis/position", "rotor/*/speed"], hertz=100)
+drone.run(5)
+drone.finish_recording()
+print(drone["body/chassis/position/z"], drone["battery/pack/charge_left"])</code></pre></div>
+<div class="scroll"><table class="stack"><thead><tr><th>Member</th><th>What it does</th></tr></thead><tbody><tr><td><code>Simulation(model, changes, copies=1, threads=None, seed=0, keyframe=None, settle_rotors=False, strict=False)</code></td><td>Loads a model file. <code>changes</code> has what is different from the file, by path</td></tr><tr><td><code>step(steps=1)</code></td><td>Makes steps and returns a <code>RunSummary</code></td></tr><tr><td><code>run(seconds, speed=None)</code></td><td>Flies for a time. <code>speed=1</code> is real time</td></tr><tr><td><code>sim[path], sim[path] = value</code></td><td>Reads or changes a value</td></tr><tr><td><code>read(path, copy=0), read_all(pattern), read_copies(path)</code></td><td>Values of one copy, or of all of them</td></tr><tr><td><code>change(changes, copy=None)</code></td><td>Changes several values at once</td></tr><tr><td><code>search(text)</code></td><td>Finds values, with unit and description</td></tr><tr><td><code>attach(equality), release(equality)</code></td><td>Takes a load, or lets it go</td></tr><tr><td><code>contacts(copy=0), first_touch(copy=0)</code></td><td>What touches what, and with which force</td></tr><tr><td><code>start_recording(path, values, hertz=None, every=1), finish_recording()</code></td><td>Writes values to CSV or Parquet</td></tr><tr><td><code>reset()</code></td><td>Back to the start</td></tr></tbody></table></div>
+<h3 id="batch">Batch: many environments</h3><p>All environments make a step together, on all cores. The arrays are shared with the simulator, without a copy.</p><div class="code"><pre><code>import numpy as np
+import rustaerial
+
+batch = rustaerial.Batch("hover", envs=1024)
+for _ in range(100):
+    actions = np.zeros(batch.actions.shape)   # your policy, from batch.observations
+    batch.step(actions)
+print(batch.rewards.mean(), batch.ended.sum(), batch.timed_out.sum())</code></pre></div>
+<div class="scroll"><table class="stack"><thead><tr><th>Member</th><th>What it is</th></tr></thead><tbody><tr><td><code>Batch(task, envs=1, threads=None, seed=0, autoreset="same_step", dtype="float32", terms=())</code></td><td>A task by name, a TOML or JSON file, or a dictionary</td></tr><tr><td><code>step(actions=None)</code></td><td>Lets every environment carry out its action</td></tr><tr><td><code>reset(seed=None), reset_some(chosen, seeds=None)</code></td><td>New episodes, in all or some environments</td></tr><tr><td><code>save(), restore(saved)</code></td><td>Goes back to a moment, in the middle of all episodes</td></tr><tr><td><code>observations, actions, commands</code></td><td>Arrays [envs, agents, numbers]</td></tr><tr><td><code>rewards, returns</code></td><td>[envs, agents]: of this step, and of the episode so far</td></tr><tr><td><code>ended, timed_out</code></td><td>[envs]. Never both true. After a time limit, learn with <code>final_observations</code></td></tr><tr><td><code>reasons, reason_names</code></td><td>Why each episode was over</td></tr><tr><td><code>observation_fields, action_fields</code></td><td>Name, unit, scale and limits of every number</td></tr><tr><td><code>task</code></td><td>The task with every setting, also those you did not give</td></tr></tbody></table></div>
+<p>The arrays stay the same objects, and every step overwrites them: copy what you want to keep.</p><h3 id="terms">Tasks and terms</h3><p>A task is a list of terms. <code>rustaerial.tasks()</code> names those that come with the package, and <code>rustaerial.load_task("hover")</code> gives one to change. You can add terms of your own, which get all environments at once:</p><div class="code"><pre data-doc="crates/rustaerial-python/examples/own_reward.py"><code>"""Changes a task that comes with the package, with a reward written in Python."""
+
+import numpy as np
+
+import rustaerial
+from rustaerial import Inputs, RewardTerm
+
+
+def is_near(inputs: Inputs) -&gt; np.ndarray:
+    """One for each step within 10 cm of the target. Gets all environments at once."""
+    distance = np.linalg.norm(inputs["target_offset"], axis=-1)
+    return distance &lt; 0.1
+
+
+task = rustaerial.load_task("hover")
+task["time_limit"] = 2
+task["reward"] = [{"term": "near", "weight": 0.5}, "closeness"]
+
+near = RewardTerm("near", is_near, inputs=["target_offset"])
+batch = rustaerial.Batch(task, envs=16, terms=[near])
+for _ in range(100):
+    batch.step()
+print(dict(zip(batch.reward_names, batch.term_rewards.mean(axis=(0, 1)), strict=True)))</code></pre></div>
+<div class="scroll"><table class="stack"><thead><tr><th>List</th><th>Terms</th></tr></thead><tbody><tr><td>Action</td><td><code>motor</code>, <code>rates</code>, <code>attitude</code>, <code>velocity</code>, <code>position</code></td></tr><tr><td>Command</td><td><code>position</code>, <code>trajectory</code>, <code>gates</code>, <code>landing</code>, <code>body</code>, <code>formation</code></td></tr><tr><td>Observation</td><td><code>target_offset</code>, <code>targets_ahead</code>, <code>gates</code>, <code>position</code>, <code>attitude</code>, <code>velocity</code>, <code>velocity_offset</code>, <code>turn_rate</code>, <code>last_action</code>, <code>touching</code>, <code>others</code>, <code>nearest</code>, <code>sensor</code>, <code>rotor_health</code></td></tr><tr><td>Reward</td><td><code>closeness</code>, <code>velocity_match</code>, <code>upright</code>, <code>alive</code>, <code>turning</code>, <code>speed</code>, <code>action_change</code>, <code>effort</code>, <code>touching</code>, <code>outside</code>, <code>impact</code>, <code>gate_passed</code>, <code>gate_progress</code>, <code>landed</code>, <code>crowding</code></td></tr><tr><td>End</td><td><code>too_far</code>, <code>outside</code>, <code>tilted</code>, <code>touching</code>, <code>impact</code>, <code>gate_missed</code>, <code>landed</code></td></tr><tr><td>Random</td><td><code>start_place</code>, <code>start_position</code>, <code>start_attitude</code>, <code>start_motion</code>, <code>mass</code>, <code>inertia</code>, <code>center_of_mass</code>, <code>motor</code>, <code>battery</code>, <code>rotor_failure</code>, <code>air</code>, <code>wind</code>, <code>sensor_bias</code>, <code>sensor_delay</code>, <code>action_delay</code></td></tr></tbody></table></div>
+<p><a href="https://github.com/vanedaltro/rustaerial/blob/main/docs/learning.md#your-own-task">All settings of a task</a></p><h3 id="environments">Gymnasium and PettingZoo</h3><div class="code"><pre data-doc="crates/rustaerial-python/README.md"><code>import gymnasium
+import rustaerial.gymnasium  # registers the tasks
+
+env = gymnasium.make("rustaerial/Hover-v0")
+envs = gymnasium.make_vec("rustaerial/Hover-v0", num_envs=1024)</code></pre></div>
+<p><code>rustaerial.pettingzoo</code> has the same tasks with one agent for each vehicle. To look into a training from the terminal app, two lines are enough:</p><div class="code"><pre data-doc="docs/terminal.md"><code>broadcast = rustaerial.Broadcast("my training")
+broadcast.show(batch)</code></pre></div>
+<p><a href="https://github.com/vanedaltro/rustaerial/blob/main/crates/rustaerial-python/README.md">More about the package</a>, also about threads, mistakes and PyTorch.</p><h2 id="rust">Rust</h2><p>The crate <code>rustaerial</code> has everything in one place. <a href="rust/rustaerial/index.html">Its complete documentation</a> is made from the source of this version.</p><div class="code"><pre><code>use std::sync::Arc;
+use rustaerial::{Simulation, State, load_file};
+
+fn main() -&gt; Result&lt;(), Box&lt;dyn std::error::Error&gt;&gt; {
+    let loaded = load_file("examples/quadrotor.xml")?;
+    println!("{}", loaded.warnings);
+
+    let model = Arc::new(loaded.model);
+    let mut state = State::new(&amp;model);
+    state.controls.fill(1.2 * 9.81 / 4.0);
+
+    let mut simulation = Simulation::new(model, 1)?;
+    simulation.states_mut().store(0, &amp;state)?;
+    simulation.settle_rotors()?;
+    simulation.step(1000)?;
+
+    simulation.states().load(0, &amp;mut state)?;
+    println!("{} m after {} s", state.positions[2], state.time);
+    Ok(())
+}</code></pre></div>
+<p>Until there is a release, name the repository in <code>Cargo.toml</code>:</p><div class="code"><pre><code>[dependencies]
+rustaerial = { git = "https://github.com/vanedaltro/rustaerial" }</code></pre></div>
+<div class="scroll"><table class="stack"><thead><tr><th>Module</th><th>Content</th></tr></thead><tbody><tr><td><a href="rust/rustaerial_format/index.html"><code>format</code></a></td><td>Reading, checking and writing model files</td></tr><tr><td><a href="rust/rustaerial_model/index.html"><code>model</code></a></td><td>Descriptions, compiled models, states, the interface for forces of your own</td></tr><tr><td><a href="rust/rustaerial_sim/index.html"><code>sim</code></a></td><td>Stepping one or many copies</td></tr><tr><td><a href="rust/rustaerial_env/index.html"><code>env</code></a></td><td>Learning environments: tasks, observations, rewards, resets</td></tr><tr><td><a href="rust/rustaerial_dynamics/index.html"><code>dynamics</code></a></td><td>Motion, accelerations, integrators</td></tr><tr><td><a href="rust/rustaerial_flight/index.html"><code>flight</code></a></td><td>Air, drag, propellers</td></tr><tr><td><a href="rust/rustaerial_math/index.html"><code>math</code></a></td><td>Vectors, attitudes, frames, random numbers</td></tr></tbody></table></div>
+<h2 id="format">Model format</h2><p>A model is a MuJoCo XML file with one extra block, <code>&lt;aerial&gt;</code>. It names bodies, motors and sites of the other half and never repeats a position or a mass. In the portable form it stands inside <code>&lt;custom&gt;</code>, so the file also opens in MuJoCo.</p><div class="code"><pre data-doc="examples/quadrotor.xml"><code>&lt;aerial version="1"&gt;
+  &lt;battery name="pack" cells="4" capacity="1.5 Ah" resistance="0.012"/&gt;
+  &lt;default&gt;
+    &lt;rotor diameter="0.24" inertia="4e-5" ct="0.11" cp="0.045" battery="pack"&gt;
+      &lt;motor kv="920 rpm/V" resistance="0.12" no_load_current="0.6"/&gt;
+    &lt;/rotor&gt;
+  &lt;/default&gt;
+  &lt;rotor name="front_left"  actuator="m1" spin="cw"/&gt;</code></pre></div>
+<div class="scroll"><table class="stack"><thead><tr><th>Element</th><th>Purpose</th></tr></thead><tbody><tr><td><code>rotor</code>, <code>motor</code>, <code>battery</code></td><td>Electric propulsion</td></tr><tr><td><code>drag</code></td><td>Simple drag of a body</td></tr><tr><td><code>aerodynamics</code>, <code>aircraft</code></td><td>Forces from functions and tables, with the elements of JSBSim</td></tr><tr><td><code>barometer</code>, <code>airspeed</code>, <code>gps_position</code>, <code>optical_flow</code> and others</td><td>Sensors that MuJoCo does not have</td></tr><tr><td><code>sensor_errors</code></td><td>Noise, bias, drift, delay and limits of any sensor</td></tr><tr><td><code>place</code></td><td>Where on Earth the model is</td></tr></tbody></table></div>
+<p><a href="https://github.com/vanedaltro/rustaerial/blob/main/docs/model-format.md">Every element and attribute</a>, <a href="https://github.com/vanedaltro/rustaerial/blob/main/docs/mjcf-support.md">what of MuJoCo is supported</a>, and <a href="https://github.com/vanedaltro/rustaerial/blob/main/schema/aerial.xsd">the schema for your editor</a>.</p><h2 id="assistants">Assistants (MCP)</h2><p>A server lets Claude and other assistants work with your models. They can read and write only in the folders that you name.</p><div class="code"><pre data-doc="docs/assistants.md"><code>claude mcp add rustaerial -- rustaerial mcp --folder /home/me/models</code></pre></div>
+<div class="scroll"><table class="stack"><thead><tr><th>Tool</th><th>What it does</th></tr></thead><tbody><tr><td><code>list_files</code></td><td>Shows the files in the folders</td></tr><tr><td><code>check_model</code></td><td>Finds the mistakes in a model file, each with its line</td></tr><tr><td><code>load_model</code></td><td>Loads a model, with the control value for hovering</td></tr><tr><td><code>list_values, set_values</code></td><td>Finds and changes values of a loaded model</td></tr><tr><td><code>run</code></td><td>Simulates, and keeps the curves</td></tr><tr><td><code>read_result, save_result</code></td><td>Shows curves, or writes them as CSV or Parquet</td></tr><tr><td><code>render_image</code></td><td>Shows a picture of the model</td></tr><tr><td><code>convert_model</code></td><td>Changes where a file has its aerial block</td></tr><tr><td><code>read_model_file, edit_model_file, write_model_file</code></td><td>Reads and changes model files</td></tr></tbody></table></div>
+<p><a href="https://github.com/vanedaltro/rustaerial/blob/main/docs/assistants.md">Settings for other programs, limits, and what protects your files</a></p>
+</main></div>
+
+<footer><div class="in"><p>rustaerial is open source under the <a href="https://github.com/vanedaltro/rustaerial/blob/main/LICENSE">MIT licence</a>.</p><a href="https://github.com/vanedaltro/rustaerial">Source</a><a href="https://github.com/vanedaltro/rustaerial/tree/main/docs">All guides</a><a href="https://github.com/vanedaltro/rustaerial/blob/main/ROADMAP.md">Roadmap</a><a href="https://github.com/vanedaltro/rustaerial/issues">Questions and mistakes</a></div></footer>
+<script type="module" src="page.js"></script>
+</body>
+</html>
