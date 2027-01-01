@@ -75,7 +75,7 @@ pub fn servos<T: Real>(integrator: Integrator) -> Arc<Model<T>> {
             speed: 0.1,
         },
     });
-    let servo = |is_integrated| {
+    let servo = |is_integrated: bool| {
         Law::Orientation(Orientation { takes_quaternion: !is_integrated, is_integrated })
     };
     let against = TargetSpec::Site { site: site(hand), reference: Some(site(base)) };
