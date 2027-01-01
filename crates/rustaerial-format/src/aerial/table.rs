@@ -109,6 +109,11 @@ impl Field {
 }
 
 impl Entry {
+    /// Whether what is inside has other rules, and is checked where it is read.
+    pub(super) fn is_foreign(&self) -> bool {
+        self.name == AERODYNAMICS.name || self.name == AIRCRAFT.name
+    }
+
     /// The attribute with this name, if it can be there.
     pub(super) fn field(&self, name: &str, in_defaults: bool) -> Option<&'static Field> {
         self.fields(in_defaults).find(|field| field.name == name)
@@ -138,6 +143,8 @@ pub(super) static AERIAL: Entry = Entry {
         &BATTERY,
         &ROTOR,
         &DRAG,
+        &AERODYNAMICS,
+        &AIRCRAFT,
         &BAROMETER,
         &AIRSPEED,
         &GPS_POSITION,
@@ -158,6 +165,48 @@ pub(super) static DEFAULT: Entry = Entry {
     is_single: false,
     fields: &[Field::new("class", Value::Name, "The name of the class; not for the outermost")],
     children: &[&DEFAULT, &BATTERY, &ROTOR, &DRAG, &SENSOR_ERRORS],
+};
+
+pub(super) static AERODYNAMICS: Entry = Entry {
+    name: "aerodynamics",
+    about: "Forces of the air from functions and tables, with the elements of JSBSim",
+    is_single: false,
+    fields: &[
+        NAME,
+        Field::new("body", Value::Reference(Kind::Body), "The body on which the forces act")
+            .own()
+            .needed(Need::Here),
+        Field::new(
+            "units",
+            Value::Word(&["si", "jsbsim"]),
+            "The units of its forces, torques and places: si, which is the default, or jsbsim \
+             for the pounds, feet and inches of a part that was copied from JSBSim",
+        )
+        .own(),
+    ],
+    children: &[],
+};
+
+pub(super) static AIRCRAFT: Entry = Entry {
+    name: "aircraft",
+    about: "An aircraft with the sections and units of JSBSim: metrics, ground_reactions, \
+            aerodynamics and external_reactions. The ground is at z = 0. Its mass is that of the \
+            body. A property gives a number a start, and with fixed=\"true\" it never changes",
+    is_single: false,
+    fields: &[
+        NAME,
+        Field::new("body", Value::Reference(Kind::Body), "The body of the aircraft")
+            .own()
+            .needed(Need::Here),
+        Field::new(
+            "origin",
+            Value::Numbers(Quantity::Length, 3, Sign::Any),
+            "Where the origin of the body is in the axes of the sections, which point back, \
+             right and up; 0 0 0 m if left out",
+        )
+        .own(),
+    ],
+    children: &[],
 };
 
 static PLACE: Entry = Entry {
@@ -526,7 +575,6 @@ pub(super) const NOISE_DENSITY: &str = "noise_density";
 pub(super) const LATER: &[(&str, &str)] = &[
     ("atmosphere", "add-atmosphere-and-wind"),
     ("wind", "add-atmosphere-and-wind"),
-    ("aerodynamics", "add-jsbsim-models"),
     ("flight_control", "add-flight-control"),
     ("autopilot", "add-flight-control"),
     ("system", "add-flight-control"),

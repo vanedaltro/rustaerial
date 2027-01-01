@@ -13,6 +13,9 @@ use tempfile::TempDir;
 pub const EXAMPLE: &str = "examples/quadrotor.xml";
 /// A drawing without a model.
 pub const DRAWING: &str = "examples/cad/quadcopter.step";
+/// An aircraft of JSBSim, and a start for it.
+pub const SAILPLANE: &str = "examples/aircraft/sailplane/sailplane.xml";
+const LAUNCH: &str = "examples/aircraft/sailplane/launch.xml";
 /// The control value with which the example hovers: a quarter of its weight.
 pub const HOVER: [&str; 3] = ["--set", "actuator/*/control=2.943", "--settle-rotors"];
 
@@ -24,7 +27,8 @@ pub fn repository() -> PathBuf {
 pub fn folder() -> TempDir {
     let folder = tempfile::tempdir().unwrap();
     fs::create_dir_all(folder.path().join("examples/cad")).unwrap();
-    for file in [EXAMPLE, DRAWING] {
+    fs::create_dir_all(folder.path().join("examples/aircraft/sailplane")).unwrap();
+    for file in [EXAMPLE, DRAWING, SAILPLANE, LAUNCH] {
         fs::copy(repository().join(file), folder.path().join(file)).unwrap();
     }
     folder

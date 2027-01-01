@@ -72,6 +72,9 @@ pub struct State<T> {
     /// How the copy differs from the model in what a step does not change, such as wind and
     /// motors. It stays until changed.
     pub variation: Variation<T>,
+    /// The named numbers of all aircraft, and what they need from the step before, in SI
+    /// units. Each has its part, [`Aircraft::numbers`](crate::aircraft::Aircraft::numbers).
+    pub properties: Vec<T>,
 }
 
 impl<T: Real> State<T> {
@@ -106,6 +109,7 @@ impl<T: Real> State<T> {
             sensor_memory: model.sensor_memory().to_vec(),
             sensor_faults: vec![SensorFault::None; model.sensors().len()],
             variation: Variation::new(model),
+            properties: model.property_start().to_vec(),
         }
     }
 
@@ -125,8 +129,9 @@ impl<T: Real> State<T> {
 
     /// The random numbers of this step for one purpose. Force stages that need some must
     /// each have their own `stream`, but not [`SENSOR_STREAM`],
-    /// nor 254, which belongs to the episodes of `rustaerial-env`. All calls within a step get
-    /// the same numbers, also when the integrator calls a stage several times.
+    /// nor 254, which belongs to the episodes of `rustaerial-env`, nor 253, which belongs to the
+    /// functions of aircraft. All calls within a step get the same numbers, also when the
+    /// integrator calls a stage several times.
     #[must_use]
     pub fn random(&self, stream: u8) -> Random {
         Random::new(self.key.seed, self.key.copy, self.steps, stream)
@@ -152,8 +157,8 @@ impl<T: Real> State<T> {
         self.time_carry = T::ZERO;
     }
 
-    /// Whether time, its carry, positions, velocities, activations, rotors, batteries
-    /// and the start of the solver are finite.
+    /// Whether time, its carry, positions, velocities, activations, rotors, batteries,
+    /// the start of the solver and the numbers of aircraft are finite.
     /// Sensors have no part in the motion, so a step checks them itself.
     /// If not, the simulation of this copy has failed.
     #[must_use]
@@ -161,7 +166,9 @@ impl<T: Real> State<T> {
         let motion = self.positions.iter().chain(&self.velocities).chain(&self.activations);
         let motion = motion.chain(&self.warm_start);
         let time = self.time.is_finite() && self.time_carry.is_finite();
-        time && motion.copied().all(Real::is_finite) && self.is_propulsion_finite()
+        time && motion.copied().all(Real::is_finite)
+            && self.is_propulsion_finite()
+            && self.properties.iter().copied().all(Real::is_finite)
     }
 
     fn is_propulsion_finite(&self) -> bool {
@@ -196,6 +203,7 @@ impl<T: Real> State<T> {
                 self.sensor_faults.iter().all(|fault| list(&fault.to_array()))
             }
             Quantity::Variation => self.variation.numbers().all(Real::is_finite),
+            Quantity::Properties => list(&self.properties),
             // Whole numbers always are.
             Quantity::Record => true,
         })
@@ -234,6 +242,7 @@ impl<T: Real> State<T> {
             self.sensor_memory.len(),
             self.sensor_faults.len() * FAULT_SIZE,
             self.variation.size(),
+            self.properties.len(),
         ]
     }
 }
@@ -309,13 +318,15 @@ pub enum Quantity {
     /// fields: the wind, the factor of the density, 4 factors for each rotor, 3 for each
     /// battery, and one for each drag area and for the delay of each sensor.
     Variation,
+    /// The named numbers of all aircraft, and what they remember, one after the other.
+    Properties,
 }
 
 impl Quantity {
     /// How many there are.
     pub const COUNT: usize = Self::ALL.len();
     /// All of them, in the order in which they are stored.
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 18] = [
         Self::Time,
         Self::TimeCarry,
         Self::Positions,
@@ -333,6 +344,7 @@ impl Quantity {
         Self::SensorMemory,
         Self::SensorFaults,
         Self::Variation,
+        Self::Properties,
     ];
 
     /// How many numbers each copy of this model has.
@@ -358,6 +370,7 @@ impl Quantity {
             Self::SensorMemory => model.sensor_memory().len(),
             Self::SensorFaults => model.sensors().len() * FAULT_SIZE,
             Self::Variation => Variation::size_in(model),
+            Self::Properties => model.property_start().len(),
         }
     }
 }

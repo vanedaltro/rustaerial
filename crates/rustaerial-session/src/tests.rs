@@ -11,6 +11,9 @@ use crate::values::{Source, for_copies};
 use crate::{Change, Data, LoadRequest, Session, ValueKind, When};
 
 const EVERYTHING: &str = include_str!("../tests/data/everything.xml");
+/// An aircraft, which is a whole model of its own.
+const AIRCRAFT: &str =
+    concat!(env!("CARGO_MANIFEST_DIR"), "/../../conformance/jsbsim/aircraft/brick/brick.xml");
 
 fn everything(copies: usize) -> Session {
     let session = Session::load(&LoadRequest { copies, ..LoadRequest::text(EVERYTHING) });
@@ -19,7 +22,16 @@ fn everything(copies: usize) -> Session {
 
 #[test]
 fn every_number_of_the_state_has_a_name() {
-    let mut session = everything(2);
+    let aircraft = LoadRequest { copies: 2, ..LoadRequest::file(AIRCRAFT) };
+    let sessions = [everything(2), Session::load(&aircraft).unwrap()];
+    for quantity in Quantity::ALL {
+        let is_there = sessions.iter().any(|session| quantity.size(session.model()) > 0);
+        assert!(is_there, "no model has {quantity:?}");
+    }
+    sessions.into_iter().for_each(find_every_number);
+}
+
+fn find_every_number(mut session: Session) {
     let model = std::sync::Arc::clone(session.model());
     // A new field of the state stops this from compiling. All but these are in the
     // quantities.
@@ -43,6 +55,7 @@ fn every_number_of_the_state_has_a_name() {
         sensor_memory: _,
         sensor_faults: _,
         variation: _,
+        properties: _,
     } = State::new(&model);
     for path in ["simulation/steps", "simulation/seed", "simulation/copy"] {
         session.read(path, 0).unwrap();
@@ -53,7 +66,6 @@ fn every_number_of_the_state_has_a_name() {
     for_copies(session.simulation.states_mut(), Some(1), |copy| {
         for quantity in Quantity::ALL {
             let size = quantity.size(&model);
-            assert!(size > 0, "the model has no {quantity:?}");
             // The world has a place for a force and a mass, but nothing reads them.
             let of_world = match quantity {
                 Quantity::BodyForces | Quantity::Masses => size / model.bodies().len(),
@@ -73,6 +85,14 @@ fn every_number_of_the_state_has_a_name() {
                 };
                 *number = next;
                 let is_unused = is_of_fault && index % 4 > 1 && !has_axes(index / 4);
+                // An aircraft also keeps results of the step before, which only a step uses.
+                let is_memory = |aircraft: &rustaerial::model::aircraft::Aircraft<f64>| {
+                    let end = aircraft.loads.iter().filter_map(|load| load.remembered).min();
+                    let named = aircraft.stored..end.unwrap_or(aircraft.numbers.end);
+                    aircraft.numbers.contains(&index) && !named.contains(&index)
+                };
+                let is_unused = is_unused
+                    || quantity == Quantity::Properties && model.aircraft().iter().any(is_memory);
                 if index >= of_world && !is_unused {
                     expected.insert(next.to_bits(), (quantity, index));
                 }
@@ -86,6 +106,9 @@ fn every_number_of_the_state_has_a_name() {
         }
     }
     assert!(expected.is_empty(), "without a name: {:?}", expected.values());
+    if model.sensors().is_empty() {
+        return;
+    }
     let faults = session.read_all("sensor/*/fault", 1).unwrap();
     assert_eq!(faults.len(), model.sensors().len());
     assert!(faults.iter().all(|fault| fault.data == Data::Text("dropped".into())));
@@ -115,6 +138,7 @@ fn every_part_of_a_description_has_parameters() {
         "meshes",
         "height_fields",
         "sensors",
+        "aircraft",
     ];
     assert_eq!(parts, known, "a new part needs a place in `Owner` and `Values::new`");
     // The function `fields` is complete, because it takes each part apart without

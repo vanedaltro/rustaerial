@@ -47,6 +47,22 @@ def test_values_have_names_and_can_be_changed() -> None:
     assert simulation.time == 0 and simulation[HEIGHT] == 2
 
 
+def test_an_aircraft_of_jsbsim(tmp_path: Path) -> None:
+    sailplane = rustaerial.example("aircraft/sailplane/sailplane.xml")
+    simulation = Simulation(sailplane, {"fcs/elevator-pos-rad": -0.01}, keyframe="launch")
+    assert simulation["position/h-sl-ft"] == pytest.approx(500 / 0.3048)
+    summary = simulation.run(10.0)
+    assert (summary.end, summary.steps) == ("completed", 1200)
+    height = simulation["aircraft/sailplane/altitude"]
+    assert simulation["position/h-sl-ft"] * 0.3048 == pytest.approx(height, rel=1e-12)
+    assert 450 < height < 500
+    # Mistakes have the line, as for other models.
+    broken = tmp_path / "broken.xml"
+    broken.write_text(sailplane.read_text().replace("aero/qbar-psf", "aero/qbar-pfs", 1))
+    with pytest.raises(rustaerial.ModelError, match=r"broken\.xml:\d+:\d+: .*qbar-pfs"):
+        Simulation(broken)
+
+
 def test_contact_and_touch() -> None:
     simulation = Simulation(QUADROTOR)
     assert simulation.first_touch() is None

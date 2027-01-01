@@ -3,9 +3,10 @@
 use rustaerial::dynamics::{Workspace, forward, motion};
 use rustaerial::math::{Frame, Quat};
 use rustaerial::model::{BatchState, CopyMut, CopyRef, Quantity, Stages, StateError};
+use rustaerial::sim::with_model_stages;
 use rustaerial::{Model, State};
 
-use super::fields::{ATTITUDE_COMPONENT, attitude, choose, word};
+use super::fields::{ATTITUDE_COMPONENT, Owner, attitude, choose, word};
 use super::sensors::FAULTS;
 use super::{MotionPart, Slots, Source};
 use crate::data::Data;
@@ -98,20 +99,27 @@ impl Slots {
 /// recording asks for each row.
 #[derive(Debug)]
 pub(crate) struct Motions {
-    state: State<f64>,
-    workspace: Workspace<f64>,
+    pub(super) state: State<f64>,
+    pub(super) workspace: Workspace<f64>,
+    /// The forces of a model with aircraft, whose values follow from them.
+    stages: Option<Stages<f64>>,
 }
 
 impl Motions {
     pub fn new(model: &Model<f64>) -> Self {
-        Self { state: State::new(model), workspace: Workspace::new(model) }
+        let has_aircraft = !model.aircraft().is_empty();
+        let stages = has_aircraft.then(|| with_model_stages(model, Stages::new()));
+        Self { state: State::new(model), workspace: Workspace::new(model), stages }
     }
 
     /// Goes to a copy. [`read`](Self::read) then tells about it.
     pub fn look_at(&mut self, model: &Model<f64>, copy: &CopyRef<'_, f64>) {
         copy.load(&mut self.state);
         // Cannot fail, because the state came from this model.
-        let _ = motion(model, &self.state, &mut self.workspace);
+        let _ = match &self.stages {
+            Some(stages) => forward(model, stages, &self.state, &mut self.workspace),
+            None => motion(model, &self.state, &mut self.workspace),
+        };
     }
 
     /// Goes to a copy, and calculates all that acts on it too.
@@ -155,10 +163,31 @@ impl Motions {
     }
 }
 
+/// Where to write into a state, the parameter that changes too, and the numbers.
+type Accepted = (Slots, Option<(Owner, usize)>, Vec<f64>);
+
 impl Source {
+    /// What changes in a state for this data, and the parameter that changes with it.
+    pub fn accept(&self, component: Option<usize>, data: &Data) -> Result<Accepted, String> {
+        match self {
+            Self::State { slots, parameter } => {
+                Ok((*slots, *parameter, slots.accept(component, data)?))
+            }
+            Self::Scaled { slots, scale } => {
+                let numbers = slots.accept(component, data)?.into_iter();
+                Ok((*slots, None, numbers.map(|number| scale.number(number)).collect()))
+            }
+            _ => Err("it cannot be changed".into()),
+        }
+    }
+
+    /// Whether [`read_copy`](Self::read_copy) needs somebody who looked at the copy.
+    pub fn needs_motions(&self) -> bool {
+        matches!(self, Self::Motion { .. } | Self::Aircraft { .. })
+    }
+
     /// The numbers of a value that a copy has, or none if it is a parameter.
-    /// `motions` must look at this copy if the value is of the kind
-    /// [`Motion`](Source::Motion).
+    /// `motions` must look at this copy if the value [needs](Self::needs_motions) them.
     pub fn read_copy(
         &self,
         model: &Model<f64>,
@@ -173,6 +202,13 @@ impl Source {
             Self::Motion { body, part } => {
                 if let Some(motions) = motions {
                     motions.read(body, part, with);
+                }
+            }
+            Self::Scaled { slots, scale } => slots.read(copy, |number| with(scale.value(number))),
+            Self::Aircraft { number, ref view } => {
+                let value = motions.and_then(|motions| motions.aircraft(model, number, view));
+                if let Some(value) = value {
+                    with(value);
                 }
             }
             Self::ChargeLeft(number) => {

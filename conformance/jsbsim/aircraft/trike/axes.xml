@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<!-- Velocities along the axes of the body and of the ground. -->
+<initialize name="axes">
+  <latitude unit="DEG"> 12 </latitude>
+  <altitudeAGL unit="FT"> 900 </altitudeAGL>
+  <phi unit="DEG"> 4 </phi>
+  <theta unit="DEG"> -3 </theta>
+  <psi unit="DEG"> 140 </psi>
+  <ubody unit="FT/SEC"> 150 </ubody>
+  <vbody unit="M/SEC"> 3 </vbody>
+  <wbody> 11 </wbody>
+  <vdown unit="FT/SEC"> 6 </vdown>
+  <vt unit="KTS"> 88 </vt>
+</initialize>

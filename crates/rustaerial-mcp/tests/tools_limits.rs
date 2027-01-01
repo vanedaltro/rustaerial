@@ -182,6 +182,10 @@ async fn wrong_arguments_are_named() {
         if good.is_empty() {
             good = picture.as_object().unwrap().clone();
         }
+        if name == "convert_model" {
+            // Only for aircraft of JSBSim. What it does is tested elsewhere.
+            good.insert("keyframe".into(), "up".into());
+        }
         let properties = tool.input_schema["properties"].as_object().unwrap();
         for argument in properties.keys() {
             assert!(good.contains_key(argument), "{name} has the untested argument {argument}");

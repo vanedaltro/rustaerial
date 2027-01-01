@@ -1,0 +1,118 @@
+# Sections that are missing
+<fdm_config name="a"/>
+> main.xml:1:1: error: <fdm_config>: the aircraft needs a <metrics> section
+> main.xml:1:1: error: <fdm_config>: the aircraft needs a <mass_balance> section
+> main.xml:1:1: error: <fdm_config>: the aircraft needs a <ground_reactions> section
+# An unknown section
+<fdm_config name="a"><metrics/><ground_reactions/>
+<mass_balance><ixx>1</ixx><iyy>1</iyy><izz>1</izz><emptywt unit="KG">2</emptywt></mass_balance>
+<aerodynamic/>
+<engine/>
+</fdm_config>
+> main.xml:3:1: warning: <aerodynamic>: an aircraft does not have this section, so it has no effect; did you mean 'aerodynamics'?
+> main.xml:4:1: warning: <engine>: an aircraft does not have this section, so it has no effect
+# Parts that are not simulated
+<fdm_config name="a"><metrics/><ground_reactions/>
+<mass_balance><ixx>1</ixx><iyy>1</iyy><izz>1</izz><emptywt unit="KG">2</emptywt></mass_balance>
+<flight_control name="b"><channel name="c"/></flight_control>
+<system file="x"/>
+<propulsion><engine file="y"><thruster file="z"/></engine></propulsion>
+<buoyant_forces><gas_cell/></buoyant_forces>
+<output><rate/></output>
+</fdm_config>
+@ x.xml
+<system name="x"><broken></system>
+> x.xml:1:26: warning: the XML is malformed: expected 'broken' tag, not 'system'
+> main.xml:3:1: warning: <flight_control>: this is not simulated yet; add-flight-control brings it
+> main.xml:4:1: warning: <system>: this is not simulated yet; add-flight-control brings it
+> main.xml:5:1: warning: <propulsion>: this is not simulated yet; add-engine-library brings it
+> main.xml:5:21: warning: <engine>: there is no file 'Engines/y.xml', nor 'engines/y.xml', 'Engine/y.xml', 'engine/y.xml', '../../engine/y.xml'
+> main.xml:5:40: warning: <thruster>: there is no file 'Engines/z.xml', nor 'engines/z.xml', 'Engine/z.xml', 'engine/z.xml', '../../engine/z.xml'
+> main.xml:6:1: warning: <buoyant_forces>: this is not simulated yet; add-lighter-than-air brings it
+> main.xml:7:1: warning: <output>: this is not simulated yet; add-scripts-and-outputs brings it
+# Numbers and units
+<fdm_config name="a"><metrics>
+<wingarea unit="ACRE">2</wingarea><wingspan>two</wingspan><chord/>
+<location name="NOSE"/>
+<wings>2</wings>
+</metrics><ground_reactions/>
+<mass_balance><emptywt unit="KG">nan</emptywt></mass_balance>
+</fdm_config>
+> main.xml:2:11: error: <wingarea>: unknown unit 'ACRE'; use FT2, M2, IN2, CM2
+> main.xml:2:35: error: <wingspan>: 'two' is not a finite number
+> main.xml:2:59: error: <chord>: a number is missing in it
+> main.xml:3:11: warning: <location>: the location 'NOSE' is not used here; AERORP, EYEPOINT and VRP are
+> main.xml:4:1: warning: <wings>: metrics do not have this, so it has no effect
+> main.xml:6:1: error: <mass_balance>: the aircraft needs a mass above zero, in 'emptywt' or 'pointmass'
+> main.xml:6:15: error: <emptywt>: 'nan' is not a finite number
+# Files that are missing
+<fdm_config name="a"><metrics file="sizes"/><ground_reactions/>
+<mass_balance><emptywt unit="KG">2</emptywt></mass_balance>
+<aerodynamics file="air"/>
+</fdm_config>
+> main.xml:1:31: error: <metrics>: there is no file 'sizes.xml'
+> main.xml:3:15: error: <aerodynamics>: there is no file 'air.xml'
+# A mistake in a file that is named
+<fdm_config name="a"><metrics/><ground_reactions/>
+<mass_balance file="mass.xml"/>
+</fdm_config>
+@ mass.xml
+<mass_balance>
+  <emptywt unit="STONE">2</emptywt>
+</mass_balance>
+> mass.xml:2:12: error: <emptywt>: unknown unit 'STONE'; use LBS, KG, SLUG
+# Properties
+<fdm_config name="a"><metrics/><ground_reactions/>
+<mass_balance><ixx>1</ixx><iyy>1</iyy><izz>1</izz><emptywt unit="KG">2</emptywt></mass_balance>
+<aerodynamics>
+  <property value="1">aero/own</property>
+  <property value="2">aero/own</property>
+  <property value="x">aero/other</property>
+  <property/>
+  <axis name="DRAG">
+    <function name="aero/drag">
+      <product>
+        <property>aero/onw</property>
+        <property>aero/qbar-pfs</property>
+        <property>fcs/elevator-pos-rad</property>
+        <property>propulsion/engine/thrust-lbs</property>
+        <property/>
+        <value>1 2</value>
+      </product>
+    </function>
+    <function name="empty"/>
+    <function><value>1</value><value>2</value></function>
+  </axis>
+  <axis name="UP"/>
+</aerodynamics>
+</fdm_config>
+> main.xml:5:13: warning: <property>: 'aero/own' exists already, so this value has no effect
+> main.xml:6:13: error: <property>: 'x' is not a finite number
+> main.xml:7:3: error: <property>: the name of the property is missing in it
+> main.xml:11:9: error: <property>: function 'aero/drag' uses the property 'aero/onw', which nothing defines; did you mean 'aero/own'?
+> main.xml:12:9: error: <property>: function 'aero/drag' uses the property 'aero/qbar-pfs', which nothing defines; did you mean 'aero/qbar-psf'?
+> main.xml:14:9: warning: <property>: 'propulsion/engine/thrust-lbs' is not simulated yet and stays at its start, zero unless changed; add-engine-library brings it
+> main.xml:15:9: error: <property>: the name of a property is missing in it
+> main.xml:16:9: error: <value>: '1 2' is not a finite number
+> main.xml:19:5: error: <function>: the function is empty
+> main.xml:20:31: error: <value>: a function can hold only one value or operation
+> main.xml:22:9: error: <axis>: there is no axis 'UP'
+# A name for two things
+<fdm_config name="a"><metrics/><ground_reactions/>
+<mass_balance><ixx>1</ixx><iyy>1</iyy><izz>1</izz><emptywt unit="KG">2</emptywt></mass_balance>
+<aerodynamics>
+  <function name="aero/qbar-psf"><value>1</value></function>
+  <function name="aero/x"><value>1</value></function>
+  <function name="aero/x"><value>1</value></function>
+</aerodynamics>
+</fdm_config>
+> main.xml:4:13: warning: <function>: the name 'aero/qbar-psf' stands for something else already
+> main.xml:6:13: warning: <function>: the name 'aero/x' stands for something else already
+# An aircraft without mass
+<fdm_config name="a"><metrics/><ground_reactions/><mass_balance/></fdm_config>
+> main.xml:1:51: error: <mass_balance>: the aircraft needs a mass above zero, in 'emptywt' or 'pointmass'
+# An inertia that no body has
+<fdm_config name="a"><metrics/><ground_reactions/>
+<mass_balance><ixx>1</ixx><iyy>1</iyy><izz>5</izz><emptywt>2</emptywt></mass_balance>
+</fdm_config>
+> main.xml:2:1: warning: <mass_balance>: one moment of inertia is larger than the sum of the others, which no real body has; it is used as it is, as in JSBSim

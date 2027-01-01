@@ -61,6 +61,7 @@ If `replicate` or `attach` copies what an element refers to, the element is copi
 | `sensor_errors` | How any sensor errs, and when it measures | `add-sensors` |
 | `atmosphere`, `wind` | Air and its movement | `add-flight-core`, `add-atmosphere-and-wind` |
 | `aerodynamics` with `axis`, `function`, `table` | JSBSim aerodynamics | `add-jsbsim-models` |
+| `aircraft` | A whole aircraft with the elements of JSBSim | `add-jsbsim-models` |
 | `flight_control`, `autopilot`, `system` | JSBSim control systems | `add-flight-control` |
 | `wing`, `surface`, `airfoil`, `interaction` | Wings by strips and rotor wash | `add-vtol-aerodynamics` |
 | `engine`, `tank` | Fuel engines | `add-engine-library` |
@@ -69,7 +70,7 @@ If `replicate` or `attach` copies what an element refers to, the element is copi
 
 Until its change is done, an element is an error, because the model would not fly as written.
 
-JSBSim's elements keep their names and structure, so they can be pasted in. In a pasted JSBSim part, `<aerodynamics units="jsbsim">` keeps JSBSim's own defaults.
+JSBSim's elements keep their names and structure, so they can be pasted in. In a pasted JSBSim part, `<aerodynamics units="jsbsim">` keeps JSBSim's own defaults. See [Aerodynamics](#aerodynamics).
 
 ## Attributes
 
@@ -82,6 +83,8 @@ JSBSim's elements keep their names and structure, so they can be pasted in. In a
 | `table`, inside `rotor` | `name` (`C_THRUST` or `C_POWER`), `file` | `speed` |
 | `battery` | `cells`, `capacity` | `name`, `class`, `body`, `resistance` |
 | `drag` | `body`, `area` (three numbers), `cd` | `name`, `class` |
+| `aerodynamics` | `body` | `name`, `units` (`si` or `jsbsim`) |
+| `aircraft` | `body` | `name`, `origin` |
 | `place` | `latitude`, `longitude` | `altitude`, `heading`, `year` |
 | `barometer`, `airspeed`, `gps_position`, `gps_velocity`, `optical_flow` | `site` | `name` |
 | `rotor_speed` | `rotor` | `name` |
@@ -130,6 +133,63 @@ An APC file has tables for many speeds. `speed` chooses one, and the nearest is 
 ```
 
 It is an error if `speed` is missing in such a file, or is outside of its speeds. No data of propeller makers is part of this repository.
+
+## Aerodynamics
+
+`aerodynamics` puts forces from functions and tables on any body, also one that hangs on others. Inside are the elements of JSBSim's section of this name, and a `metrics` with the sizes:
+
+```xml
+<aerodynamics name="wing" body="chassis">
+  <metrics>
+    <wingarea unit="M2">0.3</wingarea>
+    <location name="AERORP" unit="M"><x>0.02</x></location>
+  </metrics>
+  <axis name="LIFT">
+    <function name="wing/lift">
+      <product>
+        <property>dynamic_pressure</property>
+        <property>metrics/wing-area</property>
+        <table>
+          <independentVar>angle_of_attack</independentVar>
+          <tableData>
+            -0.2  -0.9
+             0.0   0.1
+             0.2   1.1
+          </tableData>
+        </table>
+      </product>
+    </function>
+  </axis>
+</aerodynamics>
+```
+
+- The results of an axis are in N and N·m, unless its `unit` is `LBS` or `LBS*FT`. Sizes need a `unit`. Places are along the axes of the body, seen from its origin.
+- `AERORP` is where the forces act. Without it, this is the origin of the body.
+- A property can have a name in SI units, such as `angle_of_attack`, or one of JSBSim, such as `aero/alpha-deg`, which is in its unit. The session lists all of them below `aircraft/<name>/`.
+- With `units="jsbsim"`, all is as in a file of JSBSim: pounds and feet, only its names, and places in inches to the rear, to the right and up.
+- The axes that go together are `DRAG`, `SIDE` and `LIFT`, or `AXIAL`, `SIDE` and `NORMAL`, or `X`, `Y` and `Z` with one `frame`, which is `BODY`, `STABILITY` or `WIND`. Torques are `ROLL`, `PITCH` and `YAW` with one `frame`. [This note](notes/jsbsim-functions.md) says where each points, and describes functions and tables.
+- The air is the standard atmosphere at the altitude of the body, with the wind of the model. Like a body with `drag`, one with `aerodynamics` does not also get the simple fluid forces of MuJoCo.
+
+### Aircraft with the elements of JSBSim
+
+`aircraft` makes an aircraft of a body. `rustaerial convert` writes it, and it can also be written by hand:
+
+```xml
+<aircraft name="glider" body="hull" origin="2.2 0 0 m">
+  <property value="0.02">fcs/elevator-pos-rad</property>
+  <property value="1.5" fixed="true">aero/own-factor</property>
+  <metrics> ... </metrics>
+  <ground_reactions> ... </ground_reactions>
+  <aerodynamics> ... </aerodynamics>
+  <external_reactions> ... </external_reactions>
+</aircraft>
+```
+
+- The four sections are those of an `fdm_config`, always in the units of JSBSim. Each can be left out. Unlike in JSBSim, none can be in another file.
+- `origin` is where the origin of the body is in the axes of these sections, which point to the rear, to the right and up. With `0 0 0 m`, which it is without the attribute, places count from the origin of the body.
+- The mass is that of the body, so `mass_balance` is an error.
+- A `property` gives a start to a number of the aircraft, by any of its names, or defines a new one. With `fixed="true"` it never changes.
+- The ground is the plane z = 0 of the world, apart from all shapes.
 
 ## Sensors
 
@@ -264,7 +324,13 @@ So the capacity of a battery is `1.5 Ah`: without the unit it would be 1.5 C. JS
 
 ## JSBSim files
 
-An `fdm_config` file loads directly, with its engine, system and initial-condition files. `rustaerial convert` turns it into this format. JSBSim has no shapes for display or collision, so the result has contact points at the landing gear, and a mesh can be added from CAD.
+An `fdm_config` file loads directly, with its engine, system and initial-condition files. `rustaerial convert` turns it into [this format](#aircraft-with-the-elements-of-jsbsim). JSBSim has no shapes for display or collision, so the result has contact points at the landing gear and a sketch to look at, and a mesh can be added from CAD. [The guide](jsbsim-aircraft.md) flies one.
+
+So far `add-jsbsim-models` reads the sizes, the mass with point masses and tanks, the landing gear, the aerodynamics and the external forces. The rest is reported with a warning, and fuel stays in the tanks. The aircraft becomes one free body with its origin at the centre of mass. All values have the names of JSBSim in its units, such as `position/h-sl-ft`, and SI names, such as `aircraft/<name>/altitude`. [This note](notes/jsbsim-files.md) says what the files mean.
+
+Initial conditions are in a file beside the aircraft. They take the place of a keyframe, so `--keyframe reset00` starts with `reset00.xml`. Both versions of these files are read. Without one, the aircraft is at sea level on the equator, with its centre of mass at the height of the ground.
+
+The ground is flat and hard. Steering, brakes and retraction have the names of JSBSim: `fcs/steer-cmd-norm`, `fcs/left-brake-cmd-norm`, `fcs/right-brake-cmd-norm`, `fcs/center-brake-cmd-norm` and `gear/gear-pos-norm`. The notes on [mass](notes/jsbsim-mass.md), [ground and external forces](notes/jsbsim-ground.md) and [starts](notes/jsbsim-start.md) have the details.
 
 The other direction, writing JSBSim files, works only for a single body and is refused with the reason otherwise.
 

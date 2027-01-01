@@ -1,4 +1,5 @@
-//! Changes how a model file is written, and not what it means.
+//! Changes how a model file is written, and not what it means. An aircraft of JSBSim becomes one
+//! of our own format.
 
 use std::collections::BTreeMap;
 use std::fs::File;
@@ -44,8 +45,12 @@ pub struct ConvertRequest {
     pub model: PathBuf,
     /// What it should become.
     pub form: ModelForm,
-    /// Where to write it.
+    /// Where to write it. An aircraft of JSBSim needs another file.
     pub target: ConvertTarget,
+    /// For an aircraft of JSBSim: the name of a file with initial conditions beside it. They
+    /// become the keyframe with this name, and the world gets their place, wind and gravity.
+    #[serde(default)]
+    pub keyframe: Option<String>,
 }
 
 /// What a conversion did.
@@ -64,6 +69,9 @@ pub struct ConvertSummary {
 /// the same model.
 ///
 /// Attributes and comments stay, but not indentation and empty lines.
+///
+/// An aircraft of JSBSim becomes a MuJoCo model with an aerial block, in one file. What is not
+/// simulated is left out, with a warning.
 ///
 /// # Errors
 ///
@@ -88,15 +96,38 @@ pub fn convert_with(
         ModelForm::Plain => Form::Plain,
     };
     let read = crate::session::Remembering::new(storage);
-    let loader = Loader::new().with_files(&read);
+    let mut loader = Loader::new().with_files(&read);
+    if let Some(start) = &request.keyframe {
+        loader = loader.with_start(start);
+    }
     let original = loader.load_file(&request.model).map_err(model_error)?;
     let kind = original.document.root().name();
-    if kind != "mujoco" {
-        return Err(SessionError::Request(format!(
-            "only MuJoCo files have an aerial block, and this is a <{kind}> file"
-        )));
-    }
-    let (mut files, _) = loader.convert_file(&request.model, form).map_err(model_error)?;
+    let mut files = match (kind, &request.target) {
+        ("fdm_config", ConvertTarget::File { path, .. }) => {
+            let path = name_of(path)?;
+            vec![loader.convert_aircraft(&request.model, path, form).map_err(model_error)?.0]
+        }
+        ("fdm_config", ConvertTarget::InPlace) => {
+            return Err(SessionError::Request(
+                "JSBSim could not read its aircraft any more, so it is not converted in place; \
+                 name a new file"
+                    .into(),
+            ));
+        }
+        ("mujoco", _) if request.keyframe.is_some() => {
+            return Err(SessionError::Request(
+                "only an aircraft of JSBSim is converted with a keyframe; here all of them stay"
+                    .into(),
+            ));
+        }
+        ("mujoco", _) => loader.convert_file(&request.model, form).map_err(model_error)?.0,
+        _ => {
+            return Err(SessionError::Request(format!(
+                "only MuJoCo files have an aerial block and only aircraft of JSBSim can get one, \
+                 and this is a <{kind}> file"
+            )));
+        }
+    };
     let read = read.into_files();
 
     if let ConvertTarget::File { path, .. } = &request.target {
@@ -111,8 +142,7 @@ pub fn convert_with(
         if read.iter().any(|file| storage.is_same_file(file, path)) {
             return Err(file_error(path, "this file belongs to the model; convert in place"));
         }
-        let text = path.to_str();
-        file.path = text.ok_or_else(|| file_error(path, "the path is not valid Unicode"))?.into();
+        file.path = name_of(path)?.into();
     }
 
     let main = &files[0];
@@ -126,7 +156,8 @@ pub fn convert_with(
     let converted = converted.map_err(|error| {
         file_error(main_path, format!("the model would not load from there:\n{error}"))
     })?;
-    if converted.model != original.model {
+    let starts_are_equal = converted.scene.keyframes == original.scene.keyframes;
+    if converted.model != original.model || !starts_are_equal {
         return Err(file_error(main_path, "it would be another model there"));
     }
 
@@ -147,6 +178,10 @@ fn problems(report: &Report) -> Vec<Problem> {
     report.messages().iter().map(Problem::from).collect()
 }
 
+fn name_of(path: &Path) -> Result<&str, SessionError> {
+    path.to_str().ok_or_else(|| file_error(path, "the path is not valid Unicode"))
+}
+
 fn file_error(path: &Path, problem: impl Into<String>) -> SessionError {
     SessionError::File { path: path.to_owned(), problem: problem.into() }
 }
@@ -162,8 +197,7 @@ pub fn write_model_with(
     overwrite: bool,
     storage: &dyn Storage,
 ) -> Result<(), SessionError> {
-    let name = path.to_str().ok_or_else(|| file_error(path, "the path is not valid Unicode"))?;
-    write(&[WrittenFile { path: name.into(), text: text.into() }], !overwrite, storage)
+    write(&[WrittenFile { path: name_of(path)?.into(), text: text.into() }], !overwrite, storage)
 }
 
 /// The files as they will be with the new ones.

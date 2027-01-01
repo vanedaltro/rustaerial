@@ -607,6 +607,7 @@ impl<'a, T: Real> CopyRef<'a, T> {
             sensor_memory,
             sensor_faults,
             variation,
+            properties,
         } = state;
         *time = self.time();
         *time_carry = self.quantity(Quantity::TimeCarry).get(0).unwrap_or_default();
@@ -636,6 +637,10 @@ impl<'a, T: Real> CopyRef<'a, T> {
         let numbers = self.quantity(Quantity::Variation);
         let counts = [rotors.len(), batteries.len(), sensor_faults.len()];
         variation.read(numbers.iter(), numbers.len(), counts);
+        let numbers = self.quantity(Quantity::Properties);
+        if numbers.len() + properties.len() > 0 {
+            refill(properties, numbers.iter());
+        }
     }
 }
 
@@ -716,8 +721,15 @@ impl<'a, T: Real> CopyMut<'a, T> {
     ///
     /// When there is no such body, or no body can have this mass.
     pub fn set_mass(&mut self, body: usize, mass: &MassProperties<T>) -> Result<(), StateError> {
-        mass.check().map_err(StateError::Mass)?;
+        self.check_mass(mass)?;
         self.write_body(Quantity::Masses, body, mass.with_unit_attitude().to_array())
+    }
+
+    /// A state does not know which body is an aircraft, only that there is one.
+    fn check_mass(&self, mass: &MassProperties<T>) -> Result<(), StateError> {
+        let has_aircraft = !self.as_ref().quantity(Quantity::Properties).is_empty();
+        let checked = if has_aircraft { mass.check_estimate() } else { mass.check() };
+        checked.map_err(StateError::Mass)
     }
 
     /// Changes the speed and health of a rotor, for example to let it fail.
@@ -769,7 +781,7 @@ impl<'a, T: Real> CopyMut<'a, T> {
     /// its [`Variation`] is not above zero. Nothing is changed then.
     pub fn store(&mut self, state: &State<T>) -> Result<(), StateError> {
         self.check(state)?;
-        state.masses.iter().try_for_each(MassProperties::check).map_err(StateError::Mass)?;
+        state.masses.iter().try_for_each(|mass| self.check_mass(mass))?;
         if !state.variation.is_possible() {
             return Err(StateError::Variation);
         }
@@ -788,8 +800,8 @@ impl<'a, T: Real> CopyMut<'a, T> {
     }
 
     /// Writes what a step changes: time, positions, velocities, activations, rotors,
-    /// batteries, the start of the solver, the record of the constraints, and the readings
-    /// and the memory of sensors.
+    /// batteries, the start of the solver, the record of the constraints, the readings
+    /// and the memory of sensors, and the numbers of aircraft.
     /// Faster than [`store`](Self::store) if the state came from this copy.
     ///
     /// # Errors
@@ -833,6 +845,10 @@ impl<'a, T: Real> CopyMut<'a, T> {
             self.quantity_mut(Quantity::SensorValues).write(0, values);
             let memory = state.sensor_memory.iter().copied();
             self.quantity_mut(Quantity::SensorMemory).write(0, memory);
+        }
+        if !state.properties.is_empty() {
+            let properties = state.properties.iter().copied();
+            self.quantity_mut(Quantity::Properties).write(0, properties);
         }
     }
 

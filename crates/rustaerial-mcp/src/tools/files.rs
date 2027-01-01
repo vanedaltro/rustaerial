@@ -21,7 +21,8 @@ are left out.";
 pub const CONVERT: &str = "\
 Change where a model file has its <aerial> block: portable opens in MuJoCo too, plain is easier \
 to edit. Both mean the same. Give either `output` or `in_place`. Attributes and comments stay, but \
-not indentation and empty lines.";
+not indentation and empty lines. An aircraft of JSBSim (an fdm_config) becomes a new file in \
+`output` that flies in the same way.";
 
 pub const READ: &str = "\
 Show the lines of a model file or of a table that it uses, for example those around a mistake \
@@ -82,6 +83,10 @@ pub struct ConvertArguments {
     /// whatever their names end with.
     #[serde(default)]
     in_place: bool,
+    /// For an aircraft of JSBSim: the name of a file with initial conditions beside it, which
+    /// become the keyframe of the new file.
+    #[serde(default)]
+    keyframe: Option<String>,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -267,7 +272,7 @@ pub fn write(call: &Call, arguments: WriteArguments) -> Result<Answer, Refusal> 
 }
 
 pub fn convert(call: &Call, arguments: ConvertArguments) -> Result<Answer, Refusal> {
-    let ConvertArguments { file, to, output, overwrite, in_place } = arguments;
+    let ConvertArguments { file, to, output, overwrite, in_place, keyframe } = arguments;
     let target = match (output, in_place) {
         (Some(path), false) => {
             check_ending(&path)?;
@@ -280,7 +285,7 @@ pub fn convert(call: &Call, arguments: ConvertArguments) -> Result<Answer, Refus
         FormArgument::Portable => ModelForm::Portable,
         FormArgument::Plain => ModelForm::Plain,
     };
-    let request = ConvertRequest { model: file.into(), form, target };
+    let request = ConvertRequest { model: file.into(), form, target, keyframe };
     let summary = convert_with(&request, &call.files())?;
     let words = if summary.written.is_empty() {
         "The file has this form already, so nothing changed."

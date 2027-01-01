@@ -93,10 +93,13 @@ def test_a_simulation_needs_no_learning_library() -> None:
     subprocess.run([sys.executable, "-c", code], check=True)
 
 
-def test_the_code_in_the_guide_runs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    text = (REPOSITORY / "docs" / "learning.md").read_text("utf-8")
+@pytest.mark.parametrize("page", ["learning.md", "jsbsim-aircraft.md"])
+def test_the_code_in_the_guides_runs(
+    page: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    text = (REPOSITORY / "docs" / page).read_text("utf-8")
     blocks = [part.split("```", 1)[0] for part in text.split("```python\n")[1:]]
     assert blocks
     monkeypatch.chdir(tmp_path)
     for block in blocks:
-        exec(compile(block, "learning.md", "exec"), {})
+        exec(compile(block, page, "exec"), {})

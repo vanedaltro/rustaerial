@@ -267,7 +267,7 @@ impl Session {
             });
         }
         let needs_motions =
-            |column: &Column| matches!(column, Column::Other(Source::Motion { .. }, _));
+            |column: &Column| matches!(column, Column::Other(source, _) if source.needs_motions());
         let motions =
             columns.iter().any(needs_motions).then(|| Motions::new(self.simulation.model()));
         self.recording = Some(Recording {

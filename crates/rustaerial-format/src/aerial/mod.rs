@@ -5,6 +5,7 @@
 //! first stage of loading reads all three into the same elements, see
 //! [`Element::block`], so nothing here depends on the form.
 
+mod aerodynamics;
 mod check;
 mod curves;
 mod parts;

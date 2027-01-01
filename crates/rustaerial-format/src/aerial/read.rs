@@ -58,6 +58,12 @@ pub(super) fn read<'a>(context: &mut Context<'a, '_>, blocks: &[(usize, Element<
         for element in block.children_named("drag") {
             reader.drag(element);
         }
+        for element in block.children_named("aerodynamics") {
+            reader.aerodynamics(element);
+        }
+        for element in block.children_named("aircraft") {
+            reader.aircraft(element);
+        }
         reader.sensors(*block);
     }
     // The main file can name sensors of others, so all must be there.
@@ -183,7 +189,7 @@ impl<'a> Item<'a> {
         self.given(name).map(|(_, value)| value)
     }
 
-    fn numbers(&self, name: &str) -> Option<Vec<f64>> {
+    pub(super) fn numbers(&self, name: &str) -> Option<Vec<f64>> {
         let found = check::numbers(self.entry.field(name, false)?, self.word(name)?);
         self.is_broken.set(self.is_broken.get() || found.is_err());
         found.ok()
@@ -671,7 +677,12 @@ impl<'a> Reader<'_, 'a, '_> {
     }
 
     /// The full name of a copy, which no other of its kind may have.
-    fn name(&mut self, kind: &'static str, element: Element<'_>, affixes: &Affixes) -> String {
+    pub(super) fn name(
+        &mut self,
+        kind: &'static str,
+        element: Element<'_>,
+        affixes: &Affixes,
+    ) -> String {
         let written = element.value("name").unwrap_or_default();
         let Context { names, report, .. } = &mut *self.context;
         if written.is_empty() || !names.has_room(affixes.letters() + written.len(), element, report)

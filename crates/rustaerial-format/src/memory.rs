@@ -6,6 +6,7 @@
 use rustaerial_dynamics::Workspace;
 use rustaerial_model::{Model, ModelBuilder, Quantity};
 
+use crate::document::Document;
 use crate::files::Files;
 
 /// For each byte of XML, and in addition for each element and each attribute in it, with a
@@ -20,6 +21,9 @@ pub(crate) const VERTEX: usize = 100;
 pub(crate) const HULL: usize = 2700;
 /// For each byte of a table.
 pub(crate) const TABLE: usize = 16;
+/// For a register, instruction, name or number in a table of an aircraft: as it is described, and
+/// compiled.
+pub(crate) const AIRCRAFT_PART: usize = 200;
 /// For each number of a height field or keyframe.
 pub(crate) const NUMBER: usize = 32;
 /// For each pair of shapes that may touch.
@@ -37,6 +41,11 @@ pub(crate) fn reserve_xml(files: &dyn Files, text: &str) -> Result<(), String> {
     let (elements, attributes) = (count(b'<'), count(b'='));
     let sizes = [(text.len(), XML), (elements, XML_ELEMENT), (attributes, XML_ATTRIBUTE)];
     reserve(files, sizes.into_iter().map(|(count, each)| count.saturating_mul(each)).sum(), 1)
+}
+
+/// Asks for another document of the same size.
+pub(crate) fn reserve_copy_of(files: &dyn Files, document: &Document) -> Result<(), String> {
+    reserve(files, document.size(), XML_ELEMENT + XML_ATTRIBUTE)
 }
 
 /// For an element of the compiled model, with its name and its values.

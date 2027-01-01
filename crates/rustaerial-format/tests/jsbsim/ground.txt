@@ -1,0 +1,70 @@
+# Masses that are not complete
+<fdm_config name="a"><metrics/><ground_reactions/>
+<mass_balance><emptywt>1</emptywt>
+<pointmass name="a"/>
+<pointmass name="b"><weight>1</weight><location/><form shape="cube"/></pointmass>
+<location name="VRP"/>
+<wheel/>
+</mass_balance>
+<propulsion>
+<tank><contents>5</contents><location/></tank>
+<tank><contents>5</contents><capacity>6</capacity></tank>
+<tank><contents>5</contents><capacity>6</capacity><location/><grain_config type="STAR"/></tank>
+<tank><contents>5</contents><capacity>6</capacity><location/><grain_config type="FUNCTION"/></tank>
+</propulsion>
+</fdm_config>
+> main.xml:3:1: error: <pointmass>: the point mass needs a <weight>
+> main.xml:3:1: error: <pointmass>: the point mass needs a <location>
+> main.xml:4:56: error: <form>: the shape must be 'tube', 'cylinder', 'sphere' or 'ball'
+> main.xml:5:1: warning: <location>: only the location 'CG' counts here, so this has no effect
+> main.xml:6:1: warning: <wheel>: a mass balance does not have this, so it has no effect
+> main.xml:8:1: warning: <propulsion>: this is not simulated yet; add-engine-library brings it
+> main.xml:9:7: error: <contents>: the contents of the tank are more than its capacity
+> main.xml:10:1: error: <tank>: the tank needs a <location>
+> main.xml:11:76: error: <grain_config>: the type must be 'CYLINDRICAL', 'ENDBURNING' or 'FUNCTION'
+> main.xml:12:62: warning: <grain_config>: the inertia of this fuel is left out, because functions for it are not supported yet; add-engine-library brings them
+# Contacts
+<fdm_config name="a"><metrics/>
+<mass_balance><ixx>1</ixx><iyy>1</iyy><izz>1</izz><emptywt>1</emptywt></mass_balance>
+<ground_reactions>
+<contact type="BOGEY" name="a"/>
+<contact type="WHEEL" name="b"><location/><spring_coeff unit="LBS">1</spring_coeff></contact>
+<contact type="BOGEY" name="c"><location/><brake_group>BACK</brake_group><tyre/></contact>
+<contact type="BOGEY" name="d"><location/><strut_force/><orientation><tilt>1</tilt></orientation></contact>
+<contact type="BOGEY" name="e"><location/><spring_coeff>1</spring_coeff>
+<table name="CORNERING_COEFF"><tableData>1 2 1 3</tableData></table></contact>
+<contact type="BOGEY" name="f"><location/><spring_coeff>1</spring_coeff><table name="OTHER"/></contact>
+<skid/>
+</ground_reactions>
+</fdm_config>
+> main.xml:4:1: error: <contact>: the contact needs a <location>
+> main.xml:4:1: warning: <contact>: without a <spring_coeff> the ground does not push this contact away
+> main.xml:5:10: warning: <contact>: the type 'WHEEL' is not known, so this is a bare point, 'STRUCTURE'; a wheel is a 'BOGEY'
+> main.xml:5:57: error: <spring_coeff>: unknown unit 'LBS'; use LBS/FT, N/M
+> main.xml:6:1: warning: <contact>: without a <spring_coeff> the ground does not push this contact away
+> main.xml:6:43: warning: <brake_group>: the brake group 'BACK' is not known, so this wheel has no brake; use LEFT, RIGHT, CENTER or NONE
+> main.xml:6:74: warning: <tyre>: a contact does not have this, so it has no effect
+> main.xml:7:43: error: <strut_force>: the force of the strut needs a <function>
+> main.xml:7:70: warning: <tilt>: an orientation has only roll, pitch and yaw, so this has no effect
+> main.xml:9:31: error: <tableData>: it needs lines with a slip angle in degrees, which must rise, and a number
+> main.xml:10:73: warning: <table>: only the table 'CORNERING_COEFF' counts here, so this has no effect
+> main.xml:11:1: warning: <skid>: ground reactions do not have this, so it has no effect
+# Forces from outside
+<fdm_config name="a"><metrics/><ground_reactions/>
+<mass_balance><ixx>1</ixx><iyy>1</iyy><izz>1</izz><emptywt>1</emptywt></mass_balance>
+<external_reactions>
+<force frame="BODY"><location/><direction><x>1</x></direction></force>
+<force name="a"><direction><x>1</x><up>1</up></direction></force>
+<force name="b" frame="INERTIAL"><location/><direction><x>1</x></direction></force>
+<moment name="c" frame="BODY"><location/></moment>
+<push/>
+</external_reactions>
+</fdm_config>
+> main.xml:4:1: error: <force>: it needs a name
+> main.xml:5:1: warning: <force>: without a 'frame', its direction is along the axes of the body
+> main.xml:5:1: warning: <force>: without a <location>, the force acts at the origin of the drawing
+> main.xml:5:36: warning: <up>: a direction has only x, y and z, so this has no effect
+> main.xml:6:17: warning: <force>: axes that do not turn with the Earth are not simulated yet, so this has no effect; add-planet-model brings them
+> main.xml:7:1: warning: <moment>: without a <direction>, this has no effect until something sets one
+> main.xml:7:31: warning: <location>: a moment does not have this, so it has no effect
+> main.xml:8:1: warning: <push>: external reactions do not have this, so it has no effect

@@ -18,12 +18,16 @@ use serde_json::Value;
 #[derive(Clone)]
 struct Model {
     main: String,
+    /// A file with the initial conditions of an aircraft.
+    start: Option<String>,
     files: Vec<(String, Vec<u8>)>,
 }
 
 /// A damaged model.
 pub struct Input {
     pub main: String,
+    /// The initial conditions of an aircraft.
+    pub start: Option<String>,
     pub files: Vec<(String, Vec<u8>)>,
     /// What was done to it.
     pub story: String,
@@ -119,6 +123,27 @@ const PIECES: [&[u8]; 31] = [
     b"(",
 ];
 
+/// An aircraft in our own format.
+fn converted(root: &Path) -> Model {
+    let path = root.join("conformance/jsbsim/aircraft/trike/trike.xml");
+    let loader = Loader::new().with_start("climb");
+    let (file, _) = loader.convert_aircraft(path, "converted.xml", Form::Plain).unwrap();
+    let main = file.path;
+    Model { files: vec![(main.clone(), file.text.into_bytes())], main, start: None }
+}
+
+/// The example with the aerodynamics of an aircraft on its body.
+fn winged(root: &Path) -> Model {
+    let read = |path| fs::read_to_string(root.join(path)).unwrap();
+    let wing = read("conformance/jsbsim/aircraft/wing/wing.xml");
+    let (_, wing) = wing.split_once("<aerodynamics>").unwrap();
+    let (wing, _) = wing.split_once("</aerodynamics>").unwrap();
+    let element = format!("<aerodynamics body='chassis' units='jsbsim'>{wing}</aerodynamics>");
+    let drone = read("examples/quadrotor.xml").replace("</aerial>", &(element + "</aerial>"));
+    let main = "winged.xml".to_owned();
+    Model { files: vec![(main.clone(), drone.into_bytes())], main, start: None }
+}
+
 /// Splitmix64 by Sebastiano Vigna, which is in the public domain.
 struct Random(u64);
 
@@ -151,12 +176,29 @@ impl Corpus {
             let mut files = Vec::new();
             read_files(&folder, "", &mut files);
             for (main, _) in files.iter().filter(|(name, _)| !name.contains('/')) {
-                models.push(Model { main: main.clone(), files: files.clone() });
+                models.push(Model { main: main.clone(), start: None, files: files.clone() });
             }
         }
         let example = fs::read(root.join("../../examples/quadrotor.xml")).unwrap();
         let main = "quadrotor.xml".to_owned();
-        models.push(Model { files: vec![(main.clone(), example)], main });
+        models.push(Model { files: vec![(main.clone(), example)], start: None, main });
+        for name in ["brick", "functions", "glider", "trike", "wing"] {
+            let mut files = Vec::new();
+            let folder = root.join("../../conformance/jsbsim/aircraft").join(name);
+            read_files(&folder, "", &mut files);
+            let main = format!("{name}.xml");
+            let others: Vec<_> = files.iter().filter(|(other, _)| *other != main).collect();
+            for (start, _) in others {
+                models.push(Model {
+                    main: main.clone(),
+                    start: Some(start.clone()),
+                    files: files.clone(),
+                });
+            }
+            models.push(Model { main, start: None, files });
+        }
+        models.push(winged(&root.join("../..")));
+        models.push(converted(&root.join("../..")));
         for list in ["pairs", "forces", "rest", "motion"] {
             models.extend(contact_models(&root.join(format!("tests/contact/{list}.json"))));
         }
@@ -185,7 +227,7 @@ impl Corpus {
 
     pub fn input(&self, seed: u64, number: u64) -> Input {
         let mut random = Random(seed.rotate_left(32) ^ number);
-        let Model { main, mut files } = random.one_of(&self.models).clone();
+        let Model { main, start, mut files } = random.one_of(&self.models).clone();
         let mut story = String::new();
         for _ in 0..=random.below(4) {
             // The first file leads to the others, so it matters most.
@@ -203,7 +245,7 @@ impl Corpus {
             };
             writeln!(story, "{name}: {what}").unwrap();
         }
-        Input { main, files, story, is_strict: random.below(8) == 0 }
+        Input { main, start, files, story, is_strict: random.below(8) == 0 }
     }
 
     /// Changes elements and attributes. The result is well-formed, so that it gets
@@ -336,6 +378,10 @@ impl Input {
     pub fn check(self) -> bool {
         let files = memory(&self.files);
         let loader = Loader::new().with_files(&files);
+        let loader = match &self.start {
+            Some(start) => loader.with_start(start),
+            None => loader,
+        };
         if let Ok((document, _)) = loader.read_document(&self.main) {
             for form in [Form::Portable, Form::Plain] {
                 let mut files = self.files.clone();
@@ -415,6 +461,7 @@ fn contact_models(path: &Path) -> Vec<Model> {
     let main = "main.xml".to_owned();
     let model = |text: &str| Model {
         main: main.clone(),
+        start: None,
         files: [(main.clone(), text.as_bytes().to_vec())].into_iter().chain(part.clone()).collect(),
     };
     texts.map(model).collect()

@@ -82,6 +82,12 @@ impl Schema {
         let root = self.document.root_id();
         let element = self.add(root, "xs:complexType", &[("name", name)]);
         self.describe(element, entry.about);
+        if entry.is_foreign() {
+            let choice = self.add(element, "xs:sequence", &[]);
+            let limits = [("minOccurs", "0"), ("maxOccurs", "unbounded")];
+            let any = self.add(choice, "xs:any", &limits);
+            self.set(any, "processContents", "skip");
+        }
         if !entry.children.is_empty() {
             let limits = [("minOccurs", "0"), ("maxOccurs", "unbounded")];
             let choice = self.add(element, "xs:choice", &limits);

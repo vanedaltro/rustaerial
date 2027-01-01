@@ -196,7 +196,11 @@ fn results_and_converted_models_stay_inside() {
     let convert = |path: &str| {
         let target = ConvertTarget::File { path: path.into(), overwrite: false };
         let form = ModelForm::Portable;
-        convert_with(&ConvertRequest { model: "model.xml".into(), form, target }, &files).map(drop)
+        convert_with(
+            &ConvertRequest { model: "model.xml".into(), form, target, keyframe: None },
+            &files,
+        )
+        .map(drop)
     };
     for outside in [save("../secret/a.csv"), convert("../secret/a.xml")] {
         let error = outside.unwrap_err().to_string();

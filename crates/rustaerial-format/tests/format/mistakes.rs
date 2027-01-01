@@ -23,13 +23,13 @@ const FOLDER: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/mistakes");
 
 /// An example, with its title.
 #[derive(Default)]
-struct Example {
-    title: String,
-    files: Vec<(String, String)>,
-    messages: Vec<String>,
+pub struct Example {
+    pub title: String,
+    pub files: Vec<(String, String)>,
+    pub messages: Vec<String>,
 }
 
-fn examples(text: &str) -> Vec<Example> {
+pub fn examples(text: &str) -> Vec<Example> {
     let mut examples = Vec::new();
     for line in text.lines() {
         if let Some(title) = line.strip_prefix("# ") {

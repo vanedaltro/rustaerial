@@ -18,7 +18,7 @@ Exit codes:
 /// Simulates robots that fly.
 ///
 /// Models are MuJoCo XML files with an <aerial> block for rotors, motors, batteries, drag
-/// and the errors of sensors, or URDF files.
+/// and the errors of sensors, URDF files, or aircraft of JSBSim.
 #[derive(Debug, Parser)]
 #[command(name = "rustaerial", version, after_help = EXIT_CODES, disable_help_subcommand = true)]
 pub struct Arguments {
@@ -71,14 +71,20 @@ Examples:
       --set \"actuator/*/control=2.943\" --settle-rotors --seconds 2")]
     Render(Render),
 
-    /// Change where a file has its aerial block
+    /// Change where a file has its aerial block, or convert an aircraft of JSBSim
     ///
     /// The portable form opens in MuJoCo too, and the plain form is easier to edit. Both
     /// mean the same. Attributes and comments stay, but not indentation and empty lines.
+    ///
+    /// An aircraft of JSBSim becomes one new file that flies in the same way.
     #[command(after_help = "\
 Examples:
   rustaerial convert examples/quadrotor.xml --to plain --output quadrotor-plain.xml
-  rustaerial convert quadrotor-plain.xml --to portable --in-place")]
+  rustaerial convert quadrotor-plain.xml --to portable --in-place
+
+  An aircraft of JSBSim, with a start from the file launch.xml beside it:
+    rustaerial convert examples/aircraft/sailplane/sailplane.xml --to plain \\
+      --output sailplane.xml --keyframe launch")]
     Convert(Convert),
 
     /// Make a model of a CAD file, or show what the file has
@@ -166,7 +172,8 @@ pub struct How {
     /// What all random numbers depend on
     #[arg(long, default_value_t = 0)]
     pub seed: u64,
-    /// Start from this keyframe of the file: its name, or its number as @0
+    /// Start from this keyframe of the file: its name, or its number as @0. For an aircraft of
+    /// JSBSim, the name of a file with initial conditions beside it
     #[arg(long, value_name = "NAME")]
     pub keyframe: Option<String>,
     /// Start with rotors that already turn as their control values ask, except those
@@ -252,6 +259,10 @@ pub struct Convert {
     /// Change the model file itself, and the files that it includes or attaches
     #[arg(long, conflicts_with = "output")]
     pub in_place: bool,
+    /// For an aircraft of JSBSim: the initial conditions that the new file has as its keyframe,
+    /// by the name of their file beside the aircraft
+    #[arg(long, value_name = "NAME")]
+    pub keyframe: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, ValueEnum)]

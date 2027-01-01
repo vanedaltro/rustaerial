@@ -55,7 +55,8 @@ pub struct LoadRequest {
     /// What all random numbers depend on.
     #[serde(default)]
     pub seed: u64,
-    /// The keyframe of the file to start from: its name, or its number as `@0`.
+    /// The keyframe of the file to start from: its name, or its number as `@0`. For an
+    /// aircraft of JSBSim, the name of a file with initial conditions in its folder.
     #[serde(default)]
     pub keyframe: Option<String>,
     /// What is different from the file. Also how the copies start.
@@ -292,6 +293,11 @@ impl Session {
         let read = Remembering::new(files);
         let loader = Loader::new().with_files(&read);
         let loader = if request.strict { loader.strict() } else { loader };
+        // For an aircraft of JSBSim this is a file with initial conditions.
+        let loader = match &request.keyframe {
+            Some(name) => loader.with_start(name),
+            None => loader,
+        };
         let (loaded, file) = match &request.model {
             ModelSource::File(path) => (loader.load_file(path), Some(path.clone())),
             ModelSource::Text { text, path } => (loader.load_text(text, path), None),
@@ -639,9 +645,9 @@ impl Session {
                         _ => return Err(problem("a whole number from 0 is needed".into())),
                     },
                     Source::Parameter(owner, field) => write((owner, field)).map_err(problem)?,
-                    Source::State { slots, parameter } => {
-                        let numbers =
-                            slots.accept(selected.component, &change.to).map_err(problem)?;
+                    Source::State { .. } | Source::Scaled { .. } => {
+                        let accepted = entry.source.accept(selected.component, &change.to);
+                        let (slots, parameter, numbers) = accepted.map_err(problem)?;
                         let copy = change.copy;
                         if copy.is_none() && (is_at_start || parameter.is_some()) {
                             // What single copies had is no longer true.
@@ -901,7 +907,9 @@ fn check_masses(
         let masses = (0..states.copies()).filter_map(|copy| states.copy(copy)?.mass(body));
         for mass in masses {
             let path = format!("body/{}", segment(model.body_name(body), body));
-            mass.check().map_err(|problem| SessionError::value(&path, problem.to_string()))?;
+            let is_aircraft = model.aircraft().iter().any(|aircraft| aircraft.body == body);
+            let checked = if is_aircraft { mass.check_estimate() } else { mass.check() };
+            checked.map_err(|problem| SessionError::value(&path, problem.to_string()))?;
         }
     }
     // The builder also knows that a body that moves needs mass.

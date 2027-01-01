@@ -16,9 +16,9 @@ const MESH: &str = "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\nf 1 3 2\nf 1 2 4\nf 1 4 
 /// Other formats are told apart by the first element.
 #[test]
 fn other_formats_are_refused_with_the_reason() {
-    let error = Loader::new().with_files(&Memory::new()).load_text("<fdm_config/>", "a");
+    let error = Loader::new().with_files(&Memory::new()).load_text("<sdf/>", "a");
     let error = error.unwrap_err().to_string();
-    assert!(error.contains("add-jsbsim-models"), "{error}");
+    assert!(error.contains("or with <fdm_config> in JSBSim"), "{error}");
 }
 
 #[test]

@@ -31,7 +31,7 @@ Everything a person or an assistant can do goes through the session layer, so th
 |---|---|---|
 | `rustaerial-math` | Spatial algebra, frames, units, the number type | none |
 | `rustaerial-model` | Model description, compiled model, properties, and the scene around it: sites, shapes, cameras | math |
-| `rustaerial-format` | Reads and writes MJCF, the aerial block, JSBSim and URDF | model, dynamics for damping that a file gives relative to the inertia |
+| `rustaerial-format` | Reads and writes MJCF, the aerial block, JSBSim and URDF | model, dynamics for damping that a file gives relative to the inertia, flight for the air in which an aircraft of JSBSim starts |
 | `rustaerial-dynamics` | Bodies, joints, contact, integration, sensors and their errors | model |
 | `rustaerial-flight` | Atmosphere, aerodynamics, propulsion, control systems, and what sensors measure of the air | model |
 | `rustaerial-sim` | Stepping, batches, the backend interface, the CPU backend | dynamics, flight |

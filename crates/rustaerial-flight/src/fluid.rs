@@ -20,7 +20,7 @@ pub(crate) struct Fluid<T> {
 /// box that has its mass and moments of inertia, with drag only. A body without
 /// mass gets no force, even if it has ellipsoids, as in MuJoCo. The box follows
 /// the mass in the state, which can change. A body with [`AreaDrag`](crate::AreaDrag)
-/// gets none of this, so that its drag does not count twice.
+/// or the forces of an aircraft gets none of this, so that its drag does not count twice.
 ///
 /// Density, viscosity and wind are those of the model's
 /// [`Options`](rustaerial_model::Options), the same everywhere. They do not
@@ -29,7 +29,7 @@ pub(crate) struct Fluid<T> {
 pub struct SimpleFluid<T> {
     /// By the number of the ellipsoid in the model.
     shapes: Vec<Shape<T>>,
-    /// By the number of the body: whether it has drag areas instead.
+    /// By the number of the body: whether it has other drag instead.
     is_replaced: Vec<bool>,
 }
 
@@ -45,6 +45,9 @@ impl<T: Real> SimpleFluid<T> {
         let mut is_replaced = vec![false; model.bodies().len()];
         for drag in model.drags() {
             is_replaced[drag.body] = true;
+        }
+        for aircraft in model.aircraft() {
+            is_replaced[aircraft.body] = true;
         }
         Some(Self { shapes: model.ellipsoids().iter().map(Shape::new).collect(), is_replaced })
     }

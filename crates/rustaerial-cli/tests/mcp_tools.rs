@@ -6,7 +6,7 @@ mod common;
 use std::fs;
 
 use common::server::Server;
-use common::{EXAMPLE, can_draw, folder, run};
+use common::{EXAMPLE, SAILPLANE, can_draw, folder, run};
 use serde_json::json;
 
 const CHANGES: [&str; 4] = [
@@ -122,6 +122,13 @@ fn converted_models_and_pictures_are_the_same_files() {
     let convert = json!({ "file": EXAMPLE, "to": "plain", "output": "shown.xml" });
     server.good("convert_model", &convert);
     assert!(read("typed.xml") == read("shown.xml"));
+    let to = ["--to", "plain", "--output", "typed-plane.xml", "--keyframe", "launch"];
+    run(folder.path(), &[&["convert", SAILPLANE][..], &to].concat());
+    let to = json!({ "to": "plain", "output": "shown-plane.xml", "keyframe": "launch" });
+    let mut convert = to.clone();
+    convert["file"] = SAILPLANE.into();
+    server.good("convert_model", &convert);
+    assert!(read("typed-plane.xml") == read("shown-plane.xml"));
 
     if can_draw(folder.path()) {
         let size = ["--size", "320x180", "--output", "typed.png", "--set", CHANGES[0]];
