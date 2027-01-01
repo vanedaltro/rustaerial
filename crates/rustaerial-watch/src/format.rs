@@ -164,7 +164,7 @@ pub struct Episode {
 }
 
 /// The quantities that are sent. The others are what the solver and the sensors remember.
-pub(crate) const QUANTITIES: [(Quantity, &str); 15] = [
+pub(crate) const QUANTITIES: [(Quantity, &str); 16] = [
     (Quantity::Positions, "positions"),
     (Quantity::Velocities, "velocities"),
     (Quantity::Activations, "activations"),
@@ -180,6 +180,7 @@ pub(crate) const QUANTITIES: [(Quantity, &str); 15] = [
     (Quantity::SensorValues, "sensor_values"),
     (Quantity::SensorFaults, "sensor_faults"),
     (Quantity::Variation, "variation"),
+    (Quantity::Properties, "properties"),
 ];
 
 impl State {

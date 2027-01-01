@@ -53,6 +53,14 @@ fn load_deep_nesting() {
             assert!(error.contains("500 deep"), "{error}");
         }
     }
+    let (open, close) = ("<sum><value>1</value>".repeat(490), "</sum>".repeat(490));
+    let aircraft = format!(
+        "<fdm_config><metrics/><ground_reactions/><mass_balance><ixx>1</ixx><iyy>1</iyy>
+        <izz>1</izz><emptywt>1</emptywt></mass_balance><aerodynamics><function name='deep'>
+        {open}<value>1</value>{close}</function></aerodynamics></fdm_config>"
+    );
+    let loaded = load(&aircraft).unwrap();
+    assert!(loaded.warnings.is_empty(), "{:?}", loaded.warnings.messages());
     let mut defaults = "<mujoco><default>".to_owned();
     for level in 0..480 {
         write!(defaults, "<default class='{level}'><joint/>").unwrap();

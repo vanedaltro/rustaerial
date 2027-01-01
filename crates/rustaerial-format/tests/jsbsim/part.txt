@@ -1,0 +1,32 @@
+# An aircraft as a part of a model of MuJoCo
+<mujoco><worldbody><body name="b"><freejoint/><geom size="1"/></body></worldbody>
+<aerial version="1">
+<aircraft name="p" body="b" origin="1 2 m">
+  <mass_balance><emptywt>1</emptywt></mass_balance>
+  <property>  </property>
+  <property value="x">own/one</property>
+  <property value="1">aero/qbar-psf</property>
+  <property value="1" fixed="yes">own/two</property>
+  <wings/>
+  <metrics file="sizes"/>
+  <flight_control><channel name="c"/></flight_control>
+  <aerodynamics><axis name="LIFT"><function name="l"><p>own/tree</p></function></axis></aerodynamics>
+</aircraft>
+<aircraft name="p" body="c" metrics="1"/>
+<aircraft body="world"/>
+<aircraft name="q"/>
+</aerial></mujoco>
+> main.xml:3:29: error: <aircraft>: attribute 'origin' needs 3 numbers, and 'm' is none
+> main.xml:4:3: error: <mass_balance>: the mass is that of the body, so it stands in its <inertial>
+> main.xml:5:3: error: <property>: the name of the property is missing in it
+> main.xml:6:13: error: <property>: 'x' is not a finite number
+> main.xml:7:3: error: <property>: 'aero/qbar-psf' is computed, so it cannot start with a value
+> main.xml:8:23: error: <property>: 'fixed' must be 'true' or 'false'
+> main.xml:9:3: warning: <wings>: an aircraft does not have this section, so it has no effect
+> main.xml:10:12: error: <metrics>: only an aircraft of JSBSim can have a section in another file; put what it holds here
+> main.xml:11:3: warning: <flight_control>: this is not simulated yet; add-flight-control brings it
+> main.xml:12:54: error: <p>: function 'l' uses the property 'own/tree', which nothing defines
+> main.xml:14:20: error: <aircraft>: there is no body 'c'
+> main.xml:14:29: error: <aircraft>: unknown attribute 'metrics'
+> main.xml:15:11: error: <aircraft>: there is no body 'world'
+> main.xml:16:1: error: <aircraft>: attribute 'body' is missing

@@ -250,7 +250,7 @@ MuJoCo flies the same file, where plain forces take the place of our rotors, mot
 
 ### The F450 of JSBSim
 
-JSBSim 1.3.3 as published on PyPI flies the F450 that comes with it, at its own step of 8.3 ms, with turning rotors. Python calls `run()` for each step, which is part of the time. Its model is not ours: it also has a flight controller, sensors with noise, landing gear, a round planet and an atmosphere, but no battery. We cannot load it before `add-jsbsim-models`.
+JSBSim 1.3.3 as published on PyPI flies the F450 that comes with it, at its own step of 8.3 ms, with turning rotors. Python calls `run()` for each step, which is part of the time. Its model is not ours: it also has a flight controller, sensors with noise, landing gear, a round planet and an atmosphere, but no battery. We load its file since `add-jsbsim-models`, but it does not fly here before `add-flight-control`, because its motors and its controller have no effect yet.
 
 JSBSim has no batches. Eight programs at the same time made 0.83 to 0.99 million steps per second together (medians of the four runs).
 
@@ -292,7 +292,7 @@ JSBSim has no batches. Eight programs at the same time made 0.83 to 0.99 million
 
 | Target | So far |
 |---|---|
-| The JSBSim F450 model, one core: 5 times JSBSim | Not measurable yet. Our own quadcopter takes 441 ns with Euler and 1059 ns with Runge-Kutta 4, against 4819 ns of the F450 (least times): 10.9 and 4.6 times as fast, but without controller, sensors and gear |
+| The JSBSim F450 model, one core: 5 times JSBSim | Not measurable yet, because its motors and controller do not work here. [Other aircraft of JSBSim](#aircraft-beside-jsbsim) take about as long as in JSBSim with Runge-Kutta 4, and a third of that with Euler. Our own quadcopter takes 441 ns with Euler and 1059 ns with Runge-Kutta 4, against 4819 ns of the F450 (least times): 10.9 and 4.6 times as fast, but without controller, sensors and gear |
 | A quadcopter with rotors and sensors but no contact, all cores: 5 million environment steps per second | 9.0 million steps of 2 ms with Euler, 3.9 million with Runge-Kutta 4 (medians, 16,384 copies, 64 bit), both without sensors. **Missed with noisy sensors**: on a slower day they allowed 2.8 million steps with Euler in 64 bit and 3.1 million in 32 bit, exact ones 5.0 and 5.4 million, and none 6.8 and 7.4 million. An environment step of several physics steps divides this. [As learning environments](#learning-environments), with observations, rewards and resets, it is 7.6 million without and 4.3 million with noisy sensors, which misses it by 15 % |
 | A quadcopter costs little more than a free body (the first goal of `add-rotor-propulsion`) | **Missed**, and replaced by the target above. With Euler it takes 3.7 times as long: 441 ns against 120 ns. The four rotors, their motors, the battery and the drag area cost about 320 ns |
 
@@ -301,6 +301,50 @@ What else this shows:
 - With one thread and one copy, MuJoCo with unused parts off takes 2.7 times as long as we do with Euler, and 4.3 times with Runge-Kutta 4 (least times). With 8 threads and 16,384 copies it is 2.5 and 3.9 times (medians).
 - 32 bit is 5 to 8 % faster here, unlike for the free body: least times, one thread.
 - 8 threads make 16,384 copies 4.4 times as fast as one, beside the other programs.
+
+## Aircraft beside JSBSim
+
+Measured at change `add-jsbsim-models` on 1 January 2027, on the machine of above, with JSBSim 1.3.3 as published on PyPI:
+
+```sh
+cargo build --release -p rustaerial-cli
+python conformance/references/with_jsbsim.py --fetch ../jsbsim-aircraft
+python conformance/references/speed_with_jsbsim.py ../jsbsim-aircraft
+```
+
+- Both programs fly the same file from the same start, with fixed controls: one copy, one thread, 64 bit, 120 steps per second. JSBSim uses the integrators that it has without other orders. Ours are Runge-Kutta 4, the default for such files, and Euler.
+- Python calls `run()` for each step of JSBSim, which is part of the time.
+- **Parts of ours** is about the same work. Engines, control systems and outputs are taken out of a copy of the file. JSBSim still does more there: its Earth is round and turns, and it sets all of its properties.
+- **As published** is the whole file. JSBSim then also computes the engine and the control system, which have no effect here. So these lines do not show how fast we are at the same work.
+- The programs took turns in nine rounds. All of it ran three times, and the table has the least times of all three.
+- **The machine was very busy:** the load average was between 64 and 85 on eight cores. The medians were up to 1.9 times the least times for JSBSim and up to 1.7 times for ours, and only the least times can be compared.
+
+| Aircraft | JSBSim ns | Runge-Kutta 4 ns | Euler ns | Speed with Runge-Kutta 4 | Speed with Euler |
+|---|---|---|---|---|---|
+| sailplane, ours | 2729 | 3039 | 926 | 0.9 times JSBSim | 2.9 times |
+| `c172x`, parts of ours | 3668 | 4728 | 1404 | 0.8 | 2.6 |
+| `c310`, parts of ours | 4293 | 5088 | 1562 | 0.8 | 2.7 |
+| `sgs126`, parts of ours | 3282 | 3587 | 1078 | 0.9 | 3.0 |
+| `c172x`, as published | 6799 | 4750 | 1427 | 1.4 | 4.8 |
+| `c310`, as published | 7320 | 5115 | 1568 | 1.4 | 4.7 |
+| `sgs126`, as published | 3577 | 3594 | 1079 | 1.0 | 3.3 |
+
+**At the same work we are 10 to 30 % slower than JSBSim with Runge-Kutta 4, and 2.6 to 3 times as fast with Euler.** That misses the goal of `add-jsbsim-models`, to be faster on the same model, with the default method. Runge-Kutta 4 computes all forces four times in a step, and JSBSim once. In return [glides](jsbsim-aircraft.md#how-close-it-is-to-jsbsim) are closer to those of JSBSim than with Euler.
+
+This compares one copy on one thread. JSBSim has no batches, and these were not measured here.
+
+A small change to the step followed. Three more runs with it came when the processor made only half as many steps in both programs and was less steady: Runge-Kutta 4 had 0.8 to 1.1 times the speed of JSBSim at the same work, and Euler 2.6 to 3.5 times. So the table still holds, but not to the last digit.
+
+**Models without an aircraft need about the same work as before this change.** The version before and this one ran 400,000 steps, and `/usr/bin/time -l` counted the instructions of the processor, which other programs hardly change. The results were equal to the last bit.
+
+| Model | Instructions for a step, before | After | Change |
+|---|---|---|---|
+| free body, Euler | 2007 | 2028 | +1.1 % |
+| free body, Runge-Kutta 4 | 7759 | 7755 | 0.0 % |
+| quadrotor, Euler | 21200 | 21131 | -0.3 % |
+| quadrotor, Runge-Kutta 4 | 43052 | 43113 | +0.1 % |
+
+The time itself could not be compared that exactly: the same program differed from itself by up to 15 %.
 
 ## When threads gain
 

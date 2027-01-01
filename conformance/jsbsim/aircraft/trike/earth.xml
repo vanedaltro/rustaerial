@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<!-- Version 2 with axes of the Earth, and rates that count from level axes. -->
+<initialize name="earth" version="2.0">
+  <position frame="ECEF">
+    <latitude unit="DEG"> 52 </latitude>
+    <longitude unit="DEG"> 13 </longitude>
+    <altitudeMSL unit="FT"> 7000 </altitudeMSL>
+  </position>
+  <orientation frame="ECEF" unit="DEG"> <roll> 10 </roll> <pitch> 15 </pitch> <yaw> -100 </yaw> </orientation>
+  <velocity frame="LOCAL" unit="FT/SEC"> <x> 120 </x> <y> -90 </y> <z> 7 </z> </velocity>
+  <attitude_rate frame="LOCAL" unit="DEG/SEC"> <x> 2 </x> <y> -1 </y> <z> 4 </z> </attitude_rate>
+</initialize>

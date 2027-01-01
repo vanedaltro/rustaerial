@@ -5,7 +5,11 @@
 
 use std::sync::Arc;
 
-use rustaerial_math::{Quat, Random, Real, SpatialForce, Vec3};
+use rustaerial_math::{Mat3, Quat, Random, Real, SpatialForce, Vec3};
+use rustaerial_model::aircraft::{
+    AeroAxis, AeroTerm, AircraftSpec, ContactKind, ContactSpec, Damping, ExternalForceSpec,
+    ExternalFrame, Geometry, Layer, Operation, Signal, Source, View,
+};
 use rustaerial_model::{
     ActuatorSpec, BatchState, BatterySpec, BodyHandle, BodySpec, CoefficientSpec, ContactFields,
     ContactMode, ContactReading, ContactReduction, ConvexMesh, DragSpec, Dynamics, EllipsoidSpec,
@@ -23,6 +27,143 @@ pub const INTEGRATORS: [Integrator; 3] =
 /// actuators.
 pub fn drone<T: Real>(integrator: Integrator) -> Arc<Model<T>> {
     Arc::new(drone_builder(integrator).build().unwrap())
+}
+
+/// An aircraft whose forces follow from its motion, from a number that each copy has, from
+/// how fast its angle of attack changes, and from a force that is only known later in the
+/// step.
+pub fn aircraft<T: Real>(integrator: Integrator) -> Arc<Model<T>> {
+    let mut builder = ModelBuilder::new();
+    builder.options.integrator = integrator;
+    let mass = MassProperties {
+        mass: 40.0,
+        principal: Vec3::new(5.0, 9.0, 13.0),
+        ..MassProperties::default()
+    };
+    let joints = vec![JointSpec { kind: JointKind::Free, ..JointSpec::default() }];
+    let position = Vec3::new(0.0, 0.0, 500.0);
+    let body = BodySpec { name: "body".into(), mass, joints, position, ..BodySpec::default() };
+    let body = builder.add_body(BodyHandle::WORLD, body);
+    let geometry = Geometry {
+        wing_area: 2.0,
+        span: 4.0,
+        chord: 0.5,
+        reference_point: Vec3::new(0.02, 0.0, 0.0),
+        ..Geometry::default()
+    };
+    let mut aircraft = AircraftSpec::new("glider", body, geometry);
+    aircraft.properties.define("share", 0.05);
+    let share = aircraft.properties.find("share", &[]).unwrap();
+    let registers = &mut aircraft.registers;
+    let share = registers.view(share);
+    // Against the turn, as a tail works. The other sign would make it spin ever faster.
+    let slows = View { factor: -1.0, ..View::plain(Source::Signal(Signal::AlphaRate)) };
+    let slows = registers.view(slows);
+    let mut signal = |signal| registers.view(View::plain(Source::Signal(signal)));
+    let pressure = signal(Signal::DynamicForce);
+    let terms = [
+        (AeroAxis::Drag, pressure, share),
+        (AeroAxis::Lift, pressure, signal(Signal::Alpha)),
+        (AeroAxis::Side, pressure, signal(Signal::Beta)),
+        // One of the step before.
+        (AeroAxis::Pitch, signal(Signal::AeroForceZ), slows),
+        (AeroAxis::Roll, signal(Signal::TotalForceY), share),
+    ];
+    for (axis, one, other) in terms {
+        let value = registers.result();
+        let inputs = [one, other, other];
+        aircraft.aerodynamics.program.push(Operation::Multiply, inputs, value);
+        aircraft.aerodynamics.terms.push(AeroTerm { axis, value, is_at_center: false });
+    }
+    slow_force(&mut aircraft);
+    builder.add_aircraft(aircraft);
+    Arc::new(builder.build().unwrap())
+}
+
+/// A force that follows the sideslip slowly, needs a function of the ground that needs it too, and
+/// passes through tables: a part of each kind that functions can have.
+fn slow_force(aircraft: &mut AircraftSpec) {
+    let AircraftSpec { registers, tables, aerodynamics, ground, .. } = aircraft;
+    let program = &mut aerodynamics.program;
+    let beta = registers.view(View::plain(Source::Signal(Signal::Beta)));
+    let alpha = registers.view(View::plain(Source::Signal(Signal::Alpha)));
+    let (most, half) = (registers.constant(1.0), registers.constant(0.9));
+    // Most of what it was in the step before.
+    let before = registers.promise();
+    let rest = program.compute(registers, Operation::Multiply, &[before, half]);
+    let gust = program.compute(registers, Operation::Add, &[rest, beta]);
+    registers.settle(before, gust);
+    // The functions of the ground come after this one, so it has what they gave before.
+    let before = registers.promise();
+    let gust = program.compute(registers, Operation::Subtract, &[gust, before]);
+    let late = ground.program.compute(registers, Operation::Multiply, &[gust, half]);
+    registers.settle(before, late);
+    let layer = |place: f64, size: f64| Layer {
+        place,
+        rows: vec![-0.1, 0.1],
+        columns: vec![-2.0, 2.0],
+        values: [1.0, 2.0, 3.0, 5.0].map(|value| size * value).to_vec(),
+    };
+    let table = tables.add(vec![layer(-1.0, 1.0), layer(1.0, 2.0)]);
+    let found = program.compute(registers, Operation::Table(table), &[alpha, gust, beta]);
+    let row = registers.row(program, &[most, found, gust, beta]);
+    let chosen = program.compute(registers, Operation::Pick(3), &[most, row]);
+    // Not to the side: this aircraft has no fin, so that would let it tumble ever faster.
+    let axis = AeroAxis::Lift;
+    aerodynamics.terms.push(AeroTerm { axis, value: chosen, is_at_center: true });
+}
+
+/// An aircraft of 300 kg with a wheel at the nose that turns by itself, two main wheels of
+/// which one brakes, a tail without a wheel, and a parachute that pulls with `pull` in N. It
+/// begins just above the ground.
+pub fn tricycle<T: Real>(integrator: Integrator, pull: f64) -> Arc<Model<T>> {
+    let mut builder = ModelBuilder::new();
+    builder.options.integrator = integrator;
+    builder.options.timestep = 1.0 / 240.0;
+    let mass = MassProperties {
+        mass: 300.0,
+        principal: Vec3::new(200.0, 300.0, 400.0),
+        ..MassProperties::default()
+    };
+    let joints = vec![JointSpec { kind: JointKind::Free, ..JointSpec::default() }];
+    let position = Vec3::new(0.0, 0.0, 1.0);
+    let body = BodySpec { name: "body".into(), mass, joints, position, ..BodySpec::default() };
+    let body = builder.add_body(BodyHandle::WORLD, body);
+    let mut aircraft = AircraftSpec::new("tricycle", body, Geometry::default());
+    let brake = aircraft.registers.constant(0.3);
+    let damping = Damping { coefficient: 2500.0, is_square: false };
+    let point = ContactSpec {
+        strut_axes: Mat3::IDENTITY,
+        stiffness: 30_000.0,
+        damping,
+        rebound: damping,
+        static_friction: 0.8,
+        dynamic_friction: 0.5,
+        rolling_friction: 0.02,
+        ..ContactSpec::default()
+    };
+    // In the drawing, x points back, y to the right and z up.
+    for (name, place, is_castered, brake) in [
+        ("nose", Vec3::new(-1.5, 0.0, -1.0), true, None),
+        ("left", Vec3::new(0.5, -1.0, -1.0), false, Some(brake)),
+        ("right", Vec3::new(0.5, 1.0, -1.0), false, None),
+    ] {
+        let name = name.into();
+        aircraft.add_contact(ContactSpec { name, place, is_castered, brake, ..point.clone() });
+    }
+    let place = Vec3::new(3.0, 0.0, -0.4);
+    let kind = ContactKind::Point;
+    aircraft.add_contact(ContactSpec { name: "tail".into(), kind, place, ..point });
+    let size = Some(aircraft.registers.constant(pull));
+    aircraft.add_external(&ExternalForceSpec {
+        name: "parachute".into(),
+        frame: ExternalFrame::Wind,
+        direction: Vec3::new(-1.0, 0.0, 0.0),
+        place: Some(Vec3::ZERO),
+        size,
+    });
+    builder.add_aircraft(aircraft);
+    Arc::new(builder.build().unwrap())
 }
 
 /// The same drone with sensors whose errors are not random. The random ones differ between

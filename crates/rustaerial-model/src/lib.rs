@@ -18,7 +18,9 @@
 //! 9. An [`Equality`] holds two things together, and a [`Tendon`] is a length that depends
 //!    on several joints or places. Both are part of the model. Each copy switches its
 //!    equalities on and off.
-//! 10. A [`Scene`](scene::Scene) holds what a file says about a model and the
+//! 10. An [`Aircraft`](aircraft::Aircraft) gives a body named values and the forces that
+//!     functions and tables describe.
+//! 11. A [`Scene`](scene::Scene) holds what a file says about a model and the
 //!     engine does not need.
 //!
 //! # Conventions
@@ -35,6 +37,7 @@
 //! | slide | 1 distance | 1 |
 
 mod actuator;
+pub mod aircraft;
 mod batch;
 mod builder;
 mod contact;

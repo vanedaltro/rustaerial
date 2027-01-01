@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<!-- Version 2 with axes that do not turn with the Earth, which has turned already. -->
+<initialize name="stars" version="2.0">
+  <planet_position_angle unit="DEG"> 33 </planet_position_angle>
+  <elevation unit="M"> 200 </elevation>
+  <position frame="ECI" unit="KM"> <x> 4300 </x> <y> 1900 </y> <z> 4322 </z> </position>
+  <orientation frame="ECI" unit="DEG"> <roll> 20 </roll> <pitch> -40 </pitch> <yaw> 70 </yaw> </orientation>
+  <velocity frame="ECEF" unit="M/SEC"> <x> -13 </x> <y> 37 </y> <z> 21 </z> </velocity>
+  <attitude_rate frame="ECI" unit="DEG/SEC"> <x> 1 </x> <y> 2 </y> <z> -3 </z> </attitude_rate>
+</initialize>

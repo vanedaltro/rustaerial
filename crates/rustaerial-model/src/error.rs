@@ -49,6 +49,8 @@ pub enum Element {
     Equality(usize),
     /// A tendon. They count from 0.
     Tendon(usize),
+    /// An aircraft. They count from 0.
+    Aircraft(usize),
 }
 
 /// A model that cannot be built. The text names the part that is wrong.
@@ -100,6 +102,7 @@ impl Display for BuildError {
             Element::Sensor(sensor) => write!(f, "sensor {sensor} '{name}': {problem}"),
             Element::Equality(equality) => write!(f, "equality {equality} '{name}': {problem}"),
             Element::Tendon(tendon) => write!(f, "tendon {tendon} '{name}': {problem}"),
+            Element::Aircraft(aircraft) => write!(f, "aircraft {aircraft} '{name}': {problem}"),
         }
     }
 }

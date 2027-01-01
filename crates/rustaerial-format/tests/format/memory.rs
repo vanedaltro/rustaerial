@@ -5,6 +5,8 @@ use std::io;
 
 use rustaerial_format::{Files, Loader, Memory};
 
+use crate::jsbsim::aerodynamics::template_for;
+
 /// Gives this much, and then nothing.
 struct Little {
     files: Memory,
@@ -25,6 +27,10 @@ impl Files for Little {
 
 const INERTIAL: &str = "<inertial pos='0 0 0' mass='1' diaginertia='1 1 1'/>";
 
+fn contacts(count: usize) -> String {
+    "<contact><location/></contact>".repeat(count)
+}
+
 fn world(content: &str) -> String {
     format!("<mujoco><worldbody>{content}</worldbody></mujoco>")
 }
@@ -35,6 +41,7 @@ fn load(model: &str, megabytes: u64) -> Option<String> {
         .with("m.xml", model)
         .with("v.obj", "v 1 2 3\nv 0 0 0\nv 1 0 0\nv 0 1 0\n".repeat(200_000))
         .with("part.xml", world(&"<site/>".repeat(30_000)))
+        .with("gear.xml", format!("<ground_reactions>{}</ground_reactions>", contacts(3000)))
         .with("table.txt", "0.1 0.1\n".repeat(400_000));
     let files = Little { files, left: Cell::new(megabytes << 20) };
     let error = Loader::new().with_files(&files).load_file("m.xml").err()?;
@@ -68,11 +75,40 @@ fn memory_is_asked_for_before_it_is_taken() {
         world(&format!("<body name='b'><freejoint/>{INERTIAL}<site name='s'/></body>"))
             .replace("</mujoco>", &format!("{rotor}</mujoco>")),
     ];
+    let mass = "<ixx>1</ixx><iyy>1</iyy><izz>1</izz><emptywt>1</emptywt>";
+    let aircraft = |ground: &str, external: &str| {
+        format!(
+            "<fdm_config><metrics/><mass_balance>{mass}</mass_balance>
+            <ground_reactions>{ground}</ground_reactions>
+            <external_reactions>{external}</external_reactions></fdm_config>"
+        )
+    };
+    // The text alone is small enough.
+    let forces = "<force name='a'><location/></force>".repeat(6000);
+    let in_file = aircraft("", "").replace("<ground_reactions>", "<ground_reactions file='gear'>");
+    let heavy = [aircraft(&contacts(3000), ""), aircraft("", &forces), in_file];
+    let models = models.into_iter().chain(heavy);
+    assert_eq!(load(&aircraft(&contacts(100), &forces[..3500]), 40), None);
     for model in models {
         let start = &model[..model.len().min(150)];
         let problem = load(&model, 40).unwrap_or_else(|| panic!("it was loaded: {start}"));
         assert!(problem.contains(".xml:"), "{problem}");
         assert!(problem.contains("there is no more memory"), "{problem}\n{start}");
+    }
+    // Here the files are small, and what the functions become is not.
+    let functions = |text: &str| {
+        let text = format!("<aerodynamics>{text}</aerodynamics></fdm_config>");
+        aircraft("", "").replace("</fdm_config>", &text)
+    };
+    let template = template_for(300, &format!("<sum>{}</sum>", "<p>#</p>".repeat(300)));
+    let table = "<function><table><independentVar>aero/alpha-rad</independentVar>
+        <tableData>ROWS</tableData></table></function>";
+    let rows = (0..300_000).map(|row| format!("{row} 1")).collect::<Vec<_>>().join("\n");
+    for model in [template, table.replace("ROWS", &rows)] {
+        let model = functions(&model);
+        let problem = load(&model, 20).unwrap();
+        assert!(problem.contains("there is no more memory"), "{problem}");
+        assert_eq!(load(&model, 200), None);
     }
     // What a usual model needs is far less.
     let example = include_str!("../../../../examples/quadrotor.xml");

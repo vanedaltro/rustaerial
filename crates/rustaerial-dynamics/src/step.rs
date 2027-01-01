@@ -1,5 +1,7 @@
 use rustaerial_math::{Quat, Real, Vec3};
-use rustaerial_model::{Integrator, Joint, JointKind, Model, Quantity, Stages, State, StateError};
+use rustaerial_model::{
+    Integrator, Joint, JointKind, Model, Quantity, StageInput, Stages, State, StateError,
+};
 
 use crate::Workspace;
 use crate::actuation::advance;
@@ -21,6 +23,8 @@ pub(crate) struct Memory<T> {
     mean_activation_rates: Vec<T>,
     /// The length and velocity of each actuator at the start of the step.
     drives: Vec<[T; 2]>,
+    /// The numbers of aircraft at the start of the step, and after it.
+    properties: [Vec<T>; 2],
 }
 
 impl<T: Real> Memory<T> {
@@ -35,11 +39,16 @@ impl<T: Real> Memory<T> {
             mean_accelerations: zeros,
             mean_activation_rates: vec![T::ZERO; model.activation_count()],
             drives: vec![[T::ZERO; 2]; model.actuators().len()],
+            properties: [model.property_start().to_vec(), model.property_start().to_vec()],
         }
     }
 
     pub fn position_count(&self) -> usize {
         self.positions.len()
+    }
+
+    pub fn property_count(&self) -> usize {
+        self.properties[0].len()
     }
 }
 
@@ -71,6 +80,12 @@ pub fn step<T: Real>(
     workspace.memory.positions.copy_from_slice(&state.positions);
     workspace.memory.velocities.copy_from_slice(&state.velocities);
     workspace.memory.activations.copy_from_slice(&state.activations);
+    let has_aircraft = !state.properties.is_empty();
+    if has_aircraft {
+        for list in &mut workspace.memory.properties {
+            list.copy_from_slice(&state.properties);
+        }
+    }
     let start = state.time;
     match model.options().integrator {
         Integrator::Euler | Integrator::ImplicitFast => euler(model, stages, state, workspace),
@@ -83,6 +98,9 @@ pub fn step<T: Real>(
     }
     let has_sensors = !model.sensors().is_empty();
     let is_measured = !has_sensors || workspace.sensors.is_finite(model, state);
+    if has_aircraft {
+        state.properties.copy_from_slice(&workspace.memory.properties[1]);
+    }
     if is_measured && state.is_finite() {
         if has_sensors {
             workspace.sensors.finish(model, state);
@@ -110,6 +128,8 @@ pub fn step<T: Real>(
         Quantity::Positions
     } else if !is_finite(&state.activations) {
         Quantity::Activations
+    } else if !is_finite(&state.properties) {
+        Quantity::Properties
     } else if is_measured {
         Quantity::Batteries
     } else {
@@ -121,6 +141,9 @@ pub fn step<T: Real>(
     state.positions.copy_from_slice(&workspace.memory.positions);
     state.velocities.copy_from_slice(&workspace.memory.velocities);
     state.activations.copy_from_slice(&workspace.memory.activations);
+    if has_aircraft {
+        state.properties.copy_from_slice(&workspace.memory.properties[0]);
+    }
     Err(StateError::NotFinite { quantity: state.not_finite().unwrap_or(result) })
 }
 
@@ -157,6 +180,30 @@ pub fn settle_rotors<T: Real>(
     Err(StateError::NotFinite { quantity })
 }
 
+/// Notes what aircraft need in the next step, after the start of this one was computed. The
+/// first step has nothing from before, so its start is computed again with what was noted.
+///
+/// Apart from the integrators, so that models without aircraft do not feel it.
+#[inline(never)]
+fn note_start<T: Real>(
+    model: &Model<T>,
+    stages: &Stages<T>,
+    state: &mut State<T>,
+    workspace: &mut Workspace<T>,
+    implicit: Implicit<T>,
+) {
+    let note = |state: &State<T>, workspace: &mut Workspace<T>| {
+        let Workspace { bodies, forces, rotors, accelerations, memory, .. } = workspace;
+        let input = StageInput { model, state, bodies, rotor_accelerations: &rotors.accelerations };
+        stages.remember(&input, forces, accelerations, &mut memory.properties[1])
+    };
+    if note(state, workspace) {
+        state.properties.copy_from_slice(&workspace.memory.properties[1]);
+        evaluate(model, stages, state, workspace, implicit, Moment::Start);
+        note(state, workspace);
+    }
+}
+
 /// First the velocities, then the positions with the new velocities. This makes
 /// Euler's method keep the energy of an oscillation on average, as in MuJoCo.
 fn euler<T: Real>(
@@ -168,6 +215,9 @@ fn euler<T: Real>(
     let time = model.options().timestep;
     let implicit = Implicit::of_step(model);
     evaluate(model, stages, state, workspace, implicit, Moment::Start);
+    if !state.properties.is_empty() {
+        note_start(model, stages, state, workspace, implicit);
+    }
     if !model.sensors().is_empty() {
         sensors::measure_due(model, stages, state, workspace, implicit);
     }
@@ -213,6 +263,9 @@ fn runge_kutta<T: Real>(
         }
         let moment = if part == T::ZERO { Moment::Start } else { Moment::Within };
         evaluate(model, stages, state, workspace, Implicit::NONE, moment);
+        if moment == Moment::Start && !state.properties.is_empty() {
+            note_start(model, stages, state, workspace, Implicit::NONE);
+        }
         if moment == Moment::Start && !model.sensors().is_empty() {
             sensors::measure_due(model, stages, state, workspace, Implicit::NONE);
         }

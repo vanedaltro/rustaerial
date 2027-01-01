@@ -182,6 +182,7 @@ fn convert(arguments: &Convert) -> Result<Answer, SessionError> {
         model: arguments.model.clone(),
         form: arguments.to.into(),
         target,
+        keyframe: arguments.keyframe.clone(),
     })?;
     Answer::new(text::convert(&arguments.model, &summary), &summary, &summary.warnings)
 }

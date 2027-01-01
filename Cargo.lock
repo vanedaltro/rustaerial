@@ -1721,6 +1721,7 @@ dependencies = [
  "png",
  "roxmltree",
  "rustaerial-dynamics",
+ "rustaerial-flight",
  "rustaerial-math",
  "rustaerial-model",
  "rustaerial-sim",

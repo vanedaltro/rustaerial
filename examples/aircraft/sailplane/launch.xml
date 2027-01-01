@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<!-- The sailplane at 500 m above the sea, after the launch: in a gentle turn to the right. -->
+<initialize name="launch">
+  <latitude unit="DEG" type="geod"> 0 </latitude>
+  <longitude unit="DEG"> 0 </longitude>
+  <altitude unit="M"> 500 </altitude>
+  <phi unit="DEG"> 10 </phi>
+  <psi unit="DEG"> 30 </psi>
+  <vc unit="KTS"> 50 </vc>
+  <gamma unit="DEG"> -2 </gamma>
+  <alpha unit="DEG"> 3.3 </alpha>
+</initialize>

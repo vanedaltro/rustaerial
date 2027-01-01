@@ -1,4 +1,5 @@
 use rustaerial_math::{Real, SpatialForce, Vec3};
+use rustaerial_model::aircraft::AircraftWork;
 use rustaerial_model::{
     BodyLoad, BodyMotion, ConstraintRecord, Forces, Integrator, Joint, JointKind, Model,
     StageInput, StageKind, Stages, State, StateError, Target,
@@ -60,6 +61,7 @@ impl<T: Real> Workspace<T> {
         let each = |count: usize, size: usize| count.saturating_mul(size);
         let (bodies, velocities) = (model.bodies().len(), model.velocity_count());
         let one = size_of::<BodyMotion<T>>() + size_of::<Link<T>>();
+        let registers = model.aircraft().iter().map(|aircraft| aircraft.registers).sum();
         // The other lists have a few numbers for each.
         let few = 32 * size_of::<T>();
         [
@@ -67,6 +69,8 @@ impl<T: Real> Workspace<T> {
             each(velocities, size_of::<Axis<T>>() + few),
             each(model.actuators().len(), 2 * few),
             each(model.rotors().len(), few),
+            // Each register can also have a program that fills it, and a load.
+            each(registers, few),
             each(each(model.chain_count(), velocities), 2 * size_of::<T>()),
             each(model.contact_capacity(), size_of::<Contact<T>>()),
             Tendons::bytes_for(model),
@@ -173,6 +177,12 @@ impl<T: Real> Workspace<T> {
         self.forces.bodies()
     }
 
+    /// What each aircraft computed in the last calculation, by its number.
+    #[must_use]
+    pub fn aircraft(&self) -> &[AircraftWork<T>] {
+        self.forces.aircraft()
+    }
+
     /// The force of all contacts, joint limits and friction loss along each velocity,
     /// from the last calculation. MuJoCo's `qfrc_constraint`. Empty if the model has no
     /// constraints.
@@ -195,9 +205,11 @@ impl<T: Real> Workspace<T> {
             || self.actuation.sizes() != actuation::sizes_for(model)
             || self.rotors.sizes() != [model.rotors().len(), model.batteries().len()]
             || !self.sensors.fits(model)
-            // They keep more than sizes: how easily the bodies of the model move, and the
-            // lengths of its tendons.
+            || self.memory.property_count() != model.property_start().len()
+            // They keep more than sizes: how easily the bodies of the model move, the lengths
+            // of its tendons, and the numbers in the functions of aircraft.
             || !(self.tendons.is_empty() && model.tendons().is_empty())
+            || !model.aircraft().is_empty()
             || model.has_constraints()
             || !model.shape_pairs().is_empty()
             || self.constraints.is_on()

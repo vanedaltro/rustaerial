@@ -1,4 +1,5 @@
-//! Runs `docs/tutorial.md` and `docs/cad-import.md`, so that they cannot become wrong.
+//! Runs `docs/tutorial.md`, `docs/cad-import.md` and `docs/jsbsim-aircraft.md`, so that they
+//! cannot become wrong.
 
 mod common;
 
@@ -101,6 +102,8 @@ fn follow(page: &str, folder: &Path) -> usize {
             ("text", None) if is_left_out => {}
             ("text", None) => assert!(matches(&text, &last), "expected:\n{text}\ngot:\n{last}"),
             ("xml" | "toml", Some(file)) => fs::write(folder.join(file), text).unwrap(),
+            // `test_package.py` of the Python package runs those of this page.
+            ("python", None) if page == "jsbsim-aircraft.md" => {}
             _ => panic!("nothing checks this block: {kind}"),
         }
     }
@@ -112,6 +115,13 @@ fn an_import_goes_as_its_page_says() {
     let folder = folder();
     let commands = follow("cad-import.md", folder.path());
     assert!(commands >= 5, "only {commands} commands were found");
+}
+
+#[test]
+fn aircraft_of_jsbsim_fly_as_their_page_says() {
+    let folder = folder();
+    let commands = follow("jsbsim-aircraft.md", folder.path());
+    assert!(commands >= 8, "only {commands} commands were found");
 }
 
 #[test]

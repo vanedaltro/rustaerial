@@ -1,0 +1,145 @@
+# Operations that do not exist, and wrong numbers of inputs
+<fdm_config name="a"><metrics/><ground_reactions/>
+<mass_balance><ixx>1</ixx><iyy>1</iyy><izz>1</izz><emptywt>2</emptywt></mass_balance>
+<aerodynamics>
+<function name="a"><summ><v>1</v><v>2</v></summ></function>
+<function name="b"><quotient><v>1</v></quotient></function>
+<function name="c"><sum><v>1</v></sum></function>
+<function name="d"><sum/></function>
+<function name="e"><cos><v>1</v><v>2</v></cos></function>
+<function name="f"><interpolate1d><v>1</v><v>2</v><v>3</v><v>4</v><v>5</v><v>6</v></interpolate1d></function>
+<function name="g"><random mean="x"/></function>
+<function name="h"><p>- a/b</p></function>
+<function name="i"><p>a</p></function>
+<function name="j"><p>-c</p></function>
+</aerodynamics>
+</fdm_config>
+> main.xml:4:20: error: <summ>: functions do not have this operation; did you mean 'sum'?
+> main.xml:5:20: error: <quotient>: it needs 2 inputs, and has 1
+> main.xml:6:20: warning: <sum>: it has only one input, so it does nothing
+> main.xml:7:20: error: <sum>: it needs at least 2 inputs, and has 0
+> main.xml:8:20: error: <cos>: it needs one input, and has 2
+> main.xml:9:20: error: <interpolate1d>: it needs the value to look up and then pairs of numbers, so an odd number of inputs
+> main.xml:10:28: error: <random>: 'x' is not a finite number
+> main.xml:11:20: error: <p>: function 'h' uses the property ' a/b', which nothing defines
+# Axes that do not fit together
+<fdm_config name="a"><metrics/><ground_reactions/>
+<mass_balance><ixx>1</ixx><iyy>1</iyy><izz>1</izz><emptywt>2</emptywt></mass_balance>
+<aerodynamics>
+<axis name="LIFT"><function><v>1</v></function></axis>
+<axis name="AXIAL"><function><v>1</v></function></axis>
+<axis name="ROLL"/>
+<axis name="YAW" frame="WIND"/>
+</aerodynamics>
+</fdm_config>
+> main.xml:5:1: error: <axis>: AXIAL and LIFT at main.xml:4:1 do not have the same axes, so their forces would not fit together; use DRAG, SIDE and LIFT, or AXIAL, SIDE and NORMAL, or X, Y and Z with one 'frame', and one 'frame' for ROLL, PITCH and YAW
+> main.xml:7:1: error: <axis>: YAW and ROLL at main.xml:6:1 do not have the same axes, so their forces would not fit together; use DRAG, SIDE and LIFT, or AXIAL, SIDE and NORMAL, or X, Y and Z with one 'frame', and one 'frame' for ROLL, PITCH and YAW
+# More about axes
+<fdm_config name="a"><metrics/><ground_reactions/>
+<mass_balance><ixx>1</ixx><iyy>1</iyy><izz>1</izz><emptywt>2</emptywt></mass_balance>
+<aerodynamics>
+<axis name="X" frame="STABILITY" unit="N"/>
+<axis name="Y"/>
+<axis name="PITCH" frame="NORTH"/>
+<axis name="Lift"/>
+<axis name="YAW"><function apply_at_cg="true"><v>1</v></function><functoin/></axis>
+<axis name="YAW"/>
+<axis/>
+<function type="late"><v>1</v></function>
+<alphalimits><min unit="DEG">-10</min></alphalimits>
+<limits/>
+</aerodynamics>
+</fdm_config>
+> main.xml:4:34: warning: <axis>: JSBSim takes pounds and feet whatever this says, so it has no effect
+> main.xml:5:1: error: <axis>: Y and X at main.xml:4:1 do not have the same axes, so their forces would not fit together; use DRAG, SIDE and LIFT, or AXIAL, SIDE and NORMAL, or X, Y and Z with one 'frame', and one 'frame' for ROLL, PITCH and YAW
+> main.xml:6:20: error: <axis>: unknown axes 'NORTH'; use BODY, STABILITY or WIND
+> main.xml:7:7: error: <axis>: there is no axis 'Lift'; did you mean 'LIFT'?
+> main.xml:8:1: warning: <axis>: the axis YAW is there again at main.xml:9:1, and only the last one counts
+> main.xml:8:28: warning: <function>: a torque acts at no point, and JSBSim leaves it out with this
+> main.xml:8:66: warning: <functoin>: an axis does not have this, so it has no effect
+> main.xml:10:1: error: <axis>: attribute 'name' is missing, such as LIFT
+> main.xml:11:11: error: <function>: type 'late' is unknown; use pre, post or template
+> main.xml:12:1: error: <alphalimits>: <max> is missing in it
+> main.xml:13:1: warning: <limits>: the aerodynamics do not have this, so it has no effect
+# Tables
+<fdm_config name="a"><metrics/><ground_reactions/>
+<mass_balance><ixx>1</ixx><iyy>1</iyy><izz>1</izz><emptywt>2</emptywt></mass_balance>
+<aerodynamics><property>x</property>
+<function><table><tableData>1 2</tableData></table></function>
+<function><table><independentVar>x</independentVar></table></function>
+<function><table><independentVar>x</independentVar><tableData>
+  1 2
+  3 4 5
+</tableData></table></function>
+<function><table><independentVar>x</independentVar><tableData>
+  1 2
+  3 4
+  3 5
+</tableData></table></function>
+<function><table><independentVar>x</independentVar><tableData>
+    1 2
+  0 1 two
+</tableData></table></function>
+<function><table><independentVar>x</independentVar><tableData>
+    1 2
+  0 1 2
+</tableData></table></function>
+<function><table><independentVar>x</independentVar><independentVar lookup="line">x</independentVar><tableData>1 2</tableData></table></function>
+<function><table><independentVar lookup="column">x</independentVar><tableData>1 2</tableData></table></function>
+<function><table><independentVar>x</independentVar><independentVar lookup="column">x</independentVar><independentVar lookup="table">x</independentVar>
+<tableData breakPoint="2"> 1 2
+ 0 1 2</tableData>
+<tableData breakPoint="1"> 1 2
+ 0 1 2</tableData></table></function>
+<function><table name="t" type="internal"><independentVar>x</independentVar><tableData> </tableData></table></function>
+</aerodynamics>
+</fdm_config>
+> main.xml:4:11: error: <table>: the table needs an 'independentVar' with the name of a property
+> main.xml:5:11: error: <table>: the table has no <tableData>
+> main.xml:6:11: error: <table>: its numbers need 2 'independentVar', and it has 1
+> main.xml:13:1: error: <tableData>: the rows must rise, but 3 comes after 3
+> main.xml:17:1: error: <tableData>: 'two' is not a finite number
+> main.xml:19:11: error: <table>: its numbers need 2 'independentVar', and it has 1
+> main.xml:23:68: error: <independentVar>: 'line' is not a part of a table; use row, column or table
+> main.xml:24:11: error: <table>: an 'independentVar' with lookup="row" is missing
+> main.xml:28:12: error: <tableData>: the break points must rise, but 1 comes after 2
+> main.xml:30:27: error: <table>: a table in a function cannot have type 'internal'
+> main.xml:30:77: error: <tableData>: the table has no numbers
+# Templates, copies and names that need themselves
+<fdm_config name="a"><metrics/><ground_reactions/>
+<mass_balance><ixx>1</ixx><iyy>1</iyy><izz>1</izz><emptywt>2</emptywt></mass_balance>
+<aerodynamics><property>x</property>
+<function name="square" type="template"><product><p>#</p><p>#</p></product></function>
+<function name="a"><p apply="sqare">x</p></function>
+<function name="b"><p>#</p></function>
+<function name="c" copyto="aero/qbar-psf"><v>1</v></function>
+<function name="d"><sum name="e"><p>e</p><v>1</v></sum></function>
+<function name="f"><sum><p>f</p><v>1</v></sum></function>
+<function name="g" type="template"><p apply="g">#</p></function>
+<function name="h"><p apply="g">x</p></function>
+<axis name="LIFT"><function><sum><p>forces/fwz-aero-lbs</p><v>1</v></sum></function></axis>
+</aerodynamics>
+</fdm_config>
+> main.xml:5:23: error: <p>: there is no function 'sqare' with type="template"; did you mean 'square'?
+> main.xml:6:20: error: <p>: '#' stands for the input of a template, and is alone
+> main.xml:7:20: error: <function>: 'aero/qbar-psf' is not a property that the file defines
+> main.xml:8:34: error: <p>: 'e' needs its own value to be computed
+> main.xml:10:36: error: <p>: the template 'g' needs its own value to be computed
+> main.xml:12:34: warning: <p>: 'forces/fwz-aero-lbs' is zero here, as in JSBSim: it is known after all axes
+# Aerodynamics for a body of MuJoCo
+<mujoco><worldbody><body name="b"><freejoint/><geom size="1"/></body></worldbody>
+<aerial version="1">
+<aerodynamics name="w" body="b">
+  <metrics><chord>1</chord></metrics>
+  <axis name="LIFT" unit="KG"><function name="l"><product><p>air/dynamic-presure</p><v>2</v></product></function></axis>
+</aerodynamics>
+<aerodynamics name="w" body="c" units="metric"><axis name="LIFT"><function><p>aero/alhpa-rad</p></function></axis></aerodynamics>
+<aerodynamics name="w"/>
+</aerial></mujoco>
+> main.xml:4:12: error: <chord>: attribute 'unit' is missing, such as M or M2; only with units="jsbsim" can it be left out
+> main.xml:5:21: error: <axis>: unknown unit 'KG'; use N or LBS
+> main.xml:5:59: error: <p>: function 'l' uses the property 'air/dynamic-presure', which nothing defines; did you mean 'dynamic_pressure'?
+> main.xml:7:24: error: <aerodynamics>: there is no body 'c'
+> main.xml:7:33: error: <aerodynamics>: attribute 'units' must be 'si' or 'jsbsim'
+> main.xml:7:76: error: <p>: the function uses the property 'aero/alhpa-rad', which nothing defines; did you mean 'aero/alpha-rad'?
+> main.xml:8:1: error: <aerodynamics>: attribute 'body' is missing

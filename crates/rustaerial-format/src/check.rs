@@ -35,14 +35,14 @@ pub(crate) fn check_extensible(root: Element<'_>, known: &'static Known, report:
 /// Reports a file whose root element is not that of a model.
 pub(crate) fn wrong_root(root: Element<'_>, report: &mut Report) {
     let text = match root.name() {
-        "fdm_config" => "JSBSim files are not supported yet; add-jsbsim-models brings them",
         "aerial" => {
             "an aerial block is a part of a model: put it into <mujoco>, or name this file in a \
              custom text there"
         }
         name => {
-            let suggestion = report.suggest(name, ["mujoco", "robot"]);
-            let text = "a model begins with <mujoco>, or with <robot> in URDF";
+            let suggestion = report.suggest(name, ["mujoco", "robot", "fdm_config"]);
+            let text = "a model begins with <mujoco>, with <robot> in URDF, or with <fdm_config> \
+                        in JSBSim";
             let message = Message::error(root.place().clone(), text).about(name);
             report.add(message.suggesting(suggestion));
             return;

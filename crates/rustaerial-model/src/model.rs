@@ -3,6 +3,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use rustaerial_math::{Quat, Real, SpatialMotion, Vec3};
 
+use crate::aircraft::Aircraft;
 use crate::state::Sizes;
 use crate::{
     Actuator, Battery, ConstraintOptions, ContactMode, ContactParameters, ConvexPart, CurvePoint,
@@ -266,6 +267,9 @@ pub struct Model<T> {
     pub(crate) tendon_parts: Vec<TendonPart<T>>,
     pub(crate) laws: Vec<Law<T>>,
     pub(crate) sensor_memory: Vec<T>,
+    pub(crate) aircraft: Vec<Aircraft<T>>,
+    /// What [`State::properties`](crate::State::properties) is at the start.
+    pub(crate) property_start: Vec<T>,
     pub(crate) reference_positions: Vec<T>,
     pub(crate) spring_positions: Vec<T>,
     pub(crate) velocities: usize,
@@ -282,6 +286,7 @@ pub struct Model<T> {
     pub(crate) sensor_names: Vec<String>,
     pub(crate) equality_names: Vec<String>,
     pub(crate) tendon_names: Vec<String>,
+    pub(crate) aircraft_names: Vec<String>,
     /// The number of each body, by the order in which it was added.
     pub(crate) numbers: Vec<usize>,
     /// How many numbers a state has of each quantity.
@@ -332,6 +337,25 @@ impl<T: Real> Model<T> {
     #[must_use]
     pub fn joints(&self) -> &[Joint<T>] {
         &self.joints
+    }
+
+    /// All aircraft, in the order in which they were added.
+    #[inline]
+    #[must_use]
+    pub fn aircraft(&self) -> &[Aircraft<T>] {
+        &self.aircraft
+    }
+
+    /// What the named values of all aircraft are at the start.
+    #[must_use]
+    pub fn property_start(&self) -> &[T] {
+        &self.property_start
+    }
+
+    /// The name of an aircraft. Empty if it has none or does not exist.
+    #[must_use]
+    pub fn aircraft_name(&self, aircraft: usize) -> &str {
+        self.aircraft_names.get(aircraft).map_or("", String::as_str)
     }
 
     /// All ellipsoids, in the order of their bodies.

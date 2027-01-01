@@ -179,3 +179,13 @@ jobs:
           rustup default stable
           python crates/rustaerial-format/tests/data/public.py --fetch "$RUNNER_TEMP/public"
           python crates/rustaerial-format/tests/data/public.py "$RUNNER_TEMP/public"
+      # The same for the aircraft of JSBSim, which are under the LGPL.
+      - run: |
+          python conformance/references/with_jsbsim.py --fetch "$RUNNER_TEMP/jsbsim"
+          python conformance/references/with_jsbsim.py "$RUNNER_TEMP/jsbsim"
+          python conformance/references/ground_with_jsbsim.py "$RUNNER_TEMP/jsbsim"
+          python conformance/references/aerodynamics_with_jsbsim.py "$RUNNER_TEMP/jsbsim"
+          python conformance/references/glide_with_jsbsim.py "$RUNNER_TEMP/jsbsim"
+          cargo test --locked -p rustaerial-format --test format jsbsim
+        env:
+          RUSTAERIAL_JSBSIM: ${{ runner.temp }}/jsbsim

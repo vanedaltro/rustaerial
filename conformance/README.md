@@ -164,6 +164,22 @@ python crates/rustaerial-format/tests/data/public.py --fetch ../public-models
 python crates/rustaerial-format/tests/data/public.py ../public-models
 ```
 
+`conformance/references/with_jsbsim.py` compares every named value of an aircraft with JSBSim. Without a folder it uses our own aircraft in `conformance/jsbsim`. The aircraft that JSBSim publishes are not stored here, because of their licence. The script fetches them at a fixed commit and checks their checksum. A test that loads them all finds them by `RUSTAERIAL_JSBSIM`, and tests nothing without it:
+
+```sh
+python conformance/references/with_jsbsim.py --fetch ../jsbsim-aircraft
+python conformance/references/with_jsbsim.py ../jsbsim-aircraft
+RUSTAERIAL_JSBSIM=$PWD/../jsbsim-aircraft cargo test -p rustaerial-format --test format jsbsim
+```
+
+`conformance/references/aerodynamics_with_jsbsim.py` does the same for every operation of functions, tables, and the forces of the air: our own aircraft in every system of axes, and with the folder five published ones, each in 1,000 random flight states.
+
+`conformance/references/ground_with_jsbsim.py` takes the same folder. It compares mass, centre of mass and inertia, where every file with initial conditions begins, and aircraft that stand, roll, brake, slide and are pulled. Both programs go through a step in a different way, so each motion is computed with steps of 1/120 and 1/960 s, and the difference has to shrink with the step.
+
+`conformance/references/glide_with_jsbsim.py` also takes it. It compares glides of 60 s: our sailplane, and with the folder three published aircraft. They have to stay within 1 ft and 0.1 degrees with the usual settings of both programs, and within a tenth of that on a large planet that stands still, with small steps. `--write` makes the flight that `crates/rustaerial-session/tests/jsbsim.rs` compares without Python.
+
+`conformance/references/speed_with_jsbsim.py` is no test. It measures the steps of both programs for [the benchmarks](../docs/benchmarks.md#aircraft-beside-jsbsim).
+
 ## Rules
 
 - A value passes when `|ours - reference| <= absolute + relative * |reference|`. Give the reason for the size, such as the error of the integrator at that step. "It passes" is not a reason.

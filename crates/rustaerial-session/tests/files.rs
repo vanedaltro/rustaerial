@@ -17,7 +17,7 @@ fn to(
     form: ModelForm,
     target: ConvertTarget,
 ) -> Result<ConvertSummary, SessionError> {
-    convert(&ConvertRequest { model: model.to_owned(), form, target })
+    convert(&ConvertRequest { model: model.to_owned(), form, target, keyframe: None })
 }
 
 fn file(path: PathBuf) -> ConvertTarget {

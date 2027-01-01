@@ -1,0 +1,159 @@
+<?xml version="1.0"?>
+<!--
+  A small aircraft of our own, for comparisons with JSBSim. It has a mass with every product
+  of inertia, sizes that are all different, and drag that grows with an own
+  property. The other forces and torques are different shares of the dynamic pressure. Its
+  metrics are in a file of their own.
+-->
+<fdm_config name="brick" version="2.0" release="BETA">
+  <fileheader>
+    <author>The rustaerial authors</author>
+    <description>A brick with drag</description>
+  </fileheader>
+  <metrics file="metrics"/>
+  <mass_balance>
+    <ixx unit="SLUG*FT2"> 12 </ixx>
+    <iyy unit="SLUG*FT2"> 17 </iyy>
+    <izz unit="SLUG*FT2"> 23 </izz>
+    <ixy unit="SLUG*FT2"> 1 </ixy>
+    <ixz unit="SLUG*FT2"> -2 </ixz>
+    <iyz unit="SLUG*FT2"> 0.5 </iyz>
+    <emptywt unit="LBS"> 300 </emptywt>
+    <location name="CG" unit="IN">
+      <x> 40 </x>
+      <y> 2 </y>
+      <z> -5 </z>
+    </location>
+    <pointmass name="load">
+      <weight unit="LBS"> 60 </weight>
+      <location unit="IN">
+        <x> 55 </x>
+        <y> -4 </y>
+        <z> 7 </z>
+      </location>
+    </pointmass>
+  </mass_balance>
+  <ground_reactions/>
+  <aerodynamics>
+    <property value="0.5">aero/drag-share</property>
+    <!-- A number that only a file uses is there only if one does. So this uses all. -->
+    <function name="aero/all-numbers">
+      <product>
+        <value>0</value>
+        <sum>
+          <p>aero/alpha-max-rad</p>
+          <p>aero/alpha-min-rad</p>
+          <p>metrics/Sw-sqft</p>
+          <p>metrics/aero-rp-x-in</p>
+          <p>metrics/aero-rp-y-in</p>
+          <p>metrics/aero-rp-z-in</p>
+          <p>fcs/aileron-cmd-norm</p>
+          <p>fcs/elevator-cmd-norm</p>
+          <p>fcs/rudder-cmd-norm</p>
+          <p>fcs/flap-cmd-norm</p>
+          <p>fcs/speedbrake-cmd-norm</p>
+          <p>fcs/spoiler-cmd-norm</p>
+          <p>fcs/pitch-trim-cmd-norm</p>
+          <p>fcs/roll-trim-cmd-norm</p>
+          <p>fcs/yaw-trim-cmd-norm</p>
+          <p>fcs/steer-cmd-norm</p>
+          <p>fcs/left-brake-cmd-norm</p>
+          <p>fcs/right-brake-cmd-norm</p>
+          <p>fcs/center-brake-cmd-norm</p>
+          <p>fcs/wing-fold-pos-norm</p>
+          <p>fcs/left-aileron-pos-rad</p>
+          <p>fcs/left-aileron-pos-deg</p>
+          <p>fcs/mag-left-aileron-pos-rad</p>
+          <p>fcs/left-aileron-pos-norm</p>
+          <p>fcs/right-aileron-pos-rad</p>
+          <p>fcs/right-aileron-pos-deg</p>
+          <p>fcs/mag-right-aileron-pos-rad</p>
+          <p>fcs/right-aileron-pos-norm</p>
+          <p>fcs/elevator-pos-rad</p>
+          <p>fcs/elevator-pos-deg</p>
+          <p>fcs/mag-elevator-pos-rad</p>
+          <p>fcs/elevator-pos-norm</p>
+          <p>fcs/rudder-pos-rad</p>
+          <p>fcs/rudder-pos-deg</p>
+          <p>fcs/mag-rudder-pos-rad</p>
+          <p>fcs/rudder-pos-norm</p>
+          <p>fcs/flap-pos-rad</p>
+          <p>fcs/flap-pos-deg</p>
+          <p>fcs/flap-pos-norm</p>
+          <p>fcs/speedbrake-pos-rad</p>
+          <p>fcs/speedbrake-pos-deg</p>
+          <p>fcs/mag-speedbrake-pos-rad</p>
+          <p>fcs/speedbrake-pos-norm</p>
+          <p>fcs/spoiler-pos-rad</p>
+          <p>fcs/spoiler-pos-deg</p>
+          <p>fcs/mag-spoiler-pos-rad</p>
+          <p>fcs/spoiler-pos-norm</p>
+          <p>gear/gear-cmd-norm</p>
+          <p>gear/gear-pos-norm</p>
+          <p>gear/tailhook-pos-norm</p>
+          <p>ground/solid</p>
+          <p>ground/bumpiness</p>
+          <p>ground/rolling_friction-factor</p>
+          <p>ground/static-friction-factor</p>
+          <p>ground/maximum-force-lbs</p>
+        </sum>
+      </product>
+    </function>
+    <axis name="DRAG">
+      <function name="aero/force/drag">
+        <description>Dynamic pressure times area times share</description>
+        <product>
+          <property>aero/qbar-psf</property>
+          <property>metrics/Sw-sqft</property>
+          <sum>
+            <value>0.1</value>
+            <property>aero/drag-share</property>
+          </sum>
+        </product>
+      </function>
+    </axis>
+    <axis name="SIDE">
+      <function>
+        <product>
+          <value>0.3</value>
+          <property>aero/qbar-area</property>
+        </product>
+      </function>
+    </axis>
+    <axis name="LIFT">
+      <function>
+        <product>
+          <value>2.1</value>
+          <property>aero/qbar-area</property>
+        </product>
+      </function>
+    </axis>
+    <axis name="ROLL">
+      <function>
+        <product>
+          <value>0.02</value>
+          <property>aero/qbar-area</property>
+          <property>metrics/bw-ft</property>
+        </product>
+      </function>
+    </axis>
+    <axis name="PITCH">
+      <function>
+        <product>
+          <value>-0.07</value>
+          <property>aero/qbar-area</property>
+          <property>metrics/cbarw-ft</property>
+        </product>
+      </function>
+    </axis>
+    <axis name="YAW">
+      <function>
+        <product>
+          <value>0.05</value>
+          <property>aero/qbar-area</property>
+          <property>metrics/bw-ft</property>
+        </product>
+      </function>
+    </axis>
+  </aerodynamics>
+</fdm_config>

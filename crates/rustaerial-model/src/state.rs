@@ -80,6 +80,9 @@ pub struct State<T> {
     /// the model says. It stays until changed: whoever attaches a load where it is changes it.
     /// Equalities without places have one that means nothing.
     pub held_places: Vec<HeldPlace<T>>,
+    /// The named numbers of all aircraft, and what they need from the step before, in SI
+    /// units. Each has its part, [`Aircraft::numbers`](crate::aircraft::Aircraft::numbers).
+    pub properties: Vec<T>,
 }
 
 impl<T: Real> State<T> {
@@ -116,6 +119,7 @@ impl<T: Real> State<T> {
             variation: Variation::new(model),
             equalities: model.equalities().iter().map(|equality| equality.is_active).collect(),
             held_places: model.equalities().iter().map(HeldPlace::of).collect(),
+            properties: model.property_start().to_vec(),
         }
     }
 
@@ -135,8 +139,9 @@ impl<T: Real> State<T> {
 
     /// The random numbers of this step for one purpose. Force stages that need some must
     /// each have their own `stream`, but not [`SENSOR_STREAM`],
-    /// nor 254, which belongs to the episodes of `rustaerial-env`. All calls within a step get
-    /// the same numbers, also when the integrator calls a stage several times.
+    /// nor 254, which belongs to the episodes of `rustaerial-env`, nor 253, which belongs to the
+    /// functions of aircraft. All calls within a step get the same numbers, also when the
+    /// integrator calls a stage several times.
     #[must_use]
     pub fn random(&self, stream: u8) -> Random {
         Random::new(self.key.seed, self.key.copy, self.steps, stream)
@@ -162,8 +167,8 @@ impl<T: Real> State<T> {
         self.time_carry = T::ZERO;
     }
 
-    /// Whether time, its carry, positions, velocities, activations, rotors, batteries
-    /// and the start of the solver are finite.
+    /// Whether time, its carry, positions, velocities, activations, rotors, batteries,
+    /// the start of the solver and the numbers of aircraft are finite.
     /// Sensors have no part in the motion, so a step checks them itself.
     /// If not, the simulation of this copy has failed.
     #[must_use]
@@ -171,7 +176,9 @@ impl<T: Real> State<T> {
         let motion = self.positions.iter().chain(&self.velocities).chain(&self.activations);
         let motion = motion.chain(&self.warm_start);
         let time = self.time.is_finite() && self.time_carry.is_finite();
-        time && motion.copied().all(Real::is_finite) && self.is_propulsion_finite()
+        time && motion.copied().all(Real::is_finite)
+            && self.is_propulsion_finite()
+            && self.properties.iter().copied().all(Real::is_finite)
     }
 
     fn is_propulsion_finite(&self) -> bool {
@@ -207,6 +214,7 @@ impl<T: Real> State<T> {
             }
             Quantity::Variation => self.variation.numbers().all(Real::is_finite),
             Quantity::HeldPlaces => self.held_places.iter().all(|place| list(&place.to_array())),
+            Quantity::Properties => list(&self.properties),
             // Whole numbers always are.
             Quantity::Record | Quantity::Equalities => true,
         })
@@ -247,6 +255,7 @@ impl<T: Real> State<T> {
             self.variation.size(),
             self.equalities.len(),
             self.held_places.len() * PLACE_SIZE,
+            self.properties.len(),
         ]
     }
 }
@@ -326,13 +335,15 @@ pub enum Quantity {
     Equalities,
     /// For each equality 7 numbers, those of its [`HeldPlace`]: position, attitude.
     HeldPlaces,
+    /// The named numbers of all aircraft, and what they remember, one after the other.
+    Properties,
 }
 
 impl Quantity {
     /// How many there are.
     pub const COUNT: usize = Self::ALL.len();
     /// All of them, in the order in which they are stored.
-    pub const ALL: [Self; 19] = [
+    pub const ALL: [Self; 20] = [
         Self::Time,
         Self::TimeCarry,
         Self::Positions,
@@ -352,6 +363,7 @@ impl Quantity {
         Self::Variation,
         Self::Equalities,
         Self::HeldPlaces,
+        Self::Properties,
     ];
 
     /// How many numbers each copy of this model has.
@@ -379,6 +391,7 @@ impl Quantity {
             Self::Variation => Variation::size_in(model),
             Self::Equalities => model.equalities().len(),
             Self::HeldPlaces => model.equalities().len() * PLACE_SIZE,
+            Self::Properties => model.property_start().len(),
         }
     }
 }

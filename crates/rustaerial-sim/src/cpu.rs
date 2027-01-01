@@ -4,7 +4,7 @@ use std::panic::resume_unwind;
 use std::sync::Arc;
 
 use rustaerial_dynamics::{Contact, Workspace, attach, forward, measure, settle_rotors, step};
-use rustaerial_flight::{AreaDrag, Propulsion, SimpleFluid, Surroundings};
+use rustaerial_flight::{AircraftForces, AreaDrag, Propulsion, SimpleFluid, Surroundings};
 use rustaerial_math::Real;
 use rustaerial_model::{BlocksMut, CopyMut, CopyRef, Model, StageKind, Stages, State, StateError};
 
@@ -125,7 +125,7 @@ impl<T: Real> Backend<T> for CpuBackend<T> {
 }
 
 /// Adds the stages for what is in the model itself: the simple fluid forces, drag areas,
-/// rotors, and what sensors measure of the air. For programs that step a state with
+/// aircraft, rotors, and what sensors measure of the air. For programs that step a state with
 /// `rustaerial_dynamics` themselves; a [`Simulation`](crate::Simulation) does it always.
 #[must_use]
 pub fn with_model_stages<T: Real>(model: &Model<T>, mut stages: Stages<T>) -> Stages<T> {
@@ -134,6 +134,9 @@ pub fn with_model_stages<T: Real>(model: &Model<T>, mut stages: Stages<T>) -> St
     }
     if let Some(drag) = AreaDrag::new(model) {
         stages.add(StageKind::Aerodynamics, drag);
+    }
+    if let Some(aircraft) = AircraftForces::new(model) {
+        stages.add(StageKind::Aerodynamics, aircraft);
     }
     if let Some(propulsion) = Propulsion::new(model) {
         stages.add(StageKind::Propulsion, propulsion);

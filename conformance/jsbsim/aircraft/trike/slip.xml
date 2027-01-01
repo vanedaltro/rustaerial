@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<!-- A sideslip, with what the climb does not have. -->
+<initialize name="slip" version="1.0">
+  <latitude type="geodetic" unit="DEG"> -33.9 </latitude>
+  <longitude unit="RAD"> 2.64 </longitude>
+  <altitudeMSL unit="M"> 2500 </altitudeMSL>
+  <phi unit="DEG"> -11 </phi>
+  <psi unit="DEG"> 75 </psi>
+  <mach> 0.17 </mach>
+  <roc unit="FT/SEC"> -9 </roc>
+  <alpha unit="DEG"> 3.5 </alpha>
+  <beta unit="DEG"> -4 </beta>
+  <hwind unit="KTS"> 9 </hwind>
+</initialize>

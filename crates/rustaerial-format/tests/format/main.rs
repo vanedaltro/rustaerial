@@ -11,6 +11,7 @@ mod equality;
 mod forces;
 #[path = "../fuzz/mod.rs"]
 mod fuzz;
+mod jsbsim;
 mod memory;
 mod messages;
 mod mistakes;

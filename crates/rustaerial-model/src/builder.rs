@@ -2,6 +2,7 @@ use std::collections::HashSet;
 
 use rustaerial_math::{MINIMUM, Quat, Real, Vec3};
 
+use crate::aircraft::{self, AircraftSpec};
 use crate::model::Id;
 use crate::{
     ActuatorSpec, BatterySpec, Body, BuildError, ConstraintOptions, ConvexMesh, DragSpec, Dynamics,
@@ -154,6 +155,7 @@ pub struct ModelBuilder {
     sensors: Vec<SensorSpec>,
     equalities: Vec<EqualitySpec>,
     tendons: Vec<TendonSpec>,
+    aircraft: Vec<AircraftSpec>,
 }
 
 impl ModelBuilder {
@@ -276,6 +278,24 @@ impl ModelBuilder {
         &mut self.tendons
     }
 
+    /// Adds an aircraft, and returns its number in the compiled model. Mistakes are
+    /// reported by [`build`](Self::build).
+    pub fn add_aircraft(&mut self, aircraft: AircraftSpec) -> usize {
+        self.aircraft.push(aircraft);
+        self.aircraft.len() - 1
+    }
+
+    /// The aircraft so far.
+    #[must_use]
+    pub fn aircraft(&self) -> &[AircraftSpec] {
+        &self.aircraft
+    }
+
+    /// The aircraft so far, to change them.
+    pub fn aircraft_mut(&mut self) -> &mut [AircraftSpec] {
+        &mut self.aircraft
+    }
+
     /// The sensors so far.
     #[must_use]
     pub fn sensors(&self) -> &[SensorSpec] {
@@ -391,7 +411,8 @@ impl ModelBuilder {
 
     /// Everything that keeps [`build`](Self::build) from working: for each
     /// option set, body, joint, ellipsoid, actuator, rotor, battery, drag area, shape,
-    /// pair, exclusion, height field, sensor, tendon and equality the first thing that is wrong.
+    /// pair, exclusion, height field, sensor, tendon, equality and aircraft the first thing
+    /// that is wrong.
     #[must_use]
     pub fn problems<T: Real>(&self) -> Vec<BuildError> {
         let mut problems = Vec::new();
@@ -403,6 +424,7 @@ impl ModelBuilder {
         self.check_contact::<T>(&mut problems);
         self.check_sensors::<T>(&mut problems);
         self.check_ties::<T>(&mut problems);
+        self.check_aircraft::<T>(&mut problems);
         problems
     }
 
@@ -421,9 +443,10 @@ impl ModelBuilder {
         order
     }
 
-    fn compile<T: Real>(&self) -> Model<T> {
+    /// The model with only the world in it, and space for everything else.
+    fn start<T: Real>(&self) -> Model<T> {
         let o = &self.options;
-        let mut model = Model {
+        Model {
             options: Options {
                 timestep: T::from_f64(o.timestep),
                 gravity: o.gravity.cast(),
@@ -476,6 +499,8 @@ impl ModelBuilder {
             tendon_parts: Vec::new(),
             laws: Vec::new(),
             sensor_memory: Vec::new(),
+            aircraft: Vec::with_capacity(self.aircraft.len()),
+            property_start: Vec::new(),
             reference_positions: Vec::new(),
             spring_positions: Vec::new(),
             velocities: 0,
@@ -491,10 +516,15 @@ impl ModelBuilder {
             sensor_names: Vec::with_capacity(self.sensors.len()),
             equality_names: Vec::with_capacity(self.equalities.len()),
             tendon_names: Vec::with_capacity(self.tendons.len()),
+            aircraft_names: Vec::with_capacity(self.aircraft.len()),
             numbers: vec![0; self.bodies.len() + 1],
             state_sizes: [0; Quantity::COUNT],
             id: Id::new(),
-        };
+        }
+    }
+
+    fn compile<T: Real>(&self) -> Model<T> {
+        let mut model = self.start();
         for handle in self.depth_first().into_iter().skip(1) {
             model.numbers[handle] = model.bodies.len();
             let (parent, spec) = &self.bodies[handle - 1];
@@ -517,7 +547,10 @@ impl ModelBuilder {
         }
         self.compile_contact(&mut model);
         for spec in &self.sensors {
-            sensor::add_sensor(&mut model, &self.meshes, spec, o.timestep);
+            sensor::add_sensor(&mut model, &self.meshes, spec, self.options.timestep);
+        }
+        for spec in &self.aircraft {
+            aircraft::add_aircraft(&mut model, spec);
         }
         // Last, because they depend on everything.
         model.state_sizes = Quantity::ALL.map(|quantity| quantity.size(&model));
@@ -559,10 +592,13 @@ impl ModelBuilder {
     fn check_bodies<T: Real>(&self, problems: &mut Vec<BuildError>) {
         let mut body_names = HashSet::from(["world"]);
         let mut joint_names = HashSet::new();
+        let aircraft: HashSet<_> = self.aircraft.iter().map(|aircraft| aircraft.body.0).collect();
         for (index, (parent, body)) in self.bodies.iter().enumerate() {
             let number = index + 1;
             let is_new = body.name.is_empty() || body_names.insert(&body.name);
-            if let Err(problem) = check_body::<T>(body, number, *parent, is_new) {
+            let is_aircraft = aircraft.contains(&number);
+            let checked = check_body::<T>(body, number, *parent, is_new);
+            if let Err(problem) = checked.and_then(|()| check_mass::<T>(&body.mass, is_aircraft)) {
                 problems.push(BuildError::new(Element::Body(number), &body.name, problem));
             }
             for (joint, spec) in body.joints.iter().enumerate() {
@@ -691,6 +727,23 @@ impl ModelBuilder {
             TargetSpec::Nothing | TargetSpec::Body(_) => Ok(()),
             TargetSpec::Site { site, reference } => {
                 [site].into_iter().chain(reference).try_for_each(|mount| self.check_mount(mount))
+            }
+        }
+    }
+
+    fn check_aircraft<T: Real>(&self, problems: &mut Vec<BuildError>) {
+        let mut names = HashSet::new();
+        for (number, spec) in self.aircraft.iter().enumerate() {
+            let is_there = (1..=self.bodies.len()).contains(&spec.body.0);
+            let checked = if !spec.name.is_empty() && !names.insert(&spec.name) {
+                Err("another aircraft has the same name".into())
+            } else if !is_there {
+                Err("there is no such body".into())
+            } else {
+                spec.check::<T>()
+            };
+            if let Err(problem) = checked {
+                problems.push(BuildError::new(Element::Aircraft(number), &spec.name, problem));
             }
         }
     }
@@ -1032,7 +1085,17 @@ fn check_body<T: Real>(
     if !is_attitude(body.attitude) {
         return Err("attitude must be finite and not zero".into());
     }
-    body.mass.check().and(body.mass.cast::<T>().check()).map_err(|problem| problem.to_string())
+    Ok(())
+}
+
+fn check_mass<T: Real>(mass: &MassProperties<f64>, is_aircraft: bool) -> Result<(), String> {
+    let other = mass.cast::<T>();
+    let checked = if is_aircraft {
+        mass.check_estimate().and(other.check_estimate())
+    } else {
+        mass.check().and(other.check())
+    };
+    checked.map_err(|problem| problem.to_string())
 }
 
 /// Checks a joint, given the joints of the same body `before` it. The rules for

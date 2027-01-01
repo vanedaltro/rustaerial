@@ -13,7 +13,9 @@ use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use common::{INTEGRATORS, carrier, drone, drone_in_room, gusts, pile, scatter};
+use common::{
+    INTEGRATORS, aircraft, carrier, drone, drone_in_room, gusts, pile, scatter, tricycle,
+};
 use rustaerial_dynamics::{Workspace, forward, step_accelerations};
 use rustaerial_math::{Random, Vec3};
 use rustaerial_model::{
@@ -123,6 +125,11 @@ fn ten_thousand_steps_allocate_nothing() {
         let mut simulation = Simulation::new(Arc::clone(&model), 1).unwrap();
         simulation.states_mut().store(0, &ropes::swinging(&model, 0.0)).unwrap();
         assert_eq!(count_steps(simulation), 0, "with tendons, {integrator:?}");
+
+        let simulation = Simulation::new(aircraft(integrator), 2).unwrap();
+        assert_eq!(count_steps(simulation), 0, "aircraft, {integrator:?}");
+        let simulation = Simulation::new(tricycle(integrator, 90.0), 2).unwrap();
+        assert_eq!(count_steps(simulation), 0, "on wheels, {integrator:?}");
 
         for mode in [ContactMode::Detect, ContactMode::Solve] {
             let model = drone_in_room::<f64>(integrator, mode);
