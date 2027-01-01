@@ -1,0 +1,36 @@
+# More humidity than there can be (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<atmosphere humidity="60"/>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body></worldbody></mujoco>
+> main.xml:3:13: error: <atmosphere>: 'humidity' must be from 0 to 1: 60 % are 0.6
+# A weather with other units (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<atmosphere temperature_offset="20 C" graded_offset="5 m" sea_level_pressure="1013 K" pressure_gradient="0.1 hPa/km" humidity="-1"/>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body></worldbody></mujoco>
+> main.xml:3:13: error: <atmosphere>: attribute 'temperature_offset' has the unit 'C', but a difference of temperatures is in K, degC, degF
+> main.xml:3:39: error: <atmosphere>: attribute 'graded_offset' has the unit 'm', but a difference of temperatures is in K, degC, degF
+> main.xml:3:59: error: <atmosphere>: attribute 'sea_level_pressure' has the unit 'K', but a pressure is in Pa, hPa, kPa, mbar
+> main.xml:3:87: error: <atmosphere>: attribute 'pressure_gradient' needs 2 numbers, and 'hPa/km' is none
+> main.xml:3:118: error: <atmosphere>: attribute 'humidity' must not be negative
+# No pressure at the sea (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<atmosphere sea_level_pressure="0.5 hPa"/>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body></worldbody></mujoco>
+> main.xml:3:1: error: <atmosphere>: the pressure at sea level must be from 1 to 10000 hPa
+# Warmer than the limit (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<atmosphere temperature_offset="120 K"/>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body></worldbody></mujoco>
+> main.xml:3:1: error: <atmosphere>: an offset of the temperature must be from -90 to 90 K

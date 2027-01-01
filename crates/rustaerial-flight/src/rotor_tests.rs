@@ -24,7 +24,7 @@ fn motor() -> Motor<f64> {
 }
 
 /// A free body with one tilted rotor away from its centre.
-fn builder(command: RotorCommand) -> ModelBuilder {
+pub(crate) fn builder(command: RotorCommand) -> ModelBuilder {
     let mut builder = ModelBuilder::new();
     let body = builder.add_body(
         BodyHandle::WORLD,

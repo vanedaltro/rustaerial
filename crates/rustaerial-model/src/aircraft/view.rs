@@ -4,6 +4,7 @@ use rustaerial_math::Real;
 
 use super::ground::GroundValue;
 use super::signal::{Part, Signal};
+use crate::air::AirValue;
 
 /// Where a number comes from.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -19,6 +20,8 @@ pub enum Source {
     Register(Register),
     /// A point that touches the ground has it: the number of the point, and which value.
     Ground(usize, GroundValue),
+    /// It belongs to the air, such as a gust.
+    Air(AirValue),
     /// A random number that stays the same within a step: the one with this number for each
     /// copy and step. Normal with mean 0 and standard deviation 1, or uniform from 0 to 1.
     Random {
@@ -35,7 +38,9 @@ impl Source {
     #[must_use]
     pub fn part(self) -> Option<Part> {
         match self {
-            Self::Constant(_) | Self::Stored(_) | Self::Random { .. } => Some(Part::Motion),
+            Self::Constant(_) | Self::Stored(_) | Self::Air(_) | Self::Random { .. } => {
+                Some(Part::Motion)
+            }
             Self::Signal(signal) => Some(signal.part()),
             Self::Ground(..) => Some(Part::Ground),
             Self::Register(_) => None,

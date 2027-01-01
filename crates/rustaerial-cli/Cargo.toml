@@ -15,6 +15,7 @@ doc = false
 
 [dependencies]
 clap.workspace = true
+rustaerial-live.workspace = true
 rustaerial-mcp.workspace = true
 rustaerial-session = { workspace = true, features = ["cad", "render"] }
 rustaerial-tui.workspace = true

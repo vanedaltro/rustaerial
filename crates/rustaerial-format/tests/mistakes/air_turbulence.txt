@@ -1,0 +1,62 @@
+# Turbulence without what it needs (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<wind><turbulence/></wind>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body></worldbody></mujoco>
+> main.xml:3:7: error: <turbulence>: attribute 'wind_speed' is missing
+# Wrong values of turbulence (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<wind><turbulence model="karman" wind_speed="-5 m/s" severity="light" span="0.5 s" gust="1"/></wind>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body></worldbody></mujoco>
+> main.xml:3:19: error: <turbulence>: attribute 'model' must be 'dryden' or 'von_karman' or 'culp'
+> main.xml:3:34: error: <turbulence>: attribute 'wind_speed' must not be negative
+> main.xml:3:54: error: <turbulence>: attribute 'severity' needs one number, and 'light' is none
+> main.xml:3:71: error: <turbulence>: attribute 'span' has the unit 's', but a length is in m, cm, mm, inch, in, ft
+> main.xml:3:84: error: <turbulence>: unknown attribute 'gust'
+# Turbulence that is too strong (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<wind><turbulence wind_speed="5" severity="8"/></wind>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body></worldbody></mujoco>
+> main.xml:3:7: error: <turbulence>: the severity must be from 0 to 7
+# A model of Culp that is too fast (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<wind><turbulence model="culp" rate="31 Hz"/></wind>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body></worldbody></mujoco>
+> main.xml:3:7: error: <turbulence>: the rate must be from 0 to 30 Hz
+# A model of Culp that is too strong (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<wind><turbulence model="culp" gain="1.5"/></wind>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body></worldbody></mujoco>
+> main.xml:3:7: error: <turbulence>: the gain and the rhythm must be from 0 to 1
+# What a model of turbulence does not use
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<wind><turbulence wind_speed="5" gain="0.5" rhythm="1"/></wind>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body></worldbody></mujoco>
+> main.xml:3:34: warning: <turbulence>: this has no effect: only 'culp' uses it
+> main.xml:3:45: warning: <turbulence>: this has no effect: only 'culp' uses it
+# What Culp's model does not use
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<wind><turbulence model="culp" wind_speed="5" severity="3"/></wind>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body></worldbody></mujoco>
+> main.xml:3:32: warning: <turbulence>: this has no effect: only 'dryden' or 'von_karman' uses it
+> main.xml:3:47: warning: <turbulence>: this has no effect: only 'dryden' or 'von_karman' uses it

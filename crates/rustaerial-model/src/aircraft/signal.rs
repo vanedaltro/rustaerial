@@ -68,6 +68,12 @@ signals! {
     AngularVelocityX "angular_velocity/x" "rad/s" "Angular velocity about the forward axis";
     AngularVelocityY "angular_velocity/y" "rad/s" "Angular velocity about the left axis";
     AngularVelocityZ "angular_velocity/z" "rad/s" "Angular velocity about the upward axis";
+    AirAngularVelocityX "air_angular_velocity/x" "rad/s"
+        "Angular velocity relative to the turning air about the forward axis";
+    AirAngularVelocityY "air_angular_velocity/y" "rad/s"
+        "Angular velocity relative to the turning air about the left axis";
+    AirAngularVelocityZ "air_angular_velocity/z" "rad/s"
+        "Angular velocity relative to the turning air about the upward axis";
     VelocityNorth "velocity_north" "m/s" "Velocity over ground to the north";
     VelocityEast "velocity_east" "m/s" "Velocity over ground to the east";
     ClimbRate "climb_rate" "m/s" "Vertical velocity, positive upward";
@@ -103,11 +109,16 @@ signals! {
     Pressure "pressure" "Pa" "Pressure of the air";
     Density "density" "kg/m3" "Density of the air";
     SoundSpeed "sound_speed" "m/s" "Speed of sound";
-    WindNorth "wind_north" "m/s" "Velocity of the air to the north";
-    WindEast "wind_east" "m/s" "Velocity of the air to the east";
-    WindUp "wind_up" "m/s" "Velocity of the air upward";
-    WindSpeed "wind_speed" "m/s" "Speed of the air over ground";
-    WindDirection "wind_direction" "rad" "Where the air goes to, clockwise from north";
+    WindNorth "wind_north" "m/s" "Velocity of the steady wind to the north";
+    WindEast "wind_east" "m/s" "Velocity of the steady wind to the east";
+    WindUp "wind_up" "m/s" "Velocity of the steady wind upward";
+    WindSpeed "wind_speed" "m/s" "Speed of the steady wind over ground";
+    WindDirection "wind_direction" "rad" "Where the steady wind goes to, clockwise from north";
+    LocalWindNorth "local_wind_north" "m/s"
+        "Velocity of all wind at the centre of mass to the north";
+    LocalWindEast "local_wind_east" "m/s"
+        "Velocity of all wind at the centre of mass to the east";
+    LocalWindUp "local_wind_up" "m/s" "Velocity of all wind at the centre of mass upward";
 
     Mass "mass" "kg" "Mass";
     Weight "weight" "N" "Weight";

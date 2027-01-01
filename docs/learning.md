@@ -20,7 +20,7 @@ This trains a network of two layers with 64 numbers each to hold a quadrotor at 
 
 To watch it while it learns, add `--watch`, and run `rustaerial tui --training` in another terminal of the same machine. It shows the returns, why episodes end, and how one of the environments flies. The training goes on as it would without, to the last bit. [The terminal app](terminal.md#watch-a-training) says more, also for programs of your own.
 
-The settings, curves and policies of all eight tasks are published, see [below](#the-published-policies).
+The settings, curves and policies of eight of the nine tasks are published, see [below](#the-published-policies). For `wind` there are the settings.
 
 The folder `hover-1` has everything to repeat it:
 
@@ -106,7 +106,7 @@ A policy can also live from the errors of a simulation. `evaluate.py --precise` 
 
 ## Your own task
 
-A task is a file in TOML or JSON, or a dictionary in Python. Eight come with the package: `hover`, `trajectory`, `race`, `landing`, `motor_failure`, `slung_load`, `grasp` (not solved by a policy yet) and `formation`. Each file in [`examples`](../examples) says how a policy could cheat, and why that does not pay.
+A task is a file in TOML or JSON, or a dictionary in Python. Nine come with the package: `hover`, [`wind`](#wind-in-training), `trajectory`, `race`, `landing`, `motor_failure`, `slung_load`, `grasp` (not solved by a policy yet) and `formation`. Each file in [`examples`](../examples) says how a policy could cheat, and why that does not pay.
 
 ```python
 import numpy as np
@@ -202,10 +202,45 @@ A policy that has seen one drone in still air flies only that one. The terms in 
 | `start_place`, `start_position`, `start_attitude`, `start_motion` | How the episode begins |
 | `mass`, `inertia`, `center_of_mass` | The body |
 | `motor`, `battery`, `rotor_failure` | The drive |
-| `air`, `wind` | The air. A wind stays the same during an episode |
+| `air`, `wind`, `turbulence`, `gust`, `weather` | The air, see [below](#wind-in-training). A `wind` stays the same during an episode |
 | `sensor_bias`, `sensor_delay`, `action_delay` | What the policy sees, and when its action arrives |
 
 A value is a number, `[low, high]`, or `{ mean = 1, deviation = 0.1, limits = [0.7, 1.3] }`. What is drawn depends on the seed, the environment and the number of its episode, and on nothing else: not on threads, nor on how long other episodes were.
+
+## Wind in training
+
+```python
+import rustaerial
+
+task = rustaerial.load_task("hover")
+task["random"] += [
+    {"term": "wind", "speed": [0, 12]},
+    {"term": "turbulence", "wind_speed": [0, 12]},
+    {"term": "gust", "speed": [0, 8], "time": [1, 4], "rise": [0.2, 0.5]},
+    {"term": "weather", "temperature_offset": [-15, 20]},
+]
+batch = rustaerial.Batch(task, envs=64)
+```
+
+| Term | Settings, with what they are if not given |
+|---|---|
+| `wind` | `speed`, from any side, and `climb = 0` |
+| `turbulence` | `wind_speed = [0, 8]`, the wind near the ground that makes it, and `severity = 3`, from 0 to 7, which counts above 600 m. It rolls a drone that hovers only together with `wind`, see [the guide](wind.md#how-far-to-trust-it). A model with `culp` is refused, because that has no such settings |
+| `gust` | `speed = [0, 5]` from any side, `climb = 0`, its `time` in the episode `[0, 5]`, `rise` and `fall = [0.2, 1]`, `hold = [0, 1]`. `number` says which gust of the model it is, so several terms make several gusts |
+| `weather` | `temperature_offset = [-15, 20]` K and `sea_level_pressure = [98000, 104000]` Pa. Then the density also follows the altitude |
+
+The model needs none of these parts; what it has already, such as the kind of turbulence, stays. [Wind and weather](wind.md) says what the models are good for and what they cost in every step. The policy does not see the wind. It can have a `sensor` for that, or a `history`.
+
+The task `wind` is `hover` with the first three of these. To train it: `python training/train.py training/wind.toml --seed 1 --out wind-1`. We did this once, in 5.5 minutes on a busy Apple M2. With 1,000 episodes that training had not seen, and 1,000 more, this many succeed, which means within 0.1 m of the point from 2 s to the end:
+
+| Policy | In the wind | In still air |
+|---|---|---|
+| Trained in the wind, seed 1 | 94.6 / 95.1 % | 100.0 / 100.0 % |
+| The published `hover`, seed 1 | 80.6 / 80.7 % | 100.0 / 100.0 % |
+| The published `hover`, seed 2 | 67.3 / 65.8 % | 100.0 / 100.0 % |
+| The published `hover`, seed 3 | 76.0 / 76.2 % | 100.0 / 100.0 % |
+
+One seed says little about the next one. Much weaker wind would show no difference: this drone has little drag, and with a steady wind, turbulence and gusts of up to 5, 8 and 4 m/s the policies from still air succeed in 99.9 to 100 %.
 
 ## When an episode is over
 
@@ -228,6 +263,6 @@ If the numbers of an environment are no longer finite, it ends with the reason `
 - The `inputs` of a term written in Python cannot have `history` or `scale`. Its function runs on one thread, and makes a step as slow as itself.
 - When other programs keep the processor busy, a small batch can be slower with all threads than with one, because every step waits for the last thread. Give `threads` (`--threads` of `train.py`) fewer than there are cores.
 - A function that refers to its own batch keeps both in memory for ever.
-- [The desktop app](viewer.md) shows models and recordings, but not a policy while it flies; [the terminal app](terminal.md) shows one while it learns. Observations have no pictures of cameras. There is no changing wind and no GPU yet. [The roadmap](../ROADMAP.md) says when.
+- [The desktop app](viewer.md) shows models and recordings, but not a policy while it flies; [the terminal app](terminal.md) shows one while it learns. Observations have no pictures of cameras. There is no GPU yet. [The roadmap](../ROADMAP.md) says when.
 
 [Benchmarks](benchmarks.md#learning-environments) says how many steps these environments make in a second.

@@ -37,6 +37,7 @@
 //! | slide | 1 distance | 1 |
 
 mod actuator;
+pub mod air;
 pub mod aircraft;
 mod batch;
 mod builder;

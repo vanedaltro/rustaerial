@@ -8,6 +8,10 @@ mod common;
 mod ropes;
 #[path = "common/servos.rs"]
 mod servos;
+#[path = "common/air.rs"]
+mod walk;
+#[path = "common/wind.rs"]
+mod wind;
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::Arc;
@@ -18,6 +22,7 @@ use common::{
 };
 use rustaerial_dynamics::{Workspace, forward, step_accelerations};
 use rustaerial_math::{Random, Vec3};
+use rustaerial_model::air::{GustAxes, GustSpec, TurbulenceSpec};
 use rustaerial_model::{
     BodyHandle, BodySpec, ContactMode, Integrator, JointKind, JointSpec, MassProperties, Model,
     ModelBuilder, Stages, State,
@@ -125,6 +130,19 @@ fn ten_thousand_steps_allocate_nothing() {
         let mut simulation = Simulation::new(Arc::clone(&model), 1).unwrap();
         simulation.states_mut().store(0, &ropes::swinging(&model, 0.0)).unwrap();
         assert_eq!(count_steps(simulation), 0, "with tendons, {integrator:?}");
+
+        // What copies keep of the air, and wind that depends on the height.
+        let simulation = Simulation::new(walk::model::<f64>(integrator), 2).unwrap();
+        let simulation = simulation.with_stages(walk::stages());
+        assert_eq!(count_steps(simulation), 0, "with changing air, {integrator:?}");
+        let simulation = Simulation::new(walk::stormy::<f64>(integrator), 2).unwrap();
+        assert_eq!(count_steps(simulation), 0, "in a storm, {integrator:?}");
+
+        let own = TurbulenceSpec { wind_speed: 5.0, ..TurbulenceSpec::default() };
+        let gust = GustSpec { axes: GustAxes::Flow, ..GustSpec::default() };
+        let windy = wind::drone_in::<f64>(integrator, Some(own), vec![gust]);
+        let simulation = Simulation::new(windy, 2).unwrap();
+        assert_eq!(count_steps(simulation), 0, "in turbulence, {integrator:?}");
 
         let simulation = Simulation::new(aircraft(integrator), 2).unwrap();
         assert_eq!(count_steps(simulation), 0, "aircraft, {integrator:?}");

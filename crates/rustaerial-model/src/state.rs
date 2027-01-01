@@ -83,6 +83,9 @@ pub struct State<T> {
     /// The named numbers of all aircraft, and what they need from the step before, in SI
     /// units. Each has its part, [`Aircraft::numbers`](crate::aircraft::Aircraft::numbers).
     pub properties: Vec<T>,
+    /// What the copy keeps of the air: what can be changed about wind and weather, and what
+    /// turbulence and gusts need from step to step. [`air`](crate::air) explains it.
+    pub air: Vec<T>,
 }
 
 impl<T: Real> State<T> {
@@ -120,6 +123,7 @@ impl<T: Real> State<T> {
             equalities: model.equalities().iter().map(|equality| equality.is_active).collect(),
             held_places: model.equalities().iter().map(HeldPlace::of).collect(),
             properties: model.property_start().to_vec(),
+            air: model.air().start.clone(),
         }
     }
 
@@ -140,8 +144,8 @@ impl<T: Real> State<T> {
     /// The random numbers of this step for one purpose. Force stages that need some must
     /// each have their own `stream`, but not [`SENSOR_STREAM`],
     /// nor 254, which belongs to the episodes of `rustaerial-env`, nor 253, which belongs to the
-    /// functions of aircraft. All calls within a step get the same numbers, also when the
-    /// integrator calls a stage several times.
+    /// functions of aircraft, nor [`AIR_STREAM`](crate::air::AIR_STREAM). All calls
+    /// within a step get the same numbers, also when the integrator calls a stage several times.
     #[must_use]
     pub fn random(&self, stream: u8) -> Random {
         Random::new(self.key.seed, self.key.copy, self.steps, stream)
@@ -154,7 +158,10 @@ impl<T: Real> State<T> {
         SensorStatus::new(sensor, self.steps, memory)
     }
 
-    /// The velocity of the air in world axes, that of the model and that of the copy together.
+    /// The velocity of the steady wind in world axes, that of the model and that of the copy
+    /// together. Where the wind [differs](crate::air::AirModel::is_uniform) from place to place,
+    /// this is the one at the reference height, and `air_at` of `rustaerial-flight` gives the
+    /// whole at a place.
     #[inline]
     #[must_use]
     pub fn wind(&self, model: &Model<T>) -> Vec3<T> {
@@ -168,7 +175,7 @@ impl<T: Real> State<T> {
     }
 
     /// Whether time, its carry, positions, velocities, activations, rotors, batteries,
-    /// the start of the solver and the numbers of aircraft are finite.
+    /// the start of the solver and the numbers of aircraft and of the air are finite.
     /// Sensors have no part in the motion, so a step checks them itself.
     /// If not, the simulation of this copy has failed.
     #[must_use]
@@ -178,7 +185,7 @@ impl<T: Real> State<T> {
         let time = self.time.is_finite() && self.time_carry.is_finite();
         time && motion.copied().all(Real::is_finite)
             && self.is_propulsion_finite()
-            && self.properties.iter().copied().all(Real::is_finite)
+            && self.properties.iter().chain(&self.air).copied().all(Real::is_finite)
     }
 
     fn is_propulsion_finite(&self) -> bool {
@@ -215,6 +222,7 @@ impl<T: Real> State<T> {
             Quantity::Variation => self.variation.numbers().all(Real::is_finite),
             Quantity::HeldPlaces => self.held_places.iter().all(|place| list(&place.to_array())),
             Quantity::Properties => list(&self.properties),
+            Quantity::Air => list(&self.air),
             // Whole numbers always are.
             Quantity::Record | Quantity::Equalities => true,
         })
@@ -256,6 +264,7 @@ impl<T: Real> State<T> {
             self.equalities.len(),
             self.held_places.len() * PLACE_SIZE,
             self.properties.len(),
+            self.air.len(),
         ]
     }
 }
@@ -337,13 +346,15 @@ pub enum Quantity {
     HeldPlaces,
     /// The named numbers of all aircraft, and what they remember, one after the other.
     Properties,
+    /// What the copy keeps of the air, in the order that [`air`](crate::air) gives.
+    Air,
 }
 
 impl Quantity {
     /// How many there are.
     pub const COUNT: usize = Self::ALL.len();
     /// All of them, in the order in which they are stored.
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 21] = [
         Self::Time,
         Self::TimeCarry,
         Self::Positions,
@@ -364,6 +375,7 @@ impl Quantity {
         Self::Equalities,
         Self::HeldPlaces,
         Self::Properties,
+        Self::Air,
     ];
 
     /// How many numbers each copy of this model has.
@@ -392,6 +404,7 @@ impl Quantity {
             Self::Equalities => model.equalities().len(),
             Self::HeldPlaces => model.equalities().len() * PLACE_SIZE,
             Self::Properties => model.property_start().len(),
+            Self::Air => model.air().start.len(),
         }
     }
 }

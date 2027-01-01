@@ -262,6 +262,9 @@ pub fn render(drawn: &Drawn<'_>) -> String {
         &mut text,
         &format!("Drew {path} with {width} by {height} pixels, after {} s", drawn.time),
     );
+    for scale in drawn.scales {
+        line(&mut text, &format!("On it, {scale}"));
+    }
     line(&mut text, &format!("Drawn by {}", picture.device));
     text
 }

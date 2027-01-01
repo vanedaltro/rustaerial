@@ -6,6 +6,7 @@
 use std::collections::HashMap;
 
 use rustaerial::math::{MINIMUM, Quat, Vec3};
+use rustaerial::model::air::AirPart;
 use rustaerial::model::{
     ActuatorSpec, BatterySpec, BodyHandle, BodySpec, CoefficientSpec, Cone, ConstraintOptions,
     ContactMode, ContactOverride, ContactParameters, DragSpec, Dynamics, EllipsoidSpec,
@@ -51,6 +52,7 @@ pub(crate) enum Owner {
     Sensor(usize),
     Tendon(usize),
     Equality(usize),
+    Air(AirPart),
 }
 
 /// The paths of the elements that others refer to, without a `/` at the end.
@@ -292,6 +294,7 @@ pub(crate) fn fields<'a>(
 ) -> Vec<Field<'a>> {
     match owner {
         Owner::Options => options(&mut builder.options),
+        Owner::Air(part) => super::air::fields(&mut builder.air, part),
         Owner::Body(handle) => builder.body_mut(handle).map_or_default(body),
         Owner::Joint(handle, number) => {
             let body = builder.body_mut(handle);

@@ -7,7 +7,8 @@ use rustaerial_model::aircraft::{Aircraft, AircraftWork, Part, Properties, Signa
 use rustaerial_model::{Location, StageInput};
 
 use super::{aerodynamics, airspeed, motion};
-use crate::{Air, standard_atmosphere};
+use crate::Air;
+use crate::air::{self, Flow};
 
 /// The stream of the random numbers in functions, see [`State::random`]. The environments of
 /// `rustaerial-env` have the one after it, and sensors the last.
@@ -37,6 +38,13 @@ impl<T: Real> Surface<T> {
     }
 }
 
+/// Where the forces of the air act, in the body.
+#[inline]
+fn reference_point<T: Real>(aircraft: &Aircraft<T>, input: &StageInput<'_, T>) -> Vec3<T> {
+    let point = &input.state.properties[aircraft.stored + Properties::REFERENCE_POINT..][..3];
+    aircraft.geometry.to_body(Vec3::new(point[0], point[1], point[2]))
+}
+
 /// An aircraft at one moment. Its values are computed when they are asked for.
 ///
 /// Vectors have the axes of the body, x forward, y left and z up.
@@ -53,6 +61,8 @@ pub(super) struct Look<'a, T> {
     /// Its velocity through the air.
     pub air_velocity: Vec3<T>,
     pub angular: Vec3<T>,
+    /// The same relative to the air. Turbulence can turn it, and wind that differs along the wing.
+    air_angular: Vec3<T>,
     air: OnceCell<Air<T>>,
 }
 
@@ -60,7 +70,11 @@ impl<'a, T: Real> Look<'a, T> {
     pub fn new(aircraft: &'a Aircraft<T>, input: StageInput<'a, T>, surface: Surface<T>) -> Self {
         let motion = &input.bodies[aircraft.body];
         let center = input.state.masses[aircraft.body].center;
-        let wind = input.state.wind(input.model);
+        let flow = Flow::new(&input);
+        let wind = flow.velocity(aircraft.body, center);
+        let span = aircraft.geometry.span;
+        let wing = || reference_point(aircraft, &input);
+        let turning = flow.turning_along(aircraft.body, wing, span);
         Self {
             aircraft,
             input,
@@ -70,6 +84,7 @@ impl<'a, T: Real> Look<'a, T> {
             velocity: motion.velocity.at_point(center),
             air_velocity: motion.air_velocity(center, wind),
             angular: motion.velocity.angular,
+            air_angular: motion.velocity.angular - turning,
             air: OnceCell::new(),
         }
     }
@@ -90,8 +105,7 @@ impl<'a, T: Real> Look<'a, T> {
 
     /// Where the forces of the air act, in the body.
     pub fn reference_point(&self) -> Vec3<T> {
-        let [x, y, z] = [0, 1, 2].map(|axis| self.stored(Properties::REFERENCE_POINT + axis));
-        self.aircraft.geometry.to_body(Vec3::new(x, y, z))
+        reference_point(self.aircraft, &self.input)
     }
 
     fn position(&self) -> Vec3<T> {
@@ -103,11 +117,7 @@ impl<'a, T: Real> Look<'a, T> {
     }
 
     fn air(&self) -> &Air<T> {
-        self.air.get_or_init(|| {
-            let mut air = standard_atmosphere(self.altitude());
-            air.density *= self.input.state.variation.density;
-            air
-        })
+        self.air.get_or_init(|| air::atmosphere::air(&self.input, self.position()))
     }
 
     fn location(&self) -> Location {
@@ -282,6 +292,7 @@ impl<'a, T: Real> Look<'a, T> {
                 let mut random = self.input.state.random(AIRCRAFT_STREAM).at_block(number);
                 if is_normal { random.normals()[0] } else { random.uniform() }
             }
+            (Source::Air(value), _) => air::value(&self.input, self.aircraft.body, value),
             (_, None) => T::ZERO,
             (Source::Signal(signal), Some(results)) => self.result(signal, results),
             (Source::Register(register), Some(results)) => results.work.registers[register.index()],
@@ -299,6 +310,7 @@ impl<'a, T: Real> Look<'a, T> {
         let (velocity, air) = (self.velocity, self.air_velocity);
         let local = || self.local(self.rotation * velocity);
         let wind = || self.local(self.input.state.wind(self.input.model));
+        let local_wind = || self.local(self.rotation * (velocity - air));
         let level = |v: Vec3<T>| (v.x * v.x + v.y * v.y).sqrt();
         let position = || self.local(self.position());
         let over = |value: T, whole: T| if whole > T::ZERO { value / whole } else { T::ZERO };
@@ -344,6 +356,9 @@ impl<'a, T: Real> Look<'a, T> {
             S::AngularVelocityX => self.angular.x,
             S::AngularVelocityY => self.angular.y,
             S::AngularVelocityZ => self.angular.z,
+            S::AirAngularVelocityX => self.air_angular.x,
+            S::AirAngularVelocityY => self.air_angular.y,
+            S::AirAngularVelocityZ => self.air_angular.z,
             S::VelocityNorth => local().x,
             S::VelocityEast => local().y,
             S::ClimbRate => -local().z,
@@ -394,6 +409,9 @@ impl<'a, T: Real> Look<'a, T> {
                 let wind = wind();
                 full_turn(wind.y.atan2(wind.x))
             }
+            S::LocalWindNorth => local_wind().x,
+            S::LocalWindEast => local_wind().y,
+            S::LocalWindUp => -local_wind().z,
             S::Mass => mass().mass,
             S::Weight => self.weight().norm(),
             S::Gravity => self.input.model.options().gravity.norm(),

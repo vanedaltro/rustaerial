@@ -59,7 +59,7 @@ If `replicate` or `attach` copies what an element refers to, the element is copi
 | `rotor`, `motor`, `battery`, `drag` | Electric propulsion and simple drag | `add-rotor-propulsion` |
 | `place`, `barometer`, `airspeed`, `gps_position`, `gps_velocity`, `optical_flow`, `rotor_speed`, `battery_voltage`, `battery_current`, `battery_charge` | Sensors that MuJoCo does not have, and where on Earth they are | `add-sensors` |
 | `sensor_errors` | How any sensor errs, and when it measures | `add-sensors` |
-| `atmosphere`, `wind` | Air and its movement | `add-flight-core`, `add-atmosphere-and-wind` |
+| `atmosphere`, `wind` | Air and its movement, see [Air and wind](#air-and-wind) | `add-atmosphere-and-wind` |
 | `aerodynamics` with `axis`, `function`, `table` | JSBSim aerodynamics | `add-jsbsim-models` |
 | `aircraft` | A whole aircraft with the elements of JSBSim | `add-jsbsim-models` |
 | `flight_control`, `autopilot`, `system` | JSBSim control systems | `add-flight-control` |
@@ -86,6 +86,11 @@ JSBSim's elements keep their names and structure, so they can be pasted in. In a
 | `aerodynamics` | `body` | `name`, `units` (`si` or `jsbsim`) |
 | `aircraft` | `body` | `name`, `origin` |
 | `place` | `latitude`, `longitude` | `altitude`, `heading`, `year` |
+| `atmosphere` | | `temperature_offset`, `graded_offset`, `sea_level_pressure`, `pressure_gradient`, `humidity` |
+| `wind` | | `velocity`, or `speed` and `from`; `profile` (`uniform`, `logarithmic`, `power` or `table`), `height`, `roughness` (needed with `logarithmic`), `exponent` |
+| `layer`, inside `wind` | `height`, `factor` | |
+| `turbulence`, inside `wind` | `wind_speed`, except with `culp` | `model` (`dryden`, `von_karman` or `culp`), `severity`, `span`; with `culp`: `gain`, `rate`, `rhythm` |
+| `gust`, inside `wind` | `velocity`, `rise` | `name`, `axes` (`world`, `compass`, `body` or `flow`), `start`, `begin` (`time` or `waits`), `hold`, `fall` |
 | `barometer`, `airspeed`, `gps_position`, `gps_velocity`, `optical_flow` | `site` | `name` |
 | `rotor_speed` | `rotor` | `name` |
 | `battery_voltage`, `battery_current`, `battery_charge` | `battery` | `name` |
@@ -93,7 +98,7 @@ JSBSim's elements keep their names and structure, so they can be pasted in. In a
 
 `spin` is `cw` or `ccw`, seen from where the thrust points to. `command` is `thrust`, `speed` or `throttle`. `ct` is thrust / (density · n² · diameter⁴) and `cp` is power / (density · n³ · diameter⁵), where n is in turns per second. They are used at every advance ratio. A table gives them over the advance ratio instead.
 
-The density of the air is the `density` of MuJoCo's `option`. If that is 0 or missing, it is 1.225 kg/m³ for rotors and `drag`. A body with a `drag` element does not also get the simple fluid forces of MuJoCo.
+The density of the air is the `density` of MuJoCo's `option`. If that is 0 or missing, it is 1.225 kg/m³ for rotors and `drag`. With an `<atmosphere>` it follows the altitude instead. A body with a `drag` element does not also get the simple fluid forces of MuJoCo.
 
 Defaults work as in MuJoCo: `<default class="small">` inside the outermost `<default>` begins with the values around it, and `class="small"` uses it. Names, and references to MuJoCo elements, cannot be defaults.
 
@@ -168,7 +173,7 @@ It is an error if `speed` is missing in such a file, or is outside of its speeds
 - A property can have a name in SI units, such as `angle_of_attack`, or one of JSBSim, such as `aero/alpha-deg`, which is in its unit. The session lists all of them below `aircraft/<name>/`.
 - With `units="jsbsim"`, all is as in a file of JSBSim: pounds and feet, only its names, and places in inches to the rear, to the right and up.
 - The axes that go together are `DRAG`, `SIDE` and `LIFT`, or `AXIAL`, `SIDE` and `NORMAL`, or `X`, `Y` and `Z` with one `frame`, which is `BODY`, `STABILITY` or `WIND`. Torques are `ROLL`, `PITCH` and `YAW` with one `frame`. [This note](notes/jsbsim-functions.md) says where each points, and describes functions and tables.
-- The air is the standard atmosphere at the altitude of the body, with the wind of the model. Like a body with `drag`, one with `aerodynamics` does not also get the simple fluid forces of MuJoCo.
+- The air is the standard atmosphere at the altitude of the body, with [the wind](#air-and-wind) at its centre of mass. Wind that differs along the span of its wing turns it, see [the guide](wind.md#a-first-flight-in-the-wind). Like a body with `drag`, one with `aerodynamics` does not also get the simple fluid forces of MuJoCo.
 
 ### Aircraft with the elements of JSBSim
 
@@ -191,13 +196,110 @@ It is an error if `speed` is missing in such a file, or is outside of its speeds
 - A `property` gives a start to a number of the aircraft, by any of its names, or defines a new one. With `fixed="true"` it never changes.
 - The ground is the plane z = 0 of the world, apart from all shapes.
 
+## Air and wind
+
+[Wind and weather](wind.md) is the guide, with the range and the cost of each part. Without these elements the wind is that of MuJoCo's `option`, the same everywhere. Only the main file can describe the air of a model.
+
+```xml
+<wind speed="5 m/s" from="270 deg" profile="logarithmic" height="10 m" roughness="0.03 m"/>
+<atmosphere/>
+```
+
+- `wind` takes its velocity from `velocity` in world axes, from `speed` and `from`, or from MuJoCo's `option`, but only from one of them. `from` is the direction on a compass from which it comes, as in a weather report; `heading` of `<place>` says where north is.
+- A `profile` changes the speed with the height z above the ground, which is at z = 0. The given velocity is that at `height`, 10 m if left out. `logarithmic` is ln(z / `roughness`) / ln(`height` / `roughness`), with no wind at the height of `roughness` and below. `power` is (z / `height`)^`exponent`, 1/7 if left out. Both hold over flat land, up to about 100 m. `table` takes the wind from elements `<layer height="20 m" factor="0.8"/>` inside of `wind`, from the lowest to the highest: `factor` is the share of the given velocity at that height. It changes in a straight line between two layers and stays the same beyond them. The direction is the same at every height.
+- Each rotor feels the wind at its own centre, each drag area at the centre of mass, each ellipsoid at its middle, and each airspeed sensor at its site.
+- With `atmosphere`, the density for rotors, `drag` and MuJoCo's fluid forces is that of the US Standard Atmosphere 1976 at their altitude, which is `altitude` of `<place>` plus z. A commanded thrust still means the thrust in `density` of MuJoCo's `option`, so a rotor pushes less high up. MuJoCo's fluid forces need a `density` or `viscosity` above zero to be there at all, and get both from the atmosphere then.
+- The attributes of `atmosphere` make [another day than the standard one](#weather), also for aircraft and barometers.
+- A wind set for one copy, such as `air/added_wind` or the term `wind` of an environment, is added to the velocity at `height`, and follows the profile too.
+
+`rustaerial run` shows the wind at a body or rotor as `body/<name>/wind` and `rotor/<name>/wind`, if it is not the same everywhere, and with an atmosphere also `air_density`.
+
+### Weather
+
+```xml
+<atmosphere temperature_offset="20 K" graded_offset="0 K" sea_level_pressure="1005 hPa" humidity="0.6"/>
+```
+
+- `temperature_offset` makes the air warmer by as much at every altitude. `graded_offset` adds to it at sea level and fades in a line to nothing at 91 km, so it changes the gradient. Each is from -90 to 90 K. The pressure at altitude follows: it falls more slowly in warm air.
+- `sea_level_pressure` is 1013.25 hPa if left out. `pressure_gradient` is how much it grows along x and y of the world, such as `1 0 hPa/km`. No wind comes from that; `<wind>` gives it.
+- `humidity` is the relative humidity at the origin of the world, from 0 to 1. The share of vapour is then the same at every altitude where the air can hold it. Humid air is lighter, and sound is faster in it.
+
+The density agrees with JSBSim within 5e-5 of its size on most days; [the guide](wind.md#how-far-to-trust-it) has the exceptions. With `<atmosphere>`, each copy has a weather of its own, and it can change during a run: `air/temperature_offset`, `air/graded_offset`, `air/sea_level_pressure` in Pa, and `air/vapor`, the mass of vapour for each mass of dry air.
+
+### Turbulence
+
+```xml
+<wind speed="8 m/s" from="270 deg"><turbulence wind_speed="8 m/s"/></wind>
+```
+
+Turbulence is random wind that is added to the other. Each vehicle has its own, also of the same model in another copy, and the same seed gives the same turbulence again.
+
+- `dryden` follows the spectrum of Dryden in the military specification MIL-F-8785C, and `von_karman` the other spectrum there. That one is closer to measurements at short waves. Its filters are within 7 % of it over the two decades around the length of the turbulence.
+- `wind_speed` is the wind 6 m above the ground that makes the turbulence. It is not taken from `<wind>`, which can be another for each copy. Below 300 m it gives the strength: the vertical part is a tenth of it, and the others are up to twice as strong near the ground. The specification calls 8 m/s light, 15 m/s moderate and 23 m/s severe.
+- `severity` gives the strength above 600 m, from 0 to 7. 3 is light, which is the default, 4 is moderate and 6 severe. Between the two heights both are mixed. 0 turns everything off.
+- `span` is how wide the vehicle is. Gusts that are about as long turn the air around it, which rolls, pitches and yaws it: each rotor then feels other air. If left out, it is the span of the aircraft, or from tip to tip of the rotors. 0 is for a point.
+- `culp` is another model of JSBSim: a wave up and down with `rate` from 0 to 30 Hz, mixed with spikes. `rhythm` is the share of the wave, from 0 to 1, and `gain` the strength of all, where 1 is 12 m/s. It has no spectrum of real air.
+
+The specification is for aircraft, which fly fast through gusts that hardly change meanwhile. A drone that hovers does not move through the air. Here the gusts pass it with `wind_speed` then, or with their own strength if that is more. This is a rule of ours and not of the specification: the strength stays right, and how fast it changes is an estimate. The turning is that of the specification if the vehicle moves through the air with at least `wind_speed`. Below that it shrinks with the airspeed, and in still air there is none, because nothing says from where the gusts come. So give a `<wind>` too, such as the one above, if gusts should roll a drone that hovers. Heights below 3 m count as 3 m. Trees and houses make stronger and shorter gusts than these models have.
+
+What each copy can change during a run: `air/turbulence/type` (0 none, 2 Culp, 3 or 4 Dryden, 5 von Kármán, as in JSBSim), `wind_speed`, `severity`, `gain`, `rate` and `rhythm` there, and `body/<name>/turbulence/span`. `body/<name>/turbulence/velocity` and `turning` show what it is now.
+
+### Gusts
+
+```xml
+<wind><gust name="front" velocity="0 6 0 m/s" start="5 s" rise="1 s" hold="2 s" fall="1 s"/></wind>
+```
+
+A gust rises as half a wave of a cosine, stays for `hold`, and falls in the same way. It is the same everywhere. `hold` is 0 and `fall` is as long as `rise` if left out.
+
+- `axes` says what `velocity` means: x, y and z of the world, or with `compass` north, west and up. With `body` it is forward, left and up of each vehicle, and with `flow` forward is where the vehicle moves through the air. Both are taken when the gust starts, and the gust does not turn with the vehicle afterwards.
+- It starts at `start`, 0 if left out. With `begin="waits"` it does not start alone: setting `gust/<name>/running` to true starts it with the next step, as often as you like, and false stops it. Started like this it ends as in JSBSim: a step that reaches beyond its end has no gust, so one that is shorter than a step never blows.
+
+Each copy can change the gust during a run: `start`, `rise`, `hold`, `fall`, `speed`, `direction`, `axes` and `time` are below `gust/<name>/`. A model can have 16 gusts.
+
+### Downbursts
+
+```xml
+<wind><downburst name="storm" position="1500 0 0 m" radius="800 m" speed="20 m/s" height="60 m"/></wind>
+```
+
+A downburst is a round column of cold air that falls to the ground and spreads to all sides. Who flies through one meets headwind, then falling air, then tailwind. The wind is that of Oseguera and Bowles (NASA TM-100632, 1988), which does not change with time and loses no air:
+
+- `speed` is the largest horizontal speed. It is reached at 1.12 times `radius` from the middle and at `height` above `position`, which is 1/20 of the radius if left out.
+- The air in the middle falls with up to 17.8 · speed · height / radius, high above the ground. At the ground nothing falls.
+- Its middle, size and speed can change during a run, as `downburst/storm/position` and so on.
+
+### Wind fields
+
+```xml
+<wind><field name="gap" file="gap.csv" position="100 0 0 m" factor="1" outside="nothing"/></wind>
+```
+
+A field is wind on a regular grid, such as the result of another program for the air around a building. The file is text:
+
+```text
+# A jet along x, strongest at y = 0
+y, u
+-1, 0
+ 0, 5
+ 1, 0
+```
+
+- The first line names the columns in any order: the place `x`, `y`, `z` in m, the moment `t` in s, and the velocity `u`, `v`, `w` along x, y and z in m/s. At least one of each group is needed. Without a place the wind is the same all along that axis, and without `t` at all times. A velocity without a column is zero.
+- Every other line is one place. The lines can have any order, but the grid must be complete, and the places along each axis evenly spaced, to 2 % of their distance. Commas, semicolons, tabs and spaces separate numbers. Empty lines and lines with `#` at the front do not count.
+- Between the places the wind is linear along each axis and in time. Before the first and after the last moment it stays as it is there. Outside of the grid there is none, or with `outside="edge"` that of the nearest edge.
+- `position` is where the origin of the file is in the world, and `factor` multiplies all velocities.
+- A model can have 16 fields, and all together 4,194,304 places. Each takes 24 bytes in the model. Each field costs time at every rotor and every drag area in every step.
+
+Downbursts, fields and the other wind are added up.
+
 ## Sensors
 
 MuJoCo's sensors stand in its element `sensor`, and [most of them are read](mjcf-support.md). The block adds those that it does not have:
 
 | Element | Numbers | What it shows |
 |---|---|---|
-| `barometer` | 1 | The pressure of the still air by the standard atmosphere, in Pa |
+| `barometer` | 1 | The pressure of the still air by the standard atmosphere at its altitude, in Pa |
 | `airspeed` | 1 | The speed of the air against the x axis of its site, in m/s |
 | `gps_position` | 3 | Where it is in the world, in m. `Place::location` turns that into latitude, longitude and altitude |
 | `gps_velocity` | 3 | Its velocity along the axes of the world, in m/s |

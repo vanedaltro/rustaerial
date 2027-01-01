@@ -14,8 +14,17 @@ pub fn load(name: &str) -> (Task, ModelBuilder) {
     (task, model)
 }
 
-const TASKS: [&str; 8] =
-    ["hover", "trajectory", "race", "landing", "motor_failure", "slung_load", "grasp", "formation"];
+const TASKS: [&str; 9] = [
+    "hover",
+    "wind",
+    "trajectory",
+    "race",
+    "landing",
+    "motor_failure",
+    "slung_load",
+    "grasp",
+    "formation",
+];
 
 #[test]
 fn all_tasks_run_and_do_not_depend_on_threads() {

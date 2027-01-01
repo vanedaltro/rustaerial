@@ -1,0 +1,6 @@
+{
+ "More humidity than there can be (accepted by MuJoCo)": null,
+ "A weather with other units (accepted by MuJoCo)": null,
+ "No pressure at the sea (accepted by MuJoCo)": null,
+ "Warmer than the limit (accepted by MuJoCo)": null
+}

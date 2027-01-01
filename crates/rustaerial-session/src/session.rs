@@ -772,6 +772,24 @@ impl Session {
         }
     }
 
+    /// Whether a change can be made later in a run, as far as one can know before.
+    pub(crate) fn check_later(&self, change: &Change) -> Result<(), SessionError> {
+        for selected in self.whole_values(&change.path, &Disk)? {
+            let path = self.values.path(selected);
+            self.check_change(selected, &path, change.copy)?;
+            let entry = self.values.entry(selected);
+            if entry.info.change == When::AtStart {
+                let problem = "it can only be changed before the first step";
+                return Err(SessionError::value(&path, problem));
+            }
+            if let Source::State { .. } | Source::Scaled { .. } = entry.source {
+                let accepted = entry.source.accept(selected.component, &change.to);
+                accepted.map_err(|problem| SessionError::value(&path, problem))?;
+            }
+        }
+        Ok(())
+    }
+
     /// Goes back to the start: the state after loading, with what was changed before
     /// the first step. Parameters keep their present values. Copies that failed run
     /// again.

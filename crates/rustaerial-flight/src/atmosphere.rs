@@ -20,13 +20,13 @@ pub struct Air<T> {
 }
 
 /// The radius of the Earth in m that turns geometric into geopotential altitude.
-const EARTH_RADIUS: f64 = 6_356_766.0;
+pub(crate) const EARTH_RADIUS: f64 = 6_356_766.0;
 /// The gas constant of air at sea level, `R*/M0`, in J/(kg K).
-const GAS_CONSTANT: f64 = 8314.32 / 28.9644;
+pub(crate) const GAS_CONSTANT: f64 = 8314.32 / 28.9644;
 /// `g0' M0/R*` in K/m: how fast pressure falls with height.
-const PRESSURE_LAPSE: f64 = 9.80665 / GAS_CONSTANT;
+pub(crate) const PRESSURE_LAPSE: f64 = 9.80665 / GAS_CONSTANT;
 /// The ratio of the specific heats.
-const HEAT_RATIO: f64 = 1.4;
+pub(crate) const HEAT_RATIO: f64 = 1.4;
 /// `beta` of equation 51, in kg/(s m K^(1/2)).
 const VISCOSITY_FACTOR: f64 = 1.458e-6;
 /// Sutherland's constant in K. Equation 51 and the tables use this value, not
@@ -34,28 +34,28 @@ const VISCOSITY_FACTOR: f64 = 1.458e-6;
 const SUTHERLAND: f64 = 110.4;
 
 /// The lowest altitude of the tables in m.
-const BOTTOM: f64 = -5_000.0;
+pub(crate) const BOTTOM: f64 = -5_000.0;
 /// The altitude in m above which air is no longer well mixed.
-const TOP: f64 = 86_000.0;
+pub(crate) const TOP: f64 = 86_000.0;
 
 /// A range of heights in which the temperature is linear (table 4).
-struct Layer {
+pub(crate) struct Layer {
     /// Geopotential altitude of its lower edge in m.
-    base: f64,
+    pub base: f64,
     /// Molecular-scale temperature there in K.
-    temperature: f64,
+    pub temperature: f64,
     /// Change of the temperature in K/m.
-    gradient: f64,
+    pub gradient: f64,
     /// Pressure there in Pa: equation 33 at the top of the layer below. A test
     /// checks that the layers join.
-    pressure: f64,
+    pub pressure: f64,
 }
 
 const fn layer(base: f64, temperature: f64, gradient: f64, pressure: f64) -> Layer {
     Layer { base, temperature, gradient, pressure }
 }
 
-const LAYERS: [Layer; 7] = [
+pub(crate) const LAYERS: [Layer; 7] = [
     layer(0.0, 288.15, -0.0065, 101325.0),
     layer(11_000.0, 216.65, 0.0, 22632.06397346291),
     layer(20_000.0, 216.65, 0.001, 5474.8886696777745),
@@ -96,10 +96,7 @@ pub fn standard_atmosphere<T: Real>(altitude: T) -> Air<T> {
     let altitude = altitude.select_less(n(BOTTOM), n(BOTTOM), altitude);
     let altitude = n(TOP).select_less(altitude, n(TOP), altitude);
 
-    // Equation 18. Gravity becomes weaker with height; this altitude is the one
-    // that needs the same energy at constant gravity.
-    let radius = n(EARTH_RADIUS);
-    let height = altitude * (radius / (radius + altitude));
+    let height = geopotential(altitude);
 
     let above = |layer: &&Layer| height >= n(layer.base);
     let layer = LAYERS.iter().rev().find(above).unwrap_or(&LAYERS[0]);
@@ -123,14 +120,25 @@ pub fn standard_atmosphere<T: Real>(altitude: T) -> Air<T> {
         // they need the scaled temperature.
         density: pressure / (n(GAS_CONSTANT) * scaled),
         speed_of_sound: (n(HEAT_RATIO * GAS_CONSTANT) * scaled).sqrt(),
-        // Equation 51.
-        viscosity: n(VISCOSITY_FACTOR) * temperature * temperature.sqrt()
-            / (temperature + n(SUTHERLAND)),
+        viscosity: viscosity(temperature),
     }
 }
 
+/// Equation 18. Gravity becomes weaker with height; this altitude is the one that needs the same
+/// energy at constant gravity.
+pub(crate) fn geopotential<T: Real>(altitude: T) -> T {
+    let radius = T::from_f64(EARTH_RADIUS);
+    altitude * (radius / (radius + altitude))
+}
+
+/// Equation 51.
+pub(crate) fn viscosity<T: Real>(temperature: T) -> T {
+    T::from_f64(VISCOSITY_FACTOR) * temperature * temperature.sqrt()
+        / (temperature + T::from_f64(SUTHERLAND))
+}
+
 /// Table 8, linear between its values.
-fn weight_ratio<T: Real>(altitude: T) -> T {
+pub(crate) fn weight_ratio<T: Real>(altitude: T) -> T {
     let n = T::from_f64;
     let mut start = MIXED;
     for pair in WEIGHT_RATIO.windows(2) {

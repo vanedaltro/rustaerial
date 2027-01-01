@@ -12,6 +12,8 @@
     <xs:choice minOccurs="0" maxOccurs="unbounded">
       <xs:element name="default" type="default"/>
       <xs:element name="place" type="place"/>
+      <xs:element name="atmosphere" type="atmosphere"/>
+      <xs:element name="wind" type="wind"/>
       <xs:element name="battery" type="battery"/>
       <xs:element name="rotor" type="rotor"/>
       <xs:element name="drag" type="drag"/>
@@ -316,6 +318,279 @@
       </xs:annotation>
     </xs:attribute>
   </xs:complexType>
+  <xs:complexType name="atmosphere">
+    <xs:annotation>
+      <xs:documentation>Lets the density of the air follow the altitude, by the US Standard Atmosphere 1976, for rotors, drag areas and, where the MuJoCo option has a density or viscosity above zero, MuJoCo's fluid forces. Without it they have one density everywhere. Aircraft and barometers always have this atmosphere. 'altitude' of &lt;place&gt; says how high the ground is. Its attributes make a day that differs from the standard, for all of them.</xs:documentation>
+    </xs:annotation>
+    <xs:attribute name="temperature_offset" type="difference_of_temperatures">
+      <xs:annotation>
+        <xs:documentation>How much warmer the air is than the standard at every altitude, from -90 to 90 K; 0 if left out. In K if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="graded_offset" type="difference_of_temperatures">
+      <xs:annotation>
+        <xs:documentation>How much warmer it is at sea level in addition, from -90 to 90 K. This fades in a line to nothing at an altitude of 91 km, so it changes the gradient; 0 if left out. In K if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="sea_level_pressure" type="pressure">
+      <xs:annotation>
+        <xs:documentation>The pressure at sea level; 1013.25 hPa if left out. In Pa if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="pressure_gradient" type="pressure_gradient_2">
+      <xs:annotation>
+        <xs:documentation>How much the pressure at sea level grows along x and y of the world; 0 0 if left out. It makes no wind. In Pa/m if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="humidity" type="number">
+      <xs:annotation>
+        <xs:documentation>The relative humidity at the origin of the world, from 0 to 1; 0 if left out. The share of vapour is the same at every altitude where the air can hold it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+  <xs:complexType name="wind">
+    <xs:annotation>
+      <xs:documentation>The steady wind, and how it changes with the height, with the place and with time. The ground is at z = 0. Its velocity is 'velocity', or 'speed' and 'from', or else 'wind' of the MuJoCo option.</xs:documentation>
+    </xs:annotation>
+    <xs:choice minOccurs="0" maxOccurs="unbounded">
+      <xs:element name="layer" type="layer"/>
+      <xs:element name="turbulence" type="turbulence"/>
+      <xs:element name="gust" type="gust"/>
+      <xs:element name="downburst" type="downburst"/>
+      <xs:element name="field" type="field"/>
+      <xs:element name="include" type="include"/>
+    </xs:choice>
+    <xs:attribute name="velocity" type="velocity_3">
+      <xs:annotation>
+        <xs:documentation>The velocity of the air in world axes. In m/s if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="speed" type="velocity">
+      <xs:annotation>
+        <xs:documentation>Its speed; needs 'from'. In m/s if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="from" type="angle">
+      <xs:annotation>
+        <xs:documentation>Where it comes from on a compass that knows true north, as in a weather report: 270 deg is a west wind. 'heading' of &lt;place&gt; says where north is. In rad if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="profile">
+      <xs:annotation>
+        <xs:documentation>How it changes with the height z: not at all, which is the default; with ln(z / roughness) / ln(height / roughness); with (z / height) ^ exponent; or by the elements &lt;layer&gt;.</xs:documentation>
+      </xs:annotation>
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:enumeration value="uniform"/>
+          <xs:enumeration value="logarithmic"/>
+          <xs:enumeration value="power"/>
+          <xs:enumeration value="table"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="height" type="length">
+      <xs:annotation>
+        <xs:documentation>The height at which a wind with a profile has the given velocity; 10 m if left out. In m if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="roughness" type="length">
+      <xs:annotation>
+        <xs:documentation>The roughness length of the ground, which a logarithmic profile needs: about 0.0002 m for water, 0.03 m for grass, 0.5 m for a suburb. There is no wind below this height. In m if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="exponent" type="number">
+      <xs:annotation>
+        <xs:documentation>The exponent of a power profile, from 0 to 1; 1/7 if left out.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+  <xs:complexType name="layer">
+    <xs:annotation>
+      <xs:documentation>A height in the table of a wind with the profile 'table'. Between two heights the wind changes in a straight line, and it stays the same below the first and above the last.</xs:documentation>
+    </xs:annotation>
+    <xs:attribute name="height" use="required" type="length">
+      <xs:annotation>
+        <xs:documentation>The height above the ground, more than that of the layer before. In m if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="factor" use="required" type="number">
+      <xs:annotation>
+        <xs:documentation>The wind there as a share of the velocity of &lt;wind&gt;.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+  <xs:complexType name="turbulence">
+    <xs:annotation>
+      <xs:documentation>Random wind, which each vehicle has for itself. It is added to the other wind.</xs:documentation>
+    </xs:annotation>
+    <xs:attribute name="model">
+      <xs:annotation>
+        <xs:documentation>Its model: 'dryden' of MIL-F-8785C, which is the default, 'von_karman' of the same specification, or 'culp', which JSBSim has too.</xs:documentation>
+      </xs:annotation>
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:enumeration value="dryden"/>
+          <xs:enumeration value="von_karman"/>
+          <xs:enumeration value="culp"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="wind_speed" type="velocity">
+      <xs:annotation>
+        <xs:documentation>The speed of the wind 6 m above the ground, which gives the strength below 600 m: 8 m/s is light, 15 m/s moderate and 23 m/s severe turbulence. Needed, except for 'culp'. In m/s if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="severity" type="number">
+      <xs:annotation>
+        <xs:documentation>The strength above 300 m, from 0 to 7: 3 is light, which is the default, 4 moderate and 6 severe. 0 turns the turbulence off at every height.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="span" type="length">
+      <xs:annotation>
+        <xs:documentation>The wing span, which says how turbulence turns the air around a vehicle; 0 for turbulence that does not turn. If left out, that of the aircraft, or from tip to tip of the rotors. In m if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="gain" type="number">
+      <xs:annotation>
+        <xs:documentation>Only for 'culp': its strength, from 0 to 1; 1 if left out, which is up to 12 m/s.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="rate" type="rate">
+      <xs:annotation>
+        <xs:documentation>Only for 'culp': how often it goes up and down, to 30 Hz; 10 Hz if left out. In Hz if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="rhythm" type="number">
+      <xs:annotation>
+        <xs:documentation>Only for 'culp': the share of the rhythm, from 0 to 1; 0.1 if left out. The rest is random spikes.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+  <xs:complexType name="gust">
+    <xs:annotation>
+      <xs:documentation>Wind that rises as half a cosine, stays and falls in the same way. It is the same everywhere, and it is added to the other wind.</xs:documentation>
+    </xs:annotation>
+    <xs:attribute name="name" type="xs:string">
+      <xs:annotation>
+        <xs:documentation>Its name, for others to refer to.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="velocity" use="required" type="velocity_3">
+      <xs:annotation>
+        <xs:documentation>The velocity of its air where it is strongest. In m/s if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="axes">
+      <xs:annotation>
+        <xs:documentation>The axes of the velocity: those of the world, which is the default; north, west and up; or those of each vehicle at the start of the gust. 'body' is forward, left and up, and with 'flow' forward is along the velocity through the air.</xs:documentation>
+      </xs:annotation>
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:enumeration value="world"/>
+          <xs:enumeration value="compass"/>
+          <xs:enumeration value="body"/>
+          <xs:enumeration value="flow"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="start" type="time">
+      <xs:annotation>
+        <xs:documentation>When it starts; 0 if left out. In s if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="begin">
+      <xs:annotation>
+        <xs:documentation>What starts it: 'time', which is the default, or nothing if it 'waits' for somebody who sets gust/&lt;name&gt;/running.</xs:documentation>
+      </xs:annotation>
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:enumeration value="time"/>
+          <xs:enumeration value="waits"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="rise" use="required" type="time">
+      <xs:annotation>
+        <xs:documentation>How long it rises. In s if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="hold" type="time">
+      <xs:annotation>
+        <xs:documentation>How long it stays at its strongest; 0 if left out. In s if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="fall" type="time">
+      <xs:annotation>
+        <xs:documentation>How long it falls; as long as it rises if left out. In s if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+  <xs:complexType name="downburst">
+    <xs:annotation>
+      <xs:documentation>A round column of air that falls from a cloud and spreads over the ground to all sides, by the model of Oseguera and Bowles. Its wind is added to the others.</xs:documentation>
+    </xs:annotation>
+    <xs:attribute name="name" type="xs:string">
+      <xs:annotation>
+        <xs:documentation>Its name, for others to refer to.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="position" use="required" type="length_3">
+      <xs:annotation>
+        <xs:documentation>Where its middle meets the ground, in the world. In m if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="radius" use="required" type="length">
+      <xs:annotation>
+        <xs:documentation>The radius of the falling column. The wind outward is strongest at 1.12 times this. In m if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="speed" use="required" type="velocity">
+      <xs:annotation>
+        <xs:documentation>The largest horizontal speed of its air. Below zero, the air streams in and rises. In m/s if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="height" type="length">
+      <xs:annotation>
+        <xs:documentation>How high above 'position' the wind outward is strongest; 1/20 of the radius if left out. The air in the middle falls with up to 17.8 speed * height / radius. In m if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+  <xs:complexType name="field">
+    <xs:annotation>
+      <xs:documentation>Wind on a regular grid in space, and optionally over time, from a file. It is added to the other wind.</xs:documentation>
+    </xs:annotation>
+    <xs:attribute name="name" type="xs:string">
+      <xs:annotation>
+        <xs:documentation>Its name, for others to refer to.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="file" use="required" type="xs:string">
+      <xs:annotation>
+        <xs:documentation>The file, seen from the file with this element. Its first line names columns, such as 't x y z u v w', and each other line has the velocity u v w in m/s at a moment t in s and a place x y z in m.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="position" type="length_3">
+      <xs:annotation>
+        <xs:documentation>Where the origin of the places in the file is in the world; 0 0 0 if left out. In m if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="factor" type="number">
+      <xs:annotation>
+        <xs:documentation>The velocities are multiplied by this; 1 if left out.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="outside">
+      <xs:annotation>
+        <xs:documentation>What it adds outside of its grid: nothing, which is the default, or the wind at the nearest edge.</xs:documentation>
+      </xs:annotation>
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:enumeration value="nothing"/>
+          <xs:enumeration value="edge"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+  </xs:complexType>
   <xs:complexType name="battery">
     <xs:annotation>
       <xs:documentation>A battery that feeds motors.</xs:documentation>
@@ -575,7 +850,7 @@
   </xs:complexType>
   <xs:complexType name="barometer">
     <xs:annotation>
-      <xs:documentation>A sensor for the pressure of the still air, in Pa. It follows the standard atmosphere.</xs:documentation>
+      <xs:documentation>A sensor for the pressure of the still air, in Pa. It follows &lt;atmosphere&gt;, or the standard one without it.</xs:documentation>
     </xs:annotation>
     <xs:attribute name="name" type="xs:string">
       <xs:annotation>
@@ -826,6 +1101,11 @@
       <xs:pattern value="\s*[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?(\s+(A|mA))?\s*"/>
     </xs:restriction>
   </xs:simpleType>
+  <xs:simpleType name="difference_of_temperatures">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="\s*[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?(\s+(K|degC|degF))?\s*"/>
+    </xs:restriction>
+  </xs:simpleType>
   <xs:simpleType name="length">
     <xs:restriction base="xs:string">
       <xs:pattern value="\s*[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?(\s+(m|cm|mm|inch|in|ft))?\s*"/>
@@ -849,6 +1129,16 @@
   <xs:simpleType name="number_or_3">
     <xs:restriction base="xs:string">
       <xs:pattern value="\s*[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?((\s+[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?){2})?\s*"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="pressure">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="\s*[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?(\s+(Pa|hPa|kPa|mbar))?\s*"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="pressure_gradient_2">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="\s*[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?(\s+[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?){1}(\s+(Pa/m|hPa/km))?\s*"/>
     </xs:restriction>
   </xs:simpleType>
   <xs:simpleType name="rate">
@@ -899,6 +1189,16 @@
   <xs:simpleType name="time">
     <xs:restriction base="xs:string">
       <xs:pattern value="\s*[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?(\s+(s|ms))?\s*"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="velocity">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="\s*[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?(\s+(m/s|cm/s|mm/s|km/h))?\s*"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="velocity_3">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="\s*[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?(\s+[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?){2}(\s+(m/s|cm/s|mm/s|km/h))?\s*"/>
     </xs:restriction>
   </xs:simpleType>
   <xs:simpleType name="version">

@@ -23,6 +23,7 @@ mod units;
 
 use std::collections::{HashMap, HashSet};
 
+use rustaerial_model::air::AtmosphereSpec;
 use rustaerial_model::aircraft::{AircraftSpec, Stored};
 use rustaerial_model::scene::Scene;
 use rustaerial_model::{BodyHandle, BodySpec, Element as Part, JointKind, JointSpec, ModelBuilder};
@@ -116,6 +117,8 @@ pub(crate) fn compile(
     let mut builder = ModelBuilder::new();
     let start = start.map_or_else(start::world, |(name, file)| start::read(name, file, report));
     builder.options = start.options;
+    // JSBSim lets every aircraft change its weather.
+    builder.air.atmosphere = Some(AtmosphereSpec::default());
     let name = root.value("name").map(str::trim).filter(|name| !name.is_empty());
     let name = name.unwrap_or("aircraft");
     let body = builder.add_body(

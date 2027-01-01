@@ -13,6 +13,7 @@ use crate::registry::{Action, Command, End, Entry, Observe, Randomise, Registry,
 use crate::settings::suggestion;
 use crate::setup::vehicles;
 use crate::tables::Sizes;
+use crate::terms::random::air::prepare;
 use crate::{CommandPlace, EnvError, Field, ResetMode, Settings, Setup, Task, TermSpec};
 
 /// Everything that threads share.
@@ -290,6 +291,7 @@ fn setup<T: Real>(task: &mut Task, builder: &ModelBuilder) -> Result<Setup<T>, E
     if !task.sensors {
         builder.clear_sensors();
     }
+    prepare(&task.random, &mut builder.air)?;
     let model = Arc::new(builder.build::<T>()?);
     let vehicles = vehicles(&model, &task.vehicles)?;
     task.vehicles = vehicles.iter().map(|vehicle| vehicle.name.clone()).collect();

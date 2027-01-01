@@ -1,0 +1,135 @@
+# Winds with a velocity that is not clear (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<wind velocity="1 0 0" speed="1" from="0"/>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body></worldbody></mujoco>
+> main.xml:3:1: error: <wind>: a wind has either a 'velocity' or 'speed' and 'from', not both
+# A speed without a direction (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<wind speed="5 m/s"/>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body></worldbody></mujoco>
+> main.xml:3:1: error: <wind>: attribute 'from' is missing
+# A direction without a speed (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<wind from="90 deg" profile="power"/>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body></worldbody></mujoco>
+> main.xml:3:1: error: <wind>: attribute 'speed' is missing
+# A direction beyond a full turn (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<wind speed="5 m/s" from="400"/>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body></worldbody></mujoco>
+> main.xml:3:21: error: <wind>: 'from' must be from -360 to 360 deg
+# Two winds and two atmospheres (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<wind speed="5 m/s" from="40 deg"/><wind/><atmosphere/><atmosphere/>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body></worldbody></mujoco>
+> main.xml:3:36: error: <wind>: <aerial> can have only one, and has one at main.xml:3:1
+> main.xml:3:56: error: <atmosphere>: <aerial> can have only one, and has one at main.xml:3:43
+# A wind against the ground (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<wind velocity="1 0" height="0 m" profile="log" roughness="1 s" exponent="-1"/>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body></worldbody></mujoco>
+> main.xml:3:7: error: <wind>: attribute 'velocity' needs 3 numbers
+> main.xml:3:22: error: <wind>: attribute 'height' must be greater than 0
+> main.xml:3:35: error: <wind>: attribute 'profile' must be 'uniform' or 'logarithmic' or 'power' or 'table'
+> main.xml:3:49: error: <wind>: attribute 'roughness' has the unit 's', but a length is in m, cm, mm, inch, in, ft
+> main.xml:3:65: error: <wind>: attribute 'exponent' must not be negative
+# Profiles without what they need (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<wind velocity="1 0 0" profile="logarithmic"/>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body></worldbody></mujoco>
+> main.xml:3:1: error: <wind>: attribute 'roughness' is missing: a logarithmic profile needs it
+# A roughness above the height of the wind (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<wind velocity="1 0 0" profile="logarithmic" roughness="12 m"/>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body></worldbody></mujoco>
+> main.xml:3:1: error: <wind>: the roughness must be above zero, and the height of the wind above the roughness
+# An exponent that is too large (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<wind velocity="1 0 0" profile="power" exponent="1.5"/>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body></worldbody></mujoco>
+> main.xml:3:1: error: <wind>: the height of the wind must be above zero, and the exponent from 0 to 1
+# What a profile does not use
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<wind velocity="1 0 0" height="2 m" roughness="0.1 m" exponent="0.2"/>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body></worldbody></mujoco>
+> main.xml:3:24: warning: <wind>: this has no effect: only a profile that is logarithmic or power uses it
+> main.xml:3:37: warning: <wind>: this has no effect: only a profile that is logarithmic uses it
+> main.xml:3:55: warning: <wind>: this has no effect: only a profile that is power uses it
+# A wind in the option and in the block (accepted by MuJoCo)
+<mujoco><option wind="1 0 0"/><custom><text name="rustaerial"><![CDATA[
+<aerial version="1"><wind velocity="1 0 0"/></aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body></worldbody></mujoco>
+> main.xml:2:21: error: <wind>: 'wind' of the MuJoCo option is not zero either; give the wind only once
+# Elements that the wind does not have (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<wind><gusts/></wind><atmosphere delta="3"/>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body></worldbody></mujoco>
+> main.xml:3:7: error: <gusts>: this element is unknown inside <wind>; did you mean 'gust'?
+> main.xml:3:34: error: <atmosphere>: unknown attribute 'delta'
+# A table of the wind without layers (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<wind velocity="1 0 0" profile="table"/>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body></worldbody></mujoco>
+> main.xml:3:1: error: <wind>: a profile that is a table needs at least one <layer>
+# Wrong layers (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<wind velocity="1 0 0" profile="table"><layer height="1 s" factor="1"/><layer height="3 m"/></wind>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body></worldbody></mujoco>
+> main.xml:3:47: error: <layer>: attribute 'height' has the unit 's', but a length is in m, cm, mm, inch, in, ft
+> main.xml:3:72: error: <layer>: attribute 'factor' is missing
+# Layers that do not go up (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<wind velocity="1 0 0" profile="table"><layer height="3" factor="1"/><layer height="3" factor="2"/></wind>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body></worldbody></mujoco>
+> main.xml:3:1: error: <wind>: each height of the table must be above the one before
+# Layers that nothing uses
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<wind velocity="1 0 0"><layer height="3" factor="1"/></wind>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body></worldbody></mujoco>
+> main.xml:3:24: warning: <layer>: this has no effect: only a profile that is a table uses it

@@ -1,10 +1,12 @@
 //! The commands. Each calls the session layer and says what happened, once for people
 //! and once for programs.
 
+use rustaerial_live::{Mark, Marks, marks_now};
 use rustaerial_session::{
-    BenchRequest, ContactInfo, ConvertRequest, ConvertTarget, CopyFailure, ImportRequest, Length,
-    LoadRequest, Problem, Reading, RecordRate, RecordRequest, RecordingSummary, RenderRequest,
-    RenderSummary, RunSummary, Session, SessionError, SessionInfo, Speed, TouchInfo,
+    BenchRequest, ContactInfo, ConvertRequest, ConvertTarget, CopyFailure, ImportRequest,
+    LaterChange, Length, LoadRequest, Problem, Reading, RecordRate, RecordRequest,
+    RecordingSummary, RenderRequest, RenderSummary, RunSummary, Session, SessionError, SessionInfo,
+    Speed, TouchInfo,
 };
 use serde::Serialize;
 
@@ -86,6 +88,10 @@ pub struct Flown<'s> {
     pub recording: Option<&'s RecordingSummary>,
 }
 
+fn later(texts: &[String]) -> Result<Vec<LaterChange>, SessionError> {
+    texts.iter().map(|text| LaterChange::from_text(text)).collect()
+}
+
 fn run(arguments: &Run) -> Result<Answer, SessionError> {
     let mut session = Session::load(&LoadRequest {
         copies: arguments.copies,
@@ -94,8 +100,9 @@ fn run(arguments: &Run) -> Result<Answer, SessionError> {
     })?;
     let length = arguments.steps.map_or(Length::Seconds(arguments.seconds), Length::Steps);
     let speed = arguments.speed.map_or(Speed::Fast, Speed::RealTime);
+    let later = later(&arguments.at)?;
     // Before the recording, which can replace a file.
-    session.check_run(length, speed)?;
+    session.check_scheduled(length, speed, &later)?;
     if let Some(path) = &arguments.record {
         session.start_recording(&RecordRequest {
             path: path.clone(),
@@ -109,7 +116,7 @@ fn run(arguments: &Run) -> Result<Answer, SessionError> {
             overwrite: arguments.overwrite,
         })?;
     }
-    let summary = session.run(length, speed)?;
+    let summary = session.run_scheduled(length, speed, &later)?;
     let recording = if session.is_recording() { Some(session.finish_recording()?) } else { None };
 
     let final_state = session.present_state(0)?;
@@ -137,6 +144,9 @@ pub struct Drawn<'s> {
     #[serde(flatten)]
     loaded: Loaded<'s>,
     pub picture: &'s RenderSummary,
+    /// How long the arrows are.
+    #[serde(skip_serializing_if = "<[_]>::is_empty")]
+    pub scales: &'s [String],
     /// If the simulation failed before, the picture shows the last valid state.
     pub failures: &'s [CopyFailure],
     pub time: f64,
@@ -145,22 +155,37 @@ pub struct Drawn<'s> {
 fn render(arguments: &Render) -> Result<Answer, SessionError> {
     let mut session = Session::load(&arguments.start.request()?)?;
     let mut failures = Vec::new();
+    let later = later(&arguments.at)?;
     // A run of no length is refused.
-    if arguments.seconds != 0.0 {
-        failures = session.run(Length::Seconds(arguments.seconds), Speed::Fast)?.failures;
+    if arguments.seconds != 0.0 || !later.is_empty() {
+        let length = Length::Seconds(arguments.seconds);
+        failures = session.run_scheduled(length, Speed::Fast, &later)?.failures;
     }
     let [width, height] = arguments.size;
-    let picture = session.render(&RenderRequest {
+    let request = RenderRequest {
         width,
         height,
         camera: arguments.camera.clone(),
         software: arguments.software,
         overwrite: arguments.overwrite,
         ..RenderRequest::file(&arguments.output)
-    })?;
+    };
+    let mut marks = Marks::default();
+    for mark in arguments.show.iter().map(|shown| Mark::from(*shown)) {
+        if !marks.has(mark) {
+            marks.toggle(mark);
+        }
+    }
+    let (picture, scales) = if marks == Marks::default() {
+        (session.render(&request)?, Vec::new())
+    } else {
+        let (overlay, scales) = marks_now(&session, marks)?;
+        (session.render_under(&request, &overlay)?, scales)
+    };
     let answer = Drawn {
         loaded: Loaded::from(&session),
         picture: &picture,
+        scales: &scales,
         failures: &failures,
         time: session.time(),
     };

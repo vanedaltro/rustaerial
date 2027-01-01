@@ -2,6 +2,7 @@
 
 use rustaerial::Model;
 use rustaerial::flight::AircraftForces;
+use rustaerial::model::air::AirSlot;
 use rustaerial::model::aircraft::{Listed, Signal, Source as From, View};
 use rustaerial::model::{Quantity, StageInput};
 
@@ -84,6 +85,10 @@ fn place_of(model: &Model<f64>, number: usize, view: &View) -> Option<(Slots, Sc
     let is_north = place.heading == 0.0;
     let ((quantity, first), sign, offset) = match view.source {
         From::Stored(place) => ((Quantity::Properties, aircraft.stored + place), 1.0, 0.0),
+        From::Air(value) => {
+            let AirSlot { place, factor, offset } = value.slot(model.air())?;
+            ((Quantity::Air, place), factor, offset)
+        }
         From::Signal(Signal::Altitude) => (position(2)?, 1.0, place.altitude),
         From::Signal(Signal::Height) => (position(2)?, 1.0, 0.0),
         From::Signal(Signal::WindNorth) if is_north => ((Quantity::Variation, 0), 1.0, wind.x),

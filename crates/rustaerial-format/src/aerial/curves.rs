@@ -138,7 +138,7 @@ pub(super) fn parse(
 }
 
 /// The cells of a line, each with the position of its first letter in it.
-fn cells(line: &str) -> impl Iterator<Item = (usize, &str)> {
+pub(super) fn cells(line: &str) -> impl Iterator<Item = (usize, &str)> {
     let is_between = |c: char| c.is_whitespace() || c == ',' || c == ';';
     line.split(is_between).filter(|cell| !cell.is_empty()).map(move |cell| {
         // Both are parts of the same text.
