@@ -33,7 +33,7 @@ pub fn servos<T: Real>(integrator: Integrator) -> Arc<Model<T>> {
     }
     let joint = |body| TargetSpec::Joint { body, joint: 0, in_parent: false };
     let site = |body| MountSpec { body, position: Vec3::ZERO, attitude: Quat::IDENTITY };
-    let range = |upper| Some(Range { lower: -upper, upper });
+    let range = |upper: f64| Some(Range { lower: -upper, upper });
     let hinge = JointPlace { body: arm, joint: 0 };
     let tendon = builder.add_tendon(TendonSpec {
         path: TendonPathSpec::Fixed(vec![(hinge, 0.5)]),

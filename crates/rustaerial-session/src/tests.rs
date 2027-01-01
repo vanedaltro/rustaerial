@@ -118,10 +118,13 @@ fn find_every_number(mut session: Session) {
         }
     }
     assert!(expected.is_empty(), "without a name: {:?}", expected.values());
-    let equalities = session.read_all("equality/*/active", 1).unwrap();
-    assert_eq!(equalities.len(), model.equalities().len());
-    for (equality, active) in model.equalities().iter().zip(equalities) {
-        assert_eq!(active.data, Data::Flag(!equality.is_active));
+    // A pattern that finds nothing is an error.
+    if !model.equalities().is_empty() {
+        let equalities = session.read_all("equality/*/active", 1).unwrap();
+        assert_eq!(equalities.len(), model.equalities().len());
+        for (equality, active) in model.equalities().iter().zip(equalities) {
+            assert_eq!(active.data, Data::Flag(!equality.is_active));
+        }
     }
     if model.sensors().is_empty() {
         return;
