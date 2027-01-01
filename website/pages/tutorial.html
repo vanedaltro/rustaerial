@@ -1,0 +1,41 @@
+<div class="doc"><aside aria-label="On this page"><a href="#install">Install</a><a href="#look">Look at a model</a><a href="#hover">Hover</a><a href="#change">Change something</a><a href="#record">Record a flight</a><a href="#picture">Take a picture</a><a href="#watch">Watch and fly it</a><a href="#cad">Your own drawing</a><a href="#train">Train a policy</a><a href="#wrong">When something is wrong</a></aside><main id="main">
+<h1>From nothing to a first flight</h1>
+<p class="lead">Install rustaerial, let a quadcopter hover, change it, draw it, and train a policy. You need no Rust knowledge, but you need Rust itself, because there is no ready-made program yet.</p>
+<h2 id="install">Install</h2><p><a href="https://rustup.rs">Install Rust</a>, then get rustaerial and build it. All commands are the same on Linux, macOS and Windows.</p>
+<div class="code"><pre data-doc="docs/tutorial.md"><code>git clone https://github.com/vanedaltro/rustaerial
+cd rustaerial
+cargo install --locked --path crates/rustaerial-cli</code></pre></div>
+<h2 id="look">Look at a model</h2><p>The example is a quadcopter of 1.2 kg. Is the file right, and what does it need to hover?</p><div class="code"><pre data-doc="docs/tutorial.md"><code>rustaerial check examples/quadrotor.xml</code></pre></div>
+<pre class="out" tabindex="0" data-doc="docs/tutorial.md"><code>examples/quadrotor.xml is valid: 1 body, 1 joint, 4 actuators, 4 rotors, 1 battery, 3 sensors</code></pre>
+<div class="code"><pre data-doc="docs/tutorial.md"><code>rustaerial inspect examples/quadrotor.xml</code></pre></div>
+<pre class="out" tabindex="0" data-doc="docs/tutorial.md"><code>quadrotor: 1 body, 1 joint, 4 actuators, 4 rotors, 1 battery, 3 sensors
+  mass       1.2 kg
+  step       0.002 s
+  to hover   --set "actuator/*/control=2.943" --settle-rotors</code></pre>
+<p>Control values are thrusts in newtons here. The weight is 1.2 kg · 9.81 m/s² = 11.772 N, and each of the four rotors carries a quarter of it.</p><h2 id="hover">Hover</h2><p>Copy the line from <code>inspect</code> into a flight of five seconds:</p><div class="code"><pre data-doc="docs/tutorial.md"><code>rustaerial run examples/quadrotor.xml --seconds 5 --set "actuator/*/control=2.943" --settle-rotors</code></pre></div>
+<pre class="out" tabindex="0" data-doc="docs/tutorial.md"><code>State after 5 s:
+  body/chassis/position          ... 1  ... m
+...
+  battery/pack/charge_left       0.993424</code></pre>
+<p>The drone began at a height of 1 m, the third number of its position, and still is there. The battery has 99.3 % of its charge left.</p><p><code>--set</code> changes any value by its path, and <code>*</code> stands for all names. <code>--settle-rotors</code> starts with rotors that already turn; without it, the drone sinks until they do.</p><h2 id="change">Change something</h2><p>A camera makes the drone heavier. The file stays as it is:</p><div class="code"><pre data-doc="docs/tutorial.md"><code>rustaerial run examples/quadrotor.xml --seconds 2 --set "actuator/*/control=2.943" --settle-rotors --set body/chassis/mass=1.5</code></pre></div>
+<p>Its thrust is still that for 1.2 kg, so it sinks and ends on the floor, and the answer lists the four contacts. What does it need now?</p><div class="code"><pre data-doc="docs/tutorial.md"><code>rustaerial inspect examples/quadrotor.xml --set body/chassis/mass=1.5</code></pre></div>
+<pre class="out" tabindex="0" data-doc="docs/tutorial.md"><code>  to hover   --set "actuator/*/control=3.67875" --settle-rotors</code></pre>
+<p>Which other values are there? Look for a word:</p><div class="code"><pre data-doc="docs/tutorial.md"><code>rustaerial inspect examples/quadrotor.xml battery</code></pre></div>
+<h2 id="record">Record a flight</h2><p>This writes the height and the speeds of the rotors to a file, 50 times in each simulated second. Any spreadsheet opens it. With a name that ends with <code>.parquet</code>, the file is smaller and faster to read.</p><div class="code"><pre data-doc="docs/tutorial.md"><code>rustaerial run examples/quadrotor.xml --seconds 2 --set "actuator/*/control=2.943" --record flight.csv --rate 50 --value body/chassis/position/z --value "rotor/*/speed"</code></pre></div>
+<pre class="out" tabindex="0" data-doc="docs/tutorial.md"><code>Recorded 101 rows with 7 columns to flight.csv</code></pre>
+<h2 id="picture">Take a picture</h2><p>This draws the drone after two seconds, without a window. It needs a graphics card, or on Linux the package <code>mesa-vulkan-drivers</code>.</p><div class="code"><pre data-doc="docs/tutorial.md"><code>rustaerial render examples/quadrotor.xml --output drone.png --seconds 2 --set "actuator/*/control=2.943" --settle-rotors</code></pre></div>
+<h2 id="watch">Watch and fly it</h2><p>In the terminal, press Space to run and <code>F</code> to let an autopilot hold the drone. <code>8</code>, <code>2</code>, <code>4</code> and <code>6</code> move it, <code>u</code> and <code>d</code> change the height, and <code>?</code> shows all keys.</p><div class="code"><pre data-doc="docs/terminal.md"><code>rustaerial tui examples/quadrotor.xml --set "actuator/*/control=2.943" --settle-rotors</code></pre></div>
+<img class="shot" src="images/terminal.png" width="1566" height="1026" loading="lazy" alt="The terminal app while a drone flies through the race course"><p>With a window, and for a gamepad, use the desktop app:</p><div class="code"><pre data-doc="docs/viewer.md"><code>cargo install --locked --path crates/rustaerial-studio
+rustaerial-studio examples/race.xml</code></pre></div>
+<h2 id="cad">Begin with your own drawing</h2><p>Look first at what a STEP, glTF, STL or OBJ file has. This writes nothing:</p><div class="code"><pre data-doc="docs/cad-import.md"><code>rustaerial import examples/cad/quadcopter.step</code></pre></div>
+<p>Then weigh the vehicle, look up the data of the motor and the battery, and agree with what was found:</p><div class="code"><pre data-doc="docs/cad-import.md"><code>rustaerial import examples/cad/quadcopter.step --accept --weighed 0.45 --battery 4,1.5,0.012 --motor 2400,0.08,0.8 --output drone</code></pre></div>
+<p>The answer ends with the command that lets it hover:</p><div class="code"><pre data-doc="docs/cad-import.md"><code>rustaerial run drone/quadcopter.xml --set "body/quadcopter/position=0 0 1" --set "actuator/*/control=1.10362" --settle-rotors</code></pre></div>
+<h2 id="train">Train a policy</h2><p>With Python 3.11 or later, in the folder of the repository. This is for macOS and Linux:</p><div class="code"><pre data-doc="docs/learning.md"><code>python -m venv ~/rustaerial-venv &amp;&amp; . ~/rustaerial-venv/bin/activate
+pip install -r crates/rustaerial-python/tests/requirements.txt
+maturin build --release -m crates/rustaerial-python/Cargo.toml -o wheels
+pip install wheels/*.whl
+python training/train.py training/hover.toml --seed 1 --out hover-1</code></pre></div>
+<p>It trains a small network to hold a quadcopter at a point, and then flies 1,000 other episodes to say how often it succeeds. To look inside while it learns, add <code>--watch</code> and run this in another terminal:</p><div class="code"><pre data-doc="docs/terminal.md"><code>rustaerial tui --training</code></pre></div>
+<p><a href="https://github.com/vanedaltro/rustaerial/blob/main/docs/learning.md">Learning to fly</a> explains tasks of your own, and what to check before you trust a result.</p><h2 id="wrong">When something is wrong</h2><p>Mistakes name the file, the line, the position and what was probably meant:</p><pre class="out" tabindex="0" data-doc="docs/tutorial.md"><code>broken.xml:5:24: error: &lt;geom&gt;: unknown attribute 'mas'; did you mean 'mass'?</code></pre>
+<p>For scripts, <code>--json</code> works with every command, and the exit code says what happened. <a href="api.html#command-line">The API page</a> lists both.</p>
+</main></div>

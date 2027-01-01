@@ -166,7 +166,7 @@ mod tests {
     fn dryden_has_the_strength_and_covariance_of_the_specification() {
         for (shape, covariance) in [
             (Shape::DrydenAlong, (|x: f64| (-x).exp()) as fn(f64) -> f64),
-            (Shape::DrydenAcross, |x| (-x).exp() * (1.0 - 0.5 * x)),
+            (Shape::DrydenAcross, |x: f64| (-x).exp() * (1.0 - 0.5 * x)),
         ] {
             let steady = steady(shape);
             assert!((total(&steady) - 1.0).abs() < 1e-14, "{shape:?}");

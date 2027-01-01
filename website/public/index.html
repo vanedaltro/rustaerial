@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>rustaerial: teach robots to fly</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="An open-source simulator in Rust for robots that fly. Rotors, motors and batteries, joints, contact and sensors, thousands of drones at once, for reinforcement learning.">
+<meta name="theme-color" content="#8fcbe2">
+<meta property="og:title" content="rustaerial: teach robots to fly">
+<meta property="og:description" content="An open-source simulator in Rust for robots that fly. Rotors, motors and batteries, joints, contact and sensors, thousands of drones at once, for reinforcement learning.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://vanedaltro.github.io/rustaerial/images/flight.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="images/icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top"><div class="in"><a class="brand" href="index.html" aria-label="rustaerial"><svg viewBox="0 0 30 30" aria-hidden="true"><g fill="none" stroke="#13242e" stroke-width="2.4"><path d="M8 8l14 14M22 8L8 22"/><circle cx="7" cy="7" r="4.6"/><circle cx="23" cy="23" r="4.6"/></g><g fill="none" stroke="#d6127e" stroke-width="2.4"><circle cx="23" cy="7" r="4.6"/><circle cx="7" cy="23" r="4.6"/></g><circle cx="15" cy="15" r="3" fill="#13242e"/></svg><span>rustaerial</span></a><nav aria-label="Pages"><a href="index.html#features">Features</a><a href="index.html#install">Install</a><a href="tutorial.html">Tutorial</a><a href="api.html">API</a><a href="https://github.com/vanedaltro/rustaerial">GitHub</a></nav></div></header>
+<main id="main">
+<section class="hero">
+<img class="fallback" src="images/flight.jpg" alt="Drones fly through orange gates above a chart with contour lines">
+<canvas id="flight" aria-label="A recorded flight in 3D. Drag to look around."></canvas>
+<div class="words">
+<h1>Teach robots to&nbsp;fly</h1>
+<p class="lead">rustaerial is an open-source simulator in Rust for robots that fly. It joins rotors, motors and batteries with the joints and contact of a robotics engine, and runs thousands of drones at once for reinforcement learning.</p>
+<div class="row"><a class="button main" href="#install">Install it</a><a class="button" href="tutorial.html">Make a first flight</a></div>
+</div>
+<div class="panel">
+<div id="flight-buttons">
+<div class="tabs" role="group" aria-label="Flights"><button type="button" data-flight="race" aria-pressed="true">Race</button><button type="button" data-flight="formation" aria-pressed="false">Formation</button><button type="button" data-flight="slung_load" aria-pressed="false">Load on a rope</button><button type="button" data-flight="motor_failure" aria-pressed="false">Motor failure</button><button type="button" id="ride" aria-pressed="false">Ride along</button><button type="button" id="stop">Pause</button></div>
+</div>
+<div class="time" id="flight-time"><i></i></div>
+<p id="flight-about" aria-live="polite">One learned policy, five starts. It flies four gates in turn, at up to 11 m/s, and passes 20 to 23 of them in these 15 seconds. The copies do not meet: each has its own world.</p>
+</div>
+</section>
+
+<section class="band" id="why"><div class="in">
+<h2>What you see above was simulated, not animated</h2>
+<p class="lead">rustaerial flew these policies, and this page replays the recorded places and attitudes. The policies, their settings and every result, good or bad, are in the repository.</p>
+<div class="cols">
+<div><h3>Made for flight</h3><p>Robotics engines know bodies and contact, but no propellers. Flight dynamics models know the air, but no arms, ropes or grippers. A flying robot needs both in one step of one engine.</p></div>
+<div><h3>Your files keep working</h3><p>A model is MuJoCo XML with one extra block for rotors, batteries and drag. In its portable form the same file opens in MuJoCo. URDF and aircraft of JSBSim load too.</p></div>
+<div><h3>Checked against the originals</h3><p>Tests compare the results with MuJoCo and JSBSim themselves. Nothing is called compatible without such a test.</p></div>
+</div>
+</div></section>
+
+<section class="swarm"><canvas id="swarm" aria-hidden="true"></canvas><div class="in"><h2>Thousands of drones, one laptop</h2><p class="lead">All processor cores share the work, and the number of threads never changes a result. On an Apple M2, 16,384 copies of a quadcopter with rotors make 9 million steps of 2 ms each second, without sensors.</p><p style="margin-top:22px">Behind this text: one recorded formation of 32 drones, drawn 32 times.</p></div></section>
+
+<section class="band"><div class="in split">
+<div><h2>Fast where training needs it</h2><p class="lead">Complete learning steps: physics, observations, rewards and new episodes. Each action lasts five steps of physics.</p><p class="note">One quadcopter in each of 16,384 copies on an Apple M2, while other programs were running. Crazyflow flies its own drone in a similar task. MuJoCo has no rotors, so there the drone flies on plain motors. With noisy sensors rustaerial makes little more than half as many steps. <a href="https://github.com/vanedaltro/rustaerial/blob/main/docs/benchmarks.md#beside-other-simulators">How this was measured</a></p></div>
+<div><h3>Thousand actions in a second</h3><div class="bars">
+<div class="bar us"><b>rustaerial, motor commands</b><div><i style="width:76%"></i><span>1,241</span></div></div>
+<div class="bar"><b>MuJoCo, motor commands</b><div><i style="width:37%"></i><span>604</span></div></div>
+<div class="bar us"><b>rustaerial, attitude commands</b><div><i style="width:61%"></i><span>995</span></div></div>
+<div class="bar"><b>Crazyflow, attitude commands</b><div><i style="width:72%"></i><span>1,177</span></div></div>
+</div></div>
+</div></section>
+
+<section class="ink band" id="terminal-app"><div class="in">
+<h2>A flight deck in your terminal</h2>
+<p class="lead">Watch, fly and change a simulation without a display or a graphics card, also over SSH. Go back in time, plot any value, or look into a training while it runs.</p>
+<div class="tabs" style="margin:28px 0 14px" role="group" aria-label="Recordings"><button type="button" data-cast="fly" aria-pressed="true">Fly by keyboard</button><button type="button" data-cast="training" aria-pressed="false">Watch a training</button><button type="button" id="terminal-stop">Pause</button></div>
+<canvas id="terminal" width="1044" height="684" role="img" aria-label="The terminal app: height, speed and attitude on the left, a 3D view made of dots, rotor speeds, and a plot of the height"></canvas>
+<div class="time" id="terminal-time"><i></i></div>
+<figcaption id="terminal-about">Recorded in the real app: <code>F</code> starts the autopilot, then keys set the speed, the height and the turn.</figcaption>
+<div class="code"><pre><code>rustaerial tui examples/race.xml --set "actuator/*/control=2.943" --settle-rotors</code></pre></div>
+<noscript><img src="images/terminal.png" alt="The terminal app"></noscript>
+</div></section>
+
+<section class="band"><div class="in split">
+<div><h2>See every force</h2><p class="lead">The desktop app draws thrust, torque, wind, contacts and trails on the model. Search all values, change them in flight, plot them, and drag the time bar back to any moment.</p><p class="lead">Fly by keyboard or gamepad, and draw pictures without a window for papers and tests.</p></div>
+<figure><img class="shot" src="images/desktop.webp" width="1200" height="760" alt="The desktop app with the parts of a drone on the left, a hovering drone with arrows for its forces in the middle, a plot below and all values on the right"><figcaption>The desktop app with the race model. Red arrows are thrust, purple ones torque.</figcaption></figure>
+</div></section>
+
+<section class="sea band"><div class="in split">
+<figure><img class="shot" src="images/import.webp" width="1200" height="760" loading="lazy" alt="The import of a quadcopter drawing: four propellers are found, with circles and arrows for the way they turn"><figcaption>It found the four propellers of this STEP file. Nothing is used until you agree.</figcaption></figure>
+<div><h2>From your drawing to the first hover</h2><p class="lead">Open a STEP, glTF, STL or OBJ file. rustaerial measures the parts, works out mass and balance, finds the rotors, and writes a model that you can read and change.</p><p class="lead">Your decisions are kept, so you can repeat the import when the drawing changes.</p></div>
+</div></section>
+
+<section class="band" id="features"><div class="in">
+<h2>What it can do today</h2>
+<div class="cols">
+<div><h3>Rotors, motors, batteries</h3><p>Propellers that lose thrust in a climb, electric motors with real currents and losses, batteries whose voltage falls as they run down, and drag.</p></div>
+<div><h3>Joints and contact</h3><p>Trees of bodies, limits, servos, meshes and terrain, with the friction and softness of MuJoCo.</p></div>
+<div><h3>Arms, ropes, grippers</h3><p>Loads on ropes, suction cups and fingers. Take something, carry it and let it go.</p></div>
+<div><h3>Sensors with real faults</h3><p>Accelerometer, gyroscope, GPS, barometer, airspeed and optical flow, with noise, bias, delay and failures.</p></div>
+<div><h3>Learning environments</h3><p>Nine tasks for Gymnasium and PettingZoo, arrays shared with NumPy and PyTorch. Policies steer motors, turn rates, attitudes or velocities.</p></div>
+<div><h3>Wind and weather</h3><p>Gusts, turbulence, downbursts, wind from a file, and hot, cold or humid days. Every rotor feels the air at its own place.</p></div>
+<div><h3>Aircraft of JSBSim</h3><p>Aircraft files load and glide as in JSBSim. Their engines and control systems have no effect yet.</p></div>
+<div><h3>Recordings you can trust</h3><p>CSV and Parquet, any value at any rate. The same seed gives the same flight, with any number of threads.</p></div>
+<div><h3>A server for assistants</h3><p>Claude and other assistants can check, fly, correct and draw models, only in the folders that you name.</p></div>
+</div>
+</div></section>
+
+<section class="buff band"><div class="in split">
+<div><h2>How well the tasks were learned</h2><p class="lead">Share of 1,000 new episodes that succeed. Where three seeds were trained, the bar is the weakest of them.</p><p class="note">Formation was judged by 100 episodes, because all 32 drones have to succeed in each. Grasping a box is not solved yet: its reward has to change. <a href="https://github.com/vanedaltro/rustaerial/blob/main/docs/learning.md#the-published-policies">All seeds and what counts as a success</a></p></div>
+<div class="bars" style="margin:0">
+<div class="bar us"><b>Hover</b><div><i style="width:84%"></i><span>100 %</span></div></div>
+<div class="bar us"><b>Formation of 32</b><div><i style="width:84%"></i><span>100 %</span></div></div>
+<div class="bar us"><b>Load on a rope, one seed</b><div><i style="width:83.7%"></i><span>99.6 %</span></div></div>
+<div class="bar us"><b>Motor failure</b><div><i style="width:83.1%"></i><span>98.9 %</span></div></div>
+<div class="bar us"><b>Follow a path</b><div><i style="width:81.9%"></i><span>97.5 %</span></div></div>
+<div class="bar us"><b>Race</b><div><i style="width:79%"></i><span>94.0 %</span></div></div>
+<div class="bar us"><b>Landing</b><div><i style="width:74.9%"></i><span>89.2 %</span></div></div>
+<div class="bar us"><b>Take a box, one seed</b><div><i style="width:0"></i><span>0 %</span></div></div>
+</div>
+</div></section>
+
+<section class="band" id="install"><div class="in">
+<h2>Install and fly</h2>
+<p class="lead">There is no ready-made release yet, so you build it yourself. You need <a href="https://rustup.rs">Rust</a>; the first build takes some minutes. It runs on Linux, macOS and Windows.</p>
+<div class="steps">
+<div><h3>The program</h3><p>Checks, flies, records, draws and measures models, and has the terminal app.</p><div class="code"><pre data-doc="docs/tutorial.md"><code>git clone https://github.com/vanedaltro/rustaerial
+cd rustaerial
+cargo install --locked --path crates/rustaerial-cli</code></pre></div></div>
+<div><h3>A first hover</h3><p>1.2 kg hang on four rotors, so each has to give 2.943 N.</p><div class="code"><pre data-doc="docs/tutorial.md"><code>rustaerial run examples/quadrotor.xml --seconds 5 --set "actuator/*/control=2.943" --settle-rotors</code></pre></div></div>
+<div><h3>The desktop app</h3><p>On Linux it needs <a href="https://github.com/vanedaltro/rustaerial/blob/main/CONTRIBUTING.md#getting-started">a few packages</a>. So far only the Mac version was tried by hand; the others are tested automatically.</p><div class="code"><pre data-doc="docs/viewer.md"><code>cargo install --locked --path crates/rustaerial-studio
+rustaerial-studio examples/race.xml</code></pre></div></div>
+<div><h3>The Python package</h3><p>For Python 3.11 and later. It needs only NumPy.</p><div class="code"><pre data-doc="crates/rustaerial-python/README.md"><code>pip install maturin==1.17.3
+maturin build --release -m crates/rustaerial-python/Cargo.toml -o wheels
+pip install "wheels/&lt;the file&gt;.whl[gymnasium,pettingzoo]"</code></pre></div></div>
+</div>
+<div class="row" style="margin-top:44px"><a class="button main" href="tutorial.html">Go on with the tutorial</a><a class="button" href="api.html">Look up the API</a></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="in">
+<h2>Where it is going</h2>
+<p class="lead">The goal is everything JSBSim can do, in an engine for robots. Each step is written down before it is built.</p>
+<ol class="route">
+<li><h3>Here now</h3><p>Hover, learning, both apps, CAD import, assistants, arms and ropes, wind and weather.</p></li>
+<li class="now"><h3>Being built</h3><p>The control systems of JSBSim aircraft, with every one of their parts.</p></li>
+<li class="next"><h3>Next</h3><p>Wings and VTOL aircraft from hover to forward flight, and real autopilots: PX4 and ArduPilot.</p></li>
+<li class="next"><h3>Later</h3><p>Graphics cards through WebGPU, if they prove worth it, fuel engines, and a round Earth.</p></li>
+</ol>
+<p style="margin-top:34px"><a href="https://github.com/vanedaltro/rustaerial/blob/main/ROADMAP.md">The whole roadmap</a></p>
+</div></section>
+</main>
+
+<footer><div class="in"><p>rustaerial is open source under the <a href="https://github.com/vanedaltro/rustaerial/blob/main/LICENSE">MIT licence</a>.</p><a href="https://github.com/vanedaltro/rustaerial">Source</a><a href="https://github.com/vanedaltro/rustaerial/tree/main/docs">All guides</a><a href="https://github.com/vanedaltro/rustaerial/blob/main/ROADMAP.md">Roadmap</a><a href="https://github.com/vanedaltro/rustaerial/issues">Questions and mistakes</a></div></footer>
+<script type="module" src="page.js"></script>
+</body>
+</html>
