@@ -1,0 +1,53 @@
+name: Website
+
+on:
+  pull_request:
+    paths: [website/**, docs/**, examples/**, crates/**/*.rs, crates/rustaerial-python/README.md, .github/workflows/website.yml]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      # Only the crates that a Rust program uses, without those they depend on.
+      - run: |
+          cargo doc --locked --no-deps -p rustaerial -p rustaerial-dynamics -p rustaerial-env \
+            -p rustaerial-flight -p rustaerial-format -p rustaerial-math -p rustaerial-model -p rustaerial-sim
+      - run: python3 website/check.py target/doc
+      - run: |
+          cp -R website/public site
+          cp -R target/doc site/rust
+          rm -f site/rust/.lock
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  # Publishes https://vanedaltro.github.io/rustaerial/, never from a pull request.
+  publish:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@v5

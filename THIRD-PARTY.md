@@ -159,3 +159,10 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## The website
+
+`website/public` has files of other projects, unchanged and with their licences beside them:
+
+- `vendor/three.module.min.js` and `vendor/three.core.min.js` are [three.js](https://threejs.org) 0.180.0, under the MIT licence in `vendor/three-LICENSE.txt`.
+- `fonts/` has the typefaces [Overpass and Overpass Mono](https://github.com/RedHatOfficial/Overpass), in the files of Fontsource 6.0.2, under the SIL Open Font License 1.1 in `fonts/OFL.txt`.
