@@ -106,7 +106,7 @@ A policy can also live from the errors of a simulation. `evaluate.py --precise` 
 
 ## Your own task
 
-A task is a file in TOML or JSON, or a dictionary in Python. Eight come with the package: `hover`, `trajectory`, `race`, `landing`, `motor_failure`, `slung_load`, `grasp` and `formation`. Each file in [`examples`](../examples) says how a policy could cheat, and why that does not pay.
+A task is a file in TOML or JSON, or a dictionary in Python. Eight come with the package: `hover`, `trajectory`, `race`, `landing`, `motor_failure`, `slung_load`, `grasp` (not solved by a policy yet) and `formation`. Each file in [`examples`](../examples) says how a policy could cheat, and why that does not pay.
 
 ```python
 import numpy as np

@@ -1,4 +1,5 @@
-# Take a box from the ground with a suction cup, and hold it at a point in the air.
+# Take a box from the ground with a suction cup, and hold it at a point in the air. Not solved:
+# no policy has learned it yet, although a simple controller can do it.
 #
 # How a policy could cheat, and why it does not pay:
 # - Hover over the box without taking it. That earns about a third of what the box earns at
