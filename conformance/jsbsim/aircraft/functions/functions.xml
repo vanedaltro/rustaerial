@@ -21,7 +21,8 @@
     <property>in/f</property>
     <property>in/positive</property>
     <property>in/small</property>
-    <property>in/whole</property>
+    <!-- Not zero: a whole number modulo zero ends JSBSim on processors of Intel. -->
+    <property value="1">in/whole</property>
     <property>in/choice</property>
     <property>in/row</property>
     <property>in/column</property>
