@@ -4,6 +4,7 @@ use std::collections::HashMap;
 
 use rustaerial_math::{Real, Vec3};
 
+use super::control::{Logic, Timed};
 use super::registers::Registers;
 use super::table::Tables;
 use super::view::Register;
@@ -12,6 +13,9 @@ use super::view::Register;
 ///
 /// What is true is 1 and what is false 0. A condition that is neither gives NaN.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+// Without a byte of its own, the kind would hide in that of `Logic`, and finding it again in each
+// operation costs a tenth of the time of a control system.
+#[repr(u8)]
 pub enum Operation {
     /// The first plus the second.
     Add,
@@ -102,6 +106,10 @@ pub enum Operation {
     FromFlow,
     /// Looks up the row, column and layer in the table with this number.
     Table(u32),
+    /// One of control systems.
+    Logic(Logic),
+    /// One of control systems that also changes the slots that it names.
+    Timed(Timed),
 }
 
 /// One operation.
@@ -122,6 +130,8 @@ pub struct Program {
     pub instructions: Vec<Instruction>,
     /// Where the result of each is that [`compute`](Self::compute) added.
     known: HashMap<(Operation, [Register; 3]), Register>,
+    /// Whether registers can change while it runs, so that nothing is known for long.
+    is_changing: bool,
 }
 
 impl Operation {
@@ -133,6 +143,8 @@ impl Operation {
             Self::Interpolate(pairs) => Some((1, 2 * pairs as usize)),
             Self::LocalAttack | Self::LocalSideslip | Self::LocalRoll => Some((0, 6)),
             Self::ToFlow | Self::FromFlow => Some((0, 7)),
+            Self::Logic(operation) => operation.row(),
+            Self::Timed(operation) => Some(operation.row()),
             _ => None,
         }
     }
@@ -204,6 +216,13 @@ impl Operation {
 }
 
 impl Program {
+    /// A program in which the same operation can give another result later, because registers
+    /// change on the way. So [`compute`](Self::compute) adds it again each time.
+    #[must_use]
+    pub fn changing() -> Self {
+        Self { is_changing: true, ..Self::default() }
+    }
+
     /// Adds an operation that writes to `output`.
     pub fn push(&mut self, operation: Operation, inputs: [Register; 3], output: Register) {
         self.instructions.push(Instruction { operation, inputs, output });
@@ -226,7 +245,9 @@ impl Program {
             inputs[..2].sort_unstable();
             inputs[2] = inputs[0];
         }
-        let can_be_known = operation.row().is_none() && !matches!(operation, Operation::Table(_));
+        let needs_more =
+            matches!(operation, Operation::Table(_) | Operation::Logic(_) | Operation::Timed(_));
+        let can_be_known = operation.row().is_none() && !needs_more;
         if can_be_known && let [Some(a), Some(b), Some(c)] = inputs.map(|r| registers.fixed(r)) {
             // What is not finite stays in the program, where it can do no harm if nothing
             // uses it.
@@ -240,7 +261,9 @@ impl Program {
         }
         let output = registers.result();
         self.push(operation, inputs, output);
-        self.known.insert((operation, inputs), output);
+        if !self.is_changing {
+            self.known.insert((operation, inputs), output);
+        }
         output
     }
 
@@ -258,7 +281,7 @@ impl Program {
 
     /// The same without what only building it needs.
     pub(crate) fn finished(&self) -> Self {
-        Self { instructions: self.instructions.clone(), known: HashMap::new() }
+        Self { instructions: self.instructions.clone(), ..Self::default() }
     }
 
     /// Whether it only uses registers below `count`.
@@ -293,6 +316,8 @@ pub fn run<T: Real>(instructions: &[Instruction], tables: &Tables<T>, registers:
                 local_angle(*operation, row(0))
             }
             Operation::ToFlow | Operation::FromFlow => turned(*operation, row(0)),
+            Operation::Logic(operation) => operation.run(values, *inputs, registers),
+            Operation::Timed(operation) => operation.run(values, *inputs, registers),
             _ => operation.of(values),
         };
         registers[output.index()] = result;

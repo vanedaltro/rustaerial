@@ -1,0 +1,64 @@
+<?xml version="1.0"?>
+<!-- Actuators and their failures, for references/controls_with_jsbsim.py. -->
+<flight_control name="actuators">
+  <property> in/a </property>
+  <property value="4"> in/positive-rate </property>
+  <property> in/switch-zero </property>
+  <property> in/switch-over </property>
+  <property> in/switch-stuck </property>
+
+  <channel name="all">
+    <actuator name="out/perfect"> <input> in/a </input> </actuator>
+    <actuator name="out/rate"> <input> -in/a </input> <rate_limit> 5 </rate_limit> </actuator>
+    <actuator name="out/two-rates">
+      <input> in/a </input>
+      <rate_limit sense="incr"> in/positive-rate </rate_limit>
+      <rate_limit sense="decr"> 9 </rate_limit>
+    </actuator>
+    <actuator name="out/rising"> <input> in/a </input> <rate_limit sense="incr"> 2 </rate_limit> </actuator>
+    <actuator name="out/lag"> <input> in/a </input> <lag> 12 </lag> </actuator>
+    <actuator name="out/lag-of-property"> <input> in/a </input> <lag> in/positive-rate </lag> </actuator>
+    <actuator name="out/deadband"> <input> in/a </input> <deadband_width> 0.6 </deadband_width> </actuator>
+    <actuator name="out/hysteresis">
+      <input> in/a </input> <hysteresis_width> 0.5 </hysteresis_width>
+    </actuator>
+    <actuator name="out/bias"> <input> in/a </input> <bias> 0.1 </bias> </actuator>
+    <actuator name="out/delay"> <input> in/a </input> <delay> 0.07 </delay> </actuator>
+    <actuator name="out/delay-of-frames">
+      <input> in/a </input> <delay type="frames"> 3 </delay>
+    </actuator>
+    <!-- All at once, with failures that come and go. -->
+    <summer>
+      <input> in/switch-zero </input> <output> out/all/malfunction/fail_zero </output>
+    </summer>
+    <summer>
+      <input> in/switch-over </input> <output> out/all/malfunction/fail_hardover </output>
+    </summer>
+    <summer>
+      <input> in/switch-stuck </input> <output> out/all/malfunction/fail_stuck </output>
+    </summer>
+    <actuator name="out/all">
+      <input> in/a </input>
+      <lag> 30 </lag>
+      <rate_limit> 8 </rate_limit>
+      <deadband_width> 0.1 </deadband_width>
+      <hysteresis_width> 0.2 </hysteresis_width>
+      <bias> 0.05 </bias>
+      <delay> 0.03 </delay>
+      <clipto> <min> -0.9 </min> <max> 0.7 </max> </clipto>
+    </actuator>
+    <summer name="out/was-saturated"> <input> out/all/saturated </input> </summer>
+    <actuator name="out/one-side">
+      <input> in/a </input>
+      <clipto> <min> 0 </min> <max> 0.7 </max> </clipto>
+    </actuator>
+    <!-- Without limits, both ends are at zero. -->
+    <summer>
+      <input> in/switch-over </input> <output> out/endless/malfunction/fail_hardover </output>
+    </summer>
+    <actuator name="out/endless">
+      <input> in/a </input> <rate_limit> 8 </rate_limit> <bias> 0.05 </bias>
+    </actuator>
+    <summer name="out/one-side-saturated"> <input> out/one-side/saturated </input> </summer>
+  </channel>
+</flight_control>

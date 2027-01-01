@@ -106,6 +106,19 @@ fn screens_are_as_stored() {
     stored(&mut flight, "flight-large", LARGE);
 }
 
+/// What the control system of an aircraft shall do is a value as any other.
+#[test]
+fn an_aircraft_gets_commands() {
+    let mut flight = flight("aircraft/courier/courier.xml", 0);
+    flight.press(Key::Char('s'));
+    enter(&mut flight, "hold/roll-rad=0.3");
+    wait(&mut flight, |flight| flight.document.done().is_some());
+    flight.press(Key::Char('>'));
+    wait(&mut flight, |flight| steps_of(flight) == 100);
+    let angle = flight.document.number("fcs/left-aileron-pos-rad").unwrap();
+    assert!(angle.abs() > 0.01, "{angle}");
+}
+
 /// As it opens, and with the autopilot.
 #[test]
 fn screens_of_a_beginner_are_as_stored() {

@@ -1,0 +1,109 @@
+# Filters
+<fdm_config name="a"><metrics/><ground_reactions/>
+<mass_balance><ixx>1</ixx><iyy>1</iyy><izz>1</izz><emptywt unit="KG">2</emptywt></mass_balance>
+<flight_control name="b">
+  <property>own/a</property>
+  <channel name="c">
+    <lag_filter name="d"><input>own/a</input></lag_filter>
+    <lag_filter name="e"><c1>2</c1></lag_filter>
+    <washout_filter name="f"><input>own/a</input><c1>own/b</c1><c2>3</c2></washout_filter>
+    <lead_lag_filter name="g"><input>own/a</input><c1>1</c1><c2>1</c2><c3>0</c3><c4>0</c4></lead_lag_filter>
+    <second_order_filter name="h"><input>own/a</input><c1>1</c1><c2>1</c2><c3>0</c3><c4>0</c4><c5>0</c5><c6>0</c6></second_order_filter>
+    <lag_filter name="i"><input>own/a</input><c1>2</c1><delay>1</delay></lag_filter>
+  </channel>
+</flight_control>
+</fdm_config>
+> main.xml:6:5: error: <lag_filter>: it needs a <c1>
+> main.xml:7:5: error: <lag_filter>: it needs an <input>
+> main.xml:8:50: warning: <c1>: this uses the property 'own/b', which nothing defines: it is zero unless something changes it; did you mean 'own/a'?
+> main.xml:8:64: warning: <c2>: a washout_filter does not have this, so it has no effect
+> main.xml:9:5: error: <lead_lag_filter>: it divides by zero, because <c3> and <c4> are zero
+> main.xml:10:5: error: <second_order_filter>: it divides by zero, because <c4>, <c5> and <c6> are zero
+> main.xml:11:56: warning: <delay>: a lag_filter does not have this, so it has no effect
+# Controllers
+<fdm_config name="a"><metrics/><ground_reactions/>
+<mass_balance><ixx>1</ixx><iyy>1</iyy><izz>1</izz><emptywt unit="KG">2</emptywt></mass_balance>
+<flight_control name="b">
+  <property>own/a</property>
+  <channel name="c">
+    <integrator name="d"><input>own/a</input></integrator>
+    <integrator name="e"><input>own/a</input><c1 type="euler">2</c1><ki>3</ki></integrator>
+    <pid name="f" type="serial"><input>own/a</input><kp>x/y</kp></pid>
+    <pid name="g" type="serial"><input>own/a</input><trigger/><kd>1</kd></pid>
+    <pid name="h" type="serial"><input>own/a</input><kd>1</kd><pvdot>1</pvdot></pid>
+    <pid name="i" type="serial"><input>own/a</input><ki type="tustin">1</ki><c1>1</c1><delay>3</delay></pid>
+  </channel>
+</flight_control>
+</fdm_config>
+> main.xml:6:5: error: <integrator>: it needs a <c1>
+> main.xml:7:46: warning: <c1>: the type is not known, so it is ab2; use rect, trap, ab2 or ab3
+> main.xml:7:69: warning: <ki>: an integrator does not have this, so it has no effect
+> main.xml:8:5: warning: <pid>: the type 'serial' is not known, so it has no effect
+> main.xml:8:53: warning: <kp>: this uses the property 'x/y', which nothing defines: it is zero unless something changes it
+> main.xml:9:53: error: <trigger>: the name of a property is missing in it
+> main.xml:10:5: warning: <pid>: the type 'serial' is not known, so it has no effect
+> main.xml:10:63: warning: <pvdot>: this uses the property '1', which nothing defines: it is zero unless something changes it
+> main.xml:11:5: warning: <pid>: the type 'serial' is not known, so it has no effect
+> main.xml:11:53: warning: <ki>: the type is not known, so it is ab2; use rect, trap, ab2 or ab3
+> main.xml:11:77: warning: <c1>: a pid does not have this, so it has no effect
+> main.xml:11:87: warning: <delay>: a pid does not have this, so it has no effect
+# Linear actuators
+<fdm_config name="a"><metrics/><ground_reactions/>
+<mass_balance><ixx>1</ixx><iyy>1</iyy><izz>1</izz><emptywt unit="KG">2</emptywt></mass_balance>
+<flight_control name="b">
+  <property>own/a</property>
+  <channel name="c">
+    <linear_actuator name="d"><input>own/a</input><module>-1</module><hysteresis>-1</hysteresis><rate>2</rate><lag>-1</lag><clipto><min>1</min><max>2</max></clipto></linear_actuator>
+    <linear_actuator name="e"><input>own/a</input><gain>own/a</gain></linear_actuator>
+    <linear_actuator name="f"><input>own/a</input><versus>own/b</versus></linear_actuator>
+  </channel>
+</flight_control>
+</fdm_config>
+> main.xml:6:51: warning: <module>: -1 is not possible here, so it is 1
+> main.xml:6:70: warning: <hysteresis>: -1 is not possible here, so it is 0
+> main.xml:6:97: warning: <rate>: 2 is not possible here, so it is 0.5
+> main.xml:6:111: warning: <lag>: -1 is not possible here, so it is 0
+> main.xml:6:124: warning: <clipto>: a linear_actuator does not have this, so it has no effect
+> main.xml:7:51: error: <gain>: 'own/a' is not a finite number
+> main.xml:8:51: warning: <versus>: this uses the property 'own/b', which nothing defines: it is zero unless something changes it; did you mean 'own/a'?
+# Sensors
+<fdm_config name="a"><metrics/><ground_reactions/>
+<mass_balance><ixx>1</ixx><iyy>1</iyy><izz>1</izz><emptywt unit="KG">2</emptywt></mass_balance>
+<flight_control name="b">
+  <property>own/a</property>
+  <channel name="c">
+    <sensor name="d"><input>own/a</input><lag>own/a</lag></sensor>
+    <sensor name="e"><input>own/a</input><noise variation="RELATIVE" distribution="NORMAL">1</noise><axis>X</axis></sensor>
+    <sensor name="f"><input>own/a</input><noise>inf</noise></sensor>
+    <sensor name="g"><input>own/a</input><quantization><min>1</min><max>2</max></quantization></sensor>
+    <sensor name="h"><input>own/a</input><quantization><bits>31</bits><max>2</max></quantization></sensor>
+    <sensor name="i"><input>own/a</input><quantization name="steps"><bits>8</bits><max>2</max><step>1</step></quantization></sensor>
+    <sensor name="j"><input>own/a</input><quantization><bits>8</bits><min>2</min><max>2</max></quantization></sensor>
+    <sensor name="k"/>
+    <gyro name="l"><input>own/a</input></gyro>
+    <gyro name="m"><axis>north</axis><orientation unit="TURNS"><yaw>1</yaw></orientation></gyro>
+    <accelerometer name="n"><axis>X</axis></accelerometer>
+    <accelerometer name="o"><axis>X</axis><location unit="M"><x>a</x></location></accelerometer>
+    <accelerometer name="p"><axis>X</axis><location unit="M"><w>1</w></location></accelerometer>
+    <magnetometer name="q"><axis>X</axis></magnetometer>
+  </channel>
+</flight_control>
+</fdm_config>
+> main.xml:6:42: error: <lag>: 'own/a' is not a finite number
+> main.xml:7:42: warning: <noise>: the variation is not known, so it is PERCENT; the other one is ABSOLUTE
+> main.xml:7:42: warning: <noise>: the distribution is not known, so it is UNIFORM; the other one is GAUSSIAN
+> main.xml:7:101: warning: <axis>: a sensor does not have this, so it has no effect
+> main.xml:8:42: error: <noise>: 'inf' is not a finite number
+> main.xml:9:42: warning: <quantization>: it needs <bits>, so it has no effect
+> main.xml:10:42: error: <quantization>: 31 bits are not possible; use 1 to 30
+> main.xml:11:95: warning: <step>: a quantization has only bits, min and max, so this has no effect
+> main.xml:12:42: error: <quantization>: its <max> must be above its <min>
+> main.xml:13:5: error: <sensor>: it needs an <input>
+> main.xml:14:5: warning: <gyro>: it needs an <axis> with X, Y or Z, so it measures along X
+> main.xml:14:20: warning: <input>: a gyro does not have this, so it has no effect
+> main.xml:15:20: warning: <axis>: it needs an <axis> with X, Y or Z, so it measures along X
+> main.xml:15:38: error: <orientation>: unknown unit 'TURNS'; use RAD, DEG
+> main.xml:16:5: error: <accelerometer>: it needs a <location>
+> main.xml:17:62: error: <x>: 'a' is not a finite number
+> main.xml:18:62: warning: <w>: this has only three numbers, so it has no effect
+> main.xml:19:5: error: <magnetometer>: it needs a <location>

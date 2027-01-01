@@ -66,6 +66,9 @@ pub(crate) fn to_mujoco(aircraft: &Document, compiled: &Compiled, path: &str) ->
         new.set(element, "longitude", &format!("{} rad", earth.longitude));
         new.set(element, "altitude", &format!("{} m", earth.altitude));
         new.set(element, "heading", &format!("{} rad", earth.heading));
+        if let Some(year) = earth.year {
+            new.set(element, "year", &year.to_string());
+        }
     }
     let element = new.add(block, "aircraft");
     new.set(element, "name", &spec.name);
@@ -95,10 +98,16 @@ pub(crate) fn to_mujoco(aircraft: &Document, compiled: &Compiled, path: &str) ->
     }
     // What is wrong with them was reported when they were compiled.
     let found = sections(root, &mut Report::default());
-    for name in ["metrics", "ground_reactions", "aerodynamics", "external_reactions"] {
-        if let Some(section) = found.get(name) {
+    for name in ["metrics", "ground_reactions", "propulsion", "aerodynamics", "external_reactions"]
+    {
+        // Without a motor that is simulated, the engines would only give a warning.
+        let has_effect = name != "propulsion" || !spec.engines.is_empty();
+        if let Some(section) = found.get(name).filter(|_| has_effect) {
             new.add_section(element, *section);
         }
+    }
+    for section in super::controls::sections(root) {
+        new.add_section(element, section);
     }
     new.document
 }
@@ -210,10 +219,15 @@ impl New {
                 }
                 Node::Element(element) => {
                     let new = self.add(around, element.name());
+                    // What is in a file of its own, such as an engine, comes into this one.
+                    let file = element.block();
                     for attribute in element.attributes() {
-                        self.set(new, &attribute.name, &attribute.value);
+                        if file.is_none() || attribute.name != "file" {
+                            self.set(new, &attribute.name, &attribute.value);
+                        }
                     }
-                    let inside: Vec<_> = element.nodes().collect();
+                    let inside = element.nodes().chain(file.map(Node::Element));
+                    let inside: Vec<_> = inside.collect();
                     waiting.extend(inside.into_iter().rev().map(|node| (new, node)));
                 }
             }

@@ -1,0 +1,66 @@
+<?xml version="1.0"?>
+<!-- Scales and dead bands, for references/controls_with_jsbsim.py. -->
+<flight_control name="scales">
+  <property> in/a </property>
+  <property> in/b </property>
+  <property> in/positive-width </property>
+
+  <channel name="scales">
+    <aerosurface_scale name="out/usual">
+      <input> in/a </input>
+      <range> <min> -0.35 </min> <max> 0.2 </max> </range>
+    </aerosurface_scale>
+    <aerosurface_scale name="out/domain">
+      <input> -in/a </input>
+      <domain> <min> -3 </min> <max> 0.7 </max> </domain>
+      <range> <min> -20 </min> <max> 30 </max> </range>
+      <gain> 0.01745 </gain>
+    </aerosurface_scale>
+    <aerosurface_scale name="out/gain-of-property">
+      <input> in/a </input>
+      <range> <min> -1 </min> <max> 2 </max> </range>
+      <gain> in/b </gain>
+      <clipto> <min> -0.5 </min> <max> 3 </max> </clipto>
+    </aerosurface_scale>
+    <!-- Both ends are above zero, so that the two ways differ everywhere. -->
+    <aerosurface_scale name="out/centred">
+      <input> in/a </input>
+      <domain> <min> -1 </min> <max> 3 </max> </domain>
+      <range> <min> 2 </min> <max> 5 </max> </range>
+      <zero_centered> true </zero_centered>
+    </aerosurface_scale>
+    <aerosurface_scale name="out/straight">
+      <input> in/a </input>
+      <domain> <min> -1 </min> <max> 3 </max> </domain>
+      <range> <min> 2 </min> <max> 5 </max> </range>
+      <zero_centered> false </zero_centered>
+      <gain> 2 </gain>
+    </aerosurface_scale>
+    <aerosurface_scale name="out/also-straight">
+      <input> in/a </input>
+      <range> <min> 0 </min> <max> 1 </max> </range>
+      <zero_centered> 0 </zero_centered>
+    </aerosurface_scale>
+    <!-- Like the flaps of many aircraft: one side has no domain, and is not used. -->
+    <aerosurface_scale name="out/one-side">
+      <input> in/positive-width </input>
+      <domain> <min> 0 </min> <max> 30 </max> </domain>
+      <range> <min> 0 </min> <max> 1 </max> </range>
+    </aerosurface_scale>
+  </channel>
+
+  <channel name="bands">
+    <deadband name="out/band"> <input> in/a </input> <width> 1.2 </width> </deadband>
+    <deadband name="out/band-of-property">
+      <input> -in/a </input>
+      <width> in/positive-width </width>
+      <gain> 2.5 </gain>
+    </deadband>
+    <deadband name="out/band-that-can-be-negative">
+      <input> in/a </input>
+      <width> in/b </width>
+      <clipto> <min> -1 </min> <max> 0.8 </max> </clipto>
+    </deadband>
+    <deadband name="out/no-band"> <input> in/a </input> </deadband>
+  </channel>
+</flight_control>

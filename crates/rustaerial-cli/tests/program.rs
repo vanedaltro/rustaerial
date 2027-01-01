@@ -9,7 +9,8 @@ use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 use common::{
-    DRAWING, EXAMPLE, HOVER, Outcome, SAILPLANE, can_draw, finish, folder, program, run, words,
+    DRAWING, EXAMPLE, HOVER, Outcome, SAILPLANE, WAYPOINTS, can_draw, finish, folder, program, run,
+    words,
 };
 use rustaerial_session::{Change, Length, LoadRequest, RecordRate, RecordRequest, Session, Speed};
 use serde_json::{Value, json};
@@ -466,6 +467,31 @@ fn an_aircraft_of_jsbsim_is_checked_flown_and_converted() {
         assert_eq!(drawn.code, 0, "{drawn:?}");
         assert_eq!(png_size(&folder.path().join("a.png")), [64, 48]);
     }
+}
+
+/// Its controller gets a place as any other value, and lets go when it is switched off.
+#[test]
+fn a_model_with_a_controller_flies_where_it_is_told() {
+    let folder = folder();
+    let found = run(folder.path(), &["inspect", WAYPOINTS, "controller/pilot/x"]);
+    assert!(found.code == 0 && found.out.contains("along the x axis of the world"), "{found:?}");
+    let height_and_place = |set: &[&str]| {
+        let sets = set.iter().flat_map(|set| ["--set", set]);
+        let flight = ["run", WAYPOINTS, "--seconds", "8", "--record", "way.csv", "--overwrite"];
+        let value = ["--value", "body/drone/position"];
+        let all: Vec<_> = flight.into_iter().chain(value).chain(sets).collect();
+        let end = run(folder.path(), &all);
+        assert_eq!(end.code, 0, "{end:?}");
+        let rows = fs::read_to_string(folder.path().join("way.csv")).unwrap();
+        let last = rows.lines().last().unwrap().rsplit(',').take(3);
+        last.map(|number| number.parse::<f64>().unwrap()).collect::<Vec<_>>()
+    };
+    let end = height_and_place(&["controller/pilot/x=2", "controller/pilot/z=3"]);
+    for (is, shall) in end.iter().zip([3.0, 0.0, 2.0]) {
+        assert!((is - shall).abs() < 0.05, "{end:?}");
+    }
+    let fallen = height_and_place(&["controller/pilot/execute=0"]);
+    assert!(fallen[0] < 0.2, "{fallen:?}");
 }
 
 #[test]

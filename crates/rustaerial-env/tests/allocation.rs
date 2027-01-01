@@ -6,10 +6,13 @@
 mod common;
 
 use std::alloc::{GlobalAlloc, Layout, System};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use common::{act, batch, full, options, short_hover};
+use common::{EXAMPLES, act, batch, full, options, short_hover};
 use rustaerial_env::ResetMode;
+use rustaerial_format::Loader;
+use rustaerial_sim::Simulation;
 
 struct Counter;
 
@@ -58,4 +61,12 @@ fn steps_and_resets_allocate_nothing() {
         assert!(count <= most, "{count} with {threads} threads");
         kept.push(batch);
     }
+    // A model with a controller of its own, which flies beside the policies of the others.
+    let model = Loader::new().load_file(format!("{EXAMPLES}/waypoint_drone.xml")).unwrap().model;
+    let mut simulation = Simulation::new(Arc::new(model), 9).unwrap();
+    simulation.step(1).unwrap();
+    let before = ALLOCATIONS.load(Ordering::Relaxed);
+    simulation.step(2000).unwrap();
+    assert_eq!(ALLOCATIONS.load(Ordering::Relaxed) - before, 0);
+    assert_eq!(simulation.failures().count(), 0);
 }

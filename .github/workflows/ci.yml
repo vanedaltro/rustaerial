@@ -186,6 +186,8 @@ jobs:
           python conformance/references/ground_with_jsbsim.py "$RUNNER_TEMP/jsbsim"
           python conformance/references/aerodynamics_with_jsbsim.py "$RUNNER_TEMP/jsbsim"
           python conformance/references/glide_with_jsbsim.py "$RUNNER_TEMP/jsbsim"
+          python conformance/references/controls_with_jsbsim.py
+          python conformance/references/power_with_jsbsim.py "$RUNNER_TEMP/jsbsim"
           cargo test --locked -p rustaerial-format --test format jsbsim
         env:
           RUSTAERIAL_JSBSIM: ${{ runner.temp }}/jsbsim

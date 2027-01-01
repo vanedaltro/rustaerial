@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<!-- A motor of 500 W at three cells of a lithium battery. -->
+<brushless_dc_motor name="motor">
+  <maxvolts> 11.1 </maxvolts>
+  <velocityconstant> 900 </velocityconstant>
+  <coilresistance> 0.05 </coilresistance>
+  <noloadcurrent> 1.2 </noloadcurrent>
+</brushless_dc_motor>

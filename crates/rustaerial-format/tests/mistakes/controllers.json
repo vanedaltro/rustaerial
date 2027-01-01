@@ -1,0 +1,14 @@
+{
+ "A controller that flies": null,
+ "Settings of a controller that are wrong (accepted by MuJoCo)": null,
+ "A controller with limits that are not possible (accepted by MuJoCo)": null,
+ "A tilt in degrees": null,
+ "Two controllers for one vehicle (accepted by MuJoCo)": null,
+ "A vehicle without rotors (accepted by MuJoCo)": null,
+ "A vehicle that is held (accepted by MuJoCo)": null,
+ "Rotors that are too weak (accepted by MuJoCo)": null,
+ "A mixer needs no weight that its rotors carry": null,
+ "A position without gravity (accepted by MuJoCo)": null,
+ "A timestep that would take for ever (accepted by MuJoCo)": null,
+ "A rotor that pushes to the side (accepted by MuJoCo)": null
+}

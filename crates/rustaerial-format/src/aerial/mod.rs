@@ -7,6 +7,7 @@
 
 mod aerodynamics;
 mod check;
+mod controllers;
 mod curves;
 mod parts;
 mod read;

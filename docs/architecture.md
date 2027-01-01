@@ -31,10 +31,10 @@ Everything a person or an assistant can do goes through the session layer, so th
 |---|---|---|
 | `rustaerial-math` | Spatial algebra, frames, units, the number type | none |
 | `rustaerial-model` | Model description, compiled model, properties, and the scene around it: sites, shapes, cameras | math |
-| `rustaerial-format` | Reads and writes MJCF, the aerial block, JSBSim and URDF | model, dynamics for damping that a file gives relative to the inertia, flight for the air in which an aircraft of JSBSim starts |
+| `rustaerial-format` | Reads and writes MJCF, the aerial block, JSBSim and URDF | model, dynamics for damping that a file gives relative to the inertia, flight for the air in which an aircraft of JSBSim starts, sim to find out whether the rotors of a `controller` can carry its vehicle |
 | `rustaerial-dynamics` | Bodies, joints, contact, integration, sensors and their errors | model |
 | `rustaerial-flight` | Atmosphere, aerodynamics, propulsion, control systems, and what sensors measure of the air | model |
-| `rustaerial-sim` | Stepping, batches, the backend interface, the CPU backend | dynamics, flight |
+| `rustaerial-sim` | Stepping, batches, the backend interface, the CPU backend, and the controllers for vehicles with rotors | dynamics, flight |
 | `rustaerial-gpu` | GPU backend | sim |
 | `rustaerial-analysis` | Trim, linearisation, sweeps | sim |
 | `rustaerial-env` | Learning tasks, rewards, randomisation | sim, dynamics, flight |
@@ -81,12 +81,13 @@ Physics crates never depend on a file format or an interface.
 | Random numbers of episodes | From seed, copy, episode and purpose. An episode begins at engine step `episode * 2^32`, so the engine's own numbers follow the same rule | An episode does not depend on how long others were, and can be repeated alone. |
 | How copies differ | Every state has a `Variation`: a wind, and factors for density, rotors, batteries, drag areas and delays of sensors. Masses and faults of sensors have their own places | Copies share one model, so a thousand different drones need little memory. A factor of one is exactly the model. |
 | Randomised values | Each has a least and a largest value. Mass scales inertia too, and inertia is changed by how the mass is spread along each axis | No draw is impossible, and a term can check all of them before the first step. |
-| Controllers of action levels | Position, velocity, attitude and turn rate, each using the next. Gains come from mass, inertia, rotor layout and the measured delay of the rotors, by fixed ratios; a task can replace them. Observers learn what the model does not know | Another vehicle flies without tuning, and gains mean the same for all sizes. |
+| Controllers for rotors | The same code for the action levels of learning and for the element `controller`. Position, velocity, attitude and turn rate, each using the next. Gains come from mass, inertia, rotor layout and the measured delay of the rotors, by fixed ratios; a task can replace them. Observers learn what the model does not know | Another vehicle flies without tuning, and gains mean the same for all sizes. |
 | Too much for the rotors | Roll and pitch come first, then thrust as near as they allow, then yaw with what is left | A vehicle rather sinks or turns about its own axis than falls over. |
 | Contact in a task | Whether a vehicle touched the world or another vehicle during an action, and how fast they met, from the contacts of every engine step | A short touch between two actions is not missed, and both vehicles are told the same. |
 | Contact and sensors in a task | A task can choose whether contact acts, is only noticed or is left out, and can leave out the sensors of its model | The tasks that end at a touch and see the true state need neither, and are up to twice as fast. |
 | Training | Programs in `training/`, outside of the package, with a PPO that others maintain. Their results are plain numbers that NumPy can fly | We have no learning algorithm to keep, and a saved policy does not depend on a library or its version. |
 | Terms of a task | Found by name in lists. Their settings are read by one reader, which knows the defaults and prints the complete task | A task needs no Rust, and what a policy was trained with is written down in full. |
+| Control systems of aircraft | One flat list of operations for all channels, run once at the end of a step. What they remember is in the numbers of the state | Outputs hold for the whole next step with every integrator, and saving, batches and resets need nothing of their own. A GPU can run a list, but no tree. |
 | Sensors in a session | Readings, bias, failures and all errors are values with a path, like everything else. What decides how much a copy remembers, such as a delay, can change only at the start | One way to read, search, record and change. For learning, the readings of all copies are one array in blocks of 8, or a plain table by `BatchState::write_table`. |
 | GPU | WebGPU compute through `wgpu`, with physics in WGSL, after a measured trial | Runs on Apple, NVIDIA and AMD, and the renderer already needs `wgpu`. The price is a second version of the physics, tested against the CPU. |
 | Desktop | GPUI and gpui-component; 3D drawn by our own wgpu renderer | GPUI has no 3D. The same renderer makes camera images without a window. |
@@ -95,7 +96,7 @@ Physics crates never depend on a file format or an interface.
 | Threads of the apps | One simulates, one draws the newest state, and one has the window or the terminal | Neither a slow picture, a hidden window nor a slow connection changes or slows a flight. |
 | Going back in time | The session keeps full states, every 10 ms of simulated time and in at most 256 MiB; when that is full, every second one goes. Pictures, plots and numbers are only made from such copies | The whole run can be seen again without computing it again, and nobody who looks can change it. |
 | Recordings in the app | Only numbers, shown with the model file that made them | The file stays the same as that of the command line. |
-| Flying by hand | An operation of the session, with the action levels and controllers of `rustaerial-env` | A person, a policy and later the other interfaces fly the same vehicle in the same way. |
+| Flying by hand | An operation of the session, with the action levels of `rustaerial-env` and the controllers of `rustaerial-sim` | A person, a policy and later the other interfaces fly the same vehicle in the same way. |
 | Forces for people | Calculated again from the state that is shown, by `Reader::loads`, with the stages of the engine itself | The arrows are what the engine uses, and a run that nobody watches pays nothing. A recording has too little for them. |
 | Pictures from the command line | An operation of the session, behind a feature | The Python package shares the session and does not need a renderer. |
 | Terminal | [Termite](https://github.com/vanedaltro/termite) 1.0 (`termite-tui`) | Has the charts, tables and images this needs. It adds about 8.5 MB to the program, with the app itself, and 0.5 ms to its start. |

@@ -152,6 +152,13 @@ impl Session {
             for (place, control) in controls.iter_mut().zip(&state.controls) {
                 *place = *control;
             }
+            // The pilot has switched off the controller that the model has.
+            if !state.properties.is_empty() {
+                let properties = copy.quantity_mut(Quantity::Properties);
+                for (place, value) in properties.iter_mut().zip(&state.properties) {
+                    *place = *value;
+                }
+            }
         }
     }
 }

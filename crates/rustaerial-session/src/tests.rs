@@ -102,9 +102,12 @@ fn find_every_number(mut session: Session) {
                     let named = aircraft.stored..end.unwrap_or(aircraft.numbers.end);
                     aircraft.numbers.contains(&index) && !named.contains(&index)
                 };
+                // What a controller learned has no name either.
+                let is_learned = model.controllers().iter().any(|it| it.memory().contains(&index));
                 let is_unused = (is_of_fault && index % 4 > 1 && !has_axes(index / 4))
                     || (quantity == Quantity::HeldPlaces && !has_places(index / 7))
-                    || (quantity == Quantity::Properties && model.aircraft().iter().any(is_memory));
+                    || (quantity == Quantity::Properties
+                        && (is_learned || model.aircraft().iter().any(is_memory)));
                 if index >= of_world && !is_unused {
                     expected.insert(next.to_bits(), (quantity, index));
                 }
@@ -161,6 +164,7 @@ fn every_part_of_a_description_has_parameters() {
         "equalities",
         "tendons",
         "aircraft",
+        "controllers",
     ];
     assert_eq!(parts, known, "a new part needs a place in `Owner` and `Values::new`");
     // The function `fields` is complete, because it takes each part apart without

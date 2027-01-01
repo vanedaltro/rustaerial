@@ -23,9 +23,9 @@ const SECTIONS: [(&str, bool); 10] = [
     ("aerodynamics", true),
     ("buoyant_forces", false),
     ("propulsion", false),
-    ("system", false),
-    ("autopilot", false),
-    ("flight_control", false),
+    ("system", true),
+    ("autopilot", true),
+    ("flight_control", true),
 ];
 
 /// Where files can be, as seen from the folder of the aircraft.

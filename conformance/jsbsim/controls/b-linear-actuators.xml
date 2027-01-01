@@ -1,0 +1,61 @@
+<?xml version="1.0"?>
+<!-- Linear actuators, for references/controls_with_jsbsim.py. -->
+<flight_control name="linear-actuators">
+  <property> in/a </property>
+  <property value="0.4"> in/b </property>
+  <property value="1"> in/switch-set </property>
+  <property> in/switch-reset </property>
+  <property> in/whole-versus </property>
+  <property> in/whole-step </property>
+
+  <channel name="turns">
+    <!-- This one jumps back after each turn, like a compass. -->
+    <pure_gain name="out/angle">
+      <input> in/a </input> <gain> 400 </gain>
+      <clipto type="cyclic"> <min> 0 </min> <max> 360 </max> </clipto>
+    </pure_gain>
+    <linear_actuator name="out/plain"> <input> in/a </input> </linear_actuator>
+    <linear_actuator name="out/compass">
+      <input> out/angle </input> <module> 360 </module> <hysteresis> 5 </hysteresis>
+    </linear_actuator>
+    <linear_actuator name="Compass Card">
+      <input> -out/angle </input> <bias> in/b </bias> <module> 360 </module> <rate> 0.5 </rate>
+      <gain> 0.01 </gain> <lag> 8 </lag>
+      <set> in/switch-set </set> <reset> in/switch-reset </reset>
+      <output> out/card </output>
+    </linear_actuator>
+    <linear_actuator name="out/never-set">
+      <input> in/a </input> <bias> 2 </bias> <set> 0.4 </set>
+    </linear_actuator>
+    <linear_actuator name="out/always-reset">
+      <input> in/a </input> <bias> 2 </bias> <reset> 1 </reset>
+    </linear_actuator>
+  </channel>
+
+  <channel name="ways">
+    <!-- Counts how often a switch goes on. -->
+    <linear_actuator name="out/steps">
+      <input> in/switch-set </input> <module> 1 </module> <rate> 1 </rate> <versus> 1 </versus>
+      <gain> 0.5 </gain> <lag> 0 </lag> <reset> in/switch-reset </reset>
+    </linear_actuator>
+    <linear_actuator name="out/down">
+      <input> in/whole-step </input> <module> 8 </module> <rate> 1 </rate> <versus> -1 </versus>
+    </linear_actuator>
+    <linear_actuator name="out/less-than-one">
+      <input> in/whole-step </input> <module> 8 </module> <versus> 0.9 </versus>
+    </linear_actuator>
+    <linear_actuator name="out/way-of-property">
+      <input> in/whole-step </input> <module> 5 </module> <rate> 0.5 </rate>
+      <versus> in/whole-versus </versus> <reset> in/switch-reset </reset>
+    </linear_actuator>
+    <linear_actuator name="out/way-between">
+      <input> in/whole-step </input> <module> 5 </module> <rate> 0.5 </rate> <versus> in/b </versus>
+    </linear_actuator>
+  </channel>
+
+  <channel name="slow" execrate="3">
+    <linear_actuator name="out/slow">
+      <input> in/a </input> <module> 2 </module> <lag> 4 </lag>
+    </linear_actuator>
+  </channel>
+</flight_control>

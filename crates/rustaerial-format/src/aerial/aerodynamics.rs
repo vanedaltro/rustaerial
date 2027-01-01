@@ -33,8 +33,9 @@ impl<'a> Reader<'_, 'a, '_> {
             Some([x, y, z]) => Vec3::new(*x, *y, *z),
             _ => Vec3::ZERO,
         };
-        let first =
-            jsbsim::part::read_aircraft(element, origin, self.context.files, self.context.report);
+        let timestep = self.context.builder.options.timestep;
+        let (files, report) = (self.context.files, &mut *self.context.report);
+        let first = jsbsim::part::read_aircraft(element, origin, timestep, files, report);
         self.add(element, &item, errors, &first);
     }
 
@@ -71,6 +72,8 @@ fn size_of(aircraft: &AircraftSpec) -> usize {
     let numbers = layers.map(|layer| layer.rows.len() + layer.columns.len() + layer.values.len());
     let parts = aircraft.registers.contents().len()
         + aircraft.properties.stored().len()
+        + aircraft.control.program.instructions.len()
+        + 2 * aircraft.control.memory.len()
         + aerodynamics.program.instructions.len()
         + aircraft.ground.program.instructions.len()
         + aircraft.external.program.instructions.len()

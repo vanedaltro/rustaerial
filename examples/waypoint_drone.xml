@@ -1,0 +1,43 @@
+<!-- A quadrotor that flies by itself. The controller in the aerial block finds out about the
+     mass and the rotors from the model, so it needs no gains. Change `controller/pilot/x`, `y`,
+     `z` and `heading` while it flies, and it goes there. -->
+<mujoco model="waypoint_drone">
+  <option timestep="0.002"/>
+  <custom>
+    <text name="rustaerial"><![CDATA[
+<aerial version="1">
+  <default>
+    <rotor diameter="0.24" inertia="4e-5" ct="0.11" cp="0.045">
+      <motor time_constant="0.04"/>
+    </rotor>
+  </default>
+  <rotor name="r1" actuator="m1" spin="cw"/>
+  <rotor name="r2" actuator="m2" spin="ccw"/>
+  <rotor name="r3" actuator="m3" spin="cw"/>
+  <rotor name="r4" actuator="m4" spin="ccw"/>
+  <drag body="drone" area="0.01 0.01 0.03" cd="1.1"/>
+  <controller name="pilot" body="drone" level="position" most_speed="2 2 1"/>
+</aerial>
+    ]]></text>
+  </custom>
+  <worldbody>
+    <light pos="0 0 5"/>
+    <geom name="floor" type="plane" size="10 10 0.1"/>
+    <body name="drone" pos="0 0 1">
+      <freejoint/>
+      <inertial pos="0 0 0" mass="1.2" diaginertia="0.01 0.01 0.02"/>
+      <geom type="box" size="0.08 0.08 0.03"/>
+      <site name="s1" pos=" 0.15  0.15 0.03"/>
+      <site name="s2" pos="-0.15  0.15 0.03"/>
+      <site name="s3" pos="-0.15 -0.15 0.03"/>
+      <site name="s4" pos=" 0.15 -0.15 0.03"/>
+    </body>
+  </worldbody>
+  <actuator>
+    <!-- Control is thrust in newtons. -->
+    <motor name="m1" site="s1" gear="0 0 1 0 0  0.0156" ctrlrange="0 8"/>
+    <motor name="m2" site="s2" gear="0 0 1 0 0 -0.0156" ctrlrange="0 8"/>
+    <motor name="m3" site="s3" gear="0 0 1 0 0  0.0156" ctrlrange="0 8"/>
+    <motor name="m4" site="s4" gear="0 0 1 0 0 -0.0156" ctrlrange="0 8"/>
+  </actuator>
+</mujoco>

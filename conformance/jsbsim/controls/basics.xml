@@ -1,0 +1,76 @@
+<?xml version="1.0"?>
+<!-- Sums, gains and functions of control systems, for references/controls_with_jsbsim.py. -->
+<flight_control name="basics">
+  <property> in/a </property>
+  <property> in/b </property>
+  <property> in/c </property>
+  <property value="0.8"> own/limit </property>
+  <property value="3"> own/start </property>
+
+  <function name="own/before"> <sum> <p> in/a </p> <p> out/last </p> </sum> </function>
+  <function name="own/after" type="post"> <product> <p> out/last </p> <v> 2 </v> </product> </function>
+
+  <channel name="sums">
+    <summer name="out/before"> <input> own/before </input> <input> own/after </input> </summer>
+    <summer name="Pitch Trim Sum">
+      <input> in/a </input>
+      <input> -in/b </input>
+      <bias> 0.25 </bias>
+      <clipto> <min> -own/limit </min> <max> own/limit </max> </clipto>
+    </summer>
+    <summer name="out/alone"> <input> -fcs/pitch-trim-sum </input> </summer>
+    <summer name="out/bias"> <bias> 0.5 </bias> </summer>
+    <!-- It keeps what it has in the file until something writes it. -->
+    <summer name="own/start"> <input> own/start </input> <bias> 0.125 </bias> </summer>
+    <!-- Two write the same number one after the other, and one reads it in between. -->
+    <summer> <input> in/a </input> <output> out/twice </output> </summer>
+    <summer name="out/between"> <input> out/twice </input> </summer>
+    <pure_gain> <input> out/twice </input> <gain> -3 </gain> <output> out/twice </output> </pure_gain>
+  </channel>
+
+  <channel name="gains">
+    <pure_gain name="out/gain"> <input> in/a </input> <gain> 0.3 </gain> </pure_gain>
+    <pure_gain name="out/gain-of-property"> <input> -in/a </input> <gain> in/b </gain> </pure_gain>
+    <pure_gain name="out/turn">
+      <input> in/a </input>
+      <gain> 7 </gain>
+      <clipto type="cyclic"> <min> -1 </min> <max> 1.5 </max> </clipto>
+    </pure_gain>
+    <scheduled_gain name="out/scheduled">
+      <input> in/a </input>
+      <gain> 0.5 </gain>
+      <table>
+        <independentVar> in/b </independentVar>
+        <tableData>
+          -1  2
+           0  1
+           1  0.2
+        </tableData>
+      </table>
+    </scheduled_gain>
+    <fcs_function name="out/function">
+      <function name="own/inside">
+        <sum> <p> in/b </p> <product> <p> in/a </p> <p> in/a </p> </product> </sum>
+      </function>
+    </fcs_function>
+    <fcs_function name="out/function-of-input">
+      <input> in/c </input>
+      <function> <quotient> <p> in/b </p> <v> 3 </v> </quotient> </function>
+      <clipto> <min> -0.2 </min> <max> 0.3 </max> </clipto>
+    </fcs_function>
+    <!-- Angles have one number with two names. -->
+    <pure_gain name="fcs/elevator-pos-deg"> <input> in/a </input> <gain> 20 </gain> </pure_gain>
+    <summer name="out/angle"> <input> fcs/elevator-pos-rad </input> </summer>
+    <summer name="out/size"> <input> fcs/mag-elevator-pos-rad </input> </summer>
+    <summer name="out/last"> <input> in/c </input> <input> out/gain </input> </summer>
+  </channel>
+
+  <!-- JSBSim complains each time, so this runs rarely. -->
+  <channel name="rare" execrate="250">
+    <pure_gain name="out/limits-the-wrong-way">
+      <input> in/a </input>
+      <gain> 7 </gain>
+      <clipto> <min> 1 </min> <max> -1 </max> </clipto>
+    </pure_gain>
+  </channel>
+</flight_control>

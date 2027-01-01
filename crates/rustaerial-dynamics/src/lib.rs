@@ -63,7 +63,7 @@ pub use collision::Contact;
 pub use constraint::SolverReport;
 pub use forward::{ActuatorMotion, Mobility, Workspace, forward, motion, step_accelerations};
 pub use sensors::measure;
-pub use step::{settle_rotors, step};
+pub use step::{settle_rotors, start_control_systems, step};
 pub use tendon::TendonMotion;
 
 #[cfg(test)]

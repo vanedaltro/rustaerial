@@ -2,6 +2,7 @@
 //! description.
 
 mod aircraft;
+mod controllers;
 pub(crate) mod fields;
 mod sensors;
 mod states;
@@ -185,6 +186,9 @@ impl Values {
         }
         for number in 0..model.aircraft().len() {
             list.aircraft(model, number);
+        }
+        for number in 0..model.controllers().len() {
+            list.controller(model, number);
         }
         // These come last: whether they exist depends on parameters, and the numbers of
         // the others must stay.

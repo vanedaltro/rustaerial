@@ -52,7 +52,7 @@ impl<T: Real> Worker<T> {
         let model = &plan.setup.model;
         let state = State::new(model);
         // More than any vehicle has.
-        let controls = vec![T::ZERO; state.controls.len()];
+        let controls = vec![T::ZERO; state.controls.len() + state.properties.len()];
         let Sizes { agents, actions, late, .. } = plan.sizes;
         let arrived = vec![T::ZERO; if late > 0 { agents * actions } else { 0 }];
         let velocities = if plan.owners.is_empty() { Vec::new() } else { state.velocities.clone() };
@@ -154,13 +154,19 @@ impl<T: Real> Plan<T> {
     fn control(&self, worker: &mut Worker<T>, row: &mut Row<'_, T>, number: u32) {
         self.arrive(&mut worker.arrived, row, number);
         for (agent, vehicle) in self.setup.vehicles.iter().enumerate() {
-            let controls = &mut worker.controls[..vehicle.actuators.len()];
+            let properties = self.action.properties(agent);
+            let count = vehicle.actuators.len() + properties.len();
+            let controls = &mut worker.controls[..count];
             let memory = part(row.memory, agent, self.sizes.memory);
             let actions = if worker.arrived.is_empty() { &*row.applied } else { &worker.arrived };
             let view = View { actions, ..view!(self, &worker.state, row, agent) };
             self.action.control(&view, memory, controls);
             for (&place, control) in vehicle.controls.iter().zip(&*controls) {
                 worker.state.controls[place] = *control;
+            }
+            let values = &worker.controls[vehicle.actuators.len()..];
+            for (&place, value) in properties.iter().zip(values) {
+                worker.state.properties[place] = *value;
             }
         }
     }

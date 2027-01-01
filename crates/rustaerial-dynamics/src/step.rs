@@ -25,6 +25,8 @@ pub(crate) struct Memory<T> {
     drives: Vec<[T; 2]>,
     /// The numbers of aircraft at the start of the step, and after it.
     properties: [Vec<T>; 2],
+    /// The control values before the controllers of the model gave others.
+    controls: Vec<T>,
 }
 
 impl<T: Real> Memory<T> {
@@ -40,6 +42,7 @@ impl<T: Real> Memory<T> {
             mean_activation_rates: vec![T::ZERO; model.activation_count()],
             drives: vec![[T::ZERO; 2]; model.actuators().len()],
             properties: [model.property_start().to_vec(), model.property_start().to_vec()],
+            controls: vec![T::ZERO; model.control_count()],
         }
     }
 
@@ -58,7 +61,8 @@ impl<T: Real> Memory<T> {
 /// [`SensorSpec`](rustaerial_model::SensorSpec) explains it.
 ///
 /// The applied forces, the control values and the masses in the state stay the
-/// same during the step. Allocates nothing, unless `workspace` was made for a
+/// same during the step, unless the model has controllers, which give control values at its
+/// start. Allocates nothing, unless `workspace` was made for a
 /// model of another size. Afterwards `workspace` holds what was last calculated
 /// within the step, not the motion of the new state.
 ///
@@ -81,10 +85,20 @@ pub fn step<T: Real>(
     workspace.memory.velocities.copy_from_slice(&state.velocities);
     workspace.memory.activations.copy_from_slice(&state.activations);
     let has_aircraft = !state.properties.is_empty();
-    if has_aircraft {
+    let has_controllers = !model.controllers().is_empty();
+    if has_controllers {
+        workspace.memory.controls.copy_from_slice(&state.controls);
+        workspace.memory.properties[0].copy_from_slice(&state.properties);
+        stages.steer(model, state);
+        workspace.memory.properties[1].copy_from_slice(&state.properties);
+    } else if has_aircraft {
         for list in &mut workspace.memory.properties {
             list.copy_from_slice(&state.properties);
         }
+    }
+    let has_controls = has_aircraft && model.has_control_systems();
+    if has_controls && !has_past(model, state) {
+        begin(model, stages, state, workspace, Implicit::of_step(model));
     }
     let start = state.time;
     match model.options().integrator {
@@ -101,7 +115,10 @@ pub fn step<T: Real>(
     if has_aircraft {
         state.properties.copy_from_slice(&workspace.memory.properties[1]);
     }
-    if is_measured && state.is_finite() {
+    let is_done = is_measured
+        && state.is_finite()
+        && (!has_controls || control_after(model, stages, state, workspace));
+    if is_done {
         if has_sensors {
             workspace.sensors.finish(model, state);
         }
@@ -144,6 +161,9 @@ pub fn step<T: Real>(
     if has_aircraft {
         state.properties.copy_from_slice(&workspace.memory.properties[0]);
     }
+    if has_controllers {
+        state.controls.copy_from_slice(&workspace.memory.controls);
+    }
     Err(StateError::NotFinite { quantity: state.not_finite().unwrap_or(result) })
 }
 
@@ -180,6 +200,105 @@ pub fn settle_rotors<T: Real>(
     Err(StateError::NotFinite { quantity })
 }
 
+/// Runs the control systems of aircraft at the start of a flight, if they did not run yet, and
+/// changes their numbers in the state. The first [`step`] does it by itself, so this is only to
+/// see before it what they do. It changes nothing in models without control systems.
+///
+/// Like JSBSim, this runs them twice and computes the forces in between, because they see some of
+/// these one step late.
+///
+/// # Errors
+///
+/// - [`StateError::WrongSize`] if the state is of another model.
+/// - [`StateError::NotFinite`] if a number would be NaN. The state is then as before the call.
+pub fn start_control_systems<T: Real>(
+    model: &Model<T>,
+    stages: &Stages<T>,
+    state: &mut State<T>,
+    workspace: &mut Workspace<T>,
+) -> Result<(), StateError> {
+    workspace.fit(model, state)?;
+    if !model.has_control_systems() || has_past(model, state) {
+        return Ok(());
+    }
+    for list in &mut workspace.memory.properties {
+        list.copy_from_slice(&state.properties);
+    }
+    begin(model, stages, state, workspace, Implicit::of_step(model));
+    if state.properties.iter().all(|value| value.is_finite()) {
+        return Ok(());
+    }
+    state.properties.copy_from_slice(&workspace.memory.properties[0]);
+    Err(StateError::NotFinite { quantity: Quantity::Properties })
+}
+
+/// Whether the aircraft remember a step before.
+fn has_past<T: Real>(model: &Model<T>, state: &State<T>) -> bool {
+    model.aircraft().iter().all(|aircraft| state.properties[aircraft.numbers.start] != T::ZERO)
+}
+
+/// See [`start_control_systems`]. The state and the memory have the same numbers of aircraft.
+#[inline(never)]
+fn begin<T: Real>(
+    model: &Model<T>,
+    stages: &Stages<T>,
+    state: &mut State<T>,
+    workspace: &mut Workspace<T>,
+    implicit: Implicit<T>,
+) {
+    move_bodies(model, state, workspace, is_free_body(model));
+    control(model, stages, state, workspace, T::ZERO);
+    evaluate(model, stages, state, workspace, implicit, Moment::Start);
+    note(model, stages, state, workspace);
+    control(model, stages, state, workspace, T::ZERO);
+}
+
+/// Runs the control systems at the end of a step, where the next one begins. Returns whether all
+/// numbers are finite. The time stays that of the start.
+#[inline(never)]
+fn control_after<T: Real>(
+    model: &Model<T>,
+    stages: &Stages<T>,
+    state: &mut State<T>,
+    workspace: &mut Workspace<T>,
+) -> bool {
+    let timestep = model.options().timestep;
+    let clock = (state.time, state.time_carry, state.steps);
+    // Their time and random numbers are those of the next step.
+    state.advance(timestep);
+    move_bodies(model, state, workspace, is_free_body(model));
+    control(model, stages, state, workspace, timestep);
+    (state.time, state.time_carry, state.steps) = clock;
+    state.properties.iter().all(|value| value.is_finite())
+}
+
+/// Runs the control systems on what is noted for the next step, with the motion in the workspace.
+/// Afterwards the state has the same numbers.
+fn control<T: Real>(
+    model: &Model<T>,
+    stages: &Stages<T>,
+    state: &mut State<T>,
+    workspace: &mut Workspace<T>,
+    elapsed: T,
+) {
+    let Workspace { bodies, forces, rotors, memory, .. } = workspace;
+    let input = StageInput { model, state, bodies, rotor_accelerations: &rotors.accelerations };
+    stages.control(&input, forces.aircraft_mut().0, elapsed, &mut memory.properties[1]);
+    state.properties.copy_from_slice(&memory.properties[1]);
+}
+
+/// Lets the stages note what the next step needs. Returns whether this is the first step.
+fn note<T: Real>(
+    model: &Model<T>,
+    stages: &Stages<T>,
+    state: &State<T>,
+    workspace: &mut Workspace<T>,
+) -> bool {
+    let Workspace { bodies, forces, rotors, accelerations, memory, .. } = workspace;
+    let input = StageInput { model, state, bodies, rotor_accelerations: &rotors.accelerations };
+    stages.remember(&input, forces, accelerations, &mut memory.properties[1])
+}
+
 /// Notes what aircraft need in the next step, after the start of this one was computed. The
 /// first step has nothing from before, so its start is computed again with what was noted.
 ///
@@ -192,15 +311,10 @@ fn note_start<T: Real>(
     workspace: &mut Workspace<T>,
     implicit: Implicit<T>,
 ) {
-    let note = |state: &State<T>, workspace: &mut Workspace<T>| {
-        let Workspace { bodies, forces, rotors, accelerations, memory, .. } = workspace;
-        let input = StageInput { model, state, bodies, rotor_accelerations: &rotors.accelerations };
-        stages.remember(&input, forces, accelerations, &mut memory.properties[1])
-    };
-    if note(state, workspace) {
+    if note(model, stages, state, workspace) {
         state.properties.copy_from_slice(&workspace.memory.properties[1]);
         evaluate(model, stages, state, workspace, implicit, Moment::Start);
-        note(state, workspace);
+        note(model, stages, state, workspace);
     }
 }
 

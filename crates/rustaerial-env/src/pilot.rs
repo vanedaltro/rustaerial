@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use rustaerial_math::Real;
 use rustaerial_model::{Model, State};
+use rustaerial_sim::multirotor::let_go;
 
 use crate::registry::{Action, Registry};
 use crate::settings::suggestion;
@@ -74,6 +75,7 @@ impl<T: Real> Pilot<T> {
             action_time: timestep,
             action_limit: u32::MAX,
             commands: Vec::new(),
+            aircraft: Vec::new(),
             action_size: 0,
         };
         let levels = Registry::<T>::default().actions;
@@ -136,9 +138,10 @@ impl<T: Real> Pilot<T> {
         Ok(())
     }
 
-    /// Writes the control values of the vehicle into a state. Call it before every engine
-    /// step.
+    /// Writes the control values of the vehicle into a state, and switches off the controller
+    /// that the model has for it. Call it before every engine step.
     pub fn control(&mut self, state: &mut State<T>) {
+        let_go(&self.setup.model, &self.setup.vehicles[0], state);
         let view = View {
             setup: &self.setup,
             state,

@@ -160,6 +160,40 @@ async fn a_run_has_the_numbers_of_the_session() {
     }
 }
 
+/// The control system of an aircraft gets its commands like any value, and one channel can be
+/// replaced.
+#[tokio::test]
+async fn an_aircraft_with_a_control_system_is_flown() {
+    let assistant = assistant().await;
+    let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/aircraft/courier");
+    for file in ["courier.xml", "launch.xml", "Engines/motor.xml", "Engines/propeller.xml"] {
+        let to = assistant.folder.path().join("courier").join(file);
+        fs::create_dir_all(to.parent().unwrap()).unwrap();
+        fs::copy(examples.join(file), to).unwrap();
+    }
+    let load = json!({
+        "file": "courier/courier.xml", "keyframe": "launch", "copies": 2,
+        "set": ["1:hold/roll-rad=0.4"]
+    });
+    assistant.ask("load_model", load).await;
+    let search = json!({ "model": "model-1", "path": "hold", "search": "is-on" });
+    let found = assistant.ask("list_values", search).await;
+    assert_eq!(of(&found.data["values"], "hold/pitch-is-on")["can_change"], "always");
+    let run = json!({ "model": "model-1", "seconds": 10 });
+    assistant.ask("run", run.clone()).await;
+    let values = async |copy: u32, path: &str| {
+        let one = json!({ "model": "model-1", "path": path, "copy": copy });
+        number(&assistant.ask("list_values", one).await.data["values"][0]["value"])
+    };
+    assert!(values(0, "attitude/phi-rad").await.abs() < 0.03);
+    assert!((values(1, "attitude/phi-rad").await - 0.4).abs() < 0.03);
+    let set = json!(["hold/pitch-is-on=0", "fcs/elevator-pos-rad=0.05"]);
+    assistant.ask("set_values", json!({ "model": "model-1", "set": set })).await;
+    assistant.ask("run", run).await;
+    assert!((values(0, "fcs/elevator-pos-rad").await - 0.05).abs() < 1e-12);
+    assert!((values(1, "attitude/phi-rad").await - 0.4).abs() < 0.05);
+}
+
 /// A pendulum with a push, whose curve has its smallest and largest number on the way.
 const PENDULUM: &str = "<mujoco><option timestep='0.002'/><worldbody><body name='arm'>\
     <joint name='hinge' axis='0 1 0'/><geom size='0.1' mass='1' pos='0 0 -1'/></body></worldbody>\

@@ -1,6 +1,8 @@
 // Each test program uses only some of it.
 #![allow(dead_code)]
 
+pub mod systems;
+
 use std::path::PathBuf;
 
 use rustaerial_session::{Change, Data, LoadRequest, Session};

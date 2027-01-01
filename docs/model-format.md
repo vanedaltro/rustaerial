@@ -62,9 +62,11 @@ If `replicate` or `attach` copies what an element refers to, the element is copi
 | `atmosphere`, `wind` | Air and its movement | `add-flight-core`, `add-atmosphere-and-wind` |
 | `aerodynamics` with `axis`, `function`, `table` | JSBSim aerodynamics | `add-jsbsim-models` |
 | `aircraft` | A whole aircraft with the elements of JSBSim | `add-jsbsim-models` |
-| `flight_control`, `autopilot`, `system` | JSBSim control systems | `add-flight-control` |
+| `flight_control`, `autopilot`, `system`, inside `aircraft` | JSBSim control systems | `add-flight-control` |
+| `propulsion`, inside `aircraft` | JSBSim engines with propellers, if they are electric. Others stay without effect, with a warning | `add-flight-control`, `add-engine-library` |
+| `controller` | Flies a vehicle with rotors. Neither MuJoCo nor JSBSim has it | `add-flight-control` |
 | `wing`, `surface`, `airfoil`, `interaction` | Wings by strips and rotor wash | `add-vtol-aerodynamics` |
-| `engine`, `tank` | Fuel engines | `add-engine-library` |
+| `engine`, `tank` of our own | Fuel engines | `add-engine-library` |
 | `gas_cell` | Airships and balloons | `add-lighter-than-air` |
 | `task` | Learning task defaults | `add-rl-environments` |
 
@@ -85,6 +87,7 @@ JSBSim's elements keep their names and structure, so they can be pasted in. In a
 | `drag` | `body`, `area` (three numbers), `cd` | `name`, `class` |
 | `aerodynamics` | `body` | `name`, `units` (`si` or `jsbsim`) |
 | `aircraft` | `body` | `name`, `origin` |
+| `controller` | `body`, `level` | `name`, `rate`, `rate_gain`, `yaw_gain`, `attitude_gain`, `velocity_gain`, `position_gain`, `most_rate`, `most_tilt`, `most_speed` |
 | `place` | `latitude`, `longitude` | `altitude`, `heading`, `year` |
 | `barometer`, `airspeed`, `gps_position`, `gps_velocity`, `optical_flow` | `site` | `name` |
 | `rotor_speed` | `rotor` | `name` |
@@ -182,6 +185,7 @@ It is an error if `speed` is missing in such a file, or is outside of its speeds
   <ground_reactions> ... </ground_reactions>
   <aerodynamics> ... </aerodynamics>
   <external_reactions> ... </external_reactions>
+  <flight_control> ... </flight_control>
 </aircraft>
 ```
 
@@ -190,6 +194,34 @@ It is an error if `speed` is missing in such a file, or is outside of its speeds
 - The mass is that of the body, so `mass_balance` is an error.
 - A `property` gives a start to a number of the aircraft, by any of its names, or defines a new one. With `fixed="true"` it never changes.
 - The ground is the plane z = 0 of the world, apart from all shapes.
+
+## Controllers
+
+`controller` lets a vehicle with rotors fly by itself. It is an extension of ours, which MuJoCo and JSBSim do not have:
+
+```xml
+<controller name="pilot" body="drone" level="position" most_speed="2 2 1"/>
+```
+
+The body needs a free joint, and rotors that push along its z axis. Their places, the mass, the inertia and the delay of the rotors come from the model, so nothing has to be tuned. They can be tilted, see below. [`examples/waypoint_drone.xml`](../examples/waypoint_drone.xml) is a complete one.
+
+| `level` | Commands below `controller/<name>/` |
+|---|---|
+| `mixer` | `thrust` in N, `torque_x`, `torque_y` and `torque_z` in N·m. Only shares them among the rotors, and measures nothing |
+| `rates` | `thrust` in weights, `roll_rate`, `pitch_rate`, `yaw_rate` |
+| `attitude` | `thrust` in weights, `roll` to the right, `pitch` with the nose down, `heading_rate` |
+| `velocity` | `velocity_x`, `velocity_y`, `velocity_z` in world axes, `heading_rate` |
+| `position` | `x`, `y`, `z`, `heading`. At first those of the body |
+
+- Commands are values of the run, so they can change while it flies: `--set controller/pilot/z=3`.
+- `controller/<name>/execute=0` switches it off. The control values then stay until somebody sets them. Whoever flies by hand switches it off too.
+- It works at most once in each step, and `rate` times in a second, which is 500 if it is not given.
+- The gains are in 1/s: how much of an error is corrected in a second. Those that are left out follow from the model.
+- `most_rate` (5 5 2 rad/s), `most_tilt` (0.6 rad) and `most_speed` (3 3 2 m/s) are the limits of what the outer loops ask for.
+- **Tilted rotors** turn the vehicle about z with their thrust too. Where that helps the torque of the air, nothing changes. Where it is stronger than the air and against it, a rotor that gains speed turns the vehicle the wrong way first. Then turns about z are slower the closer both are to each other, from a fifth of a second to some seconds, and a `yaw_gain` that is too high for it is an error. If both are almost the same, every level but `mixer` refuses the vehicle.
+- Finding the delay of the rotors takes some steps of the whole model while it is loaded. With a very short timestep and very many bodies these would be too many, which is an error.
+
+These are the controllers behind the [action levels](learning.md#what-an-action-means) of learning environments. Control systems with other parts are written with the components of JSBSim, in `flight_control` of an `aircraft`.
 
 ## Sensors
 
@@ -326,11 +358,11 @@ So the capacity of a battery is `1.5 Ah`: without the unit it would be 1.5 C. JS
 
 An `fdm_config` file loads directly, with its engine, system and initial-condition files. `rustaerial convert` turns it into [this format](#aircraft-with-the-elements-of-jsbsim). JSBSim has no shapes for display or collision, so the result has contact points at the landing gear and a sketch to look at, and a mesh can be added from CAD. [The guide](jsbsim-aircraft.md) flies one.
 
-So far `add-jsbsim-models` reads the sizes, the mass with point masses and tanks, the landing gear, the aerodynamics and the external forces. The rest is reported with a warning, and fuel stays in the tanks. The aircraft becomes one free body with its origin at the centre of mass. All values have the names of JSBSim in its units, such as `position/h-sl-ft`, and SI names, such as `aircraft/<name>/altitude`. [This note](notes/jsbsim-files.md) says what the files mean.
+So far the sizes, the mass with point masses and tanks, the landing gear, the aerodynamics, the external forces, all control systems, and electric motors with fixed propellers work. The rest is reported with a warning, and fuel stays in the tanks. The aircraft becomes one free body with its origin at the centre of mass. All values have the names of JSBSim in its units, such as `position/h-sl-ft`, and SI names, such as `aircraft/<name>/altitude`. [This note](notes/jsbsim-files.md) says what the files mean.
 
 Initial conditions are in a file beside the aircraft. They take the place of a keyframe, so `--keyframe reset00` starts with `reset00.xml`. Both versions of these files are read. Without one, the aircraft is at sea level on the equator, with its centre of mass at the height of the ground.
 
-The ground is flat and hard. Steering, brakes and retraction have the names of JSBSim: `fcs/steer-cmd-norm`, `fcs/left-brake-cmd-norm`, `fcs/right-brake-cmd-norm`, `fcs/center-brake-cmd-norm` and `gear/gear-pos-norm`. The notes on [mass](notes/jsbsim-mass.md), [ground and external forces](notes/jsbsim-ground.md) and [starts](notes/jsbsim-start.md) have the details.
+The ground is flat and hard. Steering, brakes and retraction have the names of JSBSim: `fcs/steer-cmd-norm`, `fcs/left-brake-cmd-norm`, `fcs/right-brake-cmd-norm`, `fcs/center-brake-cmd-norm` and `gear/gear-pos-norm`. Every channel of a control system can be switched off with the property in its `execute`, or with `channel/<name>/execute` if the file has none. The notes on [mass](notes/jsbsim-mass.md), [ground and external forces](notes/jsbsim-ground.md), [starts](notes/jsbsim-start.md), [control systems](notes/jsbsim-controls.md) and [electric motors](notes/jsbsim-electric.md) have the details.
 
 The other direction, writing JSBSim files, works only for a single body and is refused with the reason otherwise.
 

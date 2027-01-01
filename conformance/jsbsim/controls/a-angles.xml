@@ -1,0 +1,33 @@
+<?xml version="1.0"?>
+<!-- Angles between two directions, for references/controls_with_jsbsim.py. Those near zero are not
+     exact to 1e-9 in JSBSim, so the two directions are always at least 0.1 rad apart. -->
+<flight_control name="angles">
+  <property> in/a </property>
+  <property value="1"> in/positive-turn </property>
+
+  <channel name="angles">
+    <pure_gain name="own/source"> <input> in/a </input> <gain> 2.3 </gain> </pure_gain>
+    <summer name="own/further"> <input> own/source </input> <input> in/positive-turn </input> </summer>
+    <summer name="own/back"> <input> own/source </input> <input> -in/positive-turn </input> </summer>
+    <pure_gain name="own/source-deg"> <input> own/source </input> <gain> 57 </gain> </pure_gain>
+    <pure_gain name="own/further-deg"> <input> own/further </input> <gain> 57 </gain> </pure_gain>
+    <angle name="out/angle">
+      <source_angle> own/source </source_angle>
+      <target_angle unit="RAD"> own/further </target_angle>
+    </angle>
+    <angle name="out/back">
+      <source_angle> own/source </source_angle>
+      <target_angle> own/back </target_angle>
+    </angle>
+    <angle name="out/in-degrees" unit="DEG">
+      <source_angle unit="DEG"> own/source-deg </source_angle>
+      <target_angle unit="DEG"> own/further-deg </target_angle>
+    </angle>
+    <angle name="Mixed Units" unit="RAD">
+      <source_angle> own/back </source_angle>
+      <target_angle unit="DEG"> own/source-deg </target_angle>
+      <clipto> <min> -1 </min> <max> 2 </max> </clipto>
+      <output> out/mixed </output>
+    </angle>
+  </channel>
+</flight_control>

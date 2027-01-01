@@ -2,6 +2,7 @@
 
 use rustaerial_math::Real;
 
+use super::engine::EngineValue;
 use super::ground::GroundValue;
 use super::signal::{Part, Signal};
 
@@ -19,6 +20,9 @@ pub enum Source {
     Register(Register),
     /// A point that touches the ground has it: the number of the point, and which value.
     Ground(usize, GroundValue),
+    /// An engine has it: its place in [`Aircraft::engines`](super::Aircraft::engines), and which
+    /// value.
+    Engine(usize, EngineValue),
     /// A random number that stays the same within a step: the one with this number for each
     /// copy and step. Normal with mean 0 and standard deviation 1, or uniform from 0 to 1.
     Random {
@@ -27,6 +31,9 @@ pub enum Source {
         /// Whether it is normal.
         is_normal: bool,
     },
+    /// The magnetic field where the aircraft is, in tesla: along the body axis x forward, y left
+    /// or z up, by its number. Only control systems can read it, and get that of this moment.
+    Magnetic(u8),
 }
 
 impl Source {
@@ -35,9 +42,12 @@ impl Source {
     #[must_use]
     pub fn part(self) -> Option<Part> {
         match self {
-            Self::Constant(_) | Self::Stored(_) | Self::Random { .. } => Some(Part::Motion),
+            Self::Constant(_) | Self::Stored(_) | Self::Random { .. } | Self::Magnetic(_) => {
+                Some(Part::Motion)
+            }
             Self::Signal(signal) => Some(signal.part()),
             Self::Ground(..) => Some(Part::Ground),
+            Self::Engine(..) => Some(Part::Engines),
             Self::Register(_) => None,
         }
     }

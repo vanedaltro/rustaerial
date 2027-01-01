@@ -145,6 +145,7 @@ pub(super) static AERIAL: Entry = Entry {
         &DRAG,
         &AERODYNAMICS,
         &AIRCRAFT,
+        &CONTROLLER,
         &BAROMETER,
         &AIRSPEED,
         &GPS_POSITION,
@@ -190,7 +191,9 @@ pub(super) static AERODYNAMICS: Entry = Entry {
 pub(super) static AIRCRAFT: Entry = Entry {
     name: "aircraft",
     about: "An aircraft with the sections and units of JSBSim: metrics, ground_reactions, \
-            aerodynamics and external_reactions. The ground is at z = 0. Its mass is that of the \
+            aerodynamics, external_reactions, propulsion with electric \
+            motors, and the control systems system, autopilot and flight_control. The ground is \
+            at z = 0. Its mass is that of the \
             body. A property gives a number a start, and with fixed=\"true\" it never changes",
     is_single: false,
     fields: &[
@@ -208,6 +211,67 @@ pub(super) static AIRCRAFT: Entry = Entry {
     ],
     children: &[],
 };
+
+static CONTROLLER: Entry = Entry {
+    name: "controller",
+    about: "A controller that flies a body with rotors. What it has to know about the body and \
+            its rotors follows from the model, and a gain that is left out does too. It is an \
+            extension: MuJoCo and JSBSim have none",
+    is_single: false,
+    fields: &[
+        NAME,
+        Field::new("body", Value::Reference(Kind::Body), "The body with the free joint")
+            .own()
+            .needed(Need::Here),
+        Field::new(
+            "level",
+            Value::Word(&["mixer", "rates", "attitude", "velocity", "position"]),
+            "What it is told. mixer: thrust in N and torque in N m. rates: thrust in weights and \
+             turn rates. attitude: thrust in weights, roll, pitch and how fast the heading \
+             changes. velocity: velocity in world axes and how fast the heading changes. \
+             position: a place and the heading, at first those of the body",
+        )
+        .own()
+        .needed(Need::Here),
+        Field::number(
+            "rate",
+            Quantity::Frequency,
+            Sign::Positive,
+            "How often it works, at most once in a step; 500 Hz if left out",
+        ),
+        gain(
+            "rate_gain",
+            "How much of an error of the turn rates about x and y is gone per second",
+        ),
+        gain("yaw_gain", "The same for the turn rate about z"),
+        gain("attitude_gain", "The same for the attitude"),
+        gain("velocity_gain", "The same for the velocity"),
+        gain("position_gain", "The same for the position"),
+        Field::new(
+            "most_rate",
+            Value::Numbers(Quantity::Rate, 3, Sign::NotNegative),
+            "The fastest turn about each axis that the levels above rates ask for; 5 5 2 rad/s \
+             if left out",
+        ),
+        Field::number(
+            "most_tilt",
+            Quantity::Angle,
+            Sign::Positive,
+            "The largest tilt that the levels velocity and position ask for; 0.6 rad if left out",
+        ),
+        Field::new(
+            "most_speed",
+            Value::Numbers(Quantity::Velocity, 3, Sign::NotNegative),
+            "The highest speed along each axis of the world that the level position asks for; \
+             3 3 2 m/s if left out",
+        ),
+    ],
+    children: &[],
+};
+
+const fn gain(name: &'static str, about: &'static str) -> Field {
+    Field::number(name, Quantity::Ratio, Sign::Positive, about)
+}
 
 static PLACE: Entry = Entry {
     name: "place",
@@ -575,9 +639,6 @@ pub(super) const NOISE_DENSITY: &str = "noise_density";
 pub(super) const LATER: &[(&str, &str)] = &[
     ("atmosphere", "add-atmosphere-and-wind"),
     ("wind", "add-atmosphere-and-wind"),
-    ("flight_control", "add-flight-control"),
-    ("autopilot", "add-flight-control"),
-    ("system", "add-flight-control"),
     ("wing", "add-vtol-aerodynamics"),
     ("surface", "add-vtol-aerodynamics"),
     ("airfoil", "add-vtol-aerodynamics"),

@@ -52,7 +52,7 @@ A model opens paused. Space runs it, `F` lets it hover, `?` shows all keys, and 
 | `r` | Back to the start |
 | `-` and `+` | Slower, faster |
 | `w` | Change the wind: type for example `5 0 0` for 5 m/s along x |
-| `s` | Set any value as after `--set`: `actuator/*/control=3` |
+| `s` | Set any value as after `--set`: `actuator/*/control=3`, or `hold/roll-rad=0.3` for the control system of an [aircraft](jsbsim-aircraft.md#an-aircraft-that-flies-itself) |
 | Left and Right | Look at an earlier or later moment, while the run goes on |
 | Home and End | The start, and the present |
 

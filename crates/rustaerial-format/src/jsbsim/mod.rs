@@ -6,6 +6,7 @@
 //! mass at the start.
 
 mod aerodynamics;
+mod controls;
 pub(crate) mod convert;
 mod external;
 pub(crate) mod files;
@@ -16,6 +17,7 @@ mod mass;
 mod metrics;
 pub(crate) mod part;
 mod properties;
+mod propulsion;
 mod read;
 mod start;
 mod table;
@@ -23,9 +25,11 @@ mod units;
 
 use std::collections::{HashMap, HashSet};
 
-use rustaerial_model::aircraft::{AircraftSpec, Stored};
+use rustaerial_model::aircraft::{AircraftSpec, Source, Stored};
 use rustaerial_model::scene::Scene;
-use rustaerial_model::{BodyHandle, BodySpec, Element as Part, JointKind, JointSpec, ModelBuilder};
+use rustaerial_model::{
+    BodyHandle, BodySpec, Element as Part, JointKind, JointSpec, MAGNETIC_YEARS, ModelBuilder,
+};
 
 use crate::document::{Document, Element};
 use crate::files::Files;
@@ -48,10 +52,10 @@ const SECTIONS: &[(&str, Status)] = &[
     ("aerodynamics", Used),
     ("planet", Later("add-planet-model")),
     ("buoyant_forces", Later("add-lighter-than-air")),
-    ("propulsion", Later("add-engine-library")),
-    ("system", Later("add-flight-control")),
-    ("autopilot", Later("add-flight-control")),
-    ("flight_control", Later("add-flight-control")),
+    ("propulsion", Used),
+    ("system", Used),
+    ("autopilot", Used),
+    ("flight_control", Used),
     ("input", Later("add-scripts-and-outputs")),
     ("output", Later("add-scripts-and-outputs")),
     ("child", Later("add-aerial-manipulation")),
@@ -68,12 +72,22 @@ pub(super) struct Compiler<'c> {
     pub missing: HashSet<String>,
     /// What functions define.
     pub functions: function::Names,
+    /// What is known while control systems are read.
+    pub controls: controls::Scope,
+    /// The time between two steps in seconds.
+    pub timestep: f64,
 }
 
 impl<'c> Compiler<'c> {
-    fn new(aircraft: AircraftSpec, files: &'c dyn Files, report: &'c mut Report) -> Self {
+    fn new(
+        aircraft: AircraftSpec,
+        timestep: f64,
+        files: &'c dyn Files,
+        report: &'c mut Report,
+    ) -> Self {
         let (missing, functions) = (HashSet::new(), function::Names::default());
-        Self { aircraft, files, report, missing, functions }
+        let controls = controls::Scope::default();
+        Self { aircraft, files, report, missing, functions, controls, timestep }
     }
 }
 
@@ -129,7 +143,7 @@ pub(crate) fn compile(
         },
     );
     let aircraft = AircraftSpec::new(name, body, geometry);
-    let mut compiler = Compiler::new(aircraft, files, report);
+    let mut compiler = Compiler::new(aircraft, builder.options.timestep, files, report);
     let masses = masses.named();
     for (name, unit, value) in &masses {
         compiler.aircraft.properties.name_constant(name, unit, *value);
@@ -140,6 +154,14 @@ pub(crate) fn compile(
         properties::read(root, &mut compiler.aircraft.properties, compiler.report);
     });
     let Compiler { aircraft, report, .. } = compiler;
+    // JSBSim takes the date of the computer, but a flight must not depend on that.
+    let mut seen = aircraft.control.seen.iter();
+    let measures_field = seen.any(|seen| matches!(seen.view.source, Source::Magnetic(_)));
+    if let Some(place) = &mut builder.options.place
+        && measures_field
+    {
+        place.year = Some(MAGNETIC_YEARS[0]);
+    }
     builder.add_aircraft(aircraft);
     // Mistakes that are reported already can cause others here.
     if !report.has_errors() {
@@ -177,16 +199,21 @@ fn read_sections<'c>(
     if let Some(element) = section("ground_reactions") {
         ground::declare(element, compiler);
     }
+    if let Some(element) = section("propulsion") {
+        propulsion::read(element, compiler);
+    }
     let external = section("external_reactions").map(|element| {
         let forces = external::declare(element, &mut compiler.aircraft.properties, compiler.report);
         (element, forces)
     });
     define(compiler);
+    controls::declare(root, compiler);
     // What an earlier section needs of a later one is known from the step before.
     for name in ["ground_reactions", "aerodynamics", "external_reactions"] {
         let parts = section(name).map_or_default(read::contents);
         function::announce(&parts, compiler);
     }
+    controls::read(root, compiler);
     if let Some(element) = section("ground_reactions") {
         ground::read(element, compiler);
     }
@@ -197,6 +224,7 @@ fn read_sections<'c>(
         external::read(element, forces, compiler);
     }
     function::finish_names(root, compiler);
+    controls::settle(root, compiler);
 }
 
 /// Finds the sections, and says which of them have no effect. If there are several of one
@@ -225,7 +253,8 @@ fn sections<'a>(root: Element<'a>, report: &mut Report) -> HashMap<&'a str, Elem
                 report.warn(element, text);
             }
             Some(Used) => {
-                if sections.contains_key(name) {
+                // Each system adds to the others.
+                if sections.contains_key(name) && name != "system" {
                     report.warn(element, "only the first of these sections counts");
                 } else {
                     sections.insert(name, element);

@@ -63,6 +63,25 @@ def test_an_aircraft_of_jsbsim(tmp_path: Path) -> None:
         Simulation(broken)
 
 
+def test_a_channel_of_a_control_system_is_replaced() -> None:
+    courier = rustaerial.example("aircraft/courier/courier.xml")
+    flight = Simulation(courier, {"hold/roll-rad": 0.3}, keyframe="launch")
+    flight.run(10)
+    assert flight["attitude/phi-rad"] == pytest.approx(0.3, abs=0.03)
+    # From here on, the pitch is held by Python. The other channels go on.
+    flight["hold/pitch-is-on"] = 0
+    for _ in range(1200):
+        error = flight["attitude/theta-rad"] - 0.1
+        order = 1.5 * error + 0.15 * flight["velocities/q-rad_sec"]
+        flight["fcs/elevator-pos-rad"] = float(np.clip(order, -0.4, 0.4))
+        given = flight["fcs/elevator-pos-rad"]
+        flight.step(1)
+        assert flight["fcs/elevator-pos-rad"] == given
+    assert flight["attitude/theta-rad"] == pytest.approx(0.1, abs=0.05)
+    assert flight["attitude/phi-rad"] == pytest.approx(0.3, abs=0.03)
+    assert flight["velocities/vt-fps"] == pytest.approx(50, abs=2)
+
+
 def test_contact_and_touch() -> None:
     simulation = Simulation(QUADROTOR)
     assert simulation.first_touch() is None

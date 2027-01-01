@@ -53,7 +53,7 @@ Or open the model first, and then the recording. If you edited the model file in
 
 ## Values and plots
 
-The list on the right has everything with a name. Search by words of the path or of the description: `front speed` finds the speeds of the front rotors. A click on a value changes it, even while it runs. The `+` plots it. Values with the same unit share a plot. The pointer over a plot shows the numbers there, and a click goes to that moment.
+The list on the right has everything with a name. Search by words of the path or of the description: `front speed` finds the speeds of the front rotors. A click on a value changes it, even while it runs. That is also how the control system of an [aircraft](jsbsim-aircraft.md#an-aircraft-that-flies-itself) or a [controller](model-format.md#controllers) gets its commands: search for `hold/roll-rad` or `controller/pilot/x`. The `+` plots it. Values with the same unit share a plot. The pointer over a plot shows the numbers there, and a click goes to that moment.
 
 ## See forces
 

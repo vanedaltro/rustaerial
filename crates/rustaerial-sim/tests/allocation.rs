@@ -14,7 +14,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use common::{
-    INTEGRATORS, aircraft, carrier, drone, drone_in_room, gusts, pile, scatter, tricycle,
+    INTEGRATORS, aircraft, carrier, controlled, drone, drone_in_room, gusts, pile, scatter,
+    tricycle,
 };
 use rustaerial_dynamics::{Workspace, forward, step_accelerations};
 use rustaerial_math::{Random, Vec3};
@@ -128,6 +129,8 @@ fn ten_thousand_steps_allocate_nothing() {
 
         let simulation = Simulation::new(aircraft(integrator), 2).unwrap();
         assert_eq!(count_steps(simulation), 0, "aircraft, {integrator:?}");
+        let simulation = Simulation::new(controlled(integrator), 2).unwrap();
+        assert_eq!(count_steps(simulation), 0, "with a control system, {integrator:?}");
         let simulation = Simulation::new(tricycle(integrator, 90.0), 2).unwrap();
         assert_eq!(count_steps(simulation), 0, "on wheels, {integrator:?}");
 

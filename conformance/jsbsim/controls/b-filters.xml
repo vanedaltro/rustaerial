@@ -1,0 +1,62 @@
+<?xml version="1.0"?>
+<!-- Filters of control systems, for references/controls_with_jsbsim.py. -->
+<flight_control name="filters">
+  <property value="1"> in/a </property>
+  <property value="1"> in/b </property>
+  <property value="2"> in/positive-c </property>
+  <property value="3"> in/positive-d </property>
+
+  <channel name="numbers">
+    <lag_filter name="out/lag"> <input> in/a </input> <c1> 7 </c1> </lag_filter>
+    <lag_filter name="out/fast-lag"> <input> -in/a </input> <c1> 600 </c1> </lag_filter>
+    <lag_filter name="Heading Lag">
+      <input> in/a </input> <c1> 20 </c1>
+      <clipto> <min> -0.5 </min> <max> 0.8 </max> </clipto>
+      <output> out/limited-lag </output>
+    </lag_filter>
+    <washout_filter name="out/washout"> <input> in/a </input> <c1> 2 </c1> </washout_filter>
+    <lead_lag_filter name="out/lead-lag">
+      <input> in/a </input> <c1> 2 </c1> <c2> 5 </c2> <c3> 1 </c3> <c4> 9 </c4>
+    </lead_lag_filter>
+    <!-- Its upper coefficients make an integrator of it. -->
+    <lead_lag_filter name="out/lead-lag-without-end">
+      <input> in/a </input> <c1> 0 </c1> <c2> 1 </c2> <c3> 1 </c3> <c4> 0 </c4>
+    </lead_lag_filter>
+    <!-- It takes out what swings with 3 Hz. -->
+    <second_order_filter name="out/notch">
+      <input> in/a </input>
+      <c1> 1 </c1> <c2> 0 </c2> <c3> 355.3 </c3> <c4> 1 </c4> <c5> 10 </c5> <c6> 355.3 </c6>
+    </second_order_filter>
+    <second_order_filter name="out/swing">
+      <input> -in/b </input>
+      <c1> 0 </c1> <c2> 3 </c2> <c3> 90 </c3> <c4> 1 </c4> <c5> 2 </c5> <c6> 90 </c6>
+      <clipto type="cyclic"> <min> -1 </min> <max> 1 </max> </clipto>
+    </second_order_filter>
+  </channel>
+
+  <channel name="properties">
+    <lag_filter name="out/lag-of-property">
+      <input> in/a </input> <c1> in/positive-c </c1>
+    </lag_filter>
+    <washout_filter name="out/washout-of-property">
+      <input> in/a </input> <c1> in/positive-c </c1>
+    </washout_filter>
+    <lead_lag_filter name="out/lead-lag-of-properties">
+      <input> in/a </input>
+      <c1> in/b </c1> <c2> -in/b </c2> <c3> in/positive-c </c3> <c4> in/positive-d </c4>
+    </lead_lag_filter>
+    <second_order_filter name="out/second-order-of-properties">
+      <input> in/a </input>
+      <c1> 0.5 </c1> <c2> in/b </c2> <c3> -in/b </c3>
+      <c4> 1 </c4> <c5> in/positive-c </c5> <c6> in/positive-d </c6>
+    </second_order_filter>
+  </channel>
+
+  <channel name="slow" execrate="5">
+    <lag_filter name="out/slow-lag"> <input> in/a </input> <c1> 7 </c1> </lag_filter>
+    <second_order_filter name="out/slow-second-order">
+      <input> in/a </input>
+      <c1> 0 </c1> <c2> 3 </c2> <c3> 20 </c3> <c4> 1 </c4> <c5> 4 </c5> <c6> 20 </c6>
+    </second_order_filter>
+  </channel>
+</flight_control>

@@ -109,6 +109,8 @@ signals! {
     WindSpeed "wind_speed" "m/s" "Speed of the air over ground";
     WindDirection "wind_direction" "rad" "Where the air goes to, clockwise from north";
 
+    Time "time" "s" "Time since the start of the flight";
+
     Mass "mass" "kg" "Mass";
     Weight "weight" "N" "Weight";
     Gravity "gravity" "m/s2" "Acceleration of gravity";
@@ -132,6 +134,13 @@ signals! {
         "How near the angle of attack is to a stall: 0 at 85 % of the largest one, then rising";
 
     // From here on they are results, see `Signal::part`.
+    EngineForceX "engine_force/x" "N" "Force of the engines, forward";
+    EngineForceY "engine_force/y" "N" "Force of the engines, to the left";
+    EngineForceZ "engine_force/z" "N" "Force of the engines, up through the roof";
+    EngineTorqueX "engine_torque/x" "N*m" "Torque of the engines about the forward axis";
+    EngineTorqueY "engine_torque/y" "N*m" "Torque of the engines about the left axis";
+    EngineTorqueZ "engine_torque/z" "N*m" "Torque of the engines about the upward axis";
+
     AeroForceX "aero_force/x" "N" "Force of the air, forward";
     AeroForceY "aero_force/y" "N" "Force of the air, to the left";
     AeroForceZ "aero_force/z" "N" "Force of the air, up through the roof";
@@ -197,6 +206,8 @@ signals! {
 pub enum Part {
     /// Known before all forces.
     Motion,
+    /// Propellers, see [`Engine`](super::Engine).
+    Engines,
     /// The forces of the air.
     Aerodynamics,
     /// Landing gear and other points that touch the ground.
@@ -213,7 +224,8 @@ impl Signal {
     pub fn part(self) -> Part {
         // The list above has this order.
         match self {
-            _ if self < Self::AeroForceX => Part::Motion,
+            _ if self < Self::EngineForceX => Part::Motion,
+            _ if self < Self::AeroForceX => Part::Engines,
             _ if self < Self::GroundForceX => Part::Aerodynamics,
             _ if self < Self::ExternalForceX => Part::Ground,
             _ if self < Self::TotalForceX => Part::External,

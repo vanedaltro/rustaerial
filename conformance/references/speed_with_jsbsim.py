@@ -4,14 +4,14 @@
     python speed_with_jsbsim.py            our own aircraft
     python speed_with_jsbsim.py <folder>   also aircraft that JSBSim publishes
 
-Both programs fly each aircraft from the same start with fixed controls, one copy on one thread.
+Both programs fly each aircraft from the same start with fixed commands, one copy on one thread.
 JSBSim makes steps of 1/120 s with the integrators that it has without other orders, and Python
 calls `run()` for each step, which is part of the time. Ours is `rustaerial bench`.
 
 The lines "parts of ours" are about the same work: copies of the published aircraft, in a folder
-that is deleted, without engines, control systems and outputs. JSBSim still does more there: it
-has an Earth that is round and turns, and sets all properties. The lines "as published" have all
-parts in JSBSim, and in ours those that it knows.
+that is deleted, without engines that burn fuel and outputs. JSBSim still does more there: it has
+an Earth that is round and turns, and sets all properties. The lines "as published" have all parts
+in JSBSim, and in ours those that it knows. That is everything for the F450 and our own two.
 
 The order of the programs changes from round to round. Other programs make a step longer and never
 shorter, so the least times are compared. The medians show how quiet the machine was.
@@ -39,7 +39,10 @@ ROUNDS = 9
 # 25 s of a flight, which no aircraft here ends on the ground.
 STEPS = 3000
 # What our engine does not simulate yet.
-OTHERS = ("propulsion", "system", "autopilot", "flight_control", "output", "input")
+OTHERS = ("propulsion", "output", "input")
+
+# It climbs slowly and turns, with its own controller at work.
+F450 = {"fcs/ScasEngage": 1.0, "fcs/throttle-cmd-norm": 0.6, "fcs/rudder-cmd-norm": 0.1}
 
 
 def of_jsbsim(root, name, initial, commands):
@@ -66,11 +69,13 @@ def of_jsbsim(root, name, initial, commands):
     return measure
 
 
-def of_ours(root, name, initial, integrator):
+def of_ours(root, name, initial, commands, integrator):
     """The same for our program, which takes the least of some rounds itself."""
     file = root / "aircraft" / name / f"{name}.xml"
     arguments = [PROGRAM, "bench", file, "--json", "--keyframe", initial, "--copies", "1"]
     arguments += ["--threads", "1", "--rounds", "3", "--set", f"simulation/integrator={integrator}"]
+    for path, value in commands.items():
+        arguments += ["--set", f"{path}={value}"]
 
     def measure():
         done = subprocess.run(arguments, capture_output=True, text=True, check=False)
@@ -113,7 +118,7 @@ def main():
             sys.exit(f"usage: python {sys.argv[0]} [<folder>]")
         if not PROGRAM.exists():
             raise Problem("build the program first: cargo build --release -p rustaerial-cli")
-        flights = [("sailplane", EXAMPLES, "sailplane", "launch", {})]
+        flights = [(name, EXAMPLES, name, "launch", {}) for name in ("sailplane", "courier")]
         with tempfile.TemporaryDirectory() as folder:
             for text, is_whole in (("parts of ours", False), ("as published", True)):
                 if len(sys.argv) < 2:
@@ -131,8 +136,10 @@ def main():
                     (beside / "glide.xml").write_text(start(speed, path), "utf-8")
                     if not is_whole:
                         strip(beside / f"{name}.xml")
-                    given = commands if is_whole else {}
-                    flights.append((f"{name}, {text}", root, name, "glide", given))
+                    flights.append((f"{name}, {text}", root, name, "glide", commands))
+                if is_whole:
+                    shutil.copytree(published / "aircraft/F450", root / "aircraft/F450")
+                    flights.append((f"F450, {text}", root, "F450", "initGrnd", F450))
             show(flights)
     except Problem as problem:
         sys.exit(f"error: {problem}")
@@ -144,8 +151,8 @@ def show(flights):
     for title, root, name, initial, commands in flights:
         programs = [
             of_jsbsim(root, name, initial, commands),
-            of_ours(root, name, initial, "rk4"),
-            of_ours(root, name, initial, "euler"),
+            of_ours(root, name, initial, commands, "rk4"),
+            of_ours(root, name, initial, commands, "euler"),
         ]
         times = [[], [], []]
         for number in range(ROUNDS):

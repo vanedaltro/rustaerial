@@ -250,7 +250,7 @@ MuJoCo flies the same file, where plain forces take the place of our rotors, mot
 
 ### The F450 of JSBSim
 
-JSBSim 1.3.3 as published on PyPI flies the F450 that comes with it, at its own step of 8.3 ms, with turning rotors. Python calls `run()` for each step, which is part of the time. Its model is not ours: it also has a flight controller, sensors with noise, landing gear, a round planet and an atmosphere, but no battery. We load its file since `add-jsbsim-models`, but it does not fly here before `add-flight-control`, because its motors and its controller have no effect yet.
+JSBSim 1.3.3 as published on PyPI flies the F450 that comes with it, at its own step of 8.3 ms, with turning rotors. Python calls `run()` for each step, which is part of the time. Its model is not ours: it also has a flight controller, sensors with noise, landing gear, a round planet and an atmosphere, but no battery. The same file flies here since `add-flight-control`; [another part](#aircraft-beside-jsbsim) compares both.
 
 JSBSim has no batches. Eight programs at the same time made 0.83 to 0.99 million steps per second together (medians of the four runs).
 
@@ -292,7 +292,7 @@ JSBSim has no batches. Eight programs at the same time made 0.83 to 0.99 million
 
 | Target | So far |
 |---|---|
-| The JSBSim F450 model, one core: 5 times JSBSim | Not measurable yet, because its motors and controller do not work here. [Other aircraft of JSBSim](#aircraft-beside-jsbsim) take about as long as in JSBSim with Runge-Kutta 4, and a third of that with Euler. Our own quadcopter takes 441 ns with Euler and 1059 ns with Runge-Kutta 4, against 4819 ns of the F450 (least times): 10.9 and 4.6 times as fast, but without controller, sensors and gear |
+| The JSBSim F450 model, one core: 5 times JSBSim | **Missed.** The same file takes 5205 ns with Runge-Kutta 4 and 3425 ns with Euler, and 5201 ns in JSBSim at the same time: [1.0 and 1.5 times as fast](#aircraft-beside-jsbsim). Our own quadcopter takes 441 ns with Euler and 1059 ns with Runge-Kutta 4, against 4819 ns of the F450 (least times): 10.9 and 4.6 times as fast, but without controller, sensors and gear |
 | A quadcopter with rotors and sensors but no contact, all cores: 5 million environment steps per second | 9.0 million steps of 2 ms with Euler, 3.9 million with Runge-Kutta 4 (medians, 16,384 copies, 64 bit), both without sensors. **Missed with noisy sensors**: on a slower day they allowed 2.8 million steps with Euler in 64 bit and 3.1 million in 32 bit, exact ones 5.0 and 5.4 million, and none 6.8 and 7.4 million. An environment step of several physics steps divides this. [As learning environments](#learning-environments), with observations, rewards and resets, it is 7.6 million without and 4.3 million with noisy sensors, which misses it by 15 % |
 | A quadcopter costs little more than a free body (the first goal of `add-rotor-propulsion`) | **Missed**, and replaced by the target above. With Euler it takes 3.7 times as long: 441 ns against 120 ns. The four rotors, their motors, the battery and the drag area cost about 320 ns |
 
@@ -304,7 +304,7 @@ What else this shows:
 
 ## Aircraft beside JSBSim
 
-Measured at change `add-jsbsim-models` on 1 January 2027, on the machine of above, with JSBSim 1.3.3 as published on PyPI:
+Measured on 1 January 2027, on the machine of above, with JSBSim 1.3.3 as published on PyPI:
 
 ```sh
 cargo build --release -p rustaerial-cli
@@ -312,12 +312,43 @@ python conformance/references/with_jsbsim.py --fetch ../jsbsim-aircraft
 python conformance/references/speed_with_jsbsim.py ../jsbsim-aircraft
 ```
 
-- Both programs fly the same file from the same start, with fixed controls: one copy, one thread, 64 bit, 120 steps per second. JSBSim uses the integrators that it has without other orders. Ours are Runge-Kutta 4, the default for such files, and Euler.
+- Both programs fly the same file from the same start, with fixed commands: one copy, one thread, 64 bit, 120 steps per second. JSBSim uses the integrators that it has without other orders. Ours are Runge-Kutta 4, the default for such files, and Euler.
 - Python calls `run()` for each step of JSBSim, which is part of the time.
-- **Parts of ours** is about the same work. Engines, control systems and outputs are taken out of a copy of the file. JSBSim still does more there: its Earth is round and turns, and it sets all of its properties.
-- **As published** is the whole file. JSBSim then also computes the engine and the control system, which have no effect here. So these lines do not show how fast we are at the same work.
-- The programs took turns in nine rounds. All of it ran three times, and the table has the least times of all three.
-- **The machine was very busy:** the load average was between 64 and 85 on eight cores. The medians were up to 1.9 times the least times for JSBSim and up to 1.7 times for ours, and only the least times can be compared.
+- **Parts of ours** is about the same work. Fuel engines and outputs are taken out of a copy of the file. JSBSim still does more there: its Earth is round and turns, and it sets all of its properties.
+- **As published** is the whole file. JSBSim then also computes fuel engines, which have no effect here. The F450, the sailplane and the courier have none, so their lines are about the same work too.
+- The F450 climbs slowly and turns with its own controller, with four motors, sensors and their noise.
+- The programs took turns in nine rounds.
+
+### With control systems and electric motors
+
+Measured at change `add-flight-control`. **The machine was very busy:** the load average was 32 to 36 on eight cores. The table has the least times. The medians were up to 1.8 times as long for JSBSim and 1.02 times for ours, so only the least times can be compared. An earlier round at a load of 9 to 15 had least times within 4 % of these for JSBSim.
+
+| Aircraft | JSBSim ns | Runge-Kutta 4 ns | Euler ns | Speed with Runge-Kutta 4 | Speed with Euler |
+|---|---|---|---|---|---|
+| F450, as published | 5201 | 5205 | 3425 | 1.0 times JSBSim | 1.5 times |
+| courier, ours | 2668 | 3158 | 1478 | 0.8 | 1.8 |
+| sailplane, ours | 2826 | 3092 | 947 | 0.9 | 3.0 |
+| `c172x`, parts of ours | 6409 | 8279 | 4901 | 0.8 | 1.3 |
+| `c310`, parts of ours | 6797 | 6805 | 3324 | 1.0 | 2.0 |
+| `sgs126`, parts of ours | 3566 | 3900 | 1444 | 0.9 | 2.5 |
+| `c172x`, as published | 6733 | 8289 | 4950 | 0.8 | 1.4 |
+| `c310`, as published | 7252 | 6784 | 3325 | 1.1 | 2.2 |
+| `sgs126`, as published | 3585 | 3899 | 1440 | 0.9 | 2.5 |
+
+**The goal of 5 times JSBSim for the F450 is missed by far.** With Euler, more than half of our time goes into its control system: 576 operations in every step, which are done one after the other, and a third of them only copy a number. A control system runs once in a step with each integrator, so it costs the same with both. Most of what else Runge-Kutta 4 costs are forces that it computes four times.
+
+Other models need about the same work as before this change, counted in instructions of the processor as in the table at the end of this part:
+
+| Model | Instructions for a step, before | After | Change |
+|---|---|---|---|
+| quadrotor, Euler | 51424 | 51571 | +0.3 % |
+| quadrotor, Runge-Kutta 4 | 125829 | 125897 | +0.1 % |
+| sailplane, Euler | 16272 to 16407 | 16659 | +2 % |
+| sailplane, Runge-Kutta 4 | 55128 to 55153 | 56243 | +2 % |
+
+### Gliding, before control systems
+
+Measured at change `add-jsbsim-models`, when control systems had no effect here. They were taken out of "parts of ours" in both programs. All of it ran three times, and the table has the least times of all three. **The machine was very busy:** the load average was between 64 and 85 on eight cores. The medians were up to 1.9 times the least times for JSBSim and up to 1.7 times for ours, and only the least times can be compared.
 
 | Aircraft | JSBSim ns | Runge-Kutta 4 ns | Euler ns | Speed with Runge-Kutta 4 | Speed with Euler |
 |---|---|---|---|---|---|

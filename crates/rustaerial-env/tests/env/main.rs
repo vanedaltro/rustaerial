@@ -3,6 +3,7 @@
 #[path = "../common/mod.rs"]
 mod common;
 
+mod aircraft;
 mod control;
 mod entries;
 mod episodes;

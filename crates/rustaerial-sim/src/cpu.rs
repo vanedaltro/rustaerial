@@ -6,8 +6,11 @@ use std::sync::Arc;
 use rustaerial_dynamics::{Contact, Workspace, attach, forward, measure, settle_rotors, step};
 use rustaerial_flight::{AircraftForces, AreaDrag, Propulsion, SimpleFluid, Surroundings};
 use rustaerial_math::Real;
-use rustaerial_model::{BlocksMut, CopyMut, CopyRef, Model, StageKind, Stages, State, StateError};
+use rustaerial_model::{
+    BlocksMut, BuildError, CopyMut, CopyRef, Model, StageKind, Stages, State, StateError,
+};
 
+use crate::multirotor::Controllers;
 use crate::{Backend, Failure, SimulationError, Snapshot, Team};
 
 /// Steps copies on the processor.
@@ -26,9 +29,18 @@ impl<T: Real> CpuBackend<T> {
     /// stages if the model has them.
     #[must_use]
     pub fn new(model: Arc<Model<T>>, stages: Stages<T>) -> Self {
+        Self::with_problem(model, stages).0
+    }
+
+    /// The same, and what is wrong with a controller of the model, which is left out then.
+    pub(crate) fn with_problem(
+        model: Arc<Model<T>>,
+        stages: Stages<T>,
+    ) -> (Self, Option<BuildError>) {
         let parts = vec![Part::new(&model)];
-        let stages = Arc::new(with_model_stages(&model, stages));
-        Self { physics: Physics { model, stages }, parts, team: None }
+        let (stages, problem) = all_stages(&model, stages);
+        let physics = Physics { model, stages: Arc::new(stages) };
+        (Self { physics, parts, team: None }, problem)
     }
 
     pub(crate) fn set_stages(&mut self, stages: Stages<T>) {
@@ -125,10 +137,28 @@ impl<T: Real> Backend<T> for CpuBackend<T> {
 }
 
 /// Adds the stages for what is in the model itself: the simple fluid forces, drag areas,
-/// aircraft, rotors, and what sensors measure of the air. For programs that step a state with
-/// `rustaerial_dynamics` themselves; a [`Simulation`](crate::Simulation) does it always.
+/// aircraft, rotors, controllers, and what sensors measure of the air. For programs that step a
+/// state with `rustaerial_dynamics` themselves; a [`Simulation`](crate::Simulation) does it
+/// always.
 #[must_use]
-pub fn with_model_stages<T: Real>(model: &Model<T>, mut stages: Stages<T>) -> Stages<T> {
+pub fn with_model_stages<T: Real>(model: &Model<T>, stages: Stages<T>) -> Stages<T> {
+    all_stages(model, stages).0
+}
+
+/// See [`with_model_stages`]. Also what is wrong with a controller.
+fn all_stages<T: Real>(model: &Model<T>, stages: Stages<T>) -> (Stages<T>, Option<BuildError>) {
+    let mut stages = with_parts_of(model, stages);
+    // Last, because how the vehicles fly depends on all the others.
+    match Controllers::new(model, &stages) {
+        Ok(Some(controllers)) => stages.add(StageKind::Propulsion, controllers),
+        Ok(None) => {}
+        Err(problem) => return (stages, Some(problem)),
+    }
+    (stages, None)
+}
+
+/// Adds what the model has besides controllers.
+pub(crate) fn with_parts_of<T: Real>(model: &Model<T>, mut stages: Stages<T>) -> Stages<T> {
     if let Some(fluid) = SimpleFluid::new(model) {
         stages.add(StageKind::Air, fluid);
     }
@@ -136,7 +166,7 @@ pub fn with_model_stages<T: Real>(model: &Model<T>, mut stages: Stages<T>) -> St
         stages.add(StageKind::Aerodynamics, drag);
     }
     if let Some(aircraft) = AircraftForces::new(model) {
-        stages.add(StageKind::Aerodynamics, aircraft);
+        stages.add(StageKind::Aerodynamics, aircraft.with_magnetic_field(model));
     }
     if let Some(propulsion) = Propulsion::new(model) {
         stages.add(StageKind::Propulsion, propulsion);
@@ -253,6 +283,11 @@ impl<T: Real> Physics<T> {
         };
         // Cannot fail, because the state came from here.
         copy.store_motion(state).ok()?;
+        if !self.model.controllers().is_empty() {
+            for (place, control) in copy.controls_mut().iter_mut().zip(&state.controls) {
+                *place = *control;
+            }
+        }
         failure
     }
 }

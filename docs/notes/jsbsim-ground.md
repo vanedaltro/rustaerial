@@ -74,5 +74,5 @@ All `force` elements come before all `moment` elements. Two with the same name s
 ## What differs here
 
 - A wheel that is retracted touches nothing. JSBSim keeps what it was before.
-- `fcs/steer-pos-deg[i]` shows the steering angle and cannot be set. Setting it is what a control system does, so `add-flight-control` brings that.
+- `fcs/steer-pos-deg[i]` shows the steering angle. Only a control system can set it.
 - The position of the wheels: JSBSim never looks at the own position again once `gear/gear-pos-norm` was different from 1.

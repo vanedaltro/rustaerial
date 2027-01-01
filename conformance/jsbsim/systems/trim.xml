@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<!-- A trim that several aircraft could share. The aircraft can set its gain. -->
+<system name="trim">
+  <property value="0.1"> trim/gain </property>
+  <channel name="trim" execrate="2">
+    <pure_gain name="trim/share">
+      <input> fcs/pitch-trim-cmd-norm </input>
+      <gain> trim/gain </gain>
+    </pure_gain>
+  </channel>
+</system>

@@ -1,0 +1,119 @@
+<?xml version="1.0"?>
+<!-- Switches and distributors, for references/controls_with_jsbsim.py. -->
+<flight_control name="logic">
+  <property> in/a </property>
+  <property> in/b </property>
+  <property> in/whole-n </property>
+  <property> in/switch-hold </property>
+  <property value="7"> own/left-alone </property>
+  <property> own/sign </property>
+  <property> own/first </property>
+  <property> own/second </property>
+  <property> own/always </property>
+  <property> own/chain </property>
+  <property> own/after-chain </property>
+
+  <channel name="switches">
+    <switch name="out/first-that-is-true">
+      <default value="-1"/>
+      <test value="in/a"> in/a gt 0.5 </test>
+      <test value="-in/b"> in/a GE 0 </test>
+      <test value="3"> in/b lt -in/a </test>
+    </switch>
+    <switch name="out/without-default"> <test value="4"> in/whole-n == 1 </test> </switch>
+    <switch name="out/default-alone"> <default value="in/b"/> </switch>
+    <switch name="out/all">
+      <default value="0"/>
+      <test logic="AND" value="1">
+        in/whole-n ne 0
+        in/a le 1
+        -in/b &lt; 0.5
+      </test>
+    </switch>
+    <switch name="out/any">
+      <default value="0"/>
+      <test logic="OR" value="1">
+        in/whole-n == 2
+        in/whole-n LT -1
+        <test logic="AND">
+          in/a &gt; 0
+          in/b &gt;= in/a
+          <test logic="OR">
+            in/switch-hold == 1
+            in/whole-n != 0
+          </test>
+        </test>
+      </test>
+    </switch>
+    <!-- The output is the number that it read, in another unit. -->
+    <summer> <input> in/a </input> <output> fcs/elevator-pos-rad </output> </summer>
+    <switch name="out/same-number">
+      <default value="fcs/elevator-pos-rad"/>
+      <output> fcs/elevator-pos-deg </output>
+      <output> out/same-number-again </output>
+    </switch>
+    <summer> <input> in/b </input> <output> fcs/rudder-pos-rad </output> </summer>
+    <fcs_function name="out/same-number-of-function">
+      <function> <p> fcs/rudder-pos-rad </p> </function>
+      <output> fcs/rudder-pos-deg </output>
+    </fcs_function>
+    <!-- Keeps what it has while the switch is on. -->
+    <switch name="out/held">
+      <default value="in/a"/>
+      <test value="out/held"> in/switch-hold == 1 </test>
+    </switch>
+    <switch name="out/late">
+      <default value="1.5"/>
+      <test value="in/a"> in/b gt 0 </test>
+      <delay type="frames"> 6 </delay>
+      <clipto> <min> -1 </min> <max> 1.2 </max> </clipto>
+    </switch>
+    <switch name="out/late-in-seconds">
+      <default value="in/a"/>
+      <delay> 0.1 </delay>
+    </switch>
+    <switch name="Gear Warning">
+      <default value="0"/>
+      <test value="1"> out/held gt out/all </test>
+      <output> out/second-name </output>
+    </switch>
+  </channel>
+
+  <channel name="distributors">
+    <distributor name="sign" type="exclusive">
+      <case>
+        <test> in/a lt -0.5 </test>
+        <property value="-1"> own/sign </property>
+      </case>
+      <case>
+        <test logic="OR">
+          in/a gt 0.5
+          in/b gt 1
+        </test>
+        <property value="in/a"> own/sign </property>
+        <property value="-own/sign"> own/chain </property>
+      </case>
+      <case>
+        <test> own/sign gt -3 </test>
+        <property value="0.25"> own/sign </property>
+      </case>
+      <case> <property value="own/sign"> own/after-chain </property> </case>
+    </distributor>
+    <distributor name="both" type="inclusive">
+      <case> <property value="in/b"> own/always </property> </case>
+      <case>
+        <test> in/a gt 0 </test>
+        <property value="in/a"> own/first </property>
+        <property value="1"> own/second </property>
+      </case>
+      <case>
+        <test> own/second ge 1 </test>
+        <property value="own/first"> own/second </property>
+      </case>
+      <case>
+        <test> in/a gt 100 </test>
+        <property value="1"> own/left-alone </property>
+      </case>
+    </distributor>
+  </channel>
+</flight_control>

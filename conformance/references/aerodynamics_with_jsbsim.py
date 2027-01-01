@@ -79,14 +79,19 @@ PUBLISHED = {
 }
 
 
-def start(root, name, folder, gravity=32.0 * shared.FOOT):
-    """A program that can be told to compute one moment after the other."""
+def start(root, name, folder, gravity=32.0 * shared.FOOT, rate=None):
+    """A program that can be told to compute one moment after the other. Without `gravity`, it
+    keeps the Earth of JSBSim, which is an ellipsoid and turns. Delays are counted while it loads,
+    so another `rate` has to be known here."""
     jsbsim.FGJSBBase().debug_lvl = 0
     program = jsbsim.FGFDMExec(str(root))
     program.set_debug_level(0)
     program.disable_output()
     program.set_output_path(str(folder))
-    program.load_planet(str(shared.planet(gravity, folder)), False)
+    if gravity is not None:
+        program.load_planet(str(shared.planet(gravity, folder)), False)
+    if rate is not None:
+        program.set_dt(1 / rate)
     if not program.load_model(name):
         raise Problem(f"JSBSim does not load {name}")
     return program
@@ -226,8 +231,15 @@ def flight(chance, speeds, altitudes):
 
 def forces(root, name, speeds, altitudes):
     """Returns whether the forces of an aircraft are the same."""
+    with tempfile.TemporaryDirectory() as folder:
+        own = shared.without_controls(root, name, Path(folder))
+        return forces_with(own / f"aircraft/{name}/{name}.xml", root, name, speeds, altitudes)
+
+
+def forces_with(path, root, name, speeds, altitudes):
+    """The same with the file for our engine."""
     chance = random.Random(2)
-    path = str(root / f"aircraft/{name}/{name}.xml")
+    path = str(path)
     first = {"file": path}
     known, gravity = shared.ask([first, first | {"read": ["simulation/gravity"]}])
     gravity = -gravity["values"]["simulation/gravity"][2]

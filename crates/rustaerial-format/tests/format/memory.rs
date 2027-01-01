@@ -1,6 +1,7 @@
 //! Small files that ask for much memory, and a program that gives only a little.
 
 use std::cell::Cell;
+use std::fmt::Write as _;
 use std::io;
 
 use rustaerial_format::{Files, Loader, Memory};
@@ -133,4 +134,66 @@ fn a_loading_can_be_stopped() {
     assert!(error.contains("stopped") && error.lines().count() < 5, "{error}");
     // It did not go on for long.
     assert!(files.0.get() < 200, "{}", files.0.get());
+}
+
+/// Finding out how fast rotors react takes steps of the whole model. A short timestep needs many of
+/// them, but many vehicles no more than one. The reader asks before each, so that they can end.
+#[test]
+fn many_controllers_do_not_take_long_and_can_be_stopped() {
+    /// Counts the questions that are not about memory, and says no after some.
+    struct Patient(Memory, Cell<u64>);
+    impl Files for Patient {
+        fn read(&self, path: &str) -> io::Result<Vec<u8>> {
+            self.0.read(path)
+        }
+        fn exists(&self, path: &str) -> bool {
+            self.0.exists(path)
+        }
+        fn reserve(&self, bytes: u64) -> io::Result<()> {
+            if bytes == 0 {
+                let left = self.1.get().checked_sub(1);
+                self.1.set(left.ok_or_else(|| io::Error::other("it takes too long"))?);
+            }
+            Ok(())
+        }
+    }
+    let model = |count: usize| {
+        let (mut bodies, mut motors, mut parts) = (String::new(), String::new(), String::new());
+        for drone in 0..count {
+            let mut sites = String::new();
+            for (number, (x, y)) in [(1, 1), (-1, 1), (-1, -1), (1, -1)].into_iter().enumerate() {
+                let name = format!("{drone}-{number}");
+                let (spin, torque) = [("cw", 0.0156), ("ccw", -0.0156)][number % 2];
+                write!(sites, "<site name='{name}' pos='{x} {y} 0'/>").unwrap();
+                write!(
+                    motors,
+                    "<motor name='{name}' site='{name}' gear='0 0 1 0 0 {torque}' ctrlrange='0 8'/>"
+                )
+                .unwrap();
+                write!(parts, "<rotor actuator='{name}' spin='{spin}'/>").unwrap();
+            }
+            write!(
+                bodies,
+                "<body name='{drone}' pos='{} 0 9'><freejoint/>{INERTIAL}{sites}</body>",
+                4 * drone
+            )
+            .unwrap();
+            write!(parts, "<controller body='{drone}' level='position'/>").unwrap();
+        }
+        format!(
+            "<mujoco><option timestep='1e-5'/><custom><text name='rustaerial'><![CDATA[
+            <aerial version='1'><default><rotor diameter='0.24' inertia='4e-5' ct='0.11' cp='0.045'>
+            <motor time_constant='0.04'/></rotor></default>{parts}</aerial>]]></text></custom>
+            <worldbody>{bodies}</worldbody><actuator>{motors}</actuator></mujoco>"
+        )
+    };
+    let load = |count: usize, patience: u64| {
+        let files = Patient(Memory::new().with("m.xml", model(count)), Cell::new(patience));
+        let loaded = Loader::new().with_files(&files).load_file("m.xml");
+        loaded.map(|_| patience - files.1.get()).map_err(|error| error.to_string())
+    };
+    let (one, many) = (load(1, 1_000_000).unwrap(), load(10, 1_000_000).unwrap());
+    assert!(one > 1000 && many < one + 100, "{one} {many}");
+    let error = load(10, one / 2).unwrap_err();
+    assert!(error.contains("<controller>: it takes too long"), "{error}");
 }

@@ -102,7 +102,7 @@ impl<'a, T: Real> Look<'a, T> {
         self.surface.altitude + self.position().z
     }
 
-    fn air(&self) -> &Air<T> {
+    pub fn air(&self) -> &Air<T> {
         self.air.get_or_init(|| {
             let mut air = standard_atmosphere(self.altitude());
             air.density *= self.input.state.variation.density;
@@ -282,9 +282,13 @@ impl<'a, T: Real> Look<'a, T> {
                 let mut random = self.input.state.random(AIRCRAFT_STREAM).at_block(number);
                 if is_normal { random.normals()[0] } else { random.uniform() }
             }
-            (_, None) => T::ZERO,
+            // `control` has it.
+            (_, None) | (Source::Magnetic(_), _) => T::ZERO,
             (Source::Signal(signal), Some(results)) => self.result(signal, results),
             (Source::Register(register), Some(results)) => results.work.registers[register.index()],
+            (Source::Engine(engine, value), Some(results)) => {
+                results.work.engines.get(engine).map_or(T::ZERO, |engine| engine.get(value))
+            }
             (Source::Ground(contact, value), Some(results)) => {
                 results.work.contacts.get(contact).map_or(T::ZERO, |contact| contact.get(value))
             }
@@ -382,6 +386,7 @@ impl<'a, T: Real> Look<'a, T> {
                 let point = self.rotation * (self.reference_point() - self.center);
                 over(self.position().z + point.z, geometry.span)
             }
+            S::Time => self.input.state.time,
             S::Temperature => self.air().temperature,
             S::Pressure => self.air().pressure,
             S::Density => self.air().density,
@@ -431,12 +436,16 @@ impl<'a, T: Real> Look<'a, T> {
         };
         let over = |value: T, whole: T| if whole == T::ZERO { T::ZERO } else { value / whole };
         let (aero, ground, external) = (&work.aerodynamics, &work.ground, &work.external);
+        let engines = &work.propulsion;
         let wind = || self.wind_axes().transpose_mul(aero.linear);
         let wind_torque = || self.wind_axes().transpose_mul(about_center(aero));
         let stability = || self.stability_axes().transpose_mul(aero.linear);
         let stability_torque = || self.stability_axes().transpose_mul(about_center(aero));
-        let total = || aero.linear + ground.linear + external.linear;
-        let total_torque = || about_center(aero) + about_center(ground) + about_center(external);
+        let total = || aero.linear + ground.linear + external.linear + engines.linear;
+        let total_torque = || {
+            let outside = about_center(aero) + about_center(ground) + about_center(external);
+            outside + about_center(engines)
+        };
         let motion = || self.accelerations(accelerations);
         let rates = || self.velocity_rates(accelerations);
         let felt = || motion().linear - self.gravity();
@@ -445,6 +454,12 @@ impl<'a, T: Real> Look<'a, T> {
             felt() + self.turning(motion().angular, eye - self.center)
         };
         match signal {
+            S::EngineForceX => engines.linear.x,
+            S::EngineForceY => engines.linear.y,
+            S::EngineForceZ => engines.linear.z,
+            S::EngineTorqueX => about_center(engines).x,
+            S::EngineTorqueY => about_center(engines).y,
+            S::EngineTorqueZ => about_center(engines).z,
             S::AeroForceX => aero.linear.x,
             S::AeroForceY => aero.linear.y,
             S::AeroForceZ => aero.linear.z,

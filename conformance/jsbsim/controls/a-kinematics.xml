@@ -1,0 +1,87 @@
+<?xml version="1.0"?>
+<!-- Flaps, gears and doors that take their time, for references/controls_with_jsbsim.py. -->
+<flight_control name="kinematics">
+  <property> in/a </property>
+  <property> in/b </property>
+  <property> in/switch-jump </property>
+  <property value="0.4"> own/begins-here </property>
+
+  <channel name="all">
+    <kinematic name="out/gear">
+      <input> in/a </input>
+      <traverse>
+        <setting> <position> 0 </position> <time> 0 </time> </setting>
+        <setting> <position> 1 </position> <time> 0.8 </time> </setting>
+      </traverse>
+    </kinematic>
+    <!-- The input is from -2 to 2 and the last position is 1, so it reaches both ends. -->
+    <kinematic name="out/three-speeds">
+      <input> -in/a </input>
+      <traverse>
+        <setting> <position> -1 </position> <time> 3 </time> </setting>
+        <setting> <position> -0.9 </position> <time> 0.05 </time> </setting>
+        <setting> <position> 0.3 </position> <time> 0.011 </time> </setting>
+        <setting> <position> 1 </position> <time> 0.6 </time> </setting>
+      </traverse>
+    </kinematic>
+    <!-- It jumps in one part, and then goes to its goal and not only to the border. -->
+    <kinematic name="out/jumps">
+      <input> in/b </input>
+      <traverse>
+        <setting> <position> -1 </position> <time> 3 </time> </setting>
+        <setting> <position> 0 </position> <time> 0 </time> </setting>
+        <setting> <position> 1 </position> <time> 0.5 </time> </setting>
+      </traverse>
+    </kinematic>
+    <kinematic name="out/flaps">
+      <input> in/a </input>
+      <traverse>
+        <setting> <position> 0 </position> <time> 0 </time> </setting>
+        <setting> <position> 10 </position> <time> 0.3 </time> </setting>
+        <setting> <position> 30 </position> <time> 0.9 </time> </setting>
+      </traverse>
+    </kinematic>
+    <kinematic name="out/without-scale">
+      <input> in/a </input>
+      <noscale/>
+      <traverse>
+        <setting> <position> -2 </position> <time> 0 </time> </setting>
+        <setting> <position> 2 </position> <time> 0.7 </time> </setting>
+      </traverse>
+      <clipto> <min> -1 </min> <max> 1.5 </max> </clipto>
+    </kinematic>
+    <!-- It goes on from its first output, which here has a start and which others move too. -->
+    <kinematic name="out/shown">
+      <input> in/b </input>
+      <traverse>
+        <setting> <position> 0 </position> <time> 0 </time> </setting>
+        <setting> <position> 1 </position> <time> 2 </time> </setting>
+      </traverse>
+      <output> own/begins-here </output>
+    </kinematic>
+    <switch name="own/begins-here">
+      <default value="own/begins-here"/>
+      <test value="0.5"> in/switch-jump == 1 </test>
+    </switch>
+    <!-- An output with another unit. -->
+    <kinematic name="Door Control">
+      <input> in/a </input>
+      <traverse>
+        <setting> <position> 0 </position> <time> 0 </time> </setting>
+        <setting> <position> 20 </position> <time> 0.4 </time> </setting>
+      </traverse>
+      <output> fcs/elevator-pos-deg </output>
+    </kinematic>
+  </channel>
+
+  <channel name="slow" execrate="4">
+    <kinematic name="out/slow">
+      <input> in/a </input>
+      <traverse>
+        <setting> <position> 0 </position> <time> 0 </time> </setting>
+        <setting> <position> 0.5 </position> <time> 0.4 </time> </setting>
+        <setting> <position> 1 </position> <time> 0.2 </time> </setting>
+      </traverse>
+    </kinematic>
+  </channel>
+</flight_control>

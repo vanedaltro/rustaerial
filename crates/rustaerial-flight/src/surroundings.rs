@@ -24,14 +24,14 @@ pub struct Surroundings<T> {
 /// about 1 nT, and 100 km from it about 100 nT, where the model itself is wrong by about
 /// 150 nT. So a step costs nothing, and also a GPU can do it with 32 bits.
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct MagneticField<T> {
-    at_origin: Vec3<T>,
+pub(crate) struct MagneticField<T> {
+    pub(crate) at_origin: Vec3<T>,
     /// The change for each metre.
-    slope: Mat3<T>,
+    pub(crate) slope: Mat3<T>,
 }
 
 impl MagneticField<f64> {
-    fn new(place: &Place, year: f64) -> Self {
+    pub(crate) fn new(place: &Place, year: f64) -> Self {
         /// Small next to the Earth, and large enough for the difference to have many digits.
         const STEP: f64 = 1000.0;
         let field = EarthField::new(year);

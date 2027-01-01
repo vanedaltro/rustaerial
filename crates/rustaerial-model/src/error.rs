@@ -51,6 +51,8 @@ pub enum Element {
     Tendon(usize),
     /// An aircraft. They count from 0.
     Aircraft(usize),
+    /// A controller. They count from 0.
+    Controller(usize),
 }
 
 /// A model that cannot be built. The text names the part that is wrong.
@@ -62,7 +64,9 @@ pub struct BuildError {
 }
 
 impl BuildError {
-    pub(crate) fn new(element: Element, name: &str, problem: impl Into<String>) -> Self {
+    /// A problem with this part, whose name can be empty.
+    #[must_use]
+    pub fn new(element: Element, name: &str, problem: impl Into<String>) -> Self {
         Self { element, name: name.to_owned(), problem: problem.into() }
     }
 
@@ -103,6 +107,7 @@ impl Display for BuildError {
             Element::Equality(equality) => write!(f, "equality {equality} '{name}': {problem}"),
             Element::Tendon(tendon) => write!(f, "tendon {tendon} '{name}': {problem}"),
             Element::Aircraft(aircraft) => write!(f, "aircraft {aircraft} '{name}': {problem}"),
+            Element::Controller(number) => write!(f, "controller {number} '{name}': {problem}"),
         }
     }
 }

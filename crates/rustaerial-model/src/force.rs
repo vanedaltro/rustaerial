@@ -270,6 +270,29 @@ pub trait ForceStage<T: Real>: Send + Sync {
         false
     }
 
+    /// Runs the control systems of aircraft, which read and change their numbers in `next`, the
+    /// [`State::properties`] of the step that comes. `input` is the motion that the last step
+    /// reached, and `works` has the memory of each aircraft.
+    ///
+    /// This is called once at the end of each step of a model that has such systems, and twice
+    /// at the start of a flight. `elapsed` is the time since the last call, zero at the start.
+    fn control(
+        &self,
+        input: &StageInput<'_, T>,
+        works: &mut [AircraftWork<T>],
+        elapsed: T,
+        next: &mut [T],
+    ) {
+        let _ = (input, works, elapsed, next);
+    }
+
+    /// Lets the [`Controller`](crate::Controller)s of the model give the control values for the
+    /// step that begins. They also change what they remember in [`State::properties`]. This is
+    /// only called for models that have some.
+    fn steer(&self, model: &Model<T>, state: &mut State<T>) {
+        let _ = (model, state);
+    }
+
     /// Writes the true values of a sensor if this stage knows them better than the
     /// dynamics, such as those of the air. Returns whether it did. Later stages and the
     /// dynamics are not asked then.
@@ -362,6 +385,26 @@ impl<T: Real> Stages<T> {
         self.list.iter().fold(false, |again, (_, stage)| {
             stage.remember(input, forces, accelerations, next) || again
         })
+    }
+
+    /// Lets every stage run its control systems, see [`ForceStage::control`].
+    pub fn control(
+        &self,
+        input: &StageInput<'_, T>,
+        works: &mut [AircraftWork<T>],
+        elapsed: T,
+        next: &mut [T],
+    ) {
+        for (_, stage) in &self.list {
+            stage.control(input, works, elapsed, next);
+        }
+    }
+
+    /// Lets every stage give control values, see [`ForceStage::steer`].
+    pub fn steer(&self, model: &Model<T>, state: &mut State<T>) {
+        for (_, stage) in &self.list {
+            stage.steer(model, state);
+        }
     }
 
     /// Lets the first stage that can do it write the true values of a sensor. Returns

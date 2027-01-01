@@ -139,9 +139,19 @@ fn parse_tree(text: &str) -> Result<roxmltree::Document<'_>, (String, u32, u32)>
     let mut result = parse(false);
     if matches!(result, Err(Error::DtdDetected)) {
         // MuJoCo skips a document type. Entities would put text into the model
-        // that stands somewhere else, so they are refused.
-        if text.contains("<!ENTITY") {
-            return Err(("entity declarations are not supported".into(), 1, 1));
+        // that stands somewhere else, so they are refused. Some files of JSBSim declare them
+        // but use none.
+        if text.contains("<!ENTITY")
+            && let Some(offset) = own_entity(text)
+        {
+            let before = &text[..offset];
+            let line = before.matches('\n').count() + 1;
+            let column = before[before.rfind('\n').map_or(0, |end| end + 1)..].chars().count() + 1;
+            let count = |number: usize| u32::try_from(number).unwrap_or(u32::MAX);
+            let text = "entities that the file declares itself are not supported; write what \
+                        this one stands for"
+                .into();
+            return Err((text, count(line), count(column)));
         }
         result = parse(true);
     }
@@ -151,6 +161,13 @@ fn parse_tree(text: &str) -> Result<roxmltree::Document<'_>, (String, u32, u32)>
         let text = error.to_string().replace(&format!(" at {position}"), "");
         (text, position.row, position.col)
     })
+}
+
+/// Where a text uses an entity that is not one of those that XML has always.
+fn own_entity(text: &str) -> Option<usize> {
+    const KNOWN: [&str; 6] = ["lt;", "gt;", "amp;", "quot;", "apos;", "#"];
+    let uses = text.match_indices('&').map(|(offset, _)| offset);
+    uses.into_iter().find(|offset| !KNOWN.iter().any(|name| text[offset + 1..].starts_with(name)))
 }
 
 /// Where a line and column of a text are, both counted from 1.
@@ -501,6 +518,10 @@ mod tests {
         }
         assert!(read(&("<a>".repeat(500) + &"</a>".repeat(500))).0.is_some());
         assert!(read("<!DOCTYPE m><m/>").0.is_some());
+        // What is declared but not used changes nothing.
+        assert!(read("<!DOCTYPE m [<!ENTITY a 'b'>]><m x='&lt;&#65;'/>").0.is_some());
+        let (_, report) = read("<!DOCTYPE m [\n<!ENTITY a 'b'>]>\n<m x='&a;'/>");
+        assert_eq!(report.messages()[0].place.to_string(), "a.xml:3:7", "{report}");
         let (document, _) = read("\u{feff}\n <?xml version='1.0'\n?>\n<m><a b=''/></m>");
         let place =
             document.unwrap().root().children().next().unwrap().attributes()[0].place.clone();

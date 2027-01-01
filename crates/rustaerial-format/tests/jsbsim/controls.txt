@@ -1,0 +1,85 @@
+# A system file with a mistake
+<fdm_config name="a"><metrics/><ground_reactions/>
+<mass_balance><ixx>1</ixx><iyy>1</iyy><izz>1</izz><emptywt unit="KG">2</emptywt></mass_balance>
+<system file="x"/>
+<autopilot file="y"/>
+</fdm_config>
+@ x.xml
+<system name="x"><broken></system>
+> x.xml:1:26: error: the XML is malformed: expected 'broken' tag, not 'system'
+> main.xml:4:12: error: <autopilot>: there is no file 'y.xml'
+# Channels
+<fdm_config name="a"><metrics/>
+<ground_reactions>
+  <contact type="BOGEY" name="free"><location/><spring_coeff>1</spring_coeff><max_steer unit="DEG">360</max_steer></contact>
+</ground_reactions>
+<mass_balance><ixx>1</ixx><iyy>1</iyy><izz>1</izz><emptywt unit="KG">2</emptywt></mass_balance>
+<flight_control name="b">
+  <property>own/a</property>
+  <channel name="c" execrate="often" speed="3"/>
+  <channel name="d" execute="own/b"/>
+  <channel name="e" execute="propulsion/engine/set-running">
+    <description>It has one.</description>
+    <sumer name="f"><input>own/a</input></sumer>
+    <summer name="g"><input>own/a</input><input>own/c</input><input/></summer>
+    <summer name="aero/qbar-psf"><input>own/a</input></summer>
+    <summer name="h"><input>own/a</input><lag>3</lag><clipto><min>2</min></clipto></summer>
+    <pure_gain name="i"><gain>nan</gain></pure_gain>
+    <pure_gain name="j"><input>own/a</input><input>own/a</input><gain>own/d</gain></pure_gain>
+    <pure_gain name="k"><input>own/a</input><output/></pure_gain>
+    <scheduled_gain name="l"><input>own/a</input></scheduled_gain>
+    <fcs_function name="m"/>
+    <pure_gain name="n"><input>own/a</input><output>fcs/steer-pos-deg</output></pure_gain>
+  </channel>
+  <wires/>
+</flight_control>
+</fdm_config>
+> main.xml:8:21: error: <channel>: 'often' is not a number of steps
+> main.xml:8:38: warning: <channel>: a channel does not have this attribute, so it has no effect
+> main.xml:9:21: warning: <channel>: nothing defines 'own/b', which says when the channel runs: it never does unless something changes it; did you mean 'own/a'?
+> main.xml:10:21: warning: <channel>: 'propulsion/engine/set-running' is not simulated yet, so the channel never runs unless it is changed; add-engine-library brings it
+> main.xml:12:5: warning: <sumer>: channels do not have this component, so it has no effect; did you mean 'summer'?
+> main.xml:13:42: warning: <input>: this uses the property 'own/c', which nothing defines: it is zero unless something changes it; did you mean 'own/a'?
+> main.xml:13:62: error: <input>: the name of a property is missing in it
+> main.xml:14:5: error: <summer>: 'aero/qbar-psf' is computed, so a component cannot give it a value
+> main.xml:15:42: warning: <lag>: a summer does not have this, so it has no effect
+> main.xml:15:54: warning: <clipto>: it needs <min> and <max>, so it has no effect
+> main.xml:16:5: error: <pure_gain>: it needs an <input>
+> main.xml:17:45: warning: <input>: only the first input counts
+> main.xml:17:65: warning: <gain>: this uses the property 'own/d', which nothing defines: it is zero unless something changes it; did you mean 'own/a'?
+> main.xml:18:45: error: <output>: the name of a property is missing in it
+> main.xml:19:5: error: <scheduled_gain>: it needs a <table>
+> main.xml:20:5: error: <fcs_function>: it needs a <function>
+> main.xml:21:45: warning: <output>: this wheel turns by itself, so an angle for it has no effect
+> main.xml:23:3: warning: <wires>: a control system has only channels, functions and properties, so this has no effect
+# Actuators
+<fdm_config name="a"><metrics/><ground_reactions/>
+<mass_balance><ixx>1</ixx><iyy>1</iyy><izz>1</izz><emptywt unit="KG">2</emptywt></mass_balance>
+<flight_control name="b">
+  <property>own/a</property>
+  <channel name="c">
+    <actuator name="d"><input>own/a</input><rate_limit sense="up">1</rate_limit></actuator>
+    <actuator name="e"><input>own/a</input><delay>-1</delay></actuator>
+    <actuator name="f"><input>own/a</input><delay>1e9</delay></actuator>
+    <actuator name="g"><input>own/a</input><delay type="hours">1</delay></actuator>
+    <actuator name="h"><input>own/a</input><delay>aero/qbar-psf</delay></actuator>
+    <actuator name="i"><input>own/a</input><bias>own/a</bias></actuator>
+    <actuator name="j"><input>own/a</input><deadband_width>-1</deadband_width><hysteresis_width>-0.5</hysteresis_width></actuator>
+  </channel>
+  <channel name="k" execrate="0"><summer name="k"><input>own/a</input></summer></channel>
+  <channel name="l" execrate="-2">
+    <actuator name="l"><input>own/a</input><rate_limit>1</rate_limit></actuator>
+    <actuator name="m"><input>own/a</input><delay>1</delay></actuator>
+  </channel>
+  <channel name="n" execrate="1.5"><actuator name="n"><input>own/a</input><delay>1</delay></actuator></channel>
+</flight_control>
+</fdm_config>
+> main.xml:6:44: warning: <rate_limit>: the sense is not known, so this has no effect; use incr or decr
+> main.xml:7:44: error: <delay>: a delay of -120 steps is not possible
+> main.xml:8:44: error: <delay>: with this, all delays of the aircraft would need 120000000000 numbers, and at most 1000000 are possible
+> main.xml:9:51: error: <delay>: the type 'hours' is not known; use time or frames
+> main.xml:10:44: error: <delay>: 'aero/qbar-psf' is not known before the flight
+> main.xml:11:44: error: <bias>: 'own/a' is not a finite number
+> main.xml:12:44: warning: <deadband_width>: -1 is not possible here, so it is 0
+> main.xml:12:79: warning: <hysteresis_width>: -0.5 is not possible here, so it is 0
+> main.xml:16:5: warning: <actuator>: the execrate of its channel is below 1, which means 1 here; in JSBSim, time would stand still or run back in it

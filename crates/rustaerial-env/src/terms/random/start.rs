@@ -50,6 +50,15 @@ pub(super) fn list<T: Real>() -> Vec<Entry<T, dyn Randomise<T>>> {
                 Ok(Box::new(StartMotion { velocity, turn_rate }))
             },
         },
+        Entry {
+            name: "start_speed",
+            summary: "The speed in m/s with which each vehicle begins to where its nose points, \
+                      for aircraft that need air over their wings. It comes on top of other motion",
+            make: |settings, _| {
+                let any = [f64::NEG_INFINITY, f64::INFINITY];
+                Ok(Box::new(StartSpeed(Distribution::read(settings, "speed", 10.0, any)?)))
+            },
+        },
     ]
 }
 
@@ -161,6 +170,21 @@ impl<T: Real> Randomise<T> for StartMotion {
             let place = &mut state.velocities[vehicle.velocities..][..6];
             place[..3].copy_from_slice(&velocity);
             place[3..].copy_from_slice(&turn_rate);
+        }
+    }
+}
+
+struct StartSpeed(Distribution);
+
+impl<T: Real> Randomise<T> for StartSpeed {
+    fn start(&self, setup: &Setup<T>, draw: &Draw, state: &mut State<T>) {
+        for (agent, vehicle) in setup.vehicles.iter().enumerate() {
+            let speed: T = self.0.draw(&mut draw.for_vehicle(agent));
+            let forward = attitude(vehicle, state).rotate(Vec3::new(speed, T::ZERO, T::ZERO));
+            let velocity = &mut state.velocities[vehicle.velocities..][..3];
+            for (own, more) in velocity.iter_mut().zip(forward.to_array()) {
+                *own += more;
+            }
         }
     }
 }
