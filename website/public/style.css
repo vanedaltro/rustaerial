@@ -83,3 +83,18 @@ footer{background:var(--ink);color:#b9c9ce;padding:44px max(5vw,16px);font-size:
  .stack thead{display:none}.stack tr{display:grid;padding:12px 0;border-bottom:1px solid var(--line)}.stack td{border:0;padding:2px 0}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+.doc main>ol{margin-top:14px;max-width:70ch}.doc li{margin-top:6px}
+.eq{margin-top:16px;padding:16px 20px 13px;background:var(--buff);border-left:4px solid var(--brown);border-radius:0 8px 8px 0;font-size:18px;line-height:1.85;overflow-x:auto}
+.doc sub,.doc sup{line-height:0;font-size:.72em}.doc td:first-child code{overflow-wrap:normal}
+.doc main>ol.chain{list-style:none;counter-reset:step;margin:22px 0 0;padding:0;max-width:none}
+.chain li{counter-increment:step;display:grid;grid-template-columns:34px minmax(0,13em) minmax(0,1fr);gap:14px;margin:0;padding:0 0 20px;position:relative;align-items:start}
+.chain li::before{content:counter(step);width:34px;height:34px;padding-top:3px;border-radius:50%;background:#d6127e;color:#fff;font-weight:700;display:grid;place-items:center;position:relative;z-index:1}
+.chain li:not(:last-child)::after{content:"";position:absolute;left:15px;top:30px;bottom:0;width:4px;background:#d6127e}
+.chain a,.chain span{padding-top:4px}.chain span{color:var(--soft)}
+.lab{margin-top:20px;padding:18px 22px 20px;border:1.5px solid var(--ink);border-radius:8px;background:linear-gradient(#bfe3ee,#fbfbf2 62%)}
+.lab svg{display:block;width:100%;max-width:640px;margin:auto}.lab label{display:block;font-weight:700}.lab output{color:var(--magenta)}
+.lab input{width:100%;height:44px;accent-color:#d6127e;cursor:pointer}.lab input:focus-visible{outline:3px solid var(--magenta)}
+.lab dl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px 18px;margin:8px 0 14px}.lab dt{font-size:15px;color:var(--soft)}.lab dd{margin:0;font-weight:800;font-size:20px;font-variant-numeric:tabular-nums}
+.plot{margin-top:20px}.plot svg{display:block;width:100%;font:15px Overpass,sans-serif;fill:var(--ink)}
+@media(max-width:600px){.lab dl{grid-template-columns:repeat(2,minmax(0,1fr))}.chain li{grid-template-columns:34px minmax(0,1fr);gap:0 14px}.chain span{grid-column:2;padding:0}.lab svg text{font-size:27px}.plot svg{font-size:25px}.eq{font-size:16px;padding-inline:14px}}

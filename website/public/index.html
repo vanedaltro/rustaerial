@@ -17,7 +17,7 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to the content</a>
-<header class="top"><div class="in"><a class="brand" href="index.html" aria-label="rustaerial"><svg viewBox="0 0 30 30" aria-hidden="true"><g fill="none" stroke="#13242e" stroke-width="2.4"><path d="M8 8l14 14M22 8L8 22"/><circle cx="7" cy="7" r="4.6"/><circle cx="23" cy="23" r="4.6"/></g><g fill="none" stroke="#d6127e" stroke-width="2.4"><circle cx="23" cy="7" r="4.6"/><circle cx="7" cy="23" r="4.6"/></g><circle cx="15" cy="15" r="3" fill="#13242e"/></svg><span>rustaerial</span></a><nav aria-label="Pages"><a href="index.html#features">Features</a><a href="index.html#install">Install</a><a href="tutorial.html">Tutorial</a><a href="api.html">API</a><a href="https://github.com/vanedaltro/rustaerial">GitHub</a></nav></div></header>
+<header class="top"><div class="in"><a class="brand" href="index.html" aria-label="rustaerial"><svg viewBox="0 0 30 30" aria-hidden="true"><g fill="none" stroke="#13242e" stroke-width="2.4"><path d="M8 8l14 14M22 8L8 22"/><circle cx="7" cy="7" r="4.6"/><circle cx="23" cy="23" r="4.6"/></g><g fill="none" stroke="#d6127e" stroke-width="2.4"><circle cx="23" cy="7" r="4.6"/><circle cx="7" cy="23" r="4.6"/></g><circle cx="15" cy="15" r="3" fill="#13242e"/></svg><span>rustaerial</span></a><nav aria-label="Pages"><a href="index.html#features">Features</a><a href="index.html#install">Install</a><a href="tutorial.html">Tutorial</a><a href="engine.html">How it works</a><a href="api.html">API</a><a href="https://github.com/vanedaltro/rustaerial">GitHub</a></nav></div></header>
 <main id="main">
 <section class="hero">
 <img class="fallback" src="images/flight.jpg" alt="Drones fly through orange gates above a chart with contour lines">
@@ -44,6 +44,7 @@
 <div><h3>Your files keep working</h3><p>A model is MuJoCo XML with one extra block for rotors, batteries and drag. In its portable form the same file opens in MuJoCo. URDF and aircraft of JSBSim load too.</p></div>
 <div><h3>Checked against the originals</h3><p>Tests compare the results with MuJoCo and JSBSim themselves. Nothing is called compatible without such a test.</p></div>
 </div>
+<p style="margin-top:36px"><a class="button" href="engine.html">See how it calculates a flight</a></p>
 </div></section>
 
 <section class="swarm"><canvas id="swarm" aria-hidden="true"></canvas><div class="in"><h2>Thousands of drones, one laptop</h2><p class="lead">All processor cores share the work, and the number of threads never changes a result. On an Apple M2, 16,384 copies of a quadcopter with rotors make 9 million steps of 2 ms each second, without sensors.</p><p style="margin-top:22px">Behind this text: one recorded formation of 32 drones, drawn 32 times.</p></div></section>
