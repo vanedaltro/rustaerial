@@ -1,5 +1,5 @@
-//! Runs `docs/tutorial.md`, `docs/cad-import.md` and `docs/jsbsim-aircraft.md`, so that they
-//! cannot become wrong.
+//! Runs `docs/tutorial.md`, `docs/cad-import.md`, `docs/jsbsim-aircraft.md` and `docs/trim.md`,
+//! so that they cannot become wrong.
 
 mod common;
 
@@ -85,7 +85,12 @@ fn follow(page: &str, folder: &Path) -> usize {
                         ["rustaerial", arguments @ ..] => {
                             let outcome = run(folder, arguments);
                             // The one with a mistake is about just that.
-                            let code = if line.contains("broken") { 3 } else { 0 };
+                            let code = match line {
+                                _ if line.contains("broken") => 3,
+                                // No drone is that fast.
+                                _ if line.contains("speed=60") => 1,
+                                _ => 0,
+                            };
                             assert_eq!(outcome.code, code, "{line}: {outcome:?}");
                             last = as_on_the_page(&(outcome.err + &outcome.out), MAIN_SEPARATOR);
                             commands += 1;
@@ -102,8 +107,10 @@ fn follow(page: &str, folder: &Path) -> usize {
             ("text", None) if is_left_out => {}
             ("text", None) => assert!(matches(&text, &last), "expected:\n{text}\ngot:\n{last}"),
             ("xml" | "toml", Some(file)) => fs::write(folder.join(file), text).unwrap(),
-            // `test_package.py` of the Python package runs those of this page.
-            ("python", None) if page == "jsbsim-aircraft.md" => {}
+            // `test_package.py` of the Python package runs those of these pages.
+            ("python", None) if matches!(page, "jsbsim-aircraft.md" | "trim.md") => {}
+            // `mcp_tools` calls the tool.
+            ("json", Some(_)) if page == "trim.md" => {}
             _ => panic!("nothing checks this block: {kind}"),
         }
     }
@@ -122,6 +129,13 @@ fn aircraft_of_jsbsim_fly_as_their_page_says() {
     let folder = folder();
     let commands = follow("jsbsim-aircraft.md", folder.path());
     assert!(commands >= 8, "only {commands} commands were found");
+}
+
+#[test]
+fn steady_flights_are_found_as_their_page_says() {
+    let folder = folder();
+    let commands = follow("trim.md", folder.path());
+    assert!(commands >= 9, "only {commands} commands were found");
 }
 
 #[test]

@@ -5674,6 +5674,7 @@ dependencies = [
 name = "rustaerial"
 version = "0.0.0"
 dependencies = [
+ "rustaerial-analysis",
  "rustaerial-dynamics",
  "rustaerial-env",
  "rustaerial-flight",
@@ -5681,6 +5682,18 @@ dependencies = [
  "rustaerial-math",
  "rustaerial-model",
  "rustaerial-sim",
+]
+
+[[package]]
+name = "rustaerial-analysis"
+version = "0.0.0"
+dependencies = [
+ "rustaerial-dynamics",
+ "rustaerial-flight",
+ "rustaerial-math",
+ "rustaerial-model",
+ "rustaerial-sim",
+ "serde",
 ]
 
 [[package]]
@@ -5711,6 +5724,7 @@ name = "rustaerial-env"
 version = "0.0.0"
 dependencies = [
  "rayon-core",
+ "rustaerial-analysis",
  "rustaerial-dynamics",
  "rustaerial-flight",
  "rustaerial-math",
@@ -5786,6 +5800,7 @@ dependencies = [
  "rustaerial-cad",
  "rustaerial-render",
  "serde",
+ "serde_json",
 ]
 
 [[package]]

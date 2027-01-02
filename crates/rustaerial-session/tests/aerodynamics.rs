@@ -127,24 +127,24 @@ fn a_part_of_an_arm_knows_how_it_accelerates() {
         Change::new("joint/d/velocity/y", -2.5),
         Change::new("joint/d/velocity/z", 4.0),
     ];
-    let fixed = load(&model("", ""), changes.clone());
+    let mut fixed = load(&model("", ""), changes.clone());
     for (axis, (speed, turn)) in ["x", "y", "z"].iter().zip([(9.0, 1.0), (-4.0, 2.0), (3.0, -3.0)])
     {
         changes.push(Change::new(format!("body/base/velocity/{axis}"), speed));
         changes.push(Change::new(format!("body/base/angular_velocity/{axis}"), turn));
     }
-    let free = load(&model("<freejoint/>", ""), changes);
-    for mut session in [fixed, free] {
+    let mut free = load(&model("<freejoint/>", ""), changes);
+    for session in [&mut fixed, &mut free] {
         let read = |session: &Session| {
             ["velocity", "angular_velocity", "velocity_rate", "angular_acceleration"]
                 .map(|name| three(session, &format!("aircraft/tip/{name}")))
         };
         session.step(1).unwrap();
-        let before = read(&session);
+        let before = read(session);
         session.step(1).unwrap();
-        let now = read(&session);
+        let now = read(session);
         session.step(1).unwrap();
-        let after = read(&session);
+        let after = read(session);
         for quantity in [0, 1] {
             let rate =
                 std::array::from_fn(|axis| (after[quantity][axis] - before[quantity][axis]) / 2e-5);

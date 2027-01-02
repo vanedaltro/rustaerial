@@ -104,3 +104,59 @@ pub(super) fn remember<T: Real>(look: &Look<'_, T>, work: &AircraftWork<T>, next
         next[aircraft.stored + engine.speed] = speed;
     }
 }
+
+/// Notes the speeds at which the torque of each motor is that of the air, for the throttle and the
+/// motion of `look`. `next` has the numbers of all aircraft.
+pub(super) fn settle<T: Real>(look: &Look<'_, T>, next: &mut [T]) {
+    for engine in &look.aircraft.engines {
+        next[look.aircraft.stored + engine.speed] = settled_speed(look, engine);
+    }
+}
+
+/// More rounds than 64 bit need.
+const MOST_ROUNDS: usize = 200;
+
+/// By regula falsi with the change of Illinois, which never leaves the two speeds between which
+/// the balance is: M. Dowell and P. Jarratt, "A modified regula falsi method for computing the root
+/// of an equation", *BIT* 11, 1971.
+fn settled_speed<T: Real>(look: &Look<'_, T>, engine: &Engine<T>) -> T {
+    let gain = |speed: T| turn(look, engine, speed).acceleration;
+    // So slow that the limits near rest hold no more.
+    let mut low = T::from_f64(0.1);
+    let mut at_low = gain(low);
+    let turns = at_low > T::ZERO;
+    if !turns {
+        return T::ZERO;
+    }
+    let voltage = engine.voltage * look.stored(engine.throttle);
+    let mut high = T::TWO * low + (voltage * engine.speed_constant).abs();
+    let mut at_high = gain(high);
+    // Air from the front can drive it beyond the speed that the voltage gives.
+    let mut rounds = 0;
+    while at_high > T::ZERO && rounds < MOST_ROUNDS {
+        (low, at_low) = (high, at_high);
+        high *= T::TWO;
+        at_high = gain(high);
+        rounds += 1;
+    }
+    if at_high > T::ZERO {
+        return low;
+    }
+    let mut last = low;
+    for _ in 0..MOST_ROUNDS {
+        let speed = high - at_high * (high - low) / (at_high - at_low);
+        let at_speed = gain(speed);
+        if at_speed == T::ZERO || (speed - last).abs() <= T::EPSILON * speed {
+            return speed;
+        }
+        last = speed;
+        if (at_speed > T::ZERO) == (at_high > T::ZERO) {
+            (high, at_high) = (speed, at_speed);
+            at_low *= T::HALF;
+        } else {
+            (low, at_low) = (high, at_high);
+            (high, at_high) = (speed, at_speed);
+        }
+    }
+    last
+}

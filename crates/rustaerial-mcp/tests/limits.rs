@@ -123,6 +123,8 @@ async fn searches_and_changes_can_be_cancelled() {
         ("set_values", json!({ "model": "model-1", "set": changes, "from_start": true })),
         ("run", json!({ "model": "model-1", "values": vec!["body/*/position"; 200] })),
         ("load_model", json!({ "file": "many.xml", "set": changes, "copies": 2 })),
+        ("linearize", json!({ "model": "model-1", "around_trim": false })),
+        ("sweep", json!({ "model": "model-1", "over": ["height=0..100:20000"] })),
     ] {
         for delay in [0, 30, 300] {
             let arguments = arguments.as_object().unwrap().clone();

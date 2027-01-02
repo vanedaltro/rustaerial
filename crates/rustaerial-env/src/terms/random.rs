@@ -7,6 +7,7 @@ pub(crate) mod air;
 mod body;
 mod power;
 mod start;
+pub(crate) mod trim;
 mod world;
 
 use rustaerial_math::{Real, Vec3};
@@ -16,6 +17,7 @@ use crate::{Distribution, Draw};
 
 pub(crate) fn list<T: Real>() -> Vec<Entry<T, dyn Randomise<T>>> {
     let mut list = start::list();
+    list.extend(trim::list());
     list.extend(body::list());
     list.extend(power::list());
     list.extend(world::list());

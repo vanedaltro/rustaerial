@@ -157,8 +157,10 @@ fn all_stages<T: Real>(model: &Model<T>, stages: Stages<T>) -> (Stages<T>, Optio
     (stages, None)
 }
 
-/// Adds what the model has besides controllers.
-pub(crate) fn with_parts_of<T: Real>(model: &Model<T>, mut stages: Stages<T>) -> Stages<T> {
+/// Adds what the model has besides controllers, as [`with_model_stages`] does. For calculations
+/// where the control values come from somewhere else, such as steady states.
+#[must_use]
+pub fn with_parts_of<T: Real>(model: &Model<T>, mut stages: Stages<T>) -> Stages<T> {
     if let Some(fluid) = SimpleFluid::new(model) {
         stages.add(StageKind::Air, fluid);
     }

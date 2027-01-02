@@ -535,7 +535,19 @@ fn a_model_with_a_controller_flies_where_it_is_told() {
 fn the_examples_in_the_help_work() {
     let folder = folder();
     let mut count = 0;
-    for command in ["check", "run", "render", "convert", "import", "inspect", "bench"] {
+    let commands = [
+        "check",
+        "run",
+        "render",
+        "convert",
+        "import",
+        "inspect",
+        "bench",
+        "trim",
+        "linearize",
+        "sweep",
+    ];
+    for command in commands {
         let help = run(folder.path(), &[command, "--help"]);
         assert_eq!((help.code, &*help.err), (0, ""));
         let (_, examples) = help.out.split_once("Examples:").unwrap();
@@ -556,7 +568,7 @@ fn the_examples_in_the_help_work() {
             count += 1;
         }
     }
-    assert_eq!(count, 22);
+    assert_eq!(count, 30);
     let help = run(folder.path(), &["--help"]).out;
     for (code, meaning) in [(0, "Success"), (2, "Wrong use"), (3, "The model"), (4, "The sim")] {
         assert!(help.contains(&format!("\n  {code}  {meaning}")), "{help}");

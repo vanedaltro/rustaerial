@@ -320,7 +320,9 @@ impl Values {
     /// What a parameter, or one of its components, is in this description, which stays as it
     /// is. Nothing for a value that is no parameter.
     pub fn read_parameter(&self, selected: Selected, builder: &mut ModelBuilder) -> Data {
-        let Source::Parameter(owner, field) = self.entry(selected).source else {
+        let (Source::Parameter(owner, field)
+        | Source::State { parameter: Some((owner, field)), .. }) = self.entry(selected).source
+        else {
             return Data::Nothing;
         };
         let fields = fields(builder, owner, &self.paths);

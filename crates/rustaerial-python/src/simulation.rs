@@ -8,17 +8,19 @@ use std::time::{Duration, Instant};
 use pyo3::prelude::*;
 use pyo3::types::PyBool;
 use rustaerial_session::{
-    Change, Data, Length, LoadRequest, ModelSource, RecordRate, RecordRequest, Session, Speed,
+    Analysis, Change, Data, FileRequest, Length, LoadRequest, ModelSource, RecordRate,
+    RecordRequest, SavedStart, Session, Speed,
 };
 
+use crate::analysis;
 use crate::errors::{Exclusive, RequestError, from_session, to_json};
 
 /// How often a run looks for Ctrl-C.
-const LOOK: Duration = Duration::from_millis(50);
+pub(crate) const LOOK: Duration = Duration::from_millis(50);
 
 /// A model that is simulated.
 #[pyclass(frozen, module = "rustaerial._engine")]
-pub struct Simulation(Exclusive<Session>);
+pub struct Simulation(pub(crate) Exclusive<Session>);
 
 impl Simulation {
     fn with<R>(
@@ -90,15 +92,21 @@ impl Simulation {
         keyframe: Option<String>,
         settle_rotors: bool,
         strict: bool,
+        start: Option<PathBuf>,
     ) -> PyResult<Self> {
         let model = match text_path {
             Some(path) => ModelSource::Text { text: model, path },
             None => ModelSource::File(PathBuf::from(model)),
         };
         let changes = all(changes, None);
-        let request =
+        let mut request =
             LoadRequest { model, strict, copies, threads, seed, keyframe, changes, settle_rotors };
-        let session = py.detach(|| Session::load(&request));
+        let session = py.detach(|| {
+            if let Some(path) = start {
+                SavedStart::read(&path, &Analysis::default())?.put_into(&mut request)?;
+            }
+            Session::load(&request)
+        });
         Ok(Self(Exclusive::new(session.map_err(|error| from_session(&error))?)))
     }
 
@@ -203,6 +211,37 @@ impl Simulation {
 
     fn reset(&self) -> PyResult<()> {
         self.with(Session::reset)
+    }
+
+    /// Finds a steady flight. With `begin`, all copies go there, and with `file` the start is
+    /// written, both only if the flight is steady.
+    fn trim(
+        &self,
+        py: Python<'_>,
+        request: &str,
+        begin: bool,
+        file: Option<PathBuf>,
+        overwrite: bool,
+    ) -> PyResult<String> {
+        let file = file.map(|path| FileRequest { path, overwrite });
+        analysis::trim(self, py, request, begin, file)
+    }
+
+    /// The linear model around a steady flight or the present state.
+    fn linearize(&self, py: Python<'_>, request: &str) -> PyResult<String> {
+        analysis::linearize(self, py, request)
+    }
+
+    /// The steady flights over a grid.
+    fn sweep(
+        &self,
+        py: Python<'_>,
+        request: &str,
+        file: Option<PathBuf>,
+        overwrite: bool,
+    ) -> PyResult<String> {
+        let file = file.map(|path| FileRequest { path, overwrite });
+        analysis::sweep(self, py, request, file)
     }
 
     fn set_threads(&self, threads: Option<usize>) -> PyResult<()> {

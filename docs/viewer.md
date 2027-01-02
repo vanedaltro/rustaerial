@@ -51,6 +51,8 @@ rustaerial-studio examples/quadrotor.xml flight.parquet
 
 Or open the model first, and then the recording. If you edited the model file in between, the app opens it again together with the recording, and says so.
 
+In the same way, `rustaerial-studio` or a drop takes a model together with a [start](trim.md#begin-a-flight-there) that `rustaerial trim --output` has written.
+
 ## Values and plots
 
 The list on the right has everything with a name. Search by words of the path or of the description: `front speed` finds the speeds of the front rotors. A click on a value changes it, even while it runs. That is also how the control system of an [aircraft](jsbsim-aircraft.md#an-aircraft-that-flies-itself) or a [controller](model-format.md#controllers) gets its commands: search for `hold/roll-rad` or `controller/pilot/x`. The `+` plots it. Values with the same unit share a plot. The pointer over a plot shows the numbers there, and a click goes to that moment.

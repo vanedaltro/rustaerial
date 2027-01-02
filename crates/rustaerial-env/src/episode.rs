@@ -399,17 +399,22 @@ impl<T: Real> Plan<T> {
         for agent in 0..self.sizes.agents {
             self.action.start(part(row.applied, agent, self.sizes.actions));
         }
-        row.previous.copy_from_slice(row.applied);
-        row.late
-            .chunks_exact_mut(row.applied.len())
-            .for_each(|old| old.copy_from_slice(row.applied));
-
         let (seed, episode) = (row.seeds[0], row.episodes[0]);
         self.load_start(worker, seed, env, episode);
         for (index, term) in self.random.iter().enumerate() {
             let draw = Draw::new(seed, env, episode, Purpose::Random(index));
             term.start(&self.setup, &draw, &mut worker.state);
         }
+        if self.starts_from_state {
+            for agent in 0..self.sizes.agents {
+                let action = part(row.applied, agent, self.sizes.actions);
+                self.action.start_from(&self.setup, agent, &worker.state, action);
+            }
+        }
+        row.previous.copy_from_slice(row.applied);
+        row.late
+            .chunks_exact_mut(row.applied.len())
+            .for_each(|old| old.copy_from_slice(row.applied));
         self.delay(row, env);
         self.command(&worker.state, env, row, true);
         self.control(worker, row, 0);

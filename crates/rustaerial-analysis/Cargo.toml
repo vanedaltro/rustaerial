@@ -1,0 +1,23 @@
+[package]
+name = "rustaerial-analysis"
+description = "Trim, linear models and sweeps for rustaerial"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+rustaerial-dynamics.workspace = true
+rustaerial-flight.workspace = true
+rustaerial-math.workspace = true
+rustaerial-model.workspace = true
+rustaerial-sim.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+rustaerial-format.workspace = true
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+
+[lints]
+workspace = true

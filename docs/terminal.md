@@ -139,6 +139,8 @@ rustaerial run examples/quadrotor.xml --seconds 5 --record flight.csv
 rustaerial tui examples/quadrotor.xml flight.csv
 ```
 
+In the same way it takes a [start](trim.md#begin-a-flight-there) that `rustaerial trim --output` has written.
+
 The keys are the same, but nothing can be changed.
 
 ## Watch a training

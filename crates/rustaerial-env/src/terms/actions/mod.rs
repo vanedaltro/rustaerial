@@ -5,6 +5,7 @@ mod motor;
 mod properties;
 
 use rustaerial_math::Real;
+use rustaerial_model::Range;
 
 use crate::registry::{Action, Entry};
 use flight::{Flight, Level};
@@ -45,4 +46,16 @@ pub(crate) fn list<T: Real>() -> Vec<Entry<T, dyn Action<T>>> {
             make: |settings, setup| Ok(Box::new(PropertyCommands::new(settings, setup)?)),
         },
     ]
+}
+
+/// The number of an action, from -1 to 1, that gives this value, or the nearest one.
+fn share<T: Real>(range: &Range<T>, value: T) -> T {
+    let half = (range.upper - range.lower) * T::HALF;
+    if half > T::ZERO { within((value - range.lower) / half - T::ONE, T::ONE) } else { T::ZERO }
+}
+
+/// The number that is nearest to `value` from `-most` to `most`.
+fn within<T: Real>(value: T, most: T) -> T {
+    let value = value.select_less(-most, -most, value);
+    most.select_less(value, most, value)
 }
