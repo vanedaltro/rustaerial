@@ -36,8 +36,8 @@ Everything a person or an assistant can do goes through the session layer, so th
 | `rustaerial-flight` | Atmosphere, aerodynamics, propulsion, control systems, and what sensors measure of the air | model |
 | `rustaerial-sim` | Stepping, batches, the backend interface, the CPU backend, and the controllers for vehicles with rotors | dynamics, flight |
 | `rustaerial-gpu` | GPU backend | sim |
-| `rustaerial-analysis` | Trim, linearisation, sweeps | sim |
-| `rustaerial-env` | Learning tasks, rewards, randomisation | sim, dynamics, flight |
+| `rustaerial-analysis` | Trim, linearisation, sweeps | sim, dynamics, flight |
+| `rustaerial-env` | Learning tasks, rewards, randomisation | sim, dynamics, flight, analysis for episodes that begin in a steady flight |
 | `rustaerial-cad` | From CAD files to models: STEP and meshes, mass properties, convex pieces, suggestions | format, math |
 | `rustaerial-render` | Draws a scene into an image, without a window | model, dynamics for the poses of bodies |
 | `rustaerial-bridge` | PX4, ArduPilot, FlightGear | sim |

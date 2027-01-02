@@ -26,7 +26,8 @@ jobs:
       # Only the crates that a Rust program uses, without those they depend on.
       - run: |
           cargo doc --locked --no-deps -p rustaerial -p rustaerial-dynamics -p rustaerial-env \
-            -p rustaerial-flight -p rustaerial-format -p rustaerial-math -p rustaerial-model -p rustaerial-sim
+            -p rustaerial-flight -p rustaerial-format -p rustaerial-math -p rustaerial-model \
+            -p rustaerial-sim -p rustaerial-analysis
       - run: python3 website/check.py target/doc
       - run: |
           cp -R website/public site

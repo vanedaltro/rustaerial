@@ -11,7 +11,7 @@ use rustaerial_session::{
 use serde::Serialize;
 
 use crate::arguments::{Bench, Check, Command, Convert, Import, Inspect, Render, Run};
-use crate::{End, text};
+use crate::{End, analysis, text};
 
 /// What a command has to say.
 pub struct Answer {
@@ -23,7 +23,7 @@ pub struct Answer {
 }
 
 impl Answer {
-    fn new(
+    pub fn new(
         text: String,
         json: &impl Serialize,
         warnings: &[Problem],
@@ -45,6 +45,9 @@ pub fn execute(command: &Command) -> Result<Answer, SessionError> {
         Command::Convert(arguments) => convert(arguments),
         Command::Import(arguments) => import(arguments),
         Command::Inspect(arguments) => inspect(arguments),
+        Command::Trim(arguments) => analysis::trim(arguments),
+        Command::Linearize(arguments) => analysis::linearize(arguments),
+        Command::Sweep(arguments) => analysis::sweep(arguments),
         Command::Bench(arguments) => bench(arguments),
         // It has no answer to print, so `main` runs it.
         Command::Tui(_) => Err(SessionError::Request("tui is not a command with an answer".into())),
@@ -54,7 +57,7 @@ pub fn execute(command: &Command) -> Result<Answer, SessionError> {
 
 /// The part of every answer that is about the model.
 #[derive(Serialize)]
-struct Loaded<'s> {
+pub struct Loaded<'s> {
     model: SessionInfo,
     warnings: &'s [Problem],
 }

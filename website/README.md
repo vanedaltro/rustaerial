@@ -5,8 +5,8 @@
 | Folder or file | What it has |
 |---|---|
 | `pages` | The text of each page |
-| `public` | What is published. `build_pages.py` writes the three HTML files there; the rest is made by hand or recorded |
-| `record` | What records the flights and the terminal app |
+| `public` | What is published. `build_pages.py` writes the HTML files there; the rest is made by hand or recorded |
+| `record` | What records the flights, the terminal app and the numbers of the page about the engine |
 | `check.py` | Looks for broken links, and for commands that differ from the guides in `docs`, which tests run |
 
 After a change to `pages`:

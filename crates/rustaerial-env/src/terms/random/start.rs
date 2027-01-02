@@ -68,13 +68,13 @@ fn attitude<T: Real>(vehicle: &Vehicle, state: &State<T>) -> Quat<T> {
 }
 
 /// Turns a vehicle about world axes.
-fn turn<T: Real>(vehicle: &Vehicle, state: &mut State<T>, turn: Quat<T>) {
+pub(super) fn turn<T: Real>(vehicle: &Vehicle, state: &mut State<T>, turn: Quat<T>) {
     let q = (turn * attitude(vehicle, state)).normalized();
     state.positions[vehicle.positions + 3..][..4].copy_from_slice(&[q.w, q.x, q.y, q.z]);
 }
 
 /// A turn to the left seen from above.
-fn heading<T: Real>(angle: T) -> Quat<T> {
+pub(super) fn heading<T: Real>(angle: T) -> Quat<T> {
     Quat::from_axis_angle(Vec3::new(T::ZERO, T::ZERO, T::ONE), angle)
 }
 

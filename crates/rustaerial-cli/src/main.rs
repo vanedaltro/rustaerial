@@ -1,6 +1,7 @@
 //! The program `rustaerial`. It reads arguments, calls one operation of the session
 //! layer, and prints what that says.
 
+mod analysis;
 mod arguments;
 mod commands;
 mod mcp;

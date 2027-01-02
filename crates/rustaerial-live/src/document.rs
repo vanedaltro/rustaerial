@@ -12,9 +12,9 @@ use rustaerial_model::Model;
 use rustaerial_model::scene::Scene;
 use rustaerial_render::{Camera, Driver, GROUPS, Overlay, PixelOrder};
 use rustaerial_session::{
-    Change, ContactAction, Course, Data, FlyRequest, Flying, LoadRequest, ModelSource, Moment,
-    Part, PartKind, Reader, RecordRate, RecordRequest, ReplayRequest, Session, SessionError,
-    ValueInfo, When,
+    Analysis, Change, ContactAction, Course, Data, FlyRequest, Flying, LoadRequest, ModelSource,
+    Moment, Part, PartKind, Reader, RecordRate, RecordRequest, ReplayRequest, SavedStart, Session,
+    SessionError, ValueInfo, When,
 };
 
 use crate::marks::{Show, Trails};
@@ -35,6 +35,8 @@ const ROWS_PER_SECOND: f64 = 100.0;
 pub enum OpenRequest {
     /// A model.
     Model(PathBuf),
+    /// A model, and the file with the start that it takes.
+    Start(PathBuf, PathBuf),
     /// A recording, and the model that it was made with, unless that is open already.
     Recording(PathBuf, Option<PathBuf>),
     /// A CAD file, or the settings of an import, to make a model of it.
@@ -46,12 +48,25 @@ impl OpenRequest {
     ///
     /// # Errors
     ///
-    /// If there are not one model, one recording, or one of each. The message is for people.
+    /// If there are not one model, one recording, or one of each, or a model and a start. The
+    /// message is for people.
     pub fn from_paths(paths: &[PathBuf]) -> Result<Self, String> {
         let is_recording = |path: &&PathBuf| {
             let end = path.extension().and_then(|end| end.to_str()).unwrap_or_default();
             ["csv", "parquet"].iter().any(|known| end.eq_ignore_ascii_case(known))
         };
+        let is_start = |path: &PathBuf| path.extension().is_some_and(|end| end == "json");
+        match paths {
+            [start, model] | [model, start]
+                if is_start(start)
+                    && !is_start(model)
+                    && !is_recording(&model)
+                    && !Source::is_for(model) =>
+            {
+                return Ok(Self::Start(model.clone(), start.clone()));
+            }
+            _ => {}
+        }
         let (recordings, models): (Vec<&PathBuf>, Vec<&PathBuf>) =
             paths.iter().partition(is_recording);
         match (&models[..], &recordings[..]) {
@@ -64,7 +79,11 @@ impl OpenRequest {
                 Ok(Self::Recording((*recording).clone(), model))
             }
             ([], []) => Err("There is no file to open.".into()),
-            _ => Err("Open one model, one recording, one of each, or one CAD file.".into()),
+            _ => Err(
+                "Open one model, with a recording or a start if you like, one recording, or one \
+                      CAD file."
+                    .into(),
+            ),
         }
     }
 }
@@ -209,6 +228,21 @@ impl Document {
         tell: impl Fn() + Clone + Send + 'static,
     ) -> Result<Self, SessionError> {
         Self::load(&LoadRequest::file(path), tell)
+    }
+
+    /// The same at a start that a file has, such as one that a trim has found.
+    ///
+    /// # Errors
+    ///
+    /// As [`open`](Self::open), and when the start cannot be read or does not fit the model.
+    pub fn open_at(
+        path: &Path,
+        start: &Path,
+        tell: impl Fn() + Clone + Send + 'static,
+    ) -> Result<Self, SessionError> {
+        let mut request = LoadRequest::file(path);
+        SavedStart::read(start, &Analysis::default())?.put_into(&mut request)?;
+        Self::load(&request, tell)
     }
 
     /// The same with changes, another start and so on.
@@ -1127,6 +1161,8 @@ pub fn kind_name(kind: PartKind) -> &'static str {
 mod tests {
     use std::time::{Duration, Instant};
 
+    use rustaerial_session::{FileRequest, TrimRequest, Wanted};
+
     use super::*;
 
     const EXAMPLES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples");
@@ -1209,6 +1245,30 @@ mod tests {
         wait(&mut document, |document| document.timeline().shown().steps() == 100);
         let aileron = document.number("fcs/left-aileron-pos-rad").unwrap();
         assert!(aileron.abs() > 0.01, "{aileron}");
+    }
+
+    /// What `rustaerial trim --output` has written is the start, and that of every reset.
+    #[test]
+    fn a_model_opens_in_a_steady_flight() {
+        let model = Path::new(EXAMPLES).join("quadrotor.xml");
+        let folder = Folder::new("steady");
+        let start = folder.0.join("cruise.json");
+        let session = Session::load(&LoadRequest::file(&model)).unwrap();
+        let wanted = [("speed", Wanted::Given(5.0))];
+        let analysis = Analysis::default();
+        let trimmed = session.trim(&TrimRequest::flight(wanted), &analysis).unwrap();
+        let file = FileRequest { path: start.clone(), overwrite: false };
+        trimmed.start.write(&file, &analysis).unwrap();
+
+        let request = OpenRequest::from_paths(&[start.clone(), model.clone()]).unwrap();
+        assert_eq!(request, OpenRequest::Start(model.clone(), start.clone()));
+        let mut document = Document::open_at(&model, &start, || {}).unwrap();
+        assert_eq!(document.number("body/chassis/velocity/x"), Some(5.0));
+        document.steps(100);
+        wait(&mut document, |document| document.timeline().shown().steps() == 100);
+        let speed = document.number("body/chassis/velocity/x").unwrap();
+        assert!((speed - 5.0).abs() < 1e-6, "{speed}");
+        assert!(Document::open_at(&model, &model, || {}).is_err());
     }
 
     #[test]

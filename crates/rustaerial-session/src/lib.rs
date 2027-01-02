@@ -113,6 +113,13 @@
 //! [`Session::hover`] does without a person who steers all the time: an autopilot holds the
 //! vehicle in the air, or moves it as [`Session::set_course`] says.
 //!
+//! # Steady flight
+//!
+//! [`Session::trim`] finds a state in which nothing changes, such as a hover, a cruise or a turn,
+//! and the control values for it. [`Session::begin`] puts all copies there, and a [`SavedStart`]
+//! keeps it in a file for later. [`Session::linearize`] gives the linear model around a state,
+//! and [`Session::sweep`] the steady states over a grid of speeds, angles and so on.
+//!
 //! # Pictures
 //!
 //! With the feature `render`, `Session::render` draws a copy into a PNG file. It is not on
@@ -135,6 +142,7 @@
 //! A run gives the same result to the last bit for any number of threads, at any
 //! speed, with and without a recording, and also if it is interrupted and continued.
 
+mod analysis;
 mod attach;
 mod autopilot;
 mod bench;
@@ -167,6 +175,10 @@ mod threads;
 mod time;
 mod values;
 
+pub use analysis::{
+    Analysis, FileRequest, Left, LinearSummary, LinearizeRequest, Mode, Number, SavedStart, Signal,
+    Stretch, SweepPoint, SweepSummary, TrimSummary, Trimmed, axis_from_text, wanted_from_text,
+};
 pub use autopilot::{Autopilot, Course};
 pub use bench::{BenchReport, BenchRequest, BenchResult, Build, bench};
 pub use contact::{ContactInfo, TouchInfo};
@@ -194,6 +206,10 @@ pub use record::{
 pub use render::{RenderRequest, RenderSummary};
 pub use replay::{Replay, ReplayRequest};
 pub use run::{CopyFailure, Length, RunEnd, RunSummary, Speed};
+pub use rustaerial::analysis::SpeedOf;
+pub use rustaerial::analysis::request::{
+    AxisRequest, Kind, LinearRequest, Prefer, SweepRequest, TrimRequest, Wanted,
+};
 pub use rustaerial::format::{Disk, Files};
 #[cfg(feature = "cad")]
 pub use rustaerial_cad::{BatterySettings, Confidence, MotorSettings, Settings, Unit};

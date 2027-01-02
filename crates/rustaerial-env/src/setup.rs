@@ -1,6 +1,7 @@
 use std::ops::Range;
 use std::sync::Arc;
 
+use rustaerial_analysis::Evaluator;
 use rustaerial_math::{Real, Vec3};
 use rustaerial_model::aircraft::Properties;
 use rustaerial_model::{Model, SensorTarget, State};
@@ -117,6 +118,8 @@ pub struct Setup<T> {
     pub aircraft: Vec<Properties>,
     /// How many numbers the action of one agent has. Zero while the action term is made.
     pub action_size: usize,
+    /// Finds steady flights, if a term begins with one. In 64 bit, whatever the model has.
+    pub(crate) trims: Option<Evaluator<f64>>,
 }
 
 impl<T: Real> Setup<T> {

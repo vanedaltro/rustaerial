@@ -861,3 +861,66 @@ async fn a_picture_is_drawn_or_the_answer_says_why_not() {
         assert!(refused.words.contains("at most 2073600 pixels"), "{}", refused.words);
     }
 }
+
+/// A sweep that is not at its end in time gives an error, and the model is free again.
+#[tokio::test]
+async fn an_analysis_ends_after_the_time_of_a_call() {
+    let mut limits = Limits::default();
+    limits.call_time = Duration::from_millis(300);
+    let assistant = Assistant::new(limits).await;
+    load_somehow(&assistant, "quadrotor.xml").await;
+    let many = json!({
+        "model": "model-1", "over": ["speed=0..3:100", "bank=0..1:200"],
+        "flight": { "prefer": "power" }, "file": "sweep.csv",
+    });
+    let stopped = assistant.call("sweep", many).await;
+    assert!(stopped.is_error && stopped.words.contains("0.3 s"), "{}", stopped.words);
+    assert!(!assistant.folder.path().join("sweep.csv").exists());
+    let time = json!({ "model": "model-1", "path": "simulation/time" });
+    assert_eq!(assistant.ask("list_values", time).await.data["values"][0]["value"], 0.0);
+}
+
+/// From a hover to a flight that begins with it, and to its linear model.
+#[tokio::test]
+async fn a_model_begins_in_a_steady_flight() {
+    let assistant = assistant().await;
+    assistant.ask("load_model", json!({ "file": "quadrotor.xml", "copies": 2 })).await;
+    let trim = json!({
+        "model": "model-1", "flight": { "numbers": ["speed=5"] }, "begin": true,
+        "file": "cruise.json",
+    });
+    let trim = assistant.ask("trim", trim).await;
+    assert_eq!(
+        (&trim.data["is_steady"], &trim.data["file"]),
+        (&json!(true), &json!("cruise.json"))
+    );
+    let speed = json!({ "model": "model-1", "path": "body/chassis/velocity/x", "copy": 1 });
+    let flown = assistant.ask("run", json!({ "model": "model-1", "seconds": 1 })).await;
+    assert_eq!(flown.data["run"]["start_s"], 0.0);
+    let after = assistant.ask("list_values", speed).await;
+    assert!((number(&after.data["values"][0]["value"]) - 5.0).abs() < 1e-6);
+
+    // The file gives the same start, and is refused when something is already there.
+    let load = json!({ "file": "quadrotor.xml", "start": "cruise.json" });
+    assistant.ask("load_model", load).await;
+    let again = assistant.ask("run", json!({ "model": "model-2", "seconds": 1 })).await;
+    assert_eq!(again.data["state_at_end"], flown.data["state_at_end"]);
+    let refused = json!({ "model": "model-2", "file": "cruise.json" });
+    assert!(assistant.call("trim", refused).await.is_error);
+
+    // What is impossible is an answer, and changes nothing.
+    let fast = json!({
+        "model": "model-2", "flight": { "numbers": ["speed=900"] }, "begin": true,
+        "file": "fast.json",
+    });
+    let fast = assistant.ask("trim", fast).await;
+    assert!(fast.data["is_steady"] == false && fast.words.contains("NO such steady flight"));
+    assert!(!assistant.folder.path().join("fast.json").exists());
+    let on = assistant.ask("run", json!({ "model": "model-2", "steps": 1 })).await;
+    assert_eq!(on.data["run"]["start_s"], 1.0);
+
+    let linear = assistant.ask("linearize", json!({ "model": "model-1" })).await;
+    let states = linear.data["states"].as_array().unwrap().len();
+    assert_eq!(linear.data["a"].as_array().unwrap().len(), states);
+    assert_eq!(linear.data["inputs"][0]["unit"], "N");
+}

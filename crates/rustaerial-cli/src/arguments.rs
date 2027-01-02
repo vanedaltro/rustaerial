@@ -5,13 +5,15 @@ use std::path::{Path, PathBuf};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use rustaerial_live::Mark;
 use rustaerial_session::{
-    BatterySettings, Change, LoadRequest, ModelForm, MotorSettings, SessionError, Unit,
+    Analysis, BatterySettings, Change, LoadRequest, ModelForm, MotorSettings, SavedStart,
+    SessionError, Unit,
 };
 
 const EXIT_CODES: &str = "\
 Exit codes:
   0  Success
-  1  A file exists already or cannot be written, or something else failed
+  1  A file exists already or cannot be written, there is no steady flight, or something else
+     failed
   2  Wrong use, such as an unknown option or value
   3  The model or CAD file is wrong or cannot be read
   4  The simulation failed: a copy got infinite or undefined numbers";
@@ -124,6 +126,23 @@ Examples:
   rustaerial inspect examples/quadrotor.xml --all --json")]
     Inspect(Inspect),
 
+    /// Find a steady flight, such as a hover, a cruise or a turn, and the controls for it
+    ///
+    /// All numbers are in SI units, and angles in radians or with `deg`. Without a speed it is a
+    /// hover.
+    #[command(after_help = crate::analysis::TRIM_EXAMPLES)]
+    Trim(crate::analysis::Trim),
+
+    /// Give the linear model around a steady flight, for control design
+    ///
+    /// It has the matrices A, B, C and D, and the modes in which the vehicle moves by itself.
+    #[command(after_help = crate::analysis::LINEARIZE_EXAMPLES)]
+    Linearize(crate::analysis::Linearize),
+
+    /// Find the steady flights over a grid, such as all speeds and tilts of a transition
+    #[command(after_help = crate::analysis::SWEEP_EXAMPLES)]
+    Sweep(crate::analysis::Sweep),
+
     /// Measure how long a step takes on this machine
     #[command(after_help = "\
 Examples:
@@ -185,6 +204,9 @@ pub struct How {
     /// JSBSim, the name of a file with initial conditions beside it
     #[arg(long, value_name = "NAME")]
     pub keyframe: Option<String>,
+    /// Start from this file, which `rustaerial trim --output` has written. `--set` counts more
+    #[arg(long, value_name = "FILE", conflicts_with = "keyframe")]
+    pub start: Option<PathBuf>,
     /// Start with rotors that already turn as their control values ask, except those
     /// whose speed is set
     #[arg(long)]
@@ -411,14 +433,18 @@ impl How {
         for text in &self.set {
             changes.push(Change::for_copies(text)?);
         }
-        Ok(LoadRequest {
+        let mut request = LoadRequest {
             strict: self.strict,
             seed: self.seed,
             keyframe: self.keyframe.clone(),
             changes,
             settle_rotors: self.settle_rotors,
             ..LoadRequest::file(model)
-        })
+        };
+        if let Some(path) = &self.start {
+            SavedStart::read(path, &Analysis::default())?.put_into(&mut request)?;
+        }
+        Ok(request)
     }
 }
 

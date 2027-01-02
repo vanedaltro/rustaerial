@@ -52,6 +52,7 @@ hyper = { version = "1.13", features = ["http1", "server"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
 roxmltree = "0.21"
 rustaerial = { path = "crates/rustaerial", version = "0.0.0" }
+rustaerial-analysis = { path = "crates/rustaerial-analysis", version = "0.0.0" }
 rustaerial-dynamics = { path = "crates/rustaerial-dynamics", version = "0.0.0" }
 rustaerial-env = { path = "crates/rustaerial-env", version = "0.0.0" }
 rustaerial-flight = { path = "crates/rustaerial-flight", version = "0.0.0" }

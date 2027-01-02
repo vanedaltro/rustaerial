@@ -10,9 +10,11 @@
 //! | `batch` | Learning environments, and terms written in Python |
 //! | `broadcast` | Lets other programs watch environments |
 //! | `simulation` | A model without a task |
+//! | `analysis` | Its steady flights, linear models and sweeps |
 //! | `memory` | Arrays shared with Python, the only unsafe code |
 //! | `errors` | Which mistake becomes which exception |
 
+mod analysis;
 mod batch;
 mod broadcast;
 mod errors;

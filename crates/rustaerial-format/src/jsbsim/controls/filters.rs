@@ -355,7 +355,8 @@ fn integral(
             let is_open = component.compute(O::Less, &[size, least]);
             growth = component.compute(O::Choose, &[is_open, growth, zero]);
         }
-        let step = component.step();
+        let step = component.growth_step();
+        component.note_integral(memory);
         let growth = product(component, &[gain, step, growth]);
         value = component.compute(O::Add, &[value, growth]);
     }

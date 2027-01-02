@@ -190,6 +190,8 @@ jobs:
           python conformance/references/controls_with_jsbsim.py
           python conformance/references/power_with_jsbsim.py "$RUNNER_TEMP/jsbsim"
           python conformance/references/air_with_jsbsim.py
+          python conformance/references/trim_with_jsbsim.py "$RUNNER_TEMP/jsbsim"
+          python conformance/references/linear_with_jsbsim.py "$RUNNER_TEMP/jsbsim"
           python crates/rustaerial-flight/tests/data/weather.py --check
           cargo test --locked -p rustaerial-format --test format jsbsim
         env:

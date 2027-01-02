@@ -24,7 +24,7 @@ pub(crate) struct Memory<T> {
     /// The length and velocity of each actuator at the start of the step.
     drives: Vec<[T; 2]>,
     /// The numbers of aircraft at the start of the step, and after it.
-    properties: [Vec<T>; 2],
+    pub properties: [Vec<T>; 2],
     /// The control values before the controllers of the model gave others.
     controls: Vec<T>,
     /// What the copy keeps of the air after the step, and before it once it is over.
@@ -250,13 +250,13 @@ pub fn start_control_systems<T: Real>(
 }
 
 /// Whether the aircraft remember a step before.
-fn has_past<T: Real>(model: &Model<T>, state: &State<T>) -> bool {
+pub(crate) fn has_past<T: Real>(model: &Model<T>, state: &State<T>) -> bool {
     model.aircraft().iter().all(|aircraft| state.properties[aircraft.numbers.start] != T::ZERO)
 }
 
 /// See [`start_control_systems`]. The state and the memory have the same numbers of aircraft.
 #[inline(never)]
-fn begin<T: Real>(
+pub(crate) fn begin<T: Real>(
     model: &Model<T>,
     stages: &Stages<T>,
     state: &mut State<T>,
@@ -291,7 +291,7 @@ fn control_after<T: Real>(
 
 /// Runs the control systems on what is noted for the next step, with the motion in the workspace.
 /// Afterwards the state has the same numbers.
-fn control<T: Real>(
+pub(crate) fn control<T: Real>(
     model: &Model<T>,
     stages: &Stages<T>,
     state: &mut State<T>,
@@ -305,7 +305,7 @@ fn control<T: Real>(
 }
 
 /// Lets the stages note what the next step needs. Returns whether this is the first step.
-fn note<T: Real>(
+pub(crate) fn note<T: Real>(
     model: &Model<T>,
     stages: &Stages<T>,
     state: &State<T>,

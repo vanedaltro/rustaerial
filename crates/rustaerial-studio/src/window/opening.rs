@@ -47,6 +47,7 @@ impl Studio {
         let own = self.document.as_ref();
         let own = own.and_then(|open| Some((open.path()?.to_owned(), open.origin().clone())));
         let (OpenRequest::Model(path)
+        | OpenRequest::Start(path, _)
         | OpenRequest::Recording(path, _)
         | OpenRequest::Import(path)) = &request;
         let name = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy().into_owned();
@@ -64,6 +65,9 @@ impl Studio {
         let load = move || match request {
             OpenRequest::Model(model) => {
                 Ok(Opened::Model(Box::new(Document::open(&model, tell)?), None))
+            }
+            OpenRequest::Start(model, start) => {
+                Ok(Opened::Model(Box::new(Document::open_at(&model, &start, tell)?), None))
             }
             OpenRequest::Recording(path, Some(model)) => {
                 let document = Document::open(&model, tell)?;

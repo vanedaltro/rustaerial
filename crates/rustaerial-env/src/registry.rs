@@ -34,6 +34,13 @@ pub trait Action<T: Real>: Send + Sync {
     /// that belongs to it.
     fn start(&self, action: &mut [T]);
 
+    /// The same if a term such as `start_trim` has chosen the control values with which the
+    /// episode begins: the action for what the vehicle `agent` does in `state`, or the nearest one.
+    fn start_from(&self, setup: &Setup<T>, agent: usize, state: &State<T>, action: &mut [T]) {
+        let _ = (setup, agent, state);
+        self.start(action);
+    }
+
     /// Writes the control value of each actuator of the vehicle into `controls`, and behind them
     /// those of its [`properties`](Self::properties). Called before every engine
     /// step, and once at the start of an episode. [`View::action`] is the action that has
@@ -85,6 +92,12 @@ pub trait Randomise<T: Real>: Send + Sync {
     /// The result should be possible. If a mass is not, or a number is not finite, the first
     /// action ends the episode with the reason `not_finite`.
     fn start(&self, setup: &Setup<T>, draw: &Draw, state: &mut State<T>);
+
+    /// Whether [`start`](Self::start) chooses control values, so that the episode begins with
+    /// [the action for them](Action::start_from).
+    fn sets_controls(&self) -> bool {
+        false
+    }
 
     /// Whether [`in_flight`](Self::in_flight) does anything. Every action takes a little
     /// longer then.

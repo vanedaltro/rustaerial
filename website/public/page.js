@@ -51,3 +51,5 @@ if (screen) (async () => {
     await player.show('fly'); window.terminalPlayer = player;
   } catch (error) { console.warn('The recording cannot be shown:', error); screen.replaceWith(Object.assign(new Image(), { src: 'images/terminal.png', alt: screen.getAttribute('aria-label') })); }
 })();
+
+if ($('#engine')) import('./engine.js').catch(error => console.warn('The numbers of the engine cannot be shown:', error));

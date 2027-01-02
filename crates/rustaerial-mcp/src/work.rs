@@ -125,6 +125,12 @@ impl Call {
         self.stop.why()
     }
 
+    /// Tells other threads whether the call has to stop, for work that asks by itself.
+    pub fn stop(&self) -> impl Fn() -> bool + Send + Sync + use<> {
+        let stop = self.stop.clone();
+        move || stop.why().is_some()
+    }
+
     /// Ends a tool that has to stop and has nothing to show.
     ///
     /// # Errors

@@ -60,6 +60,6 @@ mod simulation;
 mod team;
 
 pub use backend::{Backend, Failure, SimulationError, Snapshot};
-pub use cpu::{CpuBackend, with_model_stages};
+pub use cpu::{CpuBackend, with_model_stages, with_parts_of};
 pub use simulation::Simulation;
 pub use team::Team;

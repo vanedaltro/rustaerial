@@ -196,6 +196,8 @@ pub struct Session {
     pub(crate) files_read: Vec<PathBuf>,
     warnings: Vec<Problem>,
     scene: Scene,
+    /// The parameters of the file.
+    pub(crate) loaded: Arc<ModelBuilder>,
     /// The present parameters.
     pub(crate) builder: Arc<ModelBuilder>,
     pub(crate) values: Arc<Values>,
@@ -222,7 +224,7 @@ pub struct Session {
 pub(crate) struct Start {
     copies: usize,
     pub(crate) seed: u64,
-    keyframe: Option<Keyframe>,
+    pub(crate) keyframe: Option<(String, Keyframe)>,
     settle_rotors: bool,
     states: StateChanges,
 }
@@ -309,7 +311,7 @@ impl Session {
         let mut builder = loaded.builder;
         let scene = loaded.scene;
         let keyframe = match &request.keyframe {
-            Some(name) => Some(find_keyframe(&scene.keyframes, name)?.clone()),
+            Some(name) => Some((name.clone(), find_keyframe(&scene.keyframes, name)?.clone())),
             None => None,
         };
         let start = Start {
@@ -336,6 +338,7 @@ impl Session {
             warnings: problems(&loaded.warnings),
             scene,
             clock: Clock::new(0.0, builder.options.timestep),
+            loaded: Arc::clone(&builder),
             builder,
             values,
             simulation,
@@ -862,12 +865,17 @@ impl Session {
 }
 
 impl Start {
+    /// One copy as the file has it.
+    pub fn of_file(&self) -> Self {
+        Self { copies: 1, seed: self.seed, keyframe: self.keyframe.clone(), ..Self::default() }
+    }
+
     /// The copies at the start.
     pub fn simulation(&self, model: &Arc<Model<f64>>) -> Result<Simulation<f64>, SessionError> {
         let engine = |error: StateError| SessionError::Engine(error.to_string());
         let mut simulation = Simulation::new(Arc::clone(model), self.copies)?.with_seed(self.seed);
         let states = simulation.states_mut();
-        if let Some(keyframe) = &self.keyframe {
+        if let Some((_, keyframe)) = &self.keyframe {
             let mut state = State::new(model);
             state.set_time(keyframe.time);
             state.positions.clone_from(&keyframe.positions);

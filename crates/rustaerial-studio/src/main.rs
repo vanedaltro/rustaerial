@@ -10,10 +10,11 @@ use rustaerial_studio::{OpenRequest, Studio};
 const HELP: &str = "\
 Shows a model while it is simulated: watch, inspect and fly it. Makes a model of a CAD file.
 
-Usage: rustaerial-studio [MODEL] [RECORDING]
+Usage: rustaerial-studio [MODEL] [RECORDING | START]
        rustaerial-studio CAD-FILE
 
 MODEL is an MJCF or URDF file. RECORDING is a CSV or Parquet file that was recorded with it.
+START is a JSON file of `rustaerial trim --output`, with which the model begins.
 CAD-FILE is a STEP, glTF, STL or OBJ file, or the settings of an earlier import.
 Without a file, the window asks for one. F1 shows all keys.
 

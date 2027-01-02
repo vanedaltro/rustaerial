@@ -208,6 +208,17 @@ impl<'a, 'c, 'w> Component<'a, 'c, 'w> {
         ControlSpec::step(&mut self.compiler.aircraft.registers, self.compiler.controls.rate)
     }
 
+    /// The same for what adds up over time without end, such as an integral.
+    pub fn growth_step(&mut self) -> Register {
+        self.check_time();
+        ControlSpec::growth_step(&mut self.compiler.aircraft.registers, self.compiler.controls.rate)
+    }
+
+    /// Notes that one of its numbers is an integral.
+    pub fn note_integral(&mut self, memory: Register) {
+        self.compiler.aircraft.control.note_integral(memory);
+    }
+
     /// Warns where time in JSBSim is another one than here.
     fn check_time(&mut self) {
         if std::mem::take(&mut self.compiler.controls.is_below_one) {
