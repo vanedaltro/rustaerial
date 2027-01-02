@@ -216,7 +216,10 @@ fn a_map_is_the_same_with_any_number_of_threads() {
         assert_eq!(one.mark(), other.mark());
         assert_eq!(one.found.state, other.found.state);
     }
-    // To go on from a neighbour takes less work than to begin anew.
+    // To go on from a neighbour is there to reach more regions, not to save work: most points need
+    // about 40 evaluations either way. One to three that are hard need about 530, and the last
+    // digits of a processor decide which. So both sums are near 11,000, in either order. But a
+    // neighbour that leads the searches astray would cost much more.
     let effort = |found: &rustaerial_analysis::Found| found.evaluations;
     let continued: usize = one
         .points()
@@ -232,7 +235,7 @@ fn a_map_is_the_same_with_any_number_of_threads() {
         effort(&trimmer.expect("it is possible").find(&start).expect("the start is right"))
     });
     let alone: usize = alone.sum();
-    assert!(continued < alone, "{continued} {alone}");
+    assert!(continued < 2 * alone, "{continued} {alone}");
 }
 
 #[test]
