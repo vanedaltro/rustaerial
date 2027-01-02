@@ -51,3 +51,19 @@ if (screen) (async () => {
     await player.show('fly'); window.terminalPlayer = player;
   } catch (error) { console.warn('The recording cannot be shown:', error); screen.replaceWith(Object.assign(new Image(), { src: 'images/terminal.png', alt: screen.getAttribute('aria-label') })); }
 })();
+
+if ($('#engine')) import('./engine.js').catch(error => console.warn('The numbers of the engine cannot be shown:', error));
+
+const trip = $('#tour');
+if (trip) (async () => {
+  const box = $('.tour-view'), stop = $('#tour-stop'), rail = $$('.tour-rail a');
+  const mark = name => rail.forEach(a => a.hash === `#${name}` ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'));
+  try {
+    const { tour } = await import('./tour.js');
+    const scene = await tour(trip, { labels: $('#tour-labels'), onView(name, mood) { box.dataset.mood = mood; mark(name); } });
+    const label = () => { stop.textContent = scene.paused ? 'Play' : 'Pause'; }; label();
+    stop.onclick = () => { scene.pause(!scene.paused); label(); };
+    const seen = new IntersectionObserver(all => { for (const e of all) if (e.isIntersecting) scene.go(e.target.dataset.view); }, { rootMargin: '-50% 0px -50% 0px' });
+    scene.go('start'); scene.start(); $$('[data-view]').forEach(s => seen.observe(s));
+  } catch (error) { console.warn('The 3D view cannot be shown:', error); trip.hidden = stop.hidden = true; }
+})();

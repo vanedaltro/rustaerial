@@ -2,12 +2,13 @@
 //! [`multirotor`](rustaerial_sim::multirotor) carry them out.
 
 use rustaerial_math::{Real, Vec3};
-use rustaerial_model::{Range, Stages};
+use rustaerial_model::{Range, Stages, State};
 use rustaerial_sim::multirotor::{
     Airframe, Goal, Loops, MEMORY, default_attitude_gain, default_position_gain, default_rate_gain,
-    default_velocity_gain, default_yaw_gain, most_yaw_gain, steps_of,
+    default_velocity_gain, default_yaw_gain, heading, most_yaw_gain, steps_of,
 };
 
+use super::{share, within};
 use crate::registry::Action;
 use crate::{EnvError, Field, Settings, Setup, View};
 
@@ -210,11 +211,6 @@ fn tools<T: Real>(
     Ok(all)
 }
 
-fn within<T: Real>(value: T, most: T) -> T {
-    let value = value.select_less(-most, -most, value);
-    most.select_less(value, most, value)
-}
-
 /// Three numbers of which none is negative.
 fn sizes<T: Real>(
     settings: &mut Settings,
@@ -254,6 +250,62 @@ impl<T: Real> Action<T> for Flight<T> {
             if half > T::ZERO {
                 *action = within(-(range.lower + half) / half, T::ONE);
             }
+        }
+    }
+
+    /// For what it does, and for the thrust that its rotors give. In a fast flight, the controllers
+    /// still have to find out how much the air turns it.
+    fn start_from(&self, setup: &Setup<T>, agent: usize, state: &State<T>, action: &mut [T]) {
+        let (vehicle, frame) = (&setup.vehicles[agent], &self.frames[agent]);
+        let q = vehicle.attitude(state);
+        let (rates, velocity) = (vehicle.turn_rate(state), vehicle.velocity(state));
+        let part = |value: T, most: T| {
+            if most > T::ZERO { within(value / most, T::ONE) } else { T::ZERO }
+        };
+        let thrusts = frame.rotors.iter().map(|rotor| rotor.thrust(state, vehicle) * rotor.up);
+        let more = thrusts.fold(T::ZERO, |sum, thrust| sum + thrust)
+            / (frame.mass * self.loops.gravity)
+            - T::ONE;
+        let thrust = part(more, more.select_less(T::ZERO, T::ONE, self.most_thrust - T::ONE));
+        let most_rate = self.loops.most_rate;
+        let heading_rate = part(q.rotate(rates).z, most_rate.z);
+        let flying = match self.level {
+            Level::Rates => [
+                thrust,
+                part(rates.x, most_rate.x),
+                part(rates.y, most_rate.y),
+                part(rates.z, most_rate.z),
+            ],
+            Level::Attitude => {
+                let roll = (T::TWO * (q.w * q.x + q.y * q.z))
+                    .atan2(T::ONE - T::TWO * (q.x * q.x + q.y * q.y));
+                let sine = within(T::TWO * (q.w * q.y - q.z * q.x), T::ONE);
+                let pitch = sine.atan2((T::ONE - sine * sine).sqrt());
+                [thrust, part(roll, self.most_tilt), part(pitch, self.most_tilt), heading_rate]
+            }
+            Level::Velocity => {
+                let most = self.loops.most_speed;
+                [
+                    part(velocity.x, most.x),
+                    part(velocity.y, most.y),
+                    part(velocity.z, most.z),
+                    heading_rate,
+                ]
+            }
+            Level::Position => {
+                let away = vehicle.position(state) - self.center;
+                [
+                    part(away.x, self.reach.x),
+                    part(away.y, self.reach.y),
+                    part(away.z, self.reach.z),
+                    heading(q) / T::PI,
+                ]
+            }
+        };
+        action[..FLYING].copy_from_slice(&flying);
+        let tools = self.tools.get(agent).into_iter().flatten();
+        for (action, Tool { slot, range, .. }) in action[FLYING..].iter_mut().zip(tools) {
+            *action = share(range, state.controls[vehicle.controls[*slot]]);
         }
     }
 

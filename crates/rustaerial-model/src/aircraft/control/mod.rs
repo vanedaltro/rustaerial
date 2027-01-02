@@ -24,7 +24,7 @@ pub use logic::Logic;
 pub use timed::Timed;
 
 use super::program::{Operation, Program};
-use super::registers::{Key, Registers};
+use super::registers::{Content, Key, Registers};
 use super::view::{Register, Source, View};
 
 /// How old a value of the engine is when a control system reads it.
@@ -146,6 +146,8 @@ pub struct ControlSpec {
     /// The time between two runs, which is zero in the runs at the start of a flight. `None` if
     /// nothing uses it.
     pub elapsed: Option<Register>,
+    /// The slots that integrate something.
+    integrals: Vec<Register>,
     /// The delays in seconds, whose memories have a length that depends on the timestep.
     waits: Vec<Wait>,
     /// How many numbers all delays have, also those in steps.
@@ -188,6 +190,7 @@ impl Default for ControlSpec {
             memory: Vec::new(),
             seen: Vec::new(),
             elapsed: None,
+            integrals: Vec::new(),
             waits: Vec::new(),
             delayed: 0.0,
             places: HashMap::new(),
@@ -459,6 +462,16 @@ impl ControlSpec {
         registers.timestep(f64::from(rate.max(1)))
     }
 
+    /// The same for an operation that adds up something over time without end.
+    pub fn growth_step(registers: &mut Registers, rate: u32) -> Register {
+        registers.growth(f64::from(rate.max(1)))
+    }
+
+    /// Notes that a slot has an integral, which only rests while what goes into it is zero.
+    pub fn note_integral(&mut self, slot: Register) {
+        self.integrals.push(slot);
+    }
+
     /// The time that passed since the last step: the timestep, or zero at the start.
     pub fn elapsed(&mut self, registers: &mut Registers) -> Register {
         *self.elapsed.get_or_insert_with(|| registers.result())
@@ -516,8 +529,14 @@ impl ControlSpec {
     }
 
     /// `stored` is where the stored numbers are in the state, and `end` where those of the
-    /// aircraft end so far. What is remembered is added there.
-    pub(super) fn compile<T: Real>(&self, stored: usize, end: &mut Vec<T>) -> Control {
+    /// aircraft end so far. What is remembered is added there. `registers` are all of the
+    /// aircraft.
+    pub(super) fn compile<T: Real>(
+        &self,
+        stored: usize,
+        end: &mut Vec<T>,
+        registers: &[Content],
+    ) -> Control {
         let seen = self.seen.iter().map(|seen| {
             let place = end.len();
             if seen.is_before {
@@ -532,12 +551,24 @@ impl ControlSpec {
         let seen = seen.collect();
         let memory = end.len();
         end.extend(self.memory.iter().map(|start| T::from_f64(*start)));
-        let slots = self.slots.iter().map(|slot| {
-            let place = match slot.kept {
-                Keeps::Stored(place) => stored + place,
-                Keeps::Memory(place) => memory + place,
+        let place_at = |slot: &Slot| match slot.kept {
+            Keeps::Stored(place) => stored + place,
+            Keeps::Memory(place) => memory + place,
+        };
+        let integral = |register| self.place_of(register).map(|at| place_at(&self.slots[at]));
+        let integrals = self.integrals.iter().filter_map(|register| integral(*register)).collect();
+        let step = |(number, content): (u32, &Content)| {
+            let (count, grows) = match *content {
+                Content::Timestep(count) => (count, false),
+                Content::Growth(count) => (count, true),
+                _ => return None,
             };
-            SlotAt { register: slot.register, place, is_written: slot.is_written }
+            Some(StepAt { register: Register(number), count, grows })
+        };
+        let slots = self.slots.iter().map(|slot| SlotAt {
+            register: slot.register,
+            place: place_at(slot),
+            is_written: slot.is_written,
         });
         Control {
             program: self.program.finished(),
@@ -545,6 +576,8 @@ impl ControlSpec {
             slots: slots.collect(),
             seen,
             elapsed: self.elapsed,
+            timesteps: (0..).zip(registers).filter_map(step).collect(),
+            integrals,
         }
     }
 }
@@ -558,6 +591,17 @@ pub struct SlotAt {
     pub place: usize,
     /// Whether an operation writes it.
     pub is_written: bool,
+}
+
+/// A register with the time from one run of a channel to the next.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct StepAt {
+    /// The register.
+    pub register: Register,
+    /// How many timesteps of the model that is.
+    pub count: f64,
+    /// Whether something adds up with it without end.
+    pub grows: bool,
 }
 
 /// What the engine gives to a control system.
@@ -584,6 +628,11 @@ pub struct Control {
     pub seen: Vec<SeenAt>,
     /// The register for the time since the last run, if something uses it.
     pub elapsed: Option<Register>,
+    /// The registers with the time from one run to the next. A run that stands for a longer time
+    /// changes them.
+    pub timesteps: Vec<StepAt>,
+    /// The places of its integrals in the state.
+    pub integrals: Vec<usize>,
 }
 
 impl Control {

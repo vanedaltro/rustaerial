@@ -151,6 +151,14 @@ impl<T: Real> ForceStage<T> for AircraftForces<T> {
         is_first
     }
 
+    fn settle(&self, input: &StageInput<'_, T>, next: &mut [T]) {
+        for aircraft in
+            input.model.aircraft().iter().filter(|aircraft| !aircraft.engines.is_empty())
+        {
+            engine::settle(&Look::new(aircraft, *input, self.surface), next);
+        }
+    }
+
     fn control(
         &self,
         input: &StageInput<'_, T>,

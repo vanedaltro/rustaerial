@@ -17,7 +17,7 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to the content</a>
-<header class="top"><div class="in"><a class="brand" href="index.html" aria-label="rustaerial"><svg viewBox="0 0 30 30" aria-hidden="true"><g fill="none" stroke="#13242e" stroke-width="2.4"><path d="M8 8l14 14M22 8L8 22"/><circle cx="7" cy="7" r="4.6"/><circle cx="23" cy="23" r="4.6"/></g><g fill="none" stroke="#d6127e" stroke-width="2.4"><circle cx="23" cy="7" r="4.6"/><circle cx="7" cy="23" r="4.6"/></g><circle cx="15" cy="15" r="3" fill="#13242e"/></svg><span>rustaerial</span></a><nav aria-label="Pages"><a href="index.html#features">Features</a><a href="index.html#install">Install</a><a href="tutorial.html">Tutorial</a><a href="api.html">API</a><a href="https://github.com/vanedaltro/rustaerial">GitHub</a></nav></div></header>
+<header class="top"><div class="in"><a class="brand" href="index.html" aria-label="rustaerial"><svg viewBox="0 0 30 30" aria-hidden="true"><g fill="none" stroke="#13242e" stroke-width="2.4"><path d="M8 8l14 14M22 8L8 22"/><circle cx="7" cy="7" r="4.6"/><circle cx="23" cy="23" r="4.6"/></g><g fill="none" stroke="#d6127e" stroke-width="2.4"><circle cx="23" cy="7" r="4.6"/><circle cx="7" cy="23" r="4.6"/></g><circle cx="15" cy="15" r="3" fill="#13242e"/></svg><span>rustaerial</span></a><nav aria-label="Pages"><a href="tour.html">Tour</a><a href="index.html#features">Features</a><a href="index.html#install">Install</a><a href="tutorial.html">Tutorial</a><a href="engine.html">How it works</a><a href="api.html">API</a><a href="https://github.com/vanedaltro/rustaerial">GitHub</a></nav></div></header>
 <main id="main">
 <section class="hero">
 <img class="fallback" src="images/flight.jpg" alt="Drones fly through orange gates above a chart with contour lines">
@@ -25,7 +25,7 @@
 <div class="words">
 <h1>Teach robots to&nbsp;fly</h1>
 <p class="lead">rustaerial is an open-source simulator in Rust for robots that fly. It joins rotors, motors and batteries with the joints and contact of a robotics engine, and runs thousands of drones at once for reinforcement learning.</p>
-<div class="row"><a class="button main" href="#install">Install it</a><a class="button" href="tutorial.html">Make a first flight</a></div>
+<div class="row"><a class="button main" href="#install">Install it</a><a class="button" href="tour.html">Take the 3D tour</a></div>
 </div>
 <div class="panel">
 <div id="flight-buttons">
@@ -44,6 +44,7 @@
 <div><h3>Your files keep working</h3><p>A model is MuJoCo XML with one extra block for rotors, batteries and drag. In its portable form the same file opens in MuJoCo. URDF and aircraft of JSBSim load too.</p></div>
 <div><h3>Checked against the originals</h3><p>Tests compare the results with MuJoCo and JSBSim themselves. Nothing is called compatible without such a test.</p></div>
 </div>
+<p style="margin-top:36px"><a class="button" href="engine.html">See how it calculates a flight</a></p>
 </div></section>
 
 <section class="swarm"><canvas id="swarm" aria-hidden="true"></canvas><div class="in"><h2>Thousands of drones, one laptop</h2><p class="lead">All processor cores share the work, and the number of threads never changes a result. On an Apple M2, 16,384 copies of a quadcopter with rotors make 9 million steps of 2 ms each second, without sensors.</p><p style="margin-top:22px">Behind this text: one recorded formation of 32 drones, drawn 32 times.</p></div></section>
@@ -89,6 +90,7 @@
 <div><h3>Learning environments</h3><p>Nine tasks for Gymnasium and PettingZoo, arrays shared with NumPy and PyTorch. Policies steer motors, turn rates, attitudes or velocities.</p></div>
 <div><h3>Wind and weather</h3><p>Gusts, turbulence, downbursts, wind from a file, and hot, cold or humid days. Every rotor feels the air at its own place.</p></div>
 <div><h3>Aircraft of JSBSim</h3><p>Aircraft files fly as in JSBSim, with their own control systems. Electric ones fly under power; fuel engines have no effect yet.</p></div>
+<div><h3>Steady flight</h3><p>Find a hover, a cruise or a turn and begin there, see which speeds and tilts a transition allows, and get linear models for control design.</p></div>
 <div><h3>Recordings you can trust</h3><p>CSV and Parquet, any value at any rate. The same seed gives the same flight, with any number of threads.</p></div>
 <div><h3>A server for assistants</h3><p>Claude and other assistants can check, fly, correct and draw models, only in the folders that you name.</p></div>
 </div>
@@ -129,8 +131,8 @@ pip install "wheels/&lt;the file&gt;.whl[gymnasium,pettingzoo]"</code></pre></di
 <h2>Where it is going</h2>
 <p class="lead">The goal is everything JSBSim can do, in an engine for robots. Each step is written down before it is built.</p>
 <ol class="route">
-<li><h3>Here now</h3><p>Hover, learning, both apps, CAD import, assistants, arms and ropes, wind and weather, and the control systems of JSBSim.</p></li>
-<li class="now"><h3>Being built</h3><p>Steady flight found by itself, and links to real autopilots: PX4 and ArduPilot.</p></li>
+<li><h3>Here now</h3><p>Hover, learning, both apps, CAD import, assistants, arms and ropes, wind and weather, the control systems of JSBSim, and steady flight found by itself.</p></li>
+<li class="now"><h3>Being built</h3><p>Links to real autopilots: PX4 and ArduPilot.</p></li>
 <li class="next"><h3>Next</h3><p>Wings and VTOL aircraft from hover to forward flight.</p></li>
 <li class="next"><h3>Later</h3><p>Graphics cards through WebGPU, if they prove worth it, fuel engines, and a round Earth.</p></li>
 </ol>

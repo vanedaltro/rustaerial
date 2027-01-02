@@ -1,7 +1,8 @@
 use rustaerial_math::Real;
-use rustaerial_model::Range;
 use rustaerial_model::aircraft::{Properties, Source, View as Seen};
+use rustaerial_model::{Range, State};
 
+use super::share;
 use crate::registry::Action;
 use crate::settings::suggestion;
 use crate::{EnvError, Field, Settings, Setup, Value, View};
@@ -129,6 +130,14 @@ impl<T: Real> Action<T> for PropertyCommands<T> {
 
     fn start(&self, action: &mut [T]) {
         action.copy_from_slice(&self.start);
+    }
+
+    fn start_from(&self, _: &Setup<T>, agent: usize, state: &State<T>, action: &mut [T]) {
+        for ((action, &place), range) in
+            action.iter_mut().zip(&self.places[agent]).zip(&self.ranges)
+        {
+            *action = share(range, state.properties[place]);
+        }
     }
 
     fn control(&self, view: &View<'_, T>, _: &mut [T], controls: &mut [T]) {

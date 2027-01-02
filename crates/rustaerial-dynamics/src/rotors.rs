@@ -24,6 +24,8 @@ pub(crate) struct Rotors<T> {
     /// The end of the step.
     next: Vec<RotorState<T>>,
     next_batteries: Vec<BatteryState<T>>,
+    /// Rates from before, see [`Rotors::extrapolate_rates`] and [`Rotors::join_rates`].
+    longer: Vec<T>,
 }
 
 impl<T: Real> Rotors<T> {
@@ -33,6 +35,7 @@ impl<T: Real> Rotors<T> {
         let batteries = vec![BatteryState::default(); model.batteries().len()];
         Self {
             commands: zeros.clone(),
+            longer: zeros.clone(),
             accelerations: zeros,
             start: rotors.clone(),
             start_batteries: batteries.clone(),
@@ -65,6 +68,29 @@ impl<T: Real> Rotors<T> {
         state.batteries.copy_from_slice(&self.start_batteries);
     }
 
+    /// Notes the rates, such as those over a step of twice the length.
+    pub fn keep_rates(&mut self) {
+        self.longer.copy_from_slice(&self.accelerations);
+    }
+
+    /// From the rates over a step and over one of twice the length, those without any length.
+    pub fn extrapolate_rates(&mut self) {
+        for (rate, longer) in self.accelerations.iter_mut().zip(&self.longer) {
+            *rate = *rate + (*rate - *longer);
+        }
+    }
+
+    /// From the rates at a moment that were kept, and those over a timestep: rotors with a speed
+    /// controller get to the speed at the end of the step with half its length as lag. Where the
+    /// battery or the motor gives no more, they are as slow as they are at this moment.
+    pub fn join_rates(&mut self, have_controllers: impl Iterator<Item = bool>) {
+        let rates = self.accelerations.iter_mut().zip(&self.longer);
+        for ((rate, now), has_controller) in rates.zip(have_controllers) {
+            let follows = *rate + *rate;
+            *rate = if has_controller && follows.abs() < now.abs() { follows } else { *now };
+        }
+    }
+
     /// Takes the speeds, voltages and currents, but no charge.
     pub fn settle(&self, state: &mut State<T>) {
         for (rotor, next) in state.rotors.iter_mut().zip(&self.next) {
@@ -86,7 +112,8 @@ pub(crate) fn advance<T: Real>(
     step: T,
 ) {
     let Workspace { bodies, rotors, tendons, actuation, .. } = workspace;
-    let Rotors { commands, accelerations, start, start_batteries, next, next_batteries } = rotors;
+    let Rotors { commands, accelerations, start, start_batteries, next, next_batteries, .. } =
+        rotors;
     for (command, rotor) in commands.iter_mut().zip(model.rotors()) {
         *command = actuation::command(model, rotor.actuator, state, bodies, tendons, actuation);
     }

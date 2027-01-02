@@ -23,7 +23,7 @@ fn everything(copies: usize) -> Session {
 #[test]
 fn every_number_of_the_state_has_a_name() {
     let aircraft = LoadRequest { copies: 2, ..LoadRequest::file(AIRCRAFT) };
-    let sessions = [everything(2), Session::load(&aircraft).unwrap()];
+    let sessions = vec![everything(2), Session::load(&aircraft).unwrap()];
     for quantity in Quantity::ALL {
         let is_there = sessions.iter().any(|session| quantity.size(session.model()) > 0);
         assert!(is_there, "no model has {quantity:?}");

@@ -185,6 +185,10 @@ RUSTAERIAL_JSBSIM=$PWD/../jsbsim-aircraft cargo test -p rustaerial-format --test
 
 `conformance/references/air_with_jsbsim.py` compares wind and air by their names in JSBSim, at one moment or along a flight. Its cases are in `conformance/references/air_cases`, one file for each topic. These are steady wind, the standard atmosphere, days that differ from it, and gusts. Turbulence has other random numbers than JSBSim, so its strength and spectrum are compared, in records of 1,000 s.
 
+`conformance/references/trim_with_jsbsim.py` compares steady flights. It solves each case for the accelerations that JSBSim computes, and compares the angles and controls with those of our trim. It also gives our state to JSBSim, where no acceleration may be left. Its cases are in `conformance/references/trim_cases`, one file for each topic, and with the folder those with published aircraft run too: glides of the c172x and the sgs126, and the F450 in the air and on the ground. Last, JSBSim's own trim runs in each of its modes beside ours, and the script prints what each leaves. [This note](../docs/notes/jsbsim-trim.md) says why that trim is no exact reference.
+
+`conformance/references/linear_with_jsbsim.py` compares linear models around steady glides. It makes one of the accelerations that JSBSim computes, and compares the eigenvalues, and what the controls do to speed and attitude. With the folder it also compares the c172x with JSBSim's own linearisation. [This note](../docs/notes/jsbsim-linearization.md) has the causes of the differences. Its cases are in `conformance/references/linear_cases`.
+
 `conformance/references/speed_with_jsbsim.py` is no test. It measures the steps of both programs for [the benchmarks](../docs/benchmarks.md#aircraft-beside-jsbsim).
 
 ## Rules

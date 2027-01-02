@@ -14,6 +14,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from rustaerial import _engine
+from rustaerial._analysis import Analysis
 from rustaerial._errors import RequestError, SimulationWarning, warn_of_model
 
 Value = float | int | bool | str | NDArray[np.float64] | None
@@ -53,7 +54,7 @@ class RunSummary:
     warnings: list[str]
 
 
-class Simulation:
+class Simulation(Analysis):
     """A model that is simulated, in one or many copies.
 
     ```python
@@ -77,14 +78,15 @@ class Simulation:
         keyframe: str | None = None,
         settle_rotors: bool = False,
         strict: bool = False,
+        start: str | PathLike[str] | None = None,
         text_folder: str | PathLike[str] | None = None,
     ) -> None:
         """Loads a model file and puts its copies at the start.
 
         `changes` has what is different from the file, by path. With `settle_rotors`, rotors
-        begin with the speed that fits their control. `strict` makes warnings errors. With
-        `text_folder`, `model` is not a path but the text of a model, and names other files
-        relative to this folder.
+        begin with the speed that fits their control. `start` is a file that `trim` has written.
+        `strict` makes warnings errors. With `text_folder`, `model` is not a path but the text of a
+        model, and names other files relative to this folder.
         """
         model = fspath(model)
         text_path = None
@@ -102,6 +104,7 @@ class Simulation:
             keyframe,
             settle_rotors,
             strict,
+            None if start is None else fspath(start),
         )
         self._failed = 0
         for warning in self._engine.warnings():
@@ -186,6 +189,9 @@ class Simulation:
     def reset(self) -> None:
         """Goes back to the start, with what was changed before the first step."""
         self._engine.reset()
+        self._failed = 0
+
+    def _has_begun(self) -> None:
         self._failed = 0
 
     def set_threads(self, threads: int | None) -> None:

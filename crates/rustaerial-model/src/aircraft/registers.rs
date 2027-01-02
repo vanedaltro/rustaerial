@@ -12,6 +12,9 @@ pub enum Content {
     Constant(f64),
     /// The timestep of the model in seconds, times this.
     Timestep(f64),
+    /// The same for what adds up over time without end, such as an integral. A steady state has to
+    /// tell it apart.
+    Growth(f64),
     /// A value under one of its names.
     View(View),
     /// The same, but always as it was one step before.
@@ -32,6 +35,7 @@ pub struct Registers {
 pub(super) enum Key {
     Constant(u64),
     Timestep(u64),
+    Growth(u64),
     View { kind: u8, first: usize, second: u8, factor: u64, takes_size: bool },
     Before(Register),
 }
@@ -70,6 +74,11 @@ impl Registers {
     /// A register with this many timesteps of the model, in seconds.
     pub fn timestep(&mut self, count: f64) -> Register {
         self.share(Key::Timestep(count.to_bits()), Content::Timestep(count))
+    }
+
+    /// The same for what adds up, see [`Content::Growth`].
+    pub fn growth(&mut self, count: f64) -> Register {
+        self.share(Key::Growth(count.to_bits()), Content::Growth(count))
     }
 
     /// A register with this value.

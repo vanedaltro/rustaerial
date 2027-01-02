@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use rustaerial_live::{Document, OpenRequest, Recording};
-use rustaerial_session::{LoadRequest, ModelSource, SessionError};
+use rustaerial_session::{Analysis, LoadRequest, ModelSource, SavedStart, SessionError};
 
 use crate::TuiError;
 use crate::flight::Flight;
@@ -43,6 +43,12 @@ impl Source {
             OpenRequest::Model(model) => {
                 let model = ModelSource::File(model);
                 Document::load(&LoadRequest { model, ..LoadRequest::clone(start) }, tell)?
+            }
+            OpenRequest::Start(model, saved) => {
+                let model = ModelSource::File(model);
+                let mut request = LoadRequest { model, ..LoadRequest::clone(start) };
+                SavedStart::read(&saved, &Analysis::default())?.put_into(&mut request)?;
+                Document::load(&request, tell)?
             }
             OpenRequest::Recording(recording, Some(model)) => {
                 let model_of_start = start.model.clone();
@@ -92,6 +98,7 @@ mod tests {
         assert!(open(&["flight.csv"]).contains("needs its model"));
         assert!(open(&["drone.step"]).contains("rustaerial import"));
         assert!(open(&["../../examples/hover.toml"]).contains("If it is a task, name its model"));
+        assert!(open(&["missing.json", "missing.xml"]).contains("missing.json"));
         assert!(open(&["missing.xml"]).contains("missing.xml"));
         assert!(open(&[]).contains("no file"));
     }

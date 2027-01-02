@@ -29,6 +29,8 @@ plt.show()
 
 `drone.search("battery")` finds the names of values, and `drone.start_recording("flight.csv", hertz=100)` writes them into a file. Names, units and rules are those of the command line.
 
+`drone.trim({"speed": 8})` finds a steady flight and the controls for it, `drone.sweep` those over a grid, and `drone.linearize` the linear model around one. [Steady flight and linear models](https://github.com/vanedaltro/rustaerial/blob/main/docs/trim.md) has examples.
+
 ## Many learning environments
 
 ```python

@@ -249,7 +249,7 @@ fn show(component: &mut Component<'_, '_, '_>, value: Register) -> Option<()> {
     value = noisy(component, value)?;
     if let Some(rate) = drift.filter(|rate| *rate != 0.0) {
         let (memory, rate, step) =
-            (component.memory(0.0), component.constant(rate), component.step());
+            (component.memory(0.0), component.constant(rate), component.growth_step());
         let more = component.compute(O::Multiply, &[rate, step]);
         let drift = component.compute(O::Add, &[memory, more]);
         state.keep(component, memory, drift);

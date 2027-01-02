@@ -17,7 +17,9 @@ use gpui::{
 };
 use gpui_component::{Root, Theme, ThemeMode};
 use rustaerial_render::{Camera, Driver, Gpu, Image, Overlay, PixelOrder, Renderer, World};
-use rustaerial_session::{LoadRequest, RecordRate, RecordRequest, Session};
+use rustaerial_session::{
+    Analysis, FileRequest, LoadRequest, RecordRate, RecordRequest, Session, TrimRequest, Wanted,
+};
 use rustaerial_studio::importing::fields::Key;
 use rustaerial_studio::importing::{Page, Thing};
 use rustaerial_studio::{
@@ -43,7 +45,7 @@ fn main() {
     if !rustaerial_render::can_test() {
         return;
     }
-    let tests: [Test; 14] = [
+    let tests: [Test; 15] = [
         ("tab_reaches_everything", tab_reaches_everything),
         ("the_end_of_the_app_finishes_the_recording", the_end_of_the_app_finishes_the_recording),
         ("an_empty_window_asks_for_a_model", an_empty_window_asks_for_a_model),
@@ -55,6 +57,7 @@ fn main() {
         ("keys_fly_the_vehicle", keys_fly_the_vehicle),
         ("the_sticks_of_a_gamepad_fly_the_vehicle", the_sticks_of_a_gamepad_fly_the_vehicle),
         ("a_dropped_recording_is_shown", a_dropped_recording_is_shown),
+        ("a_model_opens_in_a_steady_flight", a_model_opens_in_a_steady_flight),
         ("a_recording_of_an_edited_model_opens_both", a_recording_of_an_edited_model_opens_both),
         ("values_are_found_and_changed_with_keys", values_are_found_and_changed_with_keys),
         ("a_dropped_drawing_becomes_a_model", a_dropped_drawing_becomes_a_model),
@@ -506,6 +509,23 @@ fn a_dropped_recording_is_shown(window: &mut Window) {
     window.wait("the end", |studio| {
         studio.time() == Some(0.4) && !studio.document().unwrap().is_running()
     });
+}
+
+/// As `rustaerial-studio MODEL START` does.
+fn a_model_opens_in_a_steady_flight(window: &mut Window) {
+    let folder = std::env::temp_dir().join(format!("rustaerial-steady-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let model = Path::new(EXAMPLES).join("quadrotor.xml");
+    let path = folder.join("cruise.json");
+    let session = Session::load(&LoadRequest::file(&model)).unwrap();
+    let analysis = Analysis::default();
+    let request = TrimRequest::flight([("speed", Wanted::Given(5.0))]);
+    let file = FileRequest { path: path.clone(), overwrite: false };
+    session.trim(&request, &analysis).unwrap().start.write(&file, &analysis).unwrap();
+    window.open(&[model, path]);
+    let speed = window.document(|document| document.number("body/chassis/velocity/x"));
+    assert_eq!(speed, Some(5.0));
+    std::fs::remove_dir_all(folder).unwrap();
 }
 
 /// As in docs/viewer.md: somebody edits the model, records it with the command line, and opens the

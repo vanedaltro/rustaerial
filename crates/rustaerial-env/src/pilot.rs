@@ -77,6 +77,7 @@ impl<T: Real> Pilot<T> {
             commands: Vec::new(),
             aircraft: Vec::new(),
             action_size: 0,
+            trims: None,
         };
         let levels = Registry::<T>::default().actions;
         let Some(entry) = levels.iter().find(|entry| entry.name == level.term) else {

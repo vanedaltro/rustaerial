@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How the engine works - rustaerial</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="How rustaerial calculates a flight: motors, battery, propellers, air, rigid bodies, joints, contact and time, with the equations.">
+<meta name="theme-color" content="#8fcbe2">
+<meta property="og:title" content="How the engine works - rustaerial">
+<meta property="og:description" content="How rustaerial calculates a flight: motors, battery, propellers, air, rigid bodies, joints, contact and time, with the equations.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://vanedaltro.github.io/rustaerial/images/flight.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="images/icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top"><div class="in"><a class="brand" href="index.html" aria-label="rustaerial"><svg viewBox="0 0 30 30" aria-hidden="true"><g fill="none" stroke="#13242e" stroke-width="2.4"><path d="M8 8l14 14M22 8L8 22"/><circle cx="7" cy="7" r="4.6"/><circle cx="23" cy="23" r="4.6"/></g><g fill="none" stroke="#d6127e" stroke-width="2.4"><circle cx="23" cy="7" r="4.6"/><circle cx="7" cy="23" r="4.6"/></g><circle cx="15" cy="15" r="3" fill="#13242e"/></svg><span>rustaerial</span></a><nav aria-label="Pages"><a href="tour.html">Tour</a><a href="index.html#features">Features</a><a href="index.html#install">Install</a><a href="tutorial.html">Tutorial</a><a href="engine.html" aria-current=page>How it works</a><a href="api.html">API</a><a href="https://github.com/vanedaltro/rustaerial">GitHub</a></nav></div></header>
+<div class="doc"><aside aria-label="On this page"><a href="#state">What it keeps</a><a href="#step">One step</a><a href="#try">Try a hover</a><a href="#air">The air</a><a href="#rotors">Motors and rotors</a><a href="#forces">Forces of the air</a><a href="#motion">Motion</a><a href="#joints">Joints and arms</a><a href="#contact">Contact</a><a href="#time">Time</a><a href="#sensors">Sensors</a><a href="#copies">Thousands at once</a><a href="#proof">How it is checked</a><a href="#limits">What it leaves out</a></aside><main id="main">
+<h1>How the engine calculates a flight</h1>
+<p class="lead">Every 2 milliseconds of a flight, rustaerial asks the same questions: how fast do the rotors turn, what does the air do, what touches what, and how does everything move because of it? This page follows one such step, with the equations that the code uses.</p>
+
+<h2 id="state">What it keeps</h2>
+<p>A model file is read once and turned into a fixed plan: masses, joints, rotors, tables. What changes in flight is a short list of numbers, the <b>state</b>. For a quadcopter that is:</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Part of the state</th><th>Numbers</th></tr></thead><tbody>
+<tr><td>Position <i>p</i> and velocity <i>v</i>, in the world</td><td>3 + 3</td></tr>
+<tr><td>Attitude <i>q</i>, a quaternion, and turn rate <i>&omega;</i> in the axes of the body</td><td>4 + 3</td></tr>
+<tr><td>Speed of each rotor</td><td>4</td></tr>
+<tr><td>Charge, voltage and current of the battery</td><td>a few</td></tr>
+<tr><td>What sensors, gusts and controllers remember</td><td>as many as the model needs</td></tr></tbody></table></div>
+<p>All of it is in SI units, with x forward, y left and z up. A step takes this list and returns the next one. On the same computer, the same start, commands and seed always give the same flight.</p>
+
+<h2 id="step">One step, from start to end</h2>
+<ol class="chain">
+<li><a href="#rotors"><b>Controllers and motors</b></a><span>Commands become voltages, currents and the speed that each rotor has at the end of the step.</span></li>
+<li><a href="#contact"><b>Search for contact</b></a><span>Which shapes touch, and where?</span></li>
+<li><a href="#forces"><b>Forces</b></a><span>Drag, lift, thrust, torque, gyroscopic effects, springs and motors of joints.</span></li>
+<li><a href="#motion"><b>Accelerations</b></a><span>Newton and Euler for a single body, a faster method for arms and gimbals.</span></li>
+<li><a href="#contact"><b>Push of contacts and ropes</b></a><span>Only if something touches or pulls.</span></li>
+<li><a href="#time"><b>A little time passes</b></a><span>New velocities, then new positions. With Runge-Kutta 4, the engine looks at four moments of the step first.</span></li>
+<li><a href="#sensors"><b>Sensors</b></a><span>They measure the start of the step and add their errors.</span></li>
+</ol>
+<p>If any result is infinite or not a number, the step is undone and the program names what went wrong. A broken flight never goes on quietly.</p>
+
+<h2 id="try">Try it: what a command does</h2>
+<p>This is the example quadcopter of 1.2 kg. Move the slider to ask each rotor for a thrust. The engine itself calculated every number, in one step that begins at rest in the air, with rotors that already turn.</p>
+<div class="lab" id="engine">
+<svg viewBox="0 0 640 330" role="img" aria-label="A quadcopter seen from the front, with arrows for the thrust of its rotors and its weight"><defs><marker id="tip" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>
+<g fill="none" stroke="#13242e" stroke-width="7" stroke-linecap="round"><path d="M170 200H470M170 200v-16M470 200v-16"/></g><rect x="270" y="180" width="100" height="40" rx="9" fill="#13242e"/><g stroke="#13242e" stroke-width="5" stroke-linecap="round"><path d="M110 180H230M410 180H530"/></g>
+<g stroke="#d6127e" stroke-width="8"><line id="push-a" x1="170" x2="170" y1="172" y2="110"/><line id="push-b" x1="470" x2="470" y1="172" y2="110"/></g><line id="weight" x1="320" x2="320" y1="224" y2="310" stroke="#a8551b" stroke-width="8"/>
+<g font-family="Overpass,sans-serif" font-size="17" font-weight="600"><text x="188" y="44" fill="#c90f74">thrust of two rotors</text><text x="338" y="306" fill="#a8551b">weight 11.77 N</text></g></svg>
+<label for="asked">Thrust asked of each rotor: <output id="asked-out">2.94 N</output></label>
+<input type="range" id="asked" min="0" max="81" value="30">
+<dl><div><dt>Rotor speed</dt><dd id="lab-speed">4,868 rpm</dd></div><div><dt>Battery voltage</dt><dd id="lab-voltage">16.72 V</dd></div><div><dt>Battery current</dt><dd id="lab-current">7.10 A</dd></div><div><dt>Electric power</dt><dd id="lab-power">119 W</dd></div><div><dt>Acceleration</dt><dd id="lab-acceleration">0.00 m/s&sup2;</dd></div></dl>
+<p id="lab-words" aria-live="polite">It hovers: four times 2.943 N carry its weight.</p>
+</div>
+
+<h2 id="air">The air</h2>
+<p>Everything that flies asks one function for the air at its own place and moment: velocity, density, pressure, temperature. So a rotor at the left end of a drone can feel another gust than one at the right.</p>
+<ul><li><b>Density</b> is a fixed number, or follows the altitude by the US Standard Atmosphere 1976, with weather if you want it.</li>
+<li><b>Wind</b> adds up steady wind, a profile over the height, gusts, downbursts, wind from a file, and turbulence with the spectra of the military standard MIL-F-8785C.</li></ul>
+<p>What counts for every force is the velocity of a part <i>through the air</i>:</p>
+<div class="eq">v<sub>air</sub> = v + &omega; &times; r &minus; wind</div>
+
+<h2 id="rotors">Motors, battery and rotors</h2>
+<p>A robotics engine usually takes thrust as a given force. Here it has to be earned, through a battery, a motor and a propeller. With the turns per second <i>n</i>, the diameter <i>D</i> and the density <i>&rho;</i>:</p>
+<div class="eq">thrust&ensp;T = c<sub>T</sub>(J) &rho; n&sup2; D<sup>4</sup><br>torque of the air&ensp;Q = c<sub>P</sub>(J) &rho; n&sup2; D<sup>5</sup> / 2&pi;<br>advance ratio&ensp;J = (airspeed along the axis) / (n D)</div>
+<p>The coefficients are numbers or tables over <i>J</i>, as propeller makers and wind tunnels publish them. A climbing drone meets its own air faster, <i>J</i> grows, and with such a table the thrust falls.</p>
+<p>The motor turns the propeller. With its speed constant 1/<i>k</i>, resistance <i>R</i>, current <i>i</i>, rotor speed <i>w</i> and rotor inertia <i>I</i>:</p>
+<div class="eq">voltage = R i + k w<br>motor torque = k (i &minus; i<sub>no load</sub>)<br>I dw/dt = motor torque &minus; Q</div>
+<p>Motors share a battery, whose voltage sags when they pull: <i>voltage = open voltage &minus; resistance &times; current</i>. So one rotor that speeds up can weaken the others. The engine solves these equations together, for the <b>end</b> of the step. That stays stable even when a small rotor reacts faster than one step.</p>
+<figure class="plot"><svg id="jump" viewBox="0 0 640 250" role="img" aria-label="The speed of a rotor after a command jumps from 2.94 to 5 newtons: it rises from 510 to 664 radians per second within a few milliseconds"></svg><figcaption>A command is not a thrust yet. At 20 ms the command jumps from 2.94 N to 5 N, and the rotor needs about 12 ms to follow. Calculated by the engine, one dot for each step.</figcaption></figure>
+<p>The body feels three things from each rotor: the thrust along the axis <i>a</i>, the torque against its turning, and the gyroscopic torque when the body tilts a spinning rotor. With <i>s</i> = 1 for a rotor that turns counterclockwise and &minus;1 for the other way:</p>
+<div class="eq">force = T a<br>torque = r &times; T a &minus; s (Q + I dw/dt) a &minus; &omega; &times; (s I w a)</div>
+<p>This is how a quadcopter steers. More thrust on one side rolls it, and more torque from one pair of rotors turns it.</p>
+
+<h3>Hover, worked out by hand</h3>
+<p>Each rotor of the example has <i>c<sub>T</sub></i> = 0.11, <i>c<sub>P</sub></i> = 0.045 and <i>D</i> = 0.24 m, and has to carry 1.2 &times; 9.81 / 4 = 2.943 N.</p>
+<div class="eq">n = &radic;( 2.943 / (0.11 &times; 1.225 &times; 0.24<sup>4</sup>) ) = 81.1 turns per second<br>w = 2&pi; n = 509.8 rad/s<br>Q = 0.045 &times; 1.225 &times; 81.1&sup2; &times; 0.24<sup>5</sup> / 2&pi; = 0.046 N m</div>
+<p>The engine says 509.79 rad/s. You can ask it yourself:</p>
+<div class="code"><pre><code>rustaerial run examples/quadrotor.xml --set "actuator/*/control=2.943" --settle-rotors --steps 1</code></pre></div>
+
+<h2 id="forces">Forces of the air on bodies</h2>
+<p>A model chooses how much detail it needs:</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Method</th><th>What it does</th><th>Good for</th></tr></thead><tbody>
+<tr><td>Drag areas</td><td>A drag area for each axis: <i>F</i> = &minus;&frac12; &rho; |<i>v</i>| (<i>A</i> <i>v</i>), axis by axis</td><td>Drones</td></tr>
+<tr><td>Fluid of MuJoCo</td><td>Drag, lift and added mass of boxes and ellipsoids</td><td>Files from MuJoCo, light shapes</td></tr>
+<tr><td>Functions and tables</td><td>Lift, drag, side force and moments from functions and tables, as JSBSim has them. They can depend on angle of attack, airspeed, rudders and more</td><td>Aircraft</td></tr></tbody></table></div>
+<p>Aircraft of JSBSim also bring their control systems. Filters, limits, actuators and autopilots run once at the end of each step, in the order of the file.</p>
+
+<h2 id="motion">From forces to motion</h2>
+<p>All forces on a body add up to one force <i>F</i> and one torque <i>&tau;</i> about its centre of mass. For a drone that is a single rigid body, two laws give the rest, Newton's and Euler's:</p>
+<div class="eq">dv/dt = F / m + g<br>d&omega;/dt = J<sub>b</sub><sup>&minus;1</sup> ( &tau; &minus; &omega; &times; J<sub>b</sub> &omega; )</div>
+<p><i>J<sub>b</sub></i> is the inertia of the body. The last term, <i>&omega; &times; J<sub>b</sub> &omega;</i>, is why a spinning thing wobbles when nobody touches it. The engine works about the principal axes, where <i>J<sub>b</sub></i> is just three numbers.</p>
+
+<h2 id="joints">Arms, gimbals and tilting rotors</h2>
+<p>Parts on joints push back on the body that carries them. rustaerial describes each part by the angle of its joint, so that it cannot drift off, and uses the <b>articulated-body algorithm</b> by Roy Featherstone:</p>
+<ol><li>From the body outwards: where is each part, and how fast does it move?</li><li>From the tips inwards: how heavy does each part feel, with everything that hangs on it?</li><li>Outwards again: how does each joint accelerate?</li></ol>
+<p>The work grows with the number of parts and not with its cube, and it is exact: it gives the same accelerations as one large system of equations.</p>
+
+<h2 id="contact">Contact, ropes and grippers</h2>
+<p>For each pair of shapes that could touch, quick tests with spheres and boxes come first. Only what is left gets an exact search. Then the engine looks for the accelerations <i>a</i> that are as close as possible to those without contact, <i>a</i><sub>0</sub>, and still respect what touches:</p>
+<div class="eq">find the a that gives the smallest<br>&frac12; (a &minus; a<sub>0</sub>)&sdot;M (a &minus; a<sub>0</sub>) + s(J a &minus; r)</div>
+<p><i>M</i> is the mass matrix, <i>J</i> here turns accelerations of joints into those at the contacts, <i>r</i> are the accelerations that the contacts want, and <i>s</i> is the price of anything else. This is MuJoCo's method, with its settings for stiffness and friction, so your files keep their meaning. Newton's method finds the answer, mostly in a few rounds. Joint limits, ropes and grippers go the same way.</p>
+
+<h2 id="time">A little time passes</h2>
+<p>A step lasts 2 ms unless the model says otherwise. The model also chooses how accelerations become motion:</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Method</th><th>How</th><th>When</th></tr></thead><tbody>
+<tr><td><code>Euler</code></td><td>New velocity first, then the position with this new velocity. One look at the forces</td><td>The fastest, good for training</td></tr>
+<tr><td><code>RK4</code></td><td>Runge-Kutta 4: four looks at the forces within a step, and their weighted mean</td><td>The most exact</td></tr>
+<tr><td><code>implicitfast</code></td><td>Like Euler, but damping counts at the end of the step</td><td>Strong damping and light, fast parts</td></tr></tbody></table></div>
+<div class="eq">v<sub>new</sub> = v + h dv/dt<br>p<sub>new</sub> = p + h v<sub>new</sub><br>q<sub>new</sub> = q &otimes; exp(&frac12; h &omega;<sub>new</sub>)</div>
+<p>The last line turns the attitude about an axis by an angle, instead of adding to four numbers. So it always stays a proper rotation, also upside down, where roll, pitch and yaw break down.</p>
+
+<h2 id="sensors">What the drone believes</h2>
+<p>A policy or an autopilot should not see the truth. Each sensor first gets the true value, and then its own faults: bias, noise, slow drift, limits, rounding and delay. An accelerometer feels thrust and drag but not gravity, as a real one does, so it shows 9.81 m/s&sup2; upwards in hover.</p>
+
+<h2 id="copies">Thousands at once</h2>
+<p>For learning, one model flies in thousands of copies. They share the model, and each has its own state, wind, mass, faults and random numbers.</p>
+<ul><li>Numbers of the same kind lie next to each other in memory, in blocks of eight copies.</li><li>Each processor core takes whole blocks and finishes one copy before the next, which keeps the numbers in its fastest memory.</li><li>Random numbers follow from seed, copy, step and purpose. So one core and eight cores give the same result.</li><li>A step asks for no new memory.</li></ul>
+<p>Today all of this runs on the processor. Graphics cards through WebGPU are on the <a href="https://github.com/vanedaltro/rustaerial/blob/main/ROADMAP.md">roadmap</a>, and come if a measurement shows that they are worth it.</p>
+
+<h2 id="proof">How do we know it is right?</h2>
+<p>Automated tests compare the engine with other programs, with closed formulas and with measurements.</p>
+<div class="scroll"><table class="stack"><thead><tr><th>What</th><th>Beside</th><th>Difference</th></tr></thead><tbody>
+<tr><td>A free body from the same start, after 1,000 steps</td><td>MuJoCo</td><td>below 10<sup>&minus;13</sup></td></tr>
+<tr><td>A Cessna 172 glides for a minute from 10,000 ft</td><td>JSBSim</td><td>0.39 ft in height, 0.06&deg; in attitude</td></tr>
+<tr><td>The F450 quadcopter under power for 20 s</td><td>JSBSim</td><td>0.60 ft in height, 0.12&deg; in attitude</td></tr>
+<tr><td>Each part of a control system, at every step</td><td>JSBSim</td><td>within 10<sup>&minus;9</sup> of its value</td></tr></tbody></table></div>
+<p>Most of the difference to JSBSim comes from its round, turning Earth, and from different methods to step through time. <a href="https://github.com/vanedaltro/rustaerial/blob/main/docs/jsbsim-aircraft.md#how-close-it-is-to-jsbsim">All comparisons with JSBSim</a>, and <a href="https://github.com/vanedaltro/rustaerial/blob/main/conformance/README.md">how the others work</a>.</p>
+
+<h2 id="limits">What it leaves out today</h2>
+<ul><li>Air from the side does not change the thrust of a rotor. Rotors also feel neither the ground nor the wash of other rotors.</li><li>Wings need functions or tables; their shape alone is not enough.</li><li>The Earth is flat and stands still.</li><li>Bodies do not bend, and fuel engines do not run yet.</li></ul>
+<p>The first two are being built now: rotors calculated from their blades, and wings from their shape, for VTOL aircraft. To read the code, begin with <a href="https://github.com/vanedaltro/rustaerial/blob/main/crates/rustaerial-dynamics/src/step.rs">one step</a>, <a href="https://github.com/vanedaltro/rustaerial/blob/main/crates/rustaerial-flight/src/propeller.rs">the propeller</a>, <a href="https://github.com/vanedaltro/rustaerial/blob/main/crates/rustaerial-flight/src/drivetrain.rs">motor and battery</a> and <a href="https://github.com/vanedaltro/rustaerial/blob/main/crates/rustaerial-dynamics/src/tree.rs">joints</a>, or see <a href="https://github.com/vanedaltro/rustaerial/blob/main/docs/architecture.md">why it is built this way</a>.</p>
+</main></div>
+
+<footer><div class="in"><p>rustaerial is open source under the <a href="https://github.com/vanedaltro/rustaerial/blob/main/LICENSE">MIT licence</a>.</p><a href="https://github.com/vanedaltro/rustaerial">Source</a><a href="https://github.com/vanedaltro/rustaerial/tree/main/docs">All guides</a><a href="https://github.com/vanedaltro/rustaerial/blob/main/ROADMAP.md">Roadmap</a><a href="https://github.com/vanedaltro/rustaerial/issues">Questions and mistakes</a></div></footer>
+<script type="module" src="page.js"></script>
+</body>
+</html>

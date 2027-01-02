@@ -7,7 +7,7 @@ use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
 
 use rustaerial::Loader;
-use rustaerial::format::{Disk, Files, Form, LoadError, Report, WrittenFile};
+use rustaerial::format::{Disk, Files, Form, LoadError, Report};
 use serde::{Deserialize, Serialize};
 
 use crate::{Access, Problem, SessionError, Storage};
@@ -166,7 +166,9 @@ pub fn convert_with(
         files.remove(0);
     }
     let is_new = matches!(request.target, ConvertTarget::File { overwrite: false, .. });
-    write(&files, is_new, storage)?;
+    let texts: Vec<_> =
+        files.iter().map(|file| (Path::new(&file.path), file.text.as_bytes())).collect();
+    write(&texts, is_new, storage)?;
     Ok(ConvertSummary {
         form: request.form,
         written: files.into_iter().map(|file| file.path.into()).collect(),
@@ -197,7 +199,8 @@ pub fn write_model_with(
     overwrite: bool,
     storage: &dyn Storage,
 ) -> Result<(), SessionError> {
-    write(&[WrittenFile { path: name_of(path)?.into(), text: text.into() }], !overwrite, storage)
+    name_of(path)?;
+    write(&[(path, text.as_bytes())], !overwrite, storage)
 }
 
 /// The files as they will be with the new ones.
@@ -227,16 +230,19 @@ impl Files for NewFiles<'_> {
 
 /// Writes all files beside their places first. So a full disk, or the end of this
 /// program, damages none of them.
-fn write(files: &[WrittenFile], is_new: bool, storage: &dyn Storage) -> Result<(), SessionError> {
-    for path in files.iter().map(|file| Path::new(&file.path)).filter(|_| !is_new) {
+pub(crate) fn write(
+    files: &[(&Path, &[u8])],
+    is_new: bool,
+    storage: &dyn Storage,
+) -> Result<(), SessionError> {
+    for (path, _) in files.iter().filter(|_| !is_new) {
         // It could still be exchanged for another one, which nobody expects.
         if storage.permissions(path).is_ok_and(|rights| rights.readonly()) {
             return Err(file_error(path, "this file is protected from writing"));
         }
     }
     let mut ready = Vec::new();
-    let result = files.iter().try_for_each(|file| {
-        let path = Path::new(&file.path);
+    let result = files.iter().try_for_each(|&(path, content)| {
         let failed = |error: io::Error| match error.kind() {
             ErrorKind::AlreadyExists => {
                 file_error(path, "this file exists already, and may not be replaced")
@@ -246,12 +252,12 @@ fn write(files: &[WrittenFile], is_new: bool, storage: &dyn Storage) -> Result<(
         if is_new {
             // This refuses an existing file, also one that appeared just now.
             let mut new = storage.open(path, Access::New);
-            let written = new.as_mut().map(|new| new.write_all(file.text.as_bytes()));
+            let written = new.as_mut().map(|new| new.write_all(content));
             return match written {
                 Ok(Ok(())) => Ok(()),
                 Ok(Err(error)) => {
                     drop(new);
-                    // Half a model is worse than none.
+                    // Half a file is worse than none.
                     let _ = storage.remove(path);
                     Err(failed(error))
                 }
@@ -262,7 +268,7 @@ fn write(files: &[WrittenFile], is_new: bool, storage: &dyn Storage) -> Result<(
         let place = storage.real_path(path).unwrap_or_else(|_| path.to_owned());
         let (beside, mut new) = beside(&place, storage).map_err(failed)?;
         ready.push((beside, place.clone()));
-        new.write_all(file.text.as_bytes()).map_err(failed)?;
+        new.write_all(content).map_err(failed)?;
         if let Ok(old) = storage.permissions(&place) {
             new.set_permissions(old).map_err(failed)?;
         }

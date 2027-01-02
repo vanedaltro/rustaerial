@@ -22,7 +22,7 @@ fn a_box_is_taken_and_put_down_where_it_should_be() {
         let body = (0..model.bodies().len()).find(|&body| model.body_name(body) == "box").unwrap();
         assert!((model.bodies()[body].mass.mass - 0.2).abs() < 1e-12, "{file}");
         for place in [[1.0, 0.5], [-0.6, 0.4]] {
-            let report = pick_and_place(Path::new(EXAMPLES), &carrier, place).unwrap();
+            let report = pick_and_place(Path::new(EXAMPLES), &carrier, place, |_, _| {}).unwrap();
             assert!(report.miss < 0.02, "{file}: {report:?}");
             assert!(report.speed < 0.01 && report.seconds < 45.0, "{file}: {report:?}");
             assert!(report.highest > 0.3, "{file}: {report:?}");

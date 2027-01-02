@@ -228,6 +228,7 @@ A policy that has seen one drone in still air flies only that one. The terms in 
 | Terms | What they change |
 |---|---|
 | `start_place`, `start_position`, `start_attitude`, `start_motion`, `start_speed` | How the episode begins. `start_speed` is forward, for aircraft with wings |
+| `start_trim` | The episode begins in a [steady flight](trim.md#episodes-that-begin-in-a-steady-flight), such as a cruise, a climb or a turn |
 | `mass`, `inertia`, `center_of_mass` | The body |
 | `motor`, `battery`, `rotor_failure` | The drive |
 | `air`, `wind`, `turbulence`, `gust`, `weather` | The air, see [below](#wind-in-training). A `wind` stays the same during an episode |

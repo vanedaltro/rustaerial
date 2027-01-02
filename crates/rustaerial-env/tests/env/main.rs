@@ -12,5 +12,6 @@ mod manipulation;
 mod outdoors;
 mod own;
 mod tasks;
+mod trims;
 mod variety;
 mod vehicles;

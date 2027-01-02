@@ -3,6 +3,7 @@
 use std::ops::Range;
 use std::sync::Arc;
 
+use rustaerial_analysis::Evaluator;
 use rustaerial_math::Real;
 use rustaerial_model::{BatchState, ModelBuilder, Stages, State};
 use rustaerial_sim::multirotor::let_go;
@@ -15,6 +16,7 @@ use crate::settings::suggestion;
 use crate::setup::vehicles;
 use crate::tables::Sizes;
 use crate::terms::random::air::prepare;
+use crate::terms::random::trim::START_TRIM;
 use crate::{CommandPlace, EnvError, Field, ResetMode, Settings, Setup, Task, TermSpec};
 
 /// Everything that threads share.
@@ -28,6 +30,8 @@ pub(crate) struct Plan<T: Real> {
     pub action_ranges: Vec<[T; 2]>,
     pub commands: Vec<Box<dyn Command<T>>>,
     pub random: Vec<Box<dyn Randomise<T>>>,
+    /// Whether episodes begin with the action for the state that the terms chose.
+    pub starts_from_state: bool,
     pub acts_in_flight: bool,
     pub observations: Vec<Placed<T, dyn Observe<T>>>,
     pub rewards: Vec<Placed<T, dyn Reward<T>>>,
@@ -219,6 +223,7 @@ pub(crate) fn compile<T: Real>(
         action,
         action_ranges,
         commands: made_commands,
+        starts_from_state: made_random.iter().any(|term| term.sets_controls()),
         acts_in_flight: made_random.iter().any(|term| term.acts_in_flight()),
         random: made_random,
         observations: made_observations,
@@ -301,6 +306,9 @@ fn setup<T: Real>(task: &mut Task, builder: &ModelBuilder) -> Result<Setup<T>, E
     }
     prepare(&task.random, &mut builder.air)?;
     let model = Arc::new(builder.build::<T>()?);
+    let needs_trims = task.random.iter().any(|spec| spec.term == START_TRIM);
+    let trims = needs_trims.then(|| builder.build::<f64>()).transpose()?;
+    let trims = trims.map(|model| Evaluator::new(Arc::new(model)).with_names(builder.aircraft()));
     let vehicles = vehicles(&model, &task.vehicles)?;
     task.vehicles = vehicles.iter().map(|vehicle| vehicle.name.clone()).collect();
     // A limit that a person wrote as a whole number of actions stays one after rounding.
@@ -320,6 +328,7 @@ fn setup<T: Real>(task: &mut Task, builder: &ModelBuilder) -> Result<Setup<T>, E
         commands: Vec::new(),
         aircraft: builder.aircraft().iter().map(|aircraft| aircraft.properties.clone()).collect(),
         action_size: 0,
+        trims,
     })
 }
 

@@ -1,6 +1,8 @@
 //! `check_model` and `load_model`.
 
-use rustaerial_session::{LoadRequest, Session};
+use std::path::Path;
+
+use rustaerial_session::{Analysis, LoadRequest, SavedStart, Session};
 use schemars::JsonSchema;
 use serde::Deserialize;
 
@@ -56,6 +58,10 @@ pub struct LoadArguments {
     /// of JSBSim, the name of a file with initial conditions beside it.
     #[serde(default)]
     keyframe: Option<String>,
+    /// A file with a start that the tool `trim` or the command line has saved, instead of a
+    /// keyframe. `set` counts more.
+    #[serde(default)]
+    start: Option<String>,
     /// Whether rotors already turn at the start as their control values ask. Otherwise they
     /// stand still.
     #[serde(default)]
@@ -84,7 +90,7 @@ pub fn load(call: &Call, arguments: LoadArguments) -> Result<Answer, Refusal> {
     if arguments.copies > MOST_COPIES {
         return Err(Refusal::new(format!("At most {MOST_COPIES} copies can fly at once.")));
     }
-    let request = LoadRequest {
+    let mut request = LoadRequest {
         strict: arguments.strict,
         seed: arguments.seed,
         keyframe: arguments.keyframe,
@@ -94,6 +100,10 @@ pub fn load(call: &Call, arguments: LoadArguments) -> Result<Answer, Refusal> {
         ..LoadRequest::file(arguments.file)
     };
     let files = call.files();
+    if let Some(path) = &arguments.start {
+        let analysis = Analysis { files: &files, ..Analysis::default() };
+        SavedStart::read(Path::new(path), &analysis)?.put_into(&mut request)?;
+    }
     let session = Session::load_with(&request, &files)?;
     let answer =
         with_model(Answer::default(), &session).with("hover_control", &HoverFacts::of(&session)?);

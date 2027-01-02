@@ -6,6 +6,7 @@
 
 #![allow(clippy::needless_pass_by_value, reason = "all tools take their arguments alike")]
 
+mod analysis;
 mod files;
 mod load;
 mod picture;
@@ -55,6 +56,15 @@ pub fn all() -> Vec<ToolSpec> {
         tool("run", "Run a simulation", Effect::None, run::RUN, run::run),
         tool("read_result", "Read a result", Effect::None, results::READ, results::read),
         tool("save_result", "Save a result", Effect::Writes, results::SAVE, results::save),
+        tool("trim", "Find a steady flight", Effect::Writes, analysis::TRIM, analysis::trim),
+        tool(
+            "linearize",
+            "Make a linear model",
+            Effect::Writes,
+            analysis::LINEARIZE,
+            analysis::linearize,
+        ),
+        tool("sweep", "Map steady flights", Effect::Writes, analysis::SWEEP, analysis::sweep),
         tool("render_image", "Draw a picture", Effect::Writes, picture::RENDER, picture::render),
         tool("convert_model", "Convert a model", Effect::Writes, files::CONVERT, files::convert),
         tool("read_model_file", "Read a model file", Effect::None, files::READ, files::read),
@@ -392,6 +402,9 @@ mod tests {
             ("run", json!({ "model": "model-1", "steps": 5 })),
             ("run", json!({ "model": "model-1", "steps": 5, "from_start": true })),
             ("read_result", json!({ "result": "result-1", "values": ["body/*/position"] })),
+            ("trim", json!({ "model": "model-1" })),
+            ("linearize", json!({ "model": "model-1", "around_trim": false })),
+            ("sweep", json!({ "model": "model-1", "over": ["speed=0..3:4"] })),
         ] {
             assert!(call(true, name, arguments.clone()).is_err(), "{name} {arguments}");
             assert_eq!(values(), before, "{name} {arguments}");

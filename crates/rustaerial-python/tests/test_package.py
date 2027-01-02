@@ -94,7 +94,7 @@ def test_a_simulation_needs_no_learning_library() -> None:
     subprocess.run([sys.executable, "-c", code], check=True)
 
 
-@pytest.mark.parametrize("page", ["learning.md", "jsbsim-aircraft.md", "wind.md"])
+@pytest.mark.parametrize("page", ["learning.md", "jsbsim-aircraft.md", "trim.md", "wind.md"])
 def test_the_code_in_the_guides_runs(
     page: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
