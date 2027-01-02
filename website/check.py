@@ -85,6 +85,8 @@ def main() -> int:
             numbers = data["steps"] * data["vehicles"]
             if len(data["position_mm"]) != 3 * numbers or len(data["attitude_1e4"]) != 4 * numbers:
                 wrong.append(f"{file.name} has a wrong number of places")
+        if "positions_1e4" in data and len(data["positions_1e4"]) != data["steps"] * data["numbers"]:
+            wrong.append(f"{file.name} has a wrong number of positions")
     print("\n".join(wrong) or f"{len(pages)} pages are right")
     return bool(wrong)
 

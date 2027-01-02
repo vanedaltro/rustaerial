@@ -10,6 +10,7 @@ PAGES = {
     "index.html": ("rustaerial: teach robots to fly", "An open-source simulator in Rust for robots that fly. Rotors, motors and batteries, joints, contact and sensors, thousands of drones at once, for reinforcement learning."),
     "tutorial.html": ("Tutorial - rustaerial", "From installation to a hovering quadcopter, a picture, a model of your own drawing, and a first trained policy."),
     "engine.html": ("How the engine works - rustaerial", "How rustaerial calculates a flight: motors, battery, propellers, air, rigid bodies, joints, contact and time, with the equations."),
+    "tour.html": ("A tour in 3D - rustaerial", "Take a drone apart, see how the engine calculates its flight, and see what you can build: racers, deliveries, flying arms, airplanes, VTOL and swarms."),
     "api.html": ("API - rustaerial", "The command line, the Python package, the Rust crates, the model format and the server for assistants."),
 }
 LOGO = '<svg viewBox="0 0 30 30" aria-hidden="true"><g fill="none" stroke="#13242e" stroke-width="2.4"><path d="M8 8l14 14M22 8L8 22"/><circle cx="7" cy="7" r="4.6"/><circle cx="23" cy="23" r="4.6"/></g><g fill="none" stroke="#d6127e" stroke-width="2.4"><circle cx="23" cy="7" r="4.6"/><circle cx="7" cy="23" r="4.6"/></g><circle cx="15" cy="15" r="3" fill="#13242e"/></svg>'
@@ -17,7 +18,7 @@ LOGO = '<svg viewBox="0 0 30 30" aria-hidden="true"><g fill="none" stroke="#1324
 
 def page(name: str) -> str:
     title, about = PAGES[name]
-    links = [("index.html#features", "Features"), ("index.html#install", "Install"), ("tutorial.html", "Tutorial"), ("engine.html", "How it works"), ("api.html", "API"), (REPOSITORY, "GitHub")]
+    links = [("tour.html", "Tour"), ("index.html#features", "Features"), ("index.html#install", "Install"), ("tutorial.html", "Tutorial"), ("engine.html", "How it works"), ("api.html", "API"), (REPOSITORY, "GitHub")]
     nav = "".join(f'<a href="{to}"{" aria-current=page" if to == name else ""}>{text}</a>' for to, text in links)
     body = (HERE / "pages" / name).read_text()
     return f"""<!DOCTYPE html>

@@ -336,3 +336,5 @@ export async function swarm(canvas) {
   view.scene.fog = new THREE.Fog(MAGENTA, 22, 62);
   lights(view.scene); const fleet = new Fleet(view.scene, tiles * each, QUAD, .12, '#ffffff', false); view.start();
 }
+
+export { THREE, INK, MAGENTA, SKY, ORANGE, QUAD, HEXA, still, merge, at, upright, Fleet, Trails, load, chart, lights, gates, stage };

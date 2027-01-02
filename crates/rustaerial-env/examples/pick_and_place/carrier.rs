@@ -87,7 +87,7 @@ const BENDING: f64 = 1.0;
 const LIMIT: f64 = 60.0;
 
 /// Takes the box of the model from where it is and puts it on the ground at `place`, given by x
-/// and y.
+/// and y. `watch` gets the time and the state before each step.
 ///
 /// # Errors
 ///
@@ -96,6 +96,7 @@ pub fn pick_and_place(
     examples: &Path,
     carrier: &Carrier,
     place: [f64; 2],
+    mut watch: impl FnMut(f64, &State<f64>),
 ) -> Result<Report, Box<dyn std::error::Error>> {
     let model: Arc<Model<f64>> = Arc::new(load_file(examples.join(carrier.file))?.model);
     let body = |name: &str| {
@@ -144,6 +145,7 @@ pub fn pick_and_place(
             return Err(format!("the drone is still busy with step {number}: {stage:?}").into());
         }
         simulation.states().load(0, &mut state)?;
+        watch(now, &state);
         motion(&model, &state, &mut workspace)?;
         let bodies = workspace.bodies();
         let held = bodies[load].pose.position;
