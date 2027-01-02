@@ -5,11 +5,11 @@ mod common;
 
 use std::sync::Arc;
 
-use common::{INTEGRATORS, aircraft, drone, tricycle};
-use rustaerial_dynamics::{Workspace, forward};
+use common::{INTEGRATORS, add_engine, aircraft, aircraft_with, controlled, drone, tricycle};
+use rustaerial_dynamics::{Workspace, forward, start_control_systems, step};
 use rustaerial_flight::{AircraftForces, standard_atmosphere};
 use rustaerial_math::Real;
-use rustaerial_model::aircraft::{Aircraft, Signal, Source, View};
+use rustaerial_model::aircraft::{Aircraft, EngineValue, Signal, Source, View};
 use rustaerial_model::{BatchState, Integrator, Model, Quantity, StageInput, Stages, State};
 use rustaerial_sim::{Simulation, with_model_stages};
 
@@ -41,9 +41,9 @@ fn state_of<T: Real>(model: &Model<T>, states: &BatchState<T>, copy: usize) -> S
     state
 }
 
-fn copies_equal_single_runs<T: Real>() {
+fn copies_equal_single_runs<T: Real>(model: fn(Integrator) -> Arc<Model<T>>) {
     for integrator in INTEGRATORS {
-        let model = aircraft::<T>(integrator);
+        let model = model(integrator);
         let mut many = Simulation::new(Arc::clone(&model), 50).unwrap().with_threads(3).unwrap();
         for copy in 0..50 {
             many.states_mut().store(copy, &start(&model, copy)).unwrap();
@@ -68,8 +68,69 @@ fn copies_equal_single_runs<T: Real>() {
 
 #[test]
 fn copies_equal_single_runs_that_stop_in_between() {
-    copies_equal_single_runs::<f64>();
-    copies_equal_single_runs::<f32>();
+    copies_equal_single_runs::<f64>(aircraft);
+    copies_equal_single_runs::<f32>(aircraft);
+}
+
+#[test]
+fn copies_with_control_systems_equal_single_runs() {
+    copies_equal_single_runs::<f64>(controlled);
+    copies_equal_single_runs::<f32>(controlled);
+}
+
+/// The control systems run twice before the first step, and then at the end of each.
+#[test]
+fn channels_have_their_own_rate_and_switch() {
+    let model = controlled::<f64>(Integrator::Euler);
+    let [switch, runs, slow_runs] = [1, 3, 4].map(|place| share_of(&model) + place);
+    let mut simulation = Simulation::new(Arc::clone(&model), 1).unwrap();
+    simulation.states_mut().store(0, &start(&model, 1)).unwrap();
+    let mut found = Vec::new();
+    for step in 1..=12 {
+        simulation.step(1).unwrap();
+        let mut state = state_of(&model, simulation.states(), 0);
+        assert_eq!(state.properties[runs], f64::from(step + 2));
+        found.push(state.properties[slow_runs]);
+        // It is off in the steps 6 and 7, and does not count them.
+        state.properties[switch] = if (5..7).contains(&step) { 0.0 } else { 1.0 };
+        simulation.states_mut().store(0, &state).unwrap();
+    }
+    assert_eq!(found, [2.0, 2.0, 3.0, 3.0, 3.0, 3.0, 3.0, 4.0, 4.0, 4.0, 5.0, 5.0]);
+
+    // After a reset all begins again.
+    simulation.reset(0).unwrap();
+    simulation.states_mut().store(0, &start(&model, 1)).unwrap();
+    simulation.step(3).unwrap();
+    let state = state_of(&model, simulation.states(), 0);
+    assert_eq!((state.properties[runs], state.properties[slow_runs]), (5.0, 3.0));
+}
+
+/// What the start does can be seen before the first step, and that step then does not do it again.
+#[test]
+fn control_systems_can_start_before_the_first_step() {
+    for integrator in INTEGRATORS {
+        let model = controlled::<f64>(integrator);
+        let stages = with_model_stages(&model, Stages::new());
+        let mut workspace = Workspace::new(&model);
+        let mut usual = start(&model, 1);
+        let mut started = usual.clone();
+        for _ in 0..2 {
+            start_control_systems(&model, &stages, &mut started, &mut workspace).unwrap();
+            assert_eq!(started.properties[share_of(&model) + 3], 2.0);
+        }
+        assert_eq!(started.velocities, usual.velocities);
+        for state in [&mut usual, &mut started] {
+            step(&model, &stages, state, &mut workspace).unwrap();
+        }
+        assert_eq!(bits(&usual), bits(&started), "{integrator:?}");
+
+        // It says so if it cannot, and changes nothing.
+        let mut broken = start(&model, 1);
+        broken.properties[share_of(&model)] = f64::NAN;
+        let before = bits(&broken);
+        start_control_systems(&model, &stages, &mut broken, &mut workspace).unwrap_err();
+        assert_eq!(bits(&broken), before);
+    }
 }
 
 /// The value of a signal in the state after `steps`.
@@ -90,6 +151,69 @@ fn read_source(model: &Model<f64>, state: &State<f64>, source: Source) -> f64 {
     let view = View::plain(source);
     let forces = AircraftForces::new(model).unwrap();
     forces.read(&input, 0, &view, workspace.aircraft(), workspace.accelerations()).unwrap()
+}
+
+/// The speed of the propeller is where its power is that of the motor, and the thrust follows from
+/// the speed. Both are computed by hand here.
+#[test]
+fn a_propeller_gets_as_fast_as_its_motor_can_turn_it() {
+    let model = aircraft_with::<f64>(Integrator::Euler, |it| add_engine(it, 0, 0.1, 0.04));
+    let engine = model.aircraft()[0].engines[0];
+    let [throttle, speed] =
+        [engine.throttle, engine.speed].map(|place| model.aircraft()[0].stored + place);
+    for part in [0.4, 1.0] {
+        let mut simulation = Simulation::new(Arc::clone(&model), 1).unwrap();
+        let mut state = start(&model, 0);
+        state.properties[throttle] = part;
+        simulation.states_mut().store(0, &state).unwrap();
+        simulation.step(1000).unwrap();
+        let state = state_of(&model, simulation.states(), 0);
+        let found = state.properties[speed];
+        let density = standard_atmosphere(state.positions[2]).density;
+        // The motor gives U s / R - w / (K R) - I0 as current, and torque for it.
+        let torque = |speed: f64| ((11.0 * part - speed / 90.0) / 0.05 - 1.2) / 90.0;
+        let air = |speed: f64| {
+            0.04 * density * (speed / std::f64::consts::TAU).powi(3) * 0.28_f64.powi(5) / speed
+        };
+        let (mut low, mut high) = (1.0, 1000.0);
+        for _ in 0..60 {
+            let middle = f64::midpoint(low, high);
+            if torque(middle) > air(middle) { low = middle } else { high = middle }
+        }
+        assert!((found / low - 1.0).abs() < 1e-3, "{found} {low}");
+        let value = |value| read_source(&model, &state, Source::Engine(0, value));
+        let thrust = 0.1 * density * (found / std::f64::consts::TAU).powi(2) * 0.28_f64.powi(4);
+        assert!((value(EngineValue::Thrust) / thrust - 1.0).abs() < 1e-12);
+        assert!((value(EngineValue::Torque) + torque(found)).abs() < 1e-12 * torque(found).abs());
+        // The aircraft gets it at the nose.
+        assert!((read(&model, &state, Signal::EngineForceX) / thrust - 1.0).abs() < 1e-12);
+    }
+}
+
+/// A propeller that turns clockwise, as seen from behind, pulls the nose to the right when the
+/// aircraft lifts it: the rotation follows the torque. Older files have the other sign.
+#[test]
+fn a_propeller_is_a_gyroscope() {
+    for (is_clockwise, is_reversed, sign) in
+        [(true, false, 1.0), (false, false, -1.0), (true, true, -1.0), (false, true, 1.0)]
+    {
+        let model = aircraft_with::<f64>(Integrator::Euler, |aircraft| {
+            add_engine(aircraft, 0, 0.0, 0.0);
+            let mut engine = aircraft.engines.iter().next().unwrap().clone();
+            (engine.is_clockwise, engine.is_gyro_reversed) = (is_clockwise, is_reversed);
+            engine.number = 1;
+            aircraft.add_engine(engine);
+        });
+        let engine = model.aircraft()[0].engines[1];
+        let mut state = State::new(&model);
+        // The nose goes up with 2 rad/s, which is a negative turn about the axis to the left.
+        state.velocities[4] = -2.0;
+        state.properties[model.aircraft()[0].stored + engine.speed] = 500.0;
+        let torque = read(&model, &state, Signal::EngineTorqueZ);
+        // To the right is a negative turn about the axis that points up.
+        let expected = -sign * 2.0 * 6e-5 * 500.0;
+        assert!((torque - expected).abs() < 1e-12, "{torque} {expected}");
+    }
 }
 
 #[test]
@@ -144,8 +268,9 @@ fn late_values_are_those_of_the_step_before() {
 
 #[test]
 fn a_failed_copy_keeps_what_it_remembers() {
-    for integrator in INTEGRATORS {
-        let model = aircraft::<f64>(integrator);
+    for (integrator, model) in
+        INTEGRATORS.into_iter().flat_map(|one| [(one, aircraft(one)), (one, controlled(one))])
+    {
         let mut simulation = Simulation::new(Arc::clone(&model), 2).unwrap();
         for copy in 0..2 {
             simulation.states_mut().store(copy, &start(&model, copy)).unwrap();

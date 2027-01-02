@@ -10,6 +10,8 @@ use super::view::{Register, Source, View};
 pub enum Content {
     /// Always the same number.
     Constant(f64),
+    /// The timestep of the model in seconds, times this.
+    Timestep(f64),
     /// A value under one of its names.
     View(View),
     /// The same, but always as it was one step before.
@@ -27,10 +29,30 @@ pub struct Registers {
 
 /// Tells contents apart by the bits of their numbers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-enum Key {
+pub(super) enum Key {
     Constant(u64),
+    Timestep(u64),
     View { kind: u8, first: usize, second: u8, factor: u64, takes_size: bool },
     Before(Register),
+}
+
+impl Key {
+    /// The key of a value, which is not a constant.
+    pub fn of(view: View) -> Self {
+        let (kind, first, second) = match view.source {
+            Source::Constant(value) => return Self::Constant(view.of(value).to_bits()),
+            Source::Register(register) => (4, register.index(), 0),
+            Source::Signal(signal) => (0, signal as usize, 0),
+            Source::Stored(place) => (1, place, 0),
+            Source::Ground(contact, value) => (2, contact, value as u8),
+            Source::Random { number, is_normal } => (3, number as usize, u8::from(is_normal)),
+            Source::Engine(engine, value) => (10, engine, value as u8),
+            Source::Air(value) => (11, value.number(), 0),
+            Source::Magnetic(axis) => (9, usize::from(axis), 0),
+        };
+        let View { factor, takes_size, .. } = view;
+        Self::View { kind, first, second, factor: factor.to_bits(), takes_size }
+    }
 }
 
 impl Registers {
@@ -45,21 +67,19 @@ impl Registers {
         self.share(Key::Constant(value.to_bits()), Content::Constant(value))
     }
 
+    /// A register with this many timesteps of the model, in seconds.
+    pub fn timestep(&mut self, count: f64) -> Register {
+        self.share(Key::Timestep(count.to_bits()), Content::Timestep(count))
+    }
+
     /// A register with this value.
     pub fn view(&mut self, view: View) -> Register {
-        let (kind, first, second) = match view.source {
-            Source::Constant(value) => return self.constant(view.of(value)),
+        match view.source {
+            Source::Constant(value) => self.constant(view.of(value)),
             // A function gives its number in the unit of its name.
-            Source::Register(register) => return register,
-            Source::Signal(signal) => (0, signal as usize, 0),
-            Source::Stored(place) => (1, place, 0),
-            Source::Ground(contact, value) => (2, contact, value as u8),
-            Source::Random { number, is_normal } => (3, number as usize, u8::from(is_normal)),
-            Source::Air(value) => (4, value.number(), 0),
-        };
-        let View { factor, takes_size, .. } = view;
-        let key = Key::View { kind, first, second, factor: factor.to_bits(), takes_size };
-        self.share(key, Content::View(view))
+            Source::Register(register) => register,
+            _ => self.share(Key::of(view), Content::View(view)),
+        }
     }
 
     /// What another register had at the end of the step before. In the first step it has

@@ -177,8 +177,13 @@ impl Report {
         let here = self.by_place.entry(message.place.clone()).or_default();
         let mut alike = 0;
         for &index in &*here {
-            let other = &self.messages[index];
+            let other = &mut self.messages[index];
             if other.text == message.text {
+                // A file can be needed twice, and only once for something that matters.
+                if message.severity == Severity::Error && other.severity == Severity::Warning {
+                    other.severity = Severity::Error;
+                    self.errors += 1;
+                }
                 return;
             }
             alike += usize::from(other.severity == message.severity);
@@ -424,6 +429,17 @@ mod tests {
         // The warnings do not hide a mistake.
         report.add(Message::error(Place::start_of("a"), "wrong"));
         assert_eq!((report.messages().len(), report.errors()), (AT_ONE_PLACE + 2, 1));
+    }
+
+    #[test]
+    fn a_warning_that_comes_again_as_an_error_is_one() {
+        let mut report = Report::default();
+        let message = Message::error(Place::start_of("a"), "wrong");
+        report.add(message.clone().as_warning());
+        report.add(message.clone());
+        report.add(message.as_warning());
+        assert_eq!((report.messages().len(), report.errors()), (1, 1));
+        assert_eq!(report.messages()[0].severity, Severity::Error);
     }
 
     #[test]

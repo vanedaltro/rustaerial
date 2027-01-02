@@ -170,10 +170,38 @@ All numbers of an action are from -1 to 1.
 | `attitude` | Thrust, roll, pitch, and how fast the heading changes | Calm flight |
 | `velocity` | The velocity in world axes, and how fast the heading changes | Finding ways, when flying itself is not the question |
 | `position` | A place in a box, and the heading | The same, more slowly |
+| `properties` | One for each name of an aircraft in `names`, from `low` to `high` | Aircraft with the elements of JSBSim |
 
-All but `motor` use controllers inside the engine. Their gains follow from the mass, the inertia and the rotors of the model, so another drone needs no tuning. A thrust of 0 carries the vehicle. `batch.task["action"]` shows gains and limits, and each can be set.
+All but `motor` and `properties` use controllers inside the engine. Their gains follow from the mass, the inertia and the rotors of the model, so another drone needs no tuning. Drones with [tilted rotors](model-format.md#controllers) can turn more slowly about z. A thrust of 0 carries the vehicle. `batch.task["action"]` shows gains and limits, and each can be set.
 
 In `velocity` and `position`, `tools = true` adds a number for each actuator that is not part of the flight, such as an arm or a suction cup, from its least to its greatest control value.
+
+`properties` sets numbers of an [aircraft of JSBSim](jsbsim-aircraft.md). With commands such as `fcs/elevator-cmd-norm` in `names`, a policy is the pilot of its control system. It can also take the place of one channel, while all others go on: `off` has the switches of what it replaces.
+
+```python
+import numpy as np
+import rustaerial
+
+task = {
+    "model": str(rustaerial.example("aircraft/courier/courier.xml")),
+    "action": {
+        "term": "properties",
+        "names": ["fcs/elevator-pos-rad"],
+        "off": ["hold/pitch-is-on"],
+        "low": -0.4,
+        "high": 0.4,
+    },
+    "random": [
+        {"term": "start_place", "places": [[0, 0, 120, 30]]},
+        {"term": "start_speed", "speed": [13, 15]},
+    ],
+    "observation": ["attitude", "velocity", "turn_rate"],
+    "time_limit": 20,
+}
+batch = rustaerial.Batch(task, envs=8)
+for _ in range(50):
+    batch.step(np.zeros(batch.actions.shape))
+```
 
 ## Carry and fly together
 
@@ -199,7 +227,7 @@ A policy that has seen one drone in still air flies only that one. The terms in 
 
 | Terms | What they change |
 |---|---|
-| `start_place`, `start_position`, `start_attitude`, `start_motion` | How the episode begins |
+| `start_place`, `start_position`, `start_attitude`, `start_motion`, `start_speed` | How the episode begins. `start_speed` is forward, for aircraft with wings |
 | `mass`, `inertia`, `center_of_mass` | The body |
 | `motor`, `battery`, `rotor_failure` | The drive |
 | `air`, `wind`, `turbulence`, `gust`, `weather` | The air, see [below](#wind-in-training). A `wind` stays the same during an episode |

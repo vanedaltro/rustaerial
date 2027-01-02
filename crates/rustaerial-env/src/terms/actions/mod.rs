@@ -2,12 +2,14 @@
 
 mod flight;
 mod motor;
+mod properties;
 
 use rustaerial_math::Real;
 
 use crate::registry::{Action, Entry};
 use flight::{Flight, Level};
 use motor::Motor;
+use properties::PropertyCommands;
 
 pub(crate) fn list<T: Real>() -> Vec<Entry<T, dyn Action<T>>> {
     vec![
@@ -35,6 +37,12 @@ pub(crate) fn list<T: Real>() -> Vec<Entry<T, dyn Action<T>>> {
             name: "position",
             summary: "A place in a box in the world, and the heading",
             make: |settings, setup| Ok(Box::new(Flight::new(settings, setup, Level::Position)?)),
+        },
+        Entry {
+            name: "properties",
+            summary: "Named numbers of an aircraft, such as the output of a channel of its control \
+                      system, which the action can replace",
+            make: |settings, setup| Ok(Box::new(PropertyCommands::new(settings, setup)?)),
         },
     ]
 }

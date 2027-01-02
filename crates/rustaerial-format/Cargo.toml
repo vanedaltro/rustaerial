@@ -14,9 +14,9 @@ rustaerial-dynamics.workspace = true
 rustaerial-flight.workspace = true
 rustaerial-math.workspace = true
 rustaerial-model.workspace = true
+rustaerial-sim.workspace = true
 
 [dev-dependencies]
-rustaerial-sim.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
 

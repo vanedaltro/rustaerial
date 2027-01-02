@@ -6,12 +6,12 @@ use std::f64::consts::PI;
 use std::rc::Rc;
 
 use rustaerial_model::aircraft::{
-    Missing, Operation, Program, Register, Signal, Source, View, tidy,
+    Age, GroundValue, Missing, Operation, Program, Register, Signal, Source, View, tidy,
 };
 
-use super::Compiler;
 use super::read::{number, text};
 use super::table::{self, Table};
+use super::{Compiler, controls};
 use crate::document::{Element, Node, NodeId};
 use crate::memory;
 use crate::report::{Message, Report};
@@ -107,6 +107,53 @@ pub(super) fn announce(section: &[Element<'_>], compiler: &mut Compiler<'_>) {
     }
 }
 
+/// The same for a part of a control system. Its functions give their values to numbers that stay,
+/// because a channel does not run in every step.
+pub(super) fn announce_in_controls(part: Element<'_>, compiler: &mut Compiler<'_>) {
+    let mut inside = vec![(part, false)];
+    while let Some((element, is_in_function)) = inside.pop() {
+        let is_function = element.name() == "function" && !is_in_function;
+        let name = element.value("name").map(tidy).filter(|name| !name.is_empty());
+        if is_function && element.value("type").map(str::trim) == Some("template") {
+            if let Some(name) = name {
+                compiler.functions.templates.insert(name.into_owned(), element.id());
+            }
+            continue;
+        }
+        let is_named =
+            is_function || is_in_function && (known(element.name()).is_some() || is_table(element));
+        if let Some(name) = name.filter(|_| is_named) {
+            controls::give(element, &name, compiler);
+        }
+        inside.extend(element.children().map(|child| (child, is_in_function || is_function)));
+    }
+}
+
+/// Lets templates be compiled again for the same input, whose value can have changed.
+pub(super) fn forget_templates(compiler: &mut Compiler<'_>) {
+    compiler.functions.applied.clear();
+}
+
+/// The value of a name in a control system, as it is when the next operation runs.
+pub(super) fn in_controls(
+    element: Element<'_>,
+    name: &str,
+    compiler: &mut Compiler<'_>,
+) -> Option<Register> {
+    let key = tidy(name);
+    if compiler.functions.broken.contains(&*key) {
+        return None;
+    }
+    if compiler.functions.waiting.contains_key(&*key) {
+        // A function of the forces, which come after the controls.
+        let aircraft = &mut compiler.aircraft;
+        let register = aircraft.control.promise(&mut aircraft.registers);
+        compiler.controls.want(key.into_owned(), register);
+        return Some(register);
+    }
+    property(element, name, compiler)
+}
+
 /// Says which names were used and never came.
 pub(super) fn finish_names(root: Element<'_>, compiler: &mut Compiler<'_>) {
     let waiting = compiler.functions.waiting.drain();
@@ -174,6 +221,11 @@ fn inputs_of(element: Element<'_>) -> impl Iterator<Item = Element<'_>> {
 /// Gives a name to what is in a register. Returns `false` if it stands for something else.
 fn define(name: &str, register: Register, compiler: &mut Compiler<'_>) -> bool {
     let name = &*tidy(name);
+    if compiler.controls.is_open {
+        let Compiler { aircraft, controls, .. } = compiler;
+        let view = aircraft.properties.look_up(name, &aircraft.ground.contacts);
+        return view.is_some_and(|view| controls.name(view, register));
+    }
     if !compiler.aircraft.properties.name_function(name, register) {
         return false;
     }
@@ -459,6 +511,9 @@ fn negative(register: Register, program: &mut Program, compiler: &mut Compiler<'
 
 /// Looks a name up, also among those that are not compiled yet.
 fn reading<'a>(element: Element<'a>, name: &str, compiler: &mut Compiler<'_>) -> Found<'a> {
+    if compiler.controls.is_open {
+        return Found::Register(in_controls(element, name, compiler));
+    }
     let key = tidy(name);
     if compiler.functions.broken.contains(&*key) {
         return Found::Register(None);
@@ -744,7 +799,7 @@ pub(super) fn property(
     name: &str,
     compiler: &mut Compiler<'_>,
 ) -> Option<Register> {
-    let Compiler { aircraft, report, missing, functions, .. } = compiler;
+    let Compiler { aircraft, report, missing, functions, controls, .. } = compiler;
     if name.is_empty() {
         report.error(element, "the name of a property is missing in it");
         return None;
@@ -755,6 +810,15 @@ pub(super) fn property(
         return Some(aircraft.registers.view(view));
     }
     match aircraft.properties.find(name, &aircraft.ground.contacts) {
+        Ok(view) if controls.is_open => {
+            let age = Age::of(&tidy(name));
+            let steered = match view.source {
+                Source::Ground(contact, GroundValue::Steering) => controls.steered.get(&contact),
+                _ => None,
+            };
+            let view = steered.copied().unwrap_or(view);
+            Some(aircraft.control.read(&mut aircraft.registers, view, age))
+        }
         Ok(view) => {
             let registers = &mut aircraft.registers;
             let (phase, signal) = (functions.phase, view.source);
@@ -783,7 +847,12 @@ pub(super) fn property(
             }
             aircraft.properties.define(name, 0.0);
             let view = aircraft.properties.find(name, &[]).ok()?;
-            Some(aircraft.registers.view(view))
+            let registers = &mut aircraft.registers;
+            Some(if controls.is_open {
+                aircraft.control.read(registers, view, Age::Now)
+            } else {
+                registers.view(view)
+            })
         }
         Err(Missing::Unknown) => {
             let mut around = element.parent();
@@ -791,17 +860,28 @@ pub(super) fn property(
                 around = function.parent();
             }
             let user = around.and_then(|function| function.value("name"));
-            let user = user.map_or_else(|| "the function".into(), |n| format!("function '{n}'"));
+            let other = if around.is_some() { "the function" } else { "this" };
+            let user = user.map_or_else(|| other.into(), |name| format!("function '{name}'"));
             let text = format!("{user} uses the property '{name}', which nothing defines");
             // Looking through all names each time would take minutes in a large wrong file.
-            let is_early = report.errors() < 100;
+            let is_early = report.messages().len() < 1000;
             let others = Signal::ALL.iter().filter(|_| functions.is_si).map(|signal| signal.name());
             let names = aircraft.properties.all_names().chain(others);
             let suggestion = is_early.then(|| report.suggest(name, names)).flatten();
-            let message = Message::error(element.place().clone(), text).about(element.name());
-            let message = message.suggesting(suggestion);
-            report.add(message);
-            None
+            let place = element.place().clone();
+            if !controls.is_open {
+                let message = Message::error(place, text).about(element.name());
+                report.add(message.suggesting(suggestion));
+                return None;
+            }
+            // Programs around JSBSim define names that some control systems read. Without such a
+            // program JSBSim loads them too, but cannot make a step.
+            let text = format!("{text}: it is zero unless something changes it");
+            let message = Message::error(place, text).about(element.name()).as_warning();
+            report.add(message.suggesting(suggestion));
+            aircraft.properties.define(name, 0.0);
+            let view = aircraft.properties.find(name, &[]).ok()?;
+            Some(aircraft.control.read(&mut aircraft.registers, view, Age::Now))
         }
     }
 }

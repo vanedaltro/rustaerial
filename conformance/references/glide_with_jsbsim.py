@@ -18,6 +18,7 @@ still and is so large that it is nearly flat, a tenth of that must be left.
 
 import csv
 import math
+import re
 import shutil
 import sys
 import tempfile
@@ -26,7 +27,17 @@ from pathlib import Path
 
 from common import Problem, check_versions
 from ground_with_jsbsim import ANGLES, SPEEDS, apart, program_for
-from with_jsbsim import CHECKSUM, COMMIT, FOLDERS, FOOT, REPOSITORY, ask, checksum, planet
+from with_jsbsim import (
+    CHECKSUM,
+    COMMIT,
+    FOLDERS,
+    FOOT,
+    REPOSITORY,
+    ask,
+    checksum,
+    planet,
+    without_controls,
+)
 
 EXAMPLES = REPOSITORY / "examples"
 REFERENCE = REPOSITORY / "crates/rustaerial-session/tests/data/sailplane-glide.csv"
@@ -134,6 +145,10 @@ def fixed(root, name, initial, commands):
     _, before, after = fly_jsbsim(root, name, initial, commands, USUAL)
     file = str(root / "aircraft" / name / f"{name}.xml")
     writable = set(ask([{"file": file, "start": initial}])[0]["writable"])
+    # What only the control system itself uses can move.
+    text = Path(file).read_text(encoding="utf-8")
+    text = re.sub(r"<(flight_control|autopilot|system)\b.*?</\1>", "", text, flags=re.DOTALL)
+    writable = {path for path in writable if path in text}
     controls = {path: value for path, value in before.items() if path in writable}
     moving = [path for path, value in controls.items() if abs(after[path] - value) > 1e-9]
     if moving:
@@ -143,6 +158,13 @@ def fixed(root, name, initial, commands):
 
 def compare(root, name, initial, commands):
     """What is wrong with a glide."""
+    with tempfile.TemporaryDirectory() as folder:
+        ours = without_controls(root, name, Path(folder))
+        return compare_with(ours, root, name, initial, commands)
+
+
+def compare_with(own, root, name, initial, commands):
+    """The same with the folder for our engine."""
     controls = fixed(root, name, initial, commands)
     file = str(root / "aircraft" / name / f"{name}.xml")
     world = {"file": file, "start": initial, "read": ["simulation/gravity", HEIGHT]}
@@ -150,10 +172,10 @@ def compare(root, name, initial, commands):
     ball = (-world["simulation/gravity"][2], world[HEIGHT] * FOOT)
 
     theirs = fly_jsbsim(root, name, initial, commands, USUAL)[0]
-    found = distances(fly_ours(root, name, initial, controls), theirs)
-    with_euler = distances(fly_ours(root, name, initial, controls, integrator="euler"), theirs)
+    found = distances(fly_ours(own, name, initial, controls), theirs)
+    with_euler = distances(fly_ours(own, name, initial, controls, integrator="euler"), theirs)
     left = distances(
-        fly_ours(root, name, initial, controls, SMALL),
+        fly_ours(own, name, initial, controls, SMALL),
         fly_jsbsim(root, name, initial, commands, SMALL, ball)[0],
     )
     print(f"{name}/{initial}: {found[0]:.2f} ft and {found[1]:.3f} degrees apart")

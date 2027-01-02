@@ -7,8 +7,9 @@ use std::sync::Arc;
 
 use rustaerial_math::{Mat3, Quat, Random, Real, SpatialForce, Vec3};
 use rustaerial_model::aircraft::{
-    AeroAxis, AeroTerm, AircraftSpec, ContactKind, ContactSpec, Damping, ExternalForceSpec,
-    ExternalFrame, Geometry, Layer, Operation, Signal, Source, View,
+    AeroAxis, AeroTerm, Age, AircraftSpec, ContactKind, ContactSpec, Damping, EngineSpec,
+    ExternalForceSpec, ExternalFrame, Geometry, Layer, Logic, Operation, Signal, Source, Timed,
+    View,
 };
 use rustaerial_model::{
     ActuatorSpec, BatchState, BatterySpec, BodyHandle, BodySpec, CoefficientSpec, ContactFields,
@@ -33,6 +34,14 @@ pub fn drone<T: Real>(integrator: Integrator) -> Arc<Model<T>> {
 /// how fast its angle of attack changes, and from a force that is only known later in the
 /// step.
 pub fn aircraft<T: Real>(integrator: Integrator) -> Arc<Model<T>> {
+    aircraft_with(integrator, |_| {})
+}
+
+/// The same aircraft after a change.
+pub fn aircraft_with<T: Real>(
+    integrator: Integrator,
+    change: impl FnOnce(&mut AircraftSpec),
+) -> Arc<Model<T>> {
     let mut builder = ModelBuilder::new();
     builder.options.integrator = integrator;
     let mass = MassProperties {
@@ -76,6 +85,7 @@ pub fn aircraft<T: Real>(integrator: Integrator) -> Arc<Model<T>> {
         aircraft.aerodynamics.terms.push(AeroTerm { axis, value, is_at_center: false });
     }
     slow_force(&mut aircraft);
+    change(&mut aircraft);
     builder.add_aircraft(aircraft);
     Arc::new(builder.build().unwrap())
 }
@@ -111,6 +121,88 @@ fn slow_force(aircraft: &mut AircraftSpec) {
     // Not to the side: this aircraft has no fin, so that would let it tumble ever faster.
     let axis = AeroAxis::Lift;
     aerodynamics.terms.push(AeroTerm { axis, value: chosen, is_at_center: true });
+}
+
+/// The engine with this number: a motor of 11 V at the nose with a propeller of 0.28 m, which pulls with `thrust` and takes
+/// `power` as coefficients at any speed. Those with even numbers turn clockwise.
+pub fn add_engine(aircraft: &mut AircraftSpec, number: usize, thrust: f64, power: f64) {
+    let tables = [thrust, power].map(|value| {
+        let values = vec![value; 2];
+        let layer = Layer { place: 0.0, rows: vec![0.0, 1.0], columns: Vec::new(), values };
+        aircraft.tables.add(vec![layer])
+    });
+    aircraft.add_engine(EngineSpec {
+        number,
+        place: Vec3::new(-0.5, 0.0, 0.0),
+        shaft: Vec3::new(1.0, 0.0, 0.0),
+        voltage: 11.0,
+        speed_constant: 90.0,
+        resistance: 0.05,
+        no_load_current: 1.2,
+        gear: 1.0,
+        diameter: 0.28,
+        inertia: 6e-5,
+        is_clockwise: number % 2 == 0,
+        is_gyro_reversed: false,
+        tables,
+        factors: [1.0, 1.0],
+    });
+}
+
+/// The same aircraft with two engines and a control system, which has every kind of memory. One channel moves the
+/// share of the drag and the throttle in each step. The other one runs in every third step while the number
+/// `switch` is not zero, and gives it the late and delayed motion to follow.
+pub fn controlled<T: Real>(integrator: Integrator) -> Arc<Model<T>> {
+    aircraft_with(integrator, |aircraft| {
+        for (name, start) in [("switch", 1.0), ("order", 0.05), ("runs", 0.0), ("slow-runs", 0.0)] {
+            aircraft.properties.define(name, start);
+        }
+        // Two against each other, because this aircraft rolls ever faster when something turns it.
+        add_engine(aircraft, 0, 0.1, 0.04);
+        add_engine(aircraft, 1, 0.1, 0.04);
+        let AircraftSpec { control, registers, properties, .. } = aircraft;
+        let mut view = |name| properties.find(name, &[]).unwrap();
+        let [share, switch, order, runs, slow_runs] =
+            ["share", "switch", "order", "runs", "slow-runs"].map(&mut view);
+        let signal = |signal| View::plain(Source::Signal(signal));
+        let (one, tenth) = (registers.constant(1.0), registers.constant(0.1));
+        let on = registers.constant(0.0);
+
+        control.open(registers, 1, None);
+        let wanted = control.read(registers, order, Age::Now);
+        let old = control.read(registers, share, Age::Now);
+        let gap = control.compute(registers, Operation::Subtract, &[wanted, old]);
+        let part = control.compute(registers, Operation::Multiply, &[gap, tenth]);
+        let new = control.compute(registers, Operation::Add, &[old, part]);
+        assert!(control.write(registers, share, new));
+        let full = control.compute(registers, Operation::Divide, &[new, tenth]);
+        for throttle in ["fcs/throttle-pos-norm", "fcs/throttle-pos-norm[1]"] {
+            let throttle = properties.find(throttle, &[]).unwrap();
+            assert!(control.write(registers, throttle, full));
+        }
+        let count = control.read(registers, runs, Age::Now);
+        let count = control.compute(registers, Operation::Add, &[count, one]);
+        assert!(control.write(registers, runs, count));
+        control.close();
+
+        let switch = control.read(registers, switch, Age::Now);
+        control.open(registers, 3, Some(switch));
+        let alpha = control.read(registers, signal(Signal::Alpha), Age::Before);
+        let side = control.read(registers, signal(Signal::Beta), Age::Earlier);
+        let row = control.remember_row(registers, &[0.0; 5]).unwrap();
+        let delay = Operation::Timed(Timed::Delay(4));
+        let alpha = control.compute(registers, delay, &[alpha, row, on]);
+        let sum = control.compute(registers, Operation::Add, &[alpha, side]);
+        let sum = control.compute(registers, Operation::Absolute, &[sum]);
+        let (low, high) = (registers.constant(0.02), registers.constant(0.08));
+        let sum = control.compute(registers, Operation::Logic(Logic::Limit), &[sum, low, high]);
+        assert!(control.write(registers, order, sum));
+        let count = control.read(registers, slow_runs, Age::Now);
+        let count = control.compute(registers, Operation::Add, &[count, one]);
+        assert!(control.write(registers, slow_runs, count));
+        control.close();
+        control.finish(registers);
+    })
 }
 
 /// An aircraft of 300 kg with a wheel at the nose that turns by itself, two main wheels of

@@ -5,7 +5,7 @@ use std::fmt::Write;
 use rustaerial_env::{EnvBatch, Registry, ResetMode, Task, TermSpec, Value};
 use rustaerial_math::{Quat, Vec3};
 
-use crate::common::{hexarotor, options, quadrotor, vehicle};
+use crate::common::{EXAMPLES, hexarotor, options, quadrotor, vehicle};
 use rustaerial_model::ModelBuilder;
 
 /// Vehicles that differ in all that matters to a controller. None has settings of its own.
@@ -342,6 +342,37 @@ fn gains_can_be_set() {
     assert_eq!(settings["most_tilt"], 0.3.into());
 }
 
+/// Tilted rotors can turn a vehicle against the torque of the air, and so against themselves while
+/// they gain speed. The loop about z is slower then, and a gain that would let it swing is refused.
+#[test]
+fn rotors_that_are_tilted_against_the_air_are_flown() {
+    let mut text = std::fs::read_to_string(format!("{EXAMPLES}/quadrotor.xml")).unwrap();
+    for (x, y, tilt) in [
+        (" 0.15", " 0.15", "0.1 -0.1"),
+        ("-0.15", " 0.15", "-0.1 -0.1"),
+        ("-0.15", "-0.15", "-0.1 0.1"),
+        (" 0.15", "-0.15", "0.1 0.1"),
+    ] {
+        let place = format!("pos=\"{x} {y} 0.02\"");
+        assert!(text.contains(&place));
+        text = text.replace(&place, &format!("{place} zaxis=\"{tilt} 1\""));
+    }
+    let model = vehicle(&text);
+    let yaw = |gain: Option<f64>| {
+        let action = TermSpec::new("rates");
+        let action = if let Some(gain) = gain { action.with("yaw_gain", gain) } else { action };
+        task(action, vec![high()])
+    };
+    let mut batch = new(&model, &yaw(None), 1);
+    // A third of 3 rad/s, the most.
+    hold(&mut batch, [0.0, 0.0, 0.0, 1.0 / 3.0], 4.0);
+    near("yaw rate", moments(&batch)[0].turn_rate.z, 1.0, 0.04);
+    let options = options(1, 1, ResetMode::SameStep);
+    let result = EnvBatch::<f64>::new(&yaw(Some(30.0)), &model, &options, Registry::default());
+    let message = result.expect_err("it is accepted").to_string();
+    assert!(message.contains("'yaw_gain' can be"), "{message}");
+}
+
 /// A vehicle that no controller can fly is refused with the reason.
 #[test]
 fn impossible_vehicles_are_explained() {
@@ -380,4 +411,21 @@ fn impossible_vehicles_are_explained() {
     let mut batch = new(&vehicle(&with(1.0, &four, range)), &task, 1);
     hold(&mut batch, [0.0, 0.3, 0.0, 0.0], 0.2);
     near("motors", moments(&batch)[0].turn_rate.x, 3.0, 0.15);
+}
+
+/// A controller that the model itself has changes nothing: the policy flies, and the gains are
+/// the same.
+#[test]
+fn a_policy_takes_the_place_of_the_controller_of_the_model() {
+    let text = std::fs::read_to_string(format!("{EXAMPLES}/quadrotor.xml")).unwrap();
+    let controller = "<controller name='own' body='chassis' level='position'/></aerial>";
+    let text = text.replace("</aerial>", controller);
+    for level in ["motor", "rates", "velocity"] {
+        let fly = |model: &ModelBuilder| {
+            let mut batch = new(model, &task(TermSpec::new(level), differences()), 9);
+            hold(&mut batch, [0.2, -0.1, 0.3, 0.1], 1.0);
+            (batch.task().clone(), format!("{:?}", moments(&batch)))
+        };
+        assert_eq!(fly(&vehicle(&text)), fly(&quadrotor()), "{level}");
+    }
 }

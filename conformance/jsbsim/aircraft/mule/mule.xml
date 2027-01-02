@@ -1,0 +1,112 @@
+<?xml version="1.0"?>
+<!-- A small glider with a control system, made up to compare the way from the stick to the
+     elevator with JSBSim. The system is in a file that several aircraft could share, and runs
+     before the flight controls although it stands after them. -->
+<fdm_config name="mule" version="2.0" release="BETA">
+  <metrics>
+    <wingarea unit="M2"> 1.2 </wingarea>
+    <wingspan unit="M"> 3 </wingspan>
+    <chord unit="M"> 0.4 </chord>
+    <location name="AERORP" unit="M"> <x> 0.5 </x> <y> 0 </y> <z> 0 </z> </location>
+    <location name="EYEPOINT" unit="M"> <x> 0.1 </x> <y> 0 </y> <z> 0.1 </z> </location>
+  </metrics>
+  <mass_balance>
+    <ixx unit="KG*M2"> 2 </ixx>
+    <iyy unit="KG*M2"> 3 </iyy>
+    <izz unit="KG*M2"> 4.5 </izz>
+    <emptywt unit="KG"> 12 </emptywt>
+    <location name="CG" unit="M"> <x> 0.48 </x> <y> 0 </y> <z> 0 </z> </location>
+  </mass_balance>
+  <ground_reactions/>
+
+  <flight_control name="stick">
+    <channel name="pitch">
+      <summer name="Pitch Sum">
+        <input> fcs/elevator-cmd-norm </input>
+        <input> trim/share </input>
+        <clipto> <min> -1 </min> <max> 1 </max> </clipto>
+      </summer>
+      <summer name="order/last"> <input> ap/order </input> <input> order/first </input> </summer>
+      <pure_gain name="Elevator Order">
+        <input> fcs/pitch-sum </input>
+        <gain> 0.35 </gain>
+      </pure_gain>
+      <actuator name="Elevator Servo">
+        <input> fcs/elevator-order </input>
+        <rate_limit> 1.2 </rate_limit>
+        <output> fcs/elevator-pos-rad </output>
+      </actuator>
+    </channel>
+  </flight_control>
+  <!-- Each of the three sections reads what the two others write, which shows their order. -->
+  <autopilot name="order">
+    <channel name="order">
+      <summer name="ap/order">
+        <input> trim/share </input>
+        <input> fcs/elevator-order </input>
+        <bias> 1 </bias>
+      </summer>
+      <summer name="ap/runs"> <input> ap/runs </input> <bias> 1 </bias> </summer>
+    </channel>
+  </autopilot>
+  <system name="order">
+    <channel name="order">
+      <summer name="order/first"> <input> ap/order </input> <input> trim/share </input> </summer>
+    </channel>
+  </system>
+  <system file="trim"> <property value="0.25"> trim/gain </property> </system>
+
+  <aerodynamics>
+    <axis name="LIFT">
+      <function name="aero/lift">
+        <product>
+          <p> aero/qbar-area </p>
+          <sum> <v> 0.3 </v> <product> <v> 4.5 </v> <p> aero/alpha-rad </p> </product> </sum>
+        </product>
+      </function>
+    </axis>
+    <axis name="DRAG">
+      <function name="aero/drag"> <product> <p> aero/qbar-area </p> <v> 0.03 </v> </product> </function>
+    </axis>
+    <axis name="SIDE">
+      <function name="aero/side">
+        <product> <p> aero/qbar-area </p> <p> aero/beta-rad </p> <v> -0.6 </v> </product>
+      </function>
+    </axis>
+    <axis name="ROLL">
+      <function name="aero/roll">
+        <product>
+          <p> aero/qbar-area </p> <p> metrics/bw-ft </p>
+          <p> aero/bi2vel </p> <p> velocities/p-aero-rad_sec </p> <v> -0.05 </v>
+        </product>
+      </function>
+    </axis>
+    <axis name="PITCH">
+      <function name="aero/pitch">
+        <product>
+          <p> aero/qbar-area </p> <p> metrics/cbarw-ft </p>
+          <sum>
+            <product> <p> aero/alpha-rad </p> <v> -0.8 </v> </product>
+            <product> <p> fcs/elevator-pos-rad </p> <v> -1.1 </v> </product>
+            <product>
+              <p> aero/ci2vel </p> <p> velocities/q-aero-rad_sec </p> <v> -12 </v>
+            </product>
+          </sum>
+        </product>
+      </function>
+    </axis>
+    <axis name="YAW">
+      <function name="aero/yaw">
+        <product>
+          <p> aero/qbar-area </p> <p> metrics/bw-ft </p>
+          <sum>
+            <product> <p> aero/beta-rad </p> <v> 0.08 </v> </product>
+            <product>
+              <p> aero/bi2vel </p> <p> velocities/r-aero-rad_sec </p> <v> -0.15 </v>
+            </product>
+          </sum>
+        </product>
+      </function>
+    </axis>
+  </aerodynamics>
+</fdm_config>

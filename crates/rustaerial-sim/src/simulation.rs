@@ -21,9 +21,12 @@ impl<T: Real> Simulation<T> {
     ///
     /// # Errors
     ///
-    /// When there is no memory for so many.
+    /// When there is no memory for so many, or a controller cannot fly its vehicle.
     pub fn new(model: Arc<Model<T>>, copies: usize) -> Result<Self, SimulationError> {
-        let backend = CpuBackend::new(Arc::clone(&model), Stages::new());
+        let (backend, problem) = CpuBackend::with_problem(Arc::clone(&model), Stages::new());
+        if let Some(problem) = problem {
+            return Err(SimulationError::Backend(problem.to_string()));
+        }
         Self::with_backend(model, copies, backend)
     }
 

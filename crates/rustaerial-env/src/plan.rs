@@ -4,7 +4,8 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use rustaerial_math::Real;
-use rustaerial_model::{BatchState, ModelBuilder, Stages};
+use rustaerial_model::{BatchState, ModelBuilder, Stages, State};
+use rustaerial_sim::multirotor::let_go;
 use rustaerial_sim::with_model_stages;
 
 use crate::draw::{MOST_TERMS, MOST_VEHICLES};
@@ -202,10 +203,17 @@ pub(crate) fn compile<T: Real>(
         reasons: REASONS.map(str::to_owned).into_iter().chain(end_names.iter().cloned()).collect(),
         ends: end_names,
     };
+    // The action takes the place of the controllers of the model.
+    let mut start = State::new(&setup.model);
+    for vehicle in &setup.vehicles {
+        let_go(&setup.model, vehicle, &mut start);
+    }
+    let mut starts = BatchState::new(&setup.model, 1)?;
+    starts.store(0, &start)?;
     let owners = if setup.model.shape_pairs().is_empty() { Vec::new() } else { owners(&setup) };
     let plan = Plan {
         stages: with_model_stages(&setup.model, Stages::new()),
-        start: BatchState::new(&setup.model, 1)?,
+        start: starts,
         setup,
         reset,
         action,
@@ -310,6 +318,7 @@ fn setup<T: Real>(task: &mut Task, builder: &ModelBuilder) -> Result<Setup<T>, E
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "checked")]
         action_limit: actions as u32,
         commands: Vec::new(),
+        aircraft: builder.aircraft().iter().map(|aircraft| aircraft.properties.clone()).collect(),
         action_size: 0,
     })
 }

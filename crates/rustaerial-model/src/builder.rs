@@ -4,6 +4,7 @@ use rustaerial_math::{MINIMUM, Quat, Real, Vec3};
 
 use crate::air::{AirModel, AirSpec};
 use crate::aircraft::{self, AircraftSpec};
+use crate::controller::{self, ControllerSpec};
 use crate::model::Id;
 use crate::{
     ActuatorSpec, BatterySpec, Body, BuildError, ConstraintOptions, ConvexMesh, DragSpec, Dynamics,
@@ -159,6 +160,7 @@ pub struct ModelBuilder {
     equalities: Vec<EqualitySpec>,
     tendons: Vec<TendonSpec>,
     aircraft: Vec<AircraftSpec>,
+    controllers: Vec<ControllerSpec>,
 }
 
 impl ModelBuilder {
@@ -299,6 +301,24 @@ impl ModelBuilder {
         &mut self.aircraft
     }
 
+    /// Adds a controller, and returns its number in the compiled model. Mistakes are
+    /// reported by [`build`](Self::build).
+    pub fn add_controller(&mut self, controller: ControllerSpec) -> usize {
+        self.controllers.push(controller);
+        self.controllers.len() - 1
+    }
+
+    /// The controllers so far.
+    #[must_use]
+    pub fn controllers(&self) -> &[ControllerSpec] {
+        &self.controllers
+    }
+
+    /// The controllers so far, to change them.
+    pub fn controllers_mut(&mut self) -> &mut [ControllerSpec] {
+        &mut self.controllers
+    }
+
     /// The sensors so far.
     #[must_use]
     pub fn sensors(&self) -> &[SensorSpec] {
@@ -414,8 +434,8 @@ impl ModelBuilder {
 
     /// Everything that keeps [`build`](Self::build) from working: for each
     /// option set, body, joint, ellipsoid, actuator, rotor, battery, drag area, shape,
-    /// pair, exclusion, height field, sensor, tendon, equality, aircraft and part of the air the
-    /// first thing that is wrong.
+    /// pair, exclusion, height field, sensor, tendon, equality, aircraft, controller and part
+    /// of the air the first thing that is wrong.
     #[must_use]
     pub fn problems<T: Real>(&self) -> Vec<BuildError> {
         let mut problems = Vec::new();
@@ -428,6 +448,7 @@ impl ModelBuilder {
         self.check_sensors::<T>(&mut problems);
         self.check_ties::<T>(&mut problems);
         self.check_aircraft::<T>(&mut problems);
+        self.check_controllers(&mut problems);
         let air = self.air.problems::<T>(&self.options).into_iter();
         problems
             .extend(air.map(|(part, problem)| BuildError::new(Element::Air(part), "", problem)));
@@ -506,6 +527,7 @@ impl ModelBuilder {
             laws: Vec::new(),
             sensor_memory: Vec::new(),
             aircraft: Vec::with_capacity(self.aircraft.len()),
+            controllers: Vec::with_capacity(self.controllers.len()),
             property_start: Vec::new(),
             air: AirModel::empty(),
             reference_positions: Vec::new(),
@@ -524,6 +546,7 @@ impl ModelBuilder {
             equality_names: Vec::with_capacity(self.equalities.len()),
             tendon_names: Vec::with_capacity(self.tendons.len()),
             aircraft_names: Vec::with_capacity(self.aircraft.len()),
+            controller_names: Vec::with_capacity(self.controllers.len()),
             numbers: vec![0; self.bodies.len() + 1],
             state_sizes: [0; Quantity::COUNT],
             id: Id::new(),
@@ -557,7 +580,13 @@ impl ModelBuilder {
             sensor::add_sensor(&mut model, &self.meshes, spec, self.options.timestep);
         }
         for spec in &self.aircraft {
-            aircraft::add_aircraft(&mut model, spec);
+            // What cannot fit was found by the check.
+            if let Ok(spec) = spec.fitting(self.options.timestep) {
+                aircraft::add_aircraft(&mut model, &spec);
+            }
+        }
+        for spec in &self.controllers {
+            controller::add_controller(&mut model, spec);
         }
         let parts = (&*model.bodies, &*model.rotors, &*model.aircraft);
         model.air = AirModel::new(&self.air, &self.options, parts);
@@ -749,10 +778,27 @@ impl ModelBuilder {
             } else if !is_there {
                 Err("there is no such body".into())
             } else {
-                spec.check::<T>()
+                let fitting = spec.fitting(self.options.timestep);
+                fitting.and_then(|spec| spec.check::<T>())
             };
             if let Err(problem) = checked {
                 problems.push(BuildError::new(Element::Aircraft(number), &spec.name, problem));
+            }
+        }
+    }
+
+    fn check_controllers(&self, problems: &mut Vec<BuildError>) {
+        let (mut names, mut bodies) = (HashSet::new(), HashSet::new());
+        for (number, spec) in self.controllers.iter().enumerate() {
+            let checked = if !spec.name.is_empty() && !names.insert(&spec.name) {
+                Err("another controller has the same name".into())
+            } else if !bodies.insert(spec.body) {
+                Err("this body has a controller already".into())
+            } else {
+                spec.check(self.parent_and_body(spec.body).map(|(_, body)| body))
+            };
+            if let Err(problem) = checked {
+                problems.push(BuildError::new(Element::Controller(number), &spec.name, problem));
             }
         }
     }

@@ -1195,6 +1195,22 @@ mod tests {
         assert!(request(&["a.xml", "b.xml", "c.csv"]).is_err());
     }
 
+    /// What the control system of an aircraft shall do is found and changed as any value, which is
+    /// what the desktop app does with what a person types.
+    #[test]
+    fn an_aircraft_gets_commands() {
+        let path = Path::new(EXAMPLES).join("aircraft/courier/courier.xml");
+        let mut document = Document::open(&path, || {}).unwrap();
+        let command = find(&document, "hold/roll-rad");
+        assert!(document.search("roll-rad").contains(&command));
+        document.change(command, "0.3");
+        wait(&mut document, |document| document.number("hold/roll-rad") == Some(0.3));
+        document.steps(100);
+        wait(&mut document, |document| document.timeline().shown().steps() == 100);
+        let aileron = document.number("fcs/left-aileron-pos-rad").unwrap();
+        assert!(aileron.abs() > 0.01, "{aileron}");
+    }
+
     #[test]
     fn a_broken_model_is_explained_by_the_loader() {
         let folder = Folder::new("broken");

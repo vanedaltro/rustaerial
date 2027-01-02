@@ -33,7 +33,7 @@ use rustaerial_model::scene::Site;
 use rustaerial_model::{
     BodyHandle, BuildError, Element as Part, JointKind, ModelBuilder, MountSpec,
 };
-
+use rustaerial_sim::multirotor;
 use tuning::Tuning;
 
 use crate::aerial;
@@ -224,6 +224,7 @@ pub(crate) struct Origins {
     pub batteries: Vec<Origin>,
     pub drags: Vec<Origin>,
     pub aircraft: Vec<Origin>,
+    pub controllers: Vec<Origin>,
     pub shapes: Vec<Origin>,
     pub pairs: Vec<Origin>,
     pub sensors: Vec<Origin>,
@@ -269,6 +270,7 @@ impl Origins {
             Part::Battery(number) => self.batteries.get(number),
             Part::Drag(number) => self.drags.get(number),
             Part::Aircraft(number) => self.aircraft.get(number),
+            Part::Controller(number) => self.controllers.get(number),
             Part::Shape(number) => self.shapes.get(number),
             Part::Pair(number) => self.pairs.get(number),
             Part::Sensor(number) => self.sensors.get(number),
@@ -341,6 +343,17 @@ pub(crate) fn compile(
 
     let Context { builder, scene, origins, report, .. } = context;
     for problem in builder.problems::<f64>() {
+        origins.report(&problem, main.root().place(), report);
+    }
+    // Whether rotors can carry a vehicle shows only with all that the model has. That can take
+    // long, so `files` can end it.
+    if !builder.controllers().is_empty()
+        && !report.has_errors()
+        && crate::memory::reserve_build(files, &builder).is_ok()
+        && let Ok(model) = builder.build::<f64>()
+        && crate::memory::reserve_copy(files, &model).is_ok()
+        && let Err(problem) = multirotor::check(&model, &|| reserve(files, 0, 0))
+    {
         origins.report(&problem, main.root().place(), report);
     }
     (builder, scene)

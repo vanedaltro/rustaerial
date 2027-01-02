@@ -3,6 +3,7 @@
 
 mod air;
 mod aircraft;
+mod controllers;
 pub(crate) mod fields;
 mod sensors;
 mod states;
@@ -190,6 +191,9 @@ impl Values {
         }
         for number in 0..model.aircraft().len() {
             list.aircraft(model, number);
+        }
+        for number in 0..model.controllers().len() {
+            list.controller(model, number);
         }
         let bodies: Vec<_> = bodies.into_iter().map(|(_, path)| path).collect();
         list.air(model, &bodies);

@@ -1,19 +1,23 @@
 //! The forces on aircraft that functions and tables describe.
 //!
-//! The parts come in the order in which JSBSim has them: first the air, then the ground,
-//! then other forces. A function that needs what a later part gives gets the value of the
+//! The parts come in the order in which JSBSim has them: first engines, then the air, the ground
+//! and other forces. A function that needs what a later part gives gets the value of the
 //! step before.
 
 mod aerodynamics;
 mod airspeed;
+mod control;
+mod engine;
 mod external;
 mod ground;
 mod look;
+mod magnetic;
 mod motion;
 mod program;
 
 pub use airspeed::mach_of_calibrated;
 use look::{Look, Results, Surface, viewed};
+use magnetic::Magnetic;
 use rustaerial_math::{Real, Vec3};
 use rustaerial_model::aircraft::{AircraftWork, Part, Source, View};
 use rustaerial_model::{ForceStage, Forces, Model, StageInput};
@@ -26,6 +30,8 @@ use rustaerial_model::{ForceStage, Forces, Model, StageInput};
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct AircraftForces<T> {
     surface: Surface<T>,
+    /// For the control systems that measure it.
+    magnetic: Option<Magnetic<T>>,
 }
 
 impl<T: Real> AircraftForces<T> {
@@ -33,7 +39,14 @@ impl<T: Real> AircraftForces<T> {
     #[must_use]
     pub fn new(model: &Model<T>) -> Option<Self> {
         let surface = Surface::new(model.options().place);
-        (!model.aircraft().is_empty()).then_some(Self { surface })
+        (!model.aircraft().is_empty()).then_some(Self { surface, magnetic: None })
+    }
+
+    /// Adds the magnetic field, if a control system measures it. Needed for steps, and not to
+    /// [`read`](Self::read) values.
+    #[must_use]
+    pub fn with_magnetic_field(self, model: &Model<T>) -> Self {
+        Self { magnetic: Magnetic::new(model), ..self }
     }
 
     /// The value of an aircraft under one of its names, in the unit of that name.
@@ -57,6 +70,8 @@ impl<T: Real> AircraftForces<T> {
             Source::Stored(place) => aircraft.stored + place < aircraft.numbers.end,
             Source::Register(register) => register.index() < aircraft.registers,
             Source::Ground(contact, _) => contact < aircraft.ground.contacts.len(),
+            Source::Engine(engine, _) => engine < aircraft.engines.len(),
+            Source::Magnetic(_) => false,
         };
         let work = work.get(number).filter(|_| is_there)?;
         let look = Look::new(aircraft, *input, self.surface);
@@ -89,6 +104,11 @@ impl<T: Real> ForceStage<T> for AircraftForces<T> {
             for load in &aircraft.loads[..aircraft.computed] {
                 work.registers[load.register.index()] = viewed(&look, &load.view, None);
             }
+            if !aircraft.engines.is_empty() {
+                engine::apply(&look, work);
+                publish(&look, Part::Engines, work);
+                bodies[aircraft.body].force += work.propulsion;
+            }
             aerodynamics::apply(&look, work);
             publish(&look, Part::Aerodynamics, work);
             ground::apply(&look, work);
@@ -119,18 +139,37 @@ impl<T: Real> ForceStage<T> for AircraftForces<T> {
             let Vec3 { x, y, z } = look.velocity_rates(accelerations);
             next[start + 1..start + 4].copy_from_slice(&[x, y, z]);
             aerodynamics::remember(&look, work, next);
+            engine::remember(&look, work, next);
             for load in &aircraft.loads {
                 if let Some(place) = load.remembered {
                     let results = Results { work, accelerations };
-                    let value = look.read(load.view.source, Some(results));
-                    // A function can be infinite where nothing uses it, such as a quotient at
-                    // rest. A state only has finite numbers.
-                    let most = T::from_f64(1e38);
-                    next[place] =
-                        value.select_less(-most, -most, most.select_less(value, most, value));
+                    next[place] = within_range(look.read(load.view.source, Some(results)));
                 }
             }
+            control::remember(&look, Results { work, accelerations }, next);
         }
         is_first
     }
+
+    fn control(
+        &self,
+        input: &StageInput<'_, T>,
+        works: &mut [AircraftWork<T>],
+        elapsed: T,
+        next: &mut [T],
+    ) {
+        for (aircraft, work) in input.model.aircraft().iter().zip(works) {
+            if !aircraft.control.is_empty() {
+                let look = Look::new(aircraft, *input, self.surface);
+                control::apply(&look, self.magnetic.as_ref(), work, elapsed, next);
+            }
+        }
+    }
+}
+
+/// A function can be infinite where nothing uses it, such as a quotient at rest. A state only has
+/// finite numbers.
+fn within_range<T: Real>(value: T) -> T {
+    let most = T::from_f64(1e38);
+    value.select_less(-most, -most, most.select_less(value, most, value))
 }

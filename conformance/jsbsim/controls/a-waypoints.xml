@@ -1,0 +1,69 @@
+<?xml version="1.0"?>
+<!-- Ways between places all over the earth, for references/controls_with_jsbsim.py. They are never
+     so near to each other, or so far, that the last digits of the places decide the direction. -->
+<flight_control name="waypoints">
+  <property> in/a </property>
+  <property> in/b </property>
+  <property> in/c </property>
+  <property> in/d </property>
+
+  <channel name="places">
+    <pure_gain name="own/latitude"> <input> in/a </input> <gain> 42 </gain> </pure_gain>
+    <pure_gain name="own/longitude"> <input> in/c </input> <gain> 60 </gain> </pure_gain>
+    <fcs_function name="own/other-latitude">
+      <function> <sum> <v> 3 </v> <product> <p> in/b </p> <v> 41 </v> </product> </sum> </function>
+    </fcs_function>
+    <fcs_function name="own/other-longitude">
+      <function> <sum> <v> 9 </v> <product> <p> in/d </p> <v> 11 </v> </product>
+        <p> own/longitude </p> </sum> </function>
+    </fcs_function>
+    <pure_gain name="own/latitude-rad">
+      <input> own/latitude </input> <gain> 0.0174 </gain>
+    </pure_gain>
+    <!-- Another way around the earth, and back. -->
+    <summer name="own/longitude-rad"> <input> in/c </input> <bias> 6 </bias> </summer>
+    <pure_gain name="own/near-latitude"> <input> own/latitude </input> <gain> 0.999 </gain> </pure_gain>
+    <summer name="own/near-longitude"> <input> own/longitude </input> <bias> 0.1 </bias> </summer>
+  </channel>
+
+  <channel name="ways">
+    <waypoint_heading name="out/heading" unit="DEG">
+      <target_latitude unit="DEG"> own/other-latitude </target_latitude>
+      <target_longitude unit="DEG"> own/other-longitude </target_longitude>
+      <source_latitude unit="DEG"> own/latitude </source_latitude>
+      <source_longitude unit="DEG"> own/longitude </source_longitude>
+    </waypoint_heading>
+    <waypoint_distance name="out/distance" unit="M">
+      <target_latitude unit="DEG"> own/other-latitude </target_latitude>
+      <target_longitude unit="DEG"> own/other-longitude </target_longitude>
+      <source_latitude unit="DEG"> own/latitude </source_latitude>
+      <source_longitude unit="DEG"> own/longitude </source_longitude>
+    </waypoint_distance>
+    <waypoint_heading name="out/near-heading">
+      <target_latitude unit="DEG"> own/near-latitude </target_latitude>
+      <target_longitude unit="DEG"> own/near-longitude </target_longitude>
+      <source_latitude unit="DEG"> own/latitude </source_latitude>
+      <source_longitude unit="DEG"> own/longitude </source_longitude>
+      <clipto> <min> -1.5 </min> <max> 1.6 </max> </clipto>
+    </waypoint_heading>
+    <waypoint_distance name="out/near-distance" unit="FT">
+      <target_latitude unit="DEG"> own/near-latitude </target_latitude>
+      <target_longitude unit="DEG"> own/near-longitude </target_longitude>
+      <source_latitude unit="DEG"> own/latitude </source_latitude>
+      <source_longitude unit="DEG"> own/longitude </source_longitude>
+    </waypoint_distance>
+    <waypoint_heading name="out/mixed-heading" unit="RAD">
+      <target_latitude unit="DEG"> own/other-latitude </target_latitude>
+      <target_longitude unit="DEG"> own/other-longitude </target_longitude>
+      <source_latitude unit="RAD"> own/latitude-rad </source_latitude>
+      <source_longitude> own/longitude-rad </source_longitude>
+    </waypoint_heading>
+    <waypoint_distance name="Waypoint Distance">
+      <target_latitude unit="DEG"> own/other-latitude </target_latitude>
+      <target_longitude unit="DEG"> own/other-longitude </target_longitude>
+      <source_latitude> own/latitude-rad </source_latitude>
+      <source_longitude> own/longitude-rad </source_longitude>
+      <output> out/mixed-distance </output>
+    </waypoint_distance>
+  </channel>
+</flight_control>

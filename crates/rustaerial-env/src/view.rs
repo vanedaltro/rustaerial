@@ -42,27 +42,25 @@ impl<'a, T: Real> View<'a, T> {
     /// Where the vehicle is in the world.
     #[must_use]
     pub fn position(&self) -> Vec3<T> {
-        vector(&self.state.positions, self.vehicle().positions)
+        self.vehicle().position(self.state)
     }
 
     /// Its attitude, which turns body axes into world axes.
     #[must_use]
     pub fn attitude(&self) -> Quat<T> {
-        let start = self.vehicle().positions + 3;
-        let q = &self.state.positions[start..start + 4];
-        Quat::new(q[0], q[1], q[2], q[3])
+        self.vehicle().attitude(self.state)
     }
 
     /// Its velocity, in world axes.
     #[must_use]
     pub fn velocity(&self) -> Vec3<T> {
-        vector(&self.state.velocities, self.vehicle().velocities)
+        self.vehicle().velocity(self.state)
     }
 
     /// How fast it turns, in body axes.
     #[must_use]
     pub fn turn_rate(&self) -> Vec3<T> {
-        vector(&self.state.velocities, self.vehicle().velocities + 3)
+        self.vehicle().turn_rate(self.state)
     }
 
     /// Up as the vehicle sees it: its z axis, in world axes.

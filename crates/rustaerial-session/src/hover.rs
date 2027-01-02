@@ -41,6 +41,10 @@ impl Session {
         let mut start = State::new(model);
         self.simulation.states().load(0, &mut start).map_err(failed)?;
         start.velocities.fill(0.0);
+        // A controller of the model would give others.
+        for controller in model.controllers() {
+            start.properties[controller.numbers.start] = 0.0;
+        }
         // On the floor, every control value that is too small keeps it still.
         let mut builder = (*self.builder).clone();
         builder.options.constraints.contact = ContactMode::Off;

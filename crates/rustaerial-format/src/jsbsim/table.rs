@@ -242,7 +242,7 @@ fn several(around: Element<'_>, level: usize, report: &mut Report) -> Option<Dat
 }
 
 /// Reads lines of numbers.
-fn layer(data: Element<'_>, report: &mut Report) -> Option<Layer> {
+pub(super) fn layer(data: Element<'_>, report: &mut Report) -> Option<Layer> {
     let lines = lines_of(data);
     let mut wrong = |place: &Place, text: String| {
         report.add(Message::error(place.clone(), text).about(data.name()));

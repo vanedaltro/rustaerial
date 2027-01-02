@@ -11,10 +11,11 @@ use crate::report::Report;
 
 /// Reads the sections of an aircraft that are not about its mass, which is that of the body. The
 /// result has no name, and is for the world. `origin` is where the body has its own in the
-/// drawing.
+/// drawing, and `timestep` that of the model in seconds.
 pub(crate) fn read_aircraft(
     element: Element<'_>,
     origin: Vec3<f64>,
+    timestep: f64,
     files: &dyn Files,
     report: &mut Report,
 ) -> AircraftSpec {
@@ -33,9 +34,10 @@ pub(crate) fn read_aircraft(
     let mut geometry = metrics.map_or_default(|element| metrics::read(*element, report));
     geometry.body_origin = origin;
     let aircraft = AircraftSpec::new("", BodyHandle::WORLD, geometry);
-    let mut compiler = Compiler::new(aircraft, files, report);
+    let mut compiler = Compiler::new(aircraft, timestep, files, report);
     read_sections(element, &sections, &mut compiler, |compiler| {
         properties::read_starts(element, &mut compiler.aircraft.properties, compiler.report);
+        properties::read_controls(element, &mut compiler.aircraft.properties, compiler.report);
     });
     compiler.aircraft
 }
@@ -79,7 +81,8 @@ pub(crate) fn read(
         }
     }
     let aircraft = AircraftSpec::new("", BodyHandle::WORLD, geometry);
-    let mut compiler = Compiler::new(aircraft, files, report);
+    // Nothing in it needs the timestep.
+    let mut compiler = Compiler::new(aircraft, 0.0, files, report);
     compiler.functions.is_si = is_si;
     let parts: Vec<_> = section.children().collect();
     properties::read_parts(&parts, &mut compiler.aircraft.properties, compiler.report);

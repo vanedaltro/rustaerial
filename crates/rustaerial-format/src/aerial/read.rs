@@ -66,6 +66,9 @@ pub(super) fn read<'a>(context: &mut Context<'a, '_>, blocks: &[(usize, Element<
         for element in block.children_named("aircraft") {
             reader.aircraft(element);
         }
+        for element in block.children_named("controller") {
+            reader.controller(element);
+        }
         reader.sensors(*block);
     }
     // The main file can name sensors of others, so all must be there.

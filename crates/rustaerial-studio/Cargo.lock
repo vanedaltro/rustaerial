@@ -5739,6 +5739,7 @@ dependencies = [
  "rustaerial-flight",
  "rustaerial-math",
  "rustaerial-model",
+ "rustaerial-sim",
 ]
 
 [[package]]

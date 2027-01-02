@@ -1,0 +1,76 @@
+<?xml version="1.0"?>
+<!-- Sensors and their faults, for references/controls_with_jsbsim.py. Random numbers differ, so
+     noise is not here. The aircraft does not turn and feels nothing, so what the last ones
+     measure is compared in crates/rustaerial-session/tests/controls_filters.rs. The magnetometer
+     is not in out/, because JSBSim takes another model of the field and the date of the computer. -->
+<flight_control name="sensors">
+  <property value="1"> in/a </property>
+  <property> in/switch-low </property>
+  <property> in/switch-high </property>
+  <property> in/switch-stuck </property>
+
+  <channel name="one error each">
+    <sensor name="out/perfect"> <input> in/a </input> </sensor>
+    <sensor name="out/lag"> <input> -in/a </input> <lag> 9 </lag> </sensor>
+    <sensor name="out/drift"> <input> in/a </input> <drift_rate> -0.3 </drift_rate> </sensor>
+    <sensor name="out/gain"> <input> in/a </input> <gain> 1.7 </gain> </sensor>
+    <sensor name="out/bias"> <input> in/a </input> <bias> 0.4 </bias> </sensor>
+    <sensor name="out/delay"> <input> in/a </input> <delay> 0.05 </delay> </sensor>
+    <sensor name="out/delay-of-frames">
+      <input> in/a </input> <delay type="frames"> 1 </delay>
+    </sensor>
+    <sensor name="out/coarse">
+      <input> in/a </input>
+      <quantization name="Coarse Step"> <bits> 3 </bits> <min> -1 </min> <max> 1.5 </max> </quantization>
+    </sensor>
+    <sensor name="out/fine">
+      <input> in/a </input>
+      <quantization> <bits> 12 </bits> <min> -2.5 </min> <max> 2.5 </max> </quantization>
+    </sensor>
+    <sensor name="out/limited">
+      <input> in/a </input> <clipto> <min> -0.5 </min> <max> 1 </max> </clipto>
+    </sensor>
+    <!-- JSBSim takes zero as if it was not there. -->
+    <sensor name="out/zeros">
+      <input> in/a </input> <lag> 0 </lag> <noise variation="PERCENT" distribution="UNIFORM"> 0 </noise> <drift_rate> 0 </drift_rate>
+      <gain> 0 </gain> <bias> 0 </bias> <delay> 0 </delay>
+    </sensor>
+  </channel>
+
+  <channel name="faults">
+    <summer> <input> in/switch-low </input> <output> fcs/all/malfunction/fail_low </output> </summer>
+    <summer> <input> in/switch-high </input> <output> fcs/all/malfunction/fail_high </output> </summer>
+    <summer> <input> in/switch-stuck </input> <output> fcs/all/malfunction/fail_stuck </output> </summer>
+    <sensor name="All">
+      <input> in/a </input>
+      <lag> 20 </lag> <drift_rate> 0.05 </drift_rate> <gain> 0.9 </gain> <bias> -0.1 </bias>
+      <delay> 0.04 </delay>
+      <quantization name="step-of-all"> <bits> 7 </bits> <min> -1.8 </min> <max> 1.8 </max> </quantization>
+      <clipto> <min> -1.7 </min> <max> 1.7 </max> </clipto>
+      <output> out/all </output>
+    </sensor>
+    <!-- What is above zero is a fault, and what is below is none. JSBSim shows 1 or 0 for it, so
+         its name is not in out/. -->
+    <summer>
+      <input> in/a </input> <output> broken/some/malfunction/fail_stuck </output>
+    </summer>
+    <sensor name="broken/some">
+      <input> in/a </input> <lag> 20 </lag> <output> out/some </output>
+    </sensor>
+  </channel>
+
+  <channel name="slow" execrate="3">
+    <sensor name="out/slow">
+      <input> in/a </input> <lag> 20 </lag> <drift_rate> 1 </drift_rate> <delay> 0.1 </delay>
+    </sensor>
+  </channel>
+
+  <channel name="motion">
+    <gyro name="out/gyro"> <axis> Y </axis> <lag> 3 </lag> </gyro>
+    <accelerometer name="out/accelerometer">
+      <axis> Z </axis> <location unit="M"> <x> 1 </x> </location> <bias> 2 </bias>
+      <orientation unit="DEG"> <pitch> 90 </pitch> </orientation>
+    </accelerometer>
+    <magnetometer name="earth/field"> <axis> X </axis> <location/> </magnetometer>
+  </channel>
+</flight_control>

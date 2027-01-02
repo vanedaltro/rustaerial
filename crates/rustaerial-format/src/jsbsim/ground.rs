@@ -242,6 +242,11 @@ fn contact(element: Element<'_>, compiler: &mut Compiler<'_>) -> ContactSpec {
 /// Turns the axes of a strut into those of the body. The angles are those of the aircraft as
 /// seen from the strut.
 fn orientation(element: Element<'_>, report: &mut crate::report::Report) -> Mat3<f64> {
+    attitude(angles(element, report)).transpose()
+}
+
+/// Roll, pitch and yaw in radians.
+pub(super) fn angles(element: Element<'_>, report: &mut crate::report::Report) -> Vec3<f64> {
     let mut angles = Vec3::ZERO;
     for child in element.children() {
         let angle = match child.name() {
@@ -256,8 +261,7 @@ fn orientation(element: Element<'_>, report: &mut crate::report::Report) -> Mat3
         };
         *angle = number(child, report).unwrap_or_default();
     }
-    let angles = angles * super::read::unit(element, Quantity::Angle, report);
-    attitude(angles).transpose()
+    angles * super::read::unit(element, Quantity::Angle, report)
 }
 
 /// Turns body axes, x forward, y left and z up, into level axes of the same kind for a roll to

@@ -11,6 +11,8 @@ use serde_json::Value;
 use tempfile::TempDir;
 
 pub const EXAMPLE: &str = "examples/quadrotor.xml";
+/// A drone with a controller that flies to places.
+pub const WAYPOINTS: &str = "examples/waypoint_drone.xml";
 /// A drawing without a model.
 pub const DRAWING: &str = "examples/cad/quadcopter.step";
 /// An aircraft of JSBSim, and a start for it.
@@ -28,7 +30,11 @@ pub fn folder() -> TempDir {
     let folder = tempfile::tempdir().unwrap();
     fs::create_dir_all(folder.path().join("examples/cad")).unwrap();
     fs::create_dir_all(folder.path().join("examples/aircraft/sailplane")).unwrap();
-    for file in [EXAMPLE, DRAWING, SAILPLANE, LAUNCH] {
+    fs::create_dir_all(folder.path().join("examples/aircraft/courier/Engines")).unwrap();
+    let courier = ["courier.xml", "launch.xml", "Engines/motor.xml", "Engines/propeller.xml"]
+        .map(|file| format!("examples/aircraft/courier/{file}"));
+    let files = [EXAMPLE, WAYPOINTS, DRAWING, SAILPLANE, LAUNCH].map(str::to_owned);
+    for file in files.iter().chain(&courier) {
         fs::copy(repository().join(file), folder.path().join(file)).unwrap();
     }
     folder

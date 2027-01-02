@@ -132,6 +132,23 @@ fn converted(root: &Path) -> Model {
     Model { files: vec![(main.clone(), file.text.into_bytes())], main, start: None }
 }
 
+/// An aircraft for each control system that is compared with JSBSim, by the name of its file.
+pub fn control_systems(root: &Path) -> Vec<(String, String)> {
+    let mut all = Vec::new();
+    for path in in_folder(&root.join("conformance/jsbsim/controls")) {
+        let text = fs::read_to_string(&path).unwrap();
+        let (_, section) = text.split_once("?>").unwrap();
+        let text = format!(
+            "<fdm_config name='a'><metrics/><ground_reactions/>
+            <mass_balance><ixx>1</ixx><iyy>1</iyy><izz>1</izz><emptywt>1</emptywt></mass_balance>
+            {section}</fdm_config>"
+        );
+        all.push((path.file_name().unwrap().to_str().unwrap().to_owned(), text));
+    }
+    assert!(all.len() > 2, "control systems are missing");
+    all
+}
+
 /// The example with the aerodynamics of an aircraft on its body.
 fn winged(root: &Path) -> Model {
     let read = |path| fs::read_to_string(root.join(path)).unwrap();
@@ -182,7 +199,7 @@ impl Random {
 
 impl Corpus {
     /// The models that other tests compare with MuJoCo, also those with contacts and
-    /// limits, and the example. Those with an aerial block come in both forms.
+    /// limits, and two examples. Those with an aerial block come in both forms.
     pub fn read() -> Self {
         let root = Path::new(env!("CARGO_MANIFEST_DIR"));
         let mut models = Vec::new();
@@ -193,12 +210,20 @@ impl Corpus {
                 models.push(Model { main: main.clone(), start: None, files: files.clone() });
             }
         }
-        let example = fs::read(root.join("../../examples/quadrotor.xml")).unwrap();
-        let main = "quadrotor.xml".to_owned();
-        models.push(Model { files: vec![(main.clone(), example)], start: None, main });
-        for name in ["brick", "functions", "glider", "trike", "wing"] {
+        for name in ["quadrotor.xml", "waypoint_drone.xml"] {
+            let example = fs::read(root.join("../../examples").join(name)).unwrap();
+            models.push(Model {
+                files: vec![(name.to_owned(), example)],
+                start: None,
+                main: name.to_owned(),
+            });
+        }
+        let own = "../../conformance/jsbsim/aircraft";
+        let aircraft =
+            ["brick", "functions", "glider", "mule", "trike", "wing"].map(|it| (own, it));
+        for (place, name) in aircraft.into_iter().chain([("../../examples/aircraft", "courier")]) {
             let mut files = Vec::new();
-            let folder = root.join("../../conformance/jsbsim/aircraft").join(name);
+            let folder = root.join(place).join(name);
             read_files(&folder, "", &mut files);
             let main = format!("{name}.xml");
             let others: Vec<_> = files.iter().filter(|(other, _)| *other != main).collect();
@@ -210,6 +235,13 @@ impl Corpus {
                 });
             }
             models.push(Model { main, start: None, files });
+        }
+        for (main, text) in control_systems(&root.join("../..")) {
+            models.push(Model {
+                files: vec![(main.clone(), text.into_bytes())],
+                main,
+                start: None,
+            });
         }
         models.push(winged(&root.join("../..")));
         models.push(converted(&root.join("../..")));

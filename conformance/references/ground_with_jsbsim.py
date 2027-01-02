@@ -15,6 +15,7 @@ import math
 import sys
 import tempfile
 import xml.etree.ElementTree as ElementTree
+from functools import cache
 from pathlib import Path
 
 import jsbsim
@@ -58,13 +59,16 @@ METRIC_TOLERANCE = 1e-4
 CENTER_TOLERANCE = 1e-5
 
 
-def program_for(root, name, folder):
-    """JSBSim with an aircraft, and without files that it writes."""
+def program_for(root, name, folder, rate=None):
+    """JSBSim with an aircraft, and without files that it writes. Parts of control systems keep
+    the step that there is while they are loaded, so another `rate` has to be known here."""
     jsbsim.FGJSBBase().debug_lvl = 0
     program = jsbsim.FGFDMExec(str(root))
     program.set_debug_level(0)
     program.disable_output()
     program.set_output_path(folder)
+    if rate:
+        program.set_dt(1 / rate)
     if not program.load_model(name):
         raise Problem(f"JSBSim does not load {name}")
     return program
@@ -113,18 +117,28 @@ def distance(ours, theirs, least=0.0):
     return math.dist(ours, theirs) / size if size else 0.0
 
 
+@cache
+def refused(root):
+    """Aircraft that JSBSim does not fly, and why."""
+    found = {}
+    for name in aircraft_of(root):
+        with tempfile.TemporaryDirectory() as folder:
+            problem = begin(program_for(root, name, folder))
+            if problem:
+                found[name] = problem
+    return found
+
+
 def masses(root):
     """The differences of the masses of all aircraft."""
-    names = aircraft_of(root)
+    yield from refused(root).items()
+    names = [name for name in aircraft_of(root) if name not in refused(root)]
     files = [str(root / "aircraft" / name / f"{name}.xml") for name in names]
     answers = ask([{"file": file, "read": MASS + CENTER + INERTIA} for file in files])
     for name, answer in zip(names, answers, strict=True):
         with tempfile.TemporaryDirectory() as folder:
             program = program_for(root, name, folder)
-            problem = begin(program)
-            if problem:
-                yield name, problem
-                continue
+            begin(program)
             theirs = [[program[path] for path in group] for group in (MASS, CENTER, INERTIA)]
         ours = [[answer["values"][path] for path in group] for group in (MASS, CENTER, INERTIA)]
         yield name, [
@@ -165,7 +179,8 @@ def matrix_of(attitude):
 
 def starts(root):
     """The differences of all starts."""
-    files = [(name, start) for name in aircraft_of(root) for start in starts_of(root, name)]
+    names = [name for name in aircraft_of(root) if name not in refused(root)]
+    files = [(name, start) for name in names for start in starts_of(root, name)]
     paths_of = bodies(root, sorted({name for name, _ in files}))
     paths = [path for group, _, _ in START.values() for path in group]
     questions = [

@@ -21,10 +21,7 @@
 <output><rate/></output>
 </fdm_config>
 @ x.xml
-<system name="x"><broken></system>
-> x.xml:1:26: warning: the XML is malformed: expected 'broken' tag, not 'system'
-> main.xml:3:1: warning: <flight_control>: this is not simulated yet; add-flight-control brings it
-> main.xml:4:1: warning: <system>: this is not simulated yet; add-flight-control brings it
+<system name="x"><channel name="d"/></system>
 > main.xml:5:1: warning: <propulsion>: this is not simulated yet; add-engine-library brings it
 > main.xml:5:21: warning: <engine>: there is no file 'Engines/y.xml', nor 'engines/y.xml', 'Engine/y.xml', 'engine/y.xml', '../../engine/y.xml'
 > main.xml:5:40: warning: <thruster>: there is no file 'Engines/z.xml', nor 'engines/z.xml', 'Engine/z.xml', 'engine/z.xml', '../../engine/z.xml'

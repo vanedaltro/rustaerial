@@ -93,8 +93,8 @@
 > main.xml:1:9: error: <include>: an include must be empty
 # Entities (accepted by MuJoCo)
 <!DOCTYPE mujoco [<!ENTITY a "b">]>
-<mujoco/>
-> main.xml:1:1: error: the XML is malformed: entity declarations are not supported
+<mujoco model="&a;"/>
+> main.xml:2:16: error: the XML is malformed: entities that the file declares itself are not supported; write what this one stands for
 # JSBSim file
 <fdm_config/>
 > main.xml:1:1: error: <fdm_config>: the aircraft needs a <metrics> section

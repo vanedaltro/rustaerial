@@ -24,7 +24,6 @@
 > main.xml:8:23: error: <property>: 'fixed' must be 'true' or 'false'
 > main.xml:9:3: warning: <wings>: an aircraft does not have this section, so it has no effect
 > main.xml:10:12: error: <metrics>: only an aircraft of JSBSim can have a section in another file; put what it holds here
-> main.xml:11:3: warning: <flight_control>: this is not simulated yet; add-flight-control brings it
 > main.xml:12:54: error: <p>: function 'l' uses the property 'own/tree', which nothing defines
 > main.xml:14:20: error: <aircraft>: there is no body 'c'
 > main.xml:14:29: error: <aircraft>: unknown attribute 'metrics'

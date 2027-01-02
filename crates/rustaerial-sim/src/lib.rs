@@ -55,6 +55,7 @@
 
 mod backend;
 mod cpu;
+pub mod multirotor;
 mod simulation;
 mod team;
 

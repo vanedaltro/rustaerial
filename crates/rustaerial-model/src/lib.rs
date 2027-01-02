@@ -42,6 +42,7 @@ pub mod aircraft;
 mod batch;
 mod builder;
 mod contact;
+mod controller;
 mod equality;
 mod error;
 mod force;
@@ -70,6 +71,7 @@ pub use contact::{
     HeightFieldSpec, JointFrictionLoss, JointLimit, Limit, MeshFace, PairSpec, Shape, ShapePair,
     ShapeSpec, Softness, SoftnessMix, Solid, Visibility, convex_hull, most_contacts_between,
 };
+pub use controller::{ControlLevel, Controller, ControllerSettings, ControllerSpec};
 pub use equality::{
     DescribedPoses, Equality, EqualityKind, EqualityKindSpec, EqualitySpec, HeldPlace, JointPlace,
     Polynomial,

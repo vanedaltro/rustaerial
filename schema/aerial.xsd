@@ -19,6 +19,7 @@
       <xs:element name="drag" type="drag"/>
       <xs:element name="aerodynamics" type="aerodynamics"/>
       <xs:element name="aircraft" type="aircraft"/>
+      <xs:element name="controller" type="controller"/>
       <xs:element name="barometer" type="barometer"/>
       <xs:element name="airspeed" type="airspeed"/>
       <xs:element name="gps_position" type="gps_position"/>
@@ -827,7 +828,7 @@
   </xs:complexType>
   <xs:complexType name="aircraft">
     <xs:annotation>
-      <xs:documentation>An aircraft with the sections and units of JSBSim: metrics, ground_reactions, aerodynamics and external_reactions. The ground is at z = 0. Its mass is that of the body. A property gives a number a start, and with fixed="true" it never changes.</xs:documentation>
+      <xs:documentation>An aircraft with the sections and units of JSBSim: metrics, ground_reactions, aerodynamics, external_reactions, propulsion with electric motors, and the control systems system, autopilot and flight_control. The ground is at z = 0. Its mass is that of the body. A property gives a number a start, and with fixed="true" it never changes.</xs:documentation>
     </xs:annotation>
     <xs:sequence>
       <xs:any minOccurs="0" maxOccurs="unbounded" processContents="skip"/>
@@ -845,6 +846,80 @@
     <xs:attribute name="origin" type="length_3">
       <xs:annotation>
         <xs:documentation>Where the origin of the body is in the axes of the sections, which point back, right and up; 0 0 0 m if left out. In m if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+  <xs:complexType name="controller">
+    <xs:annotation>
+      <xs:documentation>A controller that flies a body with rotors. What it has to know about the body and its rotors follows from the model, and a gain that is left out does too. It is an extension: MuJoCo and JSBSim have none.</xs:documentation>
+    </xs:annotation>
+    <xs:attribute name="name" type="xs:string">
+      <xs:annotation>
+        <xs:documentation>Its name, for others to refer to.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="body" use="required" type="xs:string">
+      <xs:annotation>
+        <xs:documentation>The body with the free joint.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="level" use="required">
+      <xs:annotation>
+        <xs:documentation>What it is told. mixer: thrust in N and torque in N m. rates: thrust in weights and turn rates. attitude: thrust in weights, roll, pitch and how fast the heading changes. velocity: velocity in world axes and how fast the heading changes. position: a place and the heading, at first those of the body.</xs:documentation>
+      </xs:annotation>
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:enumeration value="mixer"/>
+          <xs:enumeration value="rates"/>
+          <xs:enumeration value="attitude"/>
+          <xs:enumeration value="velocity"/>
+          <xs:enumeration value="position"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="rate" type="rate">
+      <xs:annotation>
+        <xs:documentation>How often it works, at most once in a step; 500 Hz if left out. In Hz if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="rate_gain" type="number">
+      <xs:annotation>
+        <xs:documentation>How much of an error of the turn rates about x and y is gone per second.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="yaw_gain" type="number">
+      <xs:annotation>
+        <xs:documentation>The same for the turn rate about z.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="attitude_gain" type="number">
+      <xs:annotation>
+        <xs:documentation>The same for the attitude.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="velocity_gain" type="number">
+      <xs:annotation>
+        <xs:documentation>The same for the velocity.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="position_gain" type="number">
+      <xs:annotation>
+        <xs:documentation>The same for the position.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="most_rate" type="rate_of_turn_3">
+      <xs:annotation>
+        <xs:documentation>The fastest turn about each axis that the levels above rates ask for; 5 5 2 rad/s if left out. In rad/s if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="most_tilt" type="angle">
+      <xs:annotation>
+        <xs:documentation>The largest tilt that the levels velocity and position ask for; 0.6 rad if left out. In rad if there is no unit behind it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="most_speed" type="velocity_3">
+      <xs:annotation>
+        <xs:documentation>The highest speed along each axis of the world that the level position asks for; 3 3 2 m/s if left out. In m/s if there is no unit behind it.</xs:documentation>
       </xs:annotation>
     </xs:attribute>
   </xs:complexType>
@@ -1144,6 +1219,11 @@
   <xs:simpleType name="rate">
     <xs:restriction base="xs:string">
       <xs:pattern value="\s*[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?(\s+(Hz|kHz))?\s*"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="rate_of_turn_3">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="\s*[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?(\s+[+\-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+\-]?[0-9]+)?){2}(\s+(rad/s|deg/s|mdeg/s|deg/h|rpm))?\s*"/>
     </xs:restriction>
   </xs:simpleType>
   <xs:simpleType name="reading_1">

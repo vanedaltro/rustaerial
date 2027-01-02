@@ -28,6 +28,65 @@ fn launched(file: &Path, changes: Vec<Change>) -> Session {
     load(&LoadRequest { keyframe: Some("launch".into()), changes, ..LoadRequest::file(file) })
 }
 
+/// A minute of the courier under power with its own control system, a row every half a second.
+/// `conformance/references/power_with_jsbsim.py` made it, and also compares the F450.
+const POWERED: &str = include_str!("data/courier-flight.csv");
+
+fn courier() -> PathBuf {
+    sailplane().with_file_name("../courier/courier.xml")
+}
+
+/// A climb, a turn to the right, and faster: an electric engine, a propeller, and channels for
+/// all controls, of which one runs in every fourth step.
+#[test]
+fn a_flight_under_power_is_that_of_jsbsim() {
+    let mut session = launched(&courier(), Vec::new());
+    assert!(session.warnings().is_empty(), "{:?}", session.warnings());
+    let mut lines = POWERED.lines();
+    let names: Vec<_> = lines.next().unwrap().split(',').collect();
+    let mut rows = 0;
+    for (row, line) in (0..).zip(lines) {
+        rows += 1;
+        let begin = f64::from(row) * 0.5;
+        let pitch = if begin < 5.0 {
+            0.06
+        } else if begin < 15.0 {
+            0.2
+        } else {
+            0.05
+        };
+        let roll = if (20.0..35.0).contains(&begin) { 0.5 } else { 0.0 };
+        let speed = if begin < 40.0 { 50.0 } else { 60.0 };
+        for (name, value) in
+            [("hold/pitch-rad", pitch), ("hold/roll-rad", roll), ("hold/speed-fps", speed)]
+        {
+            session.change(&[Change::new(name, value)]).unwrap();
+        }
+        session.step(60).unwrap();
+        let theirs: Vec<f64> = line.split(',').map(|cell| cell.parse().unwrap()).collect();
+        assert!((session.time() - theirs[0]).abs() < 1e-9);
+        // With smaller steps in both programs, the differences get smaller with them.
+        for (name, theirs) in names.iter().zip(theirs).skip(1) {
+            let mut apart = number(&session, name, 0) - theirs;
+            let most = match *name {
+                "position/h-sl-ft" => 0.1,
+                "fcs/throttle-cmd-norm" => 0.005,
+                "propulsion/engine/propeller-rpm" => 25.0,
+                "propulsion/engine/thrust-lbs" => 0.02,
+                "fcs/elevator-pos-rad" => 0.003,
+                _ if name.starts_with("attitude/") => {
+                    apart = (apart + PI).rem_euclid(2.0 * PI) - PI;
+                    0.2_f64.to_radians()
+                }
+                // What the difference of the heading does to 60 ft/s.
+                _ => 0.2,
+            };
+            assert!(apart.abs() < most, "{name} at {begin} s: {apart}");
+        }
+    }
+    assert_eq!(rows, 120);
+}
+
 #[test]
 fn a_glide_of_a_minute_is_that_of_jsbsim() {
     let mut session = launched(&sailplane(), Vec::new());
@@ -134,10 +193,10 @@ fn a_conversion_says_what_it_cannot_do() {
         &aircraft,
         "<fdm_config name='world'><metrics/><ground_reactions/>
         <mass_balance><ixx>1</ixx><iyy>1</iyy><izz>1</izz><emptywt>2</emptywt></mass_balance>
-        <flight_control><channel name='c'><pure_gain name='Flap Gain'><input>fcs/flap-cmd-norm</input>
-        </pure_gain></channel></flight_control>
+        <flight_control><channel name='c'><pure_gain name='Flap Gain'><input>propulsion/engine/thrust-lbs</input>
+        <gain>2</gain></pure_gain></channel></flight_control>
         <aerodynamics><property value='3'>aero/share</property>
-        <axis name='DRAG'><function><sum><p>fcs/flap-gain</p><p>aero/share</p>
+        <axis name='DRAG'><function><sum><p>fcs/flap-gain</p><p>propulsion/engine[1]/thrust-lbs</p><p>aero/share</p>
         <p>inertia/empty-weight-lbs</p></sum></function></axis></aerodynamics></fdm_config>",
     )
     .unwrap();
@@ -146,9 +205,12 @@ fn a_conversion_says_what_it_cannot_do() {
     assert_eq!(summary.warnings.len(), 2, "{:?}", summary.warnings);
     let session = load(&LoadRequest::file(&new));
     assert!(session.warnings().is_empty(), "{:?}", session.warnings());
-    for (name, value) in
-        [("fcs/flap-gain", 0.0), ("aero/share", 3.0), ("inertia/empty-weight-lbs", 2.0)]
-    {
+    for (name, value) in [
+        ("fcs/flap-gain", 0.0),
+        ("propulsion/engine[1]/thrust-lbs", 0.0),
+        ("aero/share", 3.0),
+        ("inertia/empty-weight-lbs", 2.0),
+    ] {
         assert_eq!(session.read(name, 0).unwrap(), Data::Number(value), "{name}");
     }
     assert!(number(&session, "forces/fbx-aero-lbs", 0).abs() > 0.0);

@@ -1,0 +1,253 @@
+<?xml version="1.0"?>
+<!--
+  A small electric aircraft that flies itself, with the elements of JSBSim. Both rustaerial and
+  JSBSim open it. The numbers are typical of a model aircraft of 1.8 m, and follow no real one.
+  docs/jsbsim-aircraft.md flies it. The start is in launch.xml.
+-->
+<fdm_config name="courier" version="2.0" release="BETA">
+  <metrics>
+    <wingarea unit="M2"> 0.45 </wingarea>
+    <wingspan unit="M"> 1.8 </wingspan>
+    <chord unit="M"> 0.25 </chord>
+    <htailarea unit="M2"> 0.07 </htailarea>
+    <htailarm unit="M"> 0.75 </htailarm>
+    <vtailarea unit="M2"> 0.04 </vtailarea>
+    <vtailarm unit="M"> 0.75 </vtailarm>
+    <location name="AERORP" unit="M"> <x> 0.42 </x> <y> 0 </y> <z> 0.03 </z> </location>
+    <location name="EYEPOINT" unit="M"> <x> 0.1 </x> <y> 0 </y> <z> 0 </z> </location>
+  </metrics>
+
+  <mass_balance>
+    <ixx unit="KG*M2"> 0.16 </ixx>
+    <iyy unit="KG*M2"> 0.13 </iyy>
+    <izz unit="KG*M2"> 0.27 </izz>
+    <emptywt unit="KG"> 2.4 </emptywt>
+    <location name="CG" unit="M"> <x> 0.4 </x> <y> 0 </y> <z> 0 </z> </location>
+  </mass_balance>
+
+  <ground_reactions>
+    <contact type="STRUCTURE" name="nose">
+      <location unit="M"> <x> 0.1 </x> <y> 0 </y> <z> -0.1 </z> </location>
+      <static_friction> 0.5 </static_friction>
+      <dynamic_friction> 0.4 </dynamic_friction>
+      <spring_coeff unit="N/M"> 2000 </spring_coeff>
+      <damping_coeff unit="N/M/SEC"> 40 </damping_coeff>
+    </contact>
+    <contact type="STRUCTURE" name="belly">
+      <location unit="M"> <x> 0.7 </x> <y> 0 </y> <z> -0.1 </z> </location>
+      <static_friction> 0.5 </static_friction>
+      <dynamic_friction> 0.4 </dynamic_friction>
+      <spring_coeff unit="N/M"> 2000 </spring_coeff>
+      <damping_coeff unit="N/M/SEC"> 40 </damping_coeff>
+    </contact>
+  </ground_reactions>
+
+  <propulsion>
+    <engine file="motor">
+      <thruster file="propeller">
+        <location unit="M"> <x> 0 </x> <y> 0 </y> <z> 0 </z> </location>
+        <!-- A little down and to the right, against the torque of the propeller. -->
+        <orient unit="DEG"> <roll> 0 </roll> <pitch> -2 </pitch> <yaw> 1 </yaw> </orient>
+        <sense> 1 </sense>
+      </thruster>
+    </engine>
+  </propulsion>
+
+  <flight_control name="hold">
+    <!-- What it shall do. These can be changed at any time. -->
+    <property value="0.06"> hold/pitch-rad </property>
+    <property value="0"> hold/roll-rad </property>
+    <property value="50"> hold/speed-fps </property>
+
+    <!-- Each channel runs while its switch is not zero. Set a switch to zero to move the surface
+         from outside, and the other channels go on. -->
+    <property value="1"> hold/pitch-is-on </property>
+    <property value="1"> hold/roll-is-on </property>
+    <property value="1"> hold/yaw-is-on </property>
+    <property value="1"> hold/speed-is-on </property>
+
+    <channel name="Pitch" execute="hold/pitch-is-on">
+      <summer name="hold/pitch-error">
+        <input> attitude/theta-rad </input>
+        <input> -hold/pitch-rad </input>
+      </summer>
+      <!-- It stops to learn while the elevator cannot do more. -->
+      <pid name="hold/pitch-order">
+        <input> hold/pitch-error </input>
+        <kp> 1.2 </kp>
+        <ki> 0.8 </ki>
+        <trigger> fcs/elevator/saturated </trigger>
+      </pid>
+      <summer name="hold/elevator">
+        <input> hold/pitch-order </input>
+        <input> hold/pitch-damping </input>
+      </summer>
+      <pure_gain name="hold/pitch-damping">
+        <input> velocities/q-rad_sec </input>
+        <gain> 0.15 </gain>
+      </pure_gain>
+      <actuator name="fcs/elevator">
+        <input> hold/elevator </input>
+        <lag> 30 </lag>
+        <rate_limit> 6 </rate_limit>
+        <clipto> <min> -0.4 </min> <max> 0.4 </max> </clipto>
+        <output> fcs/elevator-pos-rad </output>
+      </actuator>
+    </channel>
+
+    <channel name="Roll" execute="hold/roll-is-on">
+      <summer name="hold/roll-error">
+        <input> hold/roll-rad </input>
+        <input> -attitude/phi-rad </input>
+      </summer>
+      <pure_gain name="hold/roll-damping">
+        <input> velocities/p-rad_sec </input>
+        <gain> -0.06 </gain>
+      </pure_gain>
+      <pure_gain name="hold/roll-order">
+        <input> hold/roll-error </input>
+        <gain> 0.6 </gain>
+      </pure_gain>
+      <summer name="hold/aileron">
+        <input> hold/roll-order </input>
+        <input> hold/roll-damping </input>
+      </summer>
+      <actuator name="fcs/aileron">
+        <input> hold/aileron </input>
+        <lag> 30 </lag>
+        <rate_limit> 6 </rate_limit>
+        <clipto> <min> -0.35 </min> <max> 0.35 </max> </clipto>
+        <output> fcs/left-aileron-pos-rad </output>
+      </actuator>
+    </channel>
+
+    <channel name="Yaw" execute="hold/yaw-is-on">
+      <!-- Dampens fast turns only, so that it does not work against a curve. -->
+      <washout_filter name="hold/fast-yaw">
+        <input> velocities/r-rad_sec </input>
+        <c1> 1 </c1>
+      </washout_filter>
+      <pure_gain name="fcs/rudder">
+        <input> hold/fast-yaw </input>
+        <gain> -0.3 </gain>
+        <clipto> <min> -0.3 </min> <max> 0.3 </max> </clipto>
+        <output> fcs/rudder-pos-rad </output>
+      </pure_gain>
+    </channel>
+
+    <!-- The speed changes slowly, so a quarter of the steps is enough. In each step the position
+         of the throttle begins as its command, so a channel with pauses has to set the command. -->
+    <channel name="Speed" execute="hold/speed-is-on" execrate="4">
+      <summer name="hold/speed-error">
+        <input> hold/speed-fps </input>
+        <input> -velocities/vt-fps </input>
+      </summer>
+      <pid name="hold/throttle">
+        <input> hold/speed-error </input>
+        <kp> 0.06 </kp>
+        <ki> 0.02 </ki>
+        <clipto> <min> 0 </min> <max> 1 </max> </clipto>
+      </pid>
+      <pure_gain name="fcs/motor">
+        <input> hold/throttle </input>
+        <gain> 1 </gain>
+        <output> fcs/throttle-cmd-norm </output>
+      </pure_gain>
+    </channel>
+  </flight_control>
+
+  <aerodynamics>
+    <function name="aero/lift-coefficient">
+      <sum>
+        <table>
+          <independentVar lookup="row"> aero/alpha-rad </independentVar>
+          <tableData>
+            -1.57   0.0
+            -0.25  -0.8
+            -0.15  -0.45
+             0.2    1.2
+             0.27   1.3
+             0.4    0.9
+             1.57   0.0
+          </tableData>
+        </table>
+        <product> <p> fcs/elevator-pos-rad </p> <v> 0.35 </v> </product>
+      </sum>
+    </function>
+
+    <axis name="LIFT">
+      <function name="aero/lift">
+        <product> <p> aero/qbar-area </p> <p> aero/lift-coefficient </p> </product>
+      </function>
+    </axis>
+
+    <axis name="DRAG">
+      <function name="aero/drag">
+        <product>
+          <p> aero/qbar-area </p>
+          <sum>
+            <v> 0.035 </v>
+            <product>
+              <v> 0.055 </v> <p> aero/lift-coefficient </p> <p> aero/lift-coefficient </p>
+            </product>
+          </sum>
+        </product>
+      </function>
+    </axis>
+
+    <axis name="SIDE">
+      <function name="aero/side">
+        <product> <p> aero/qbar-area </p> <p> aero/beta-rad </p> <v> -0.3 </v> </product>
+      </function>
+    </axis>
+
+    <axis name="ROLL">
+      <function name="aero/roll">
+        <product>
+          <p> aero/qbar-area </p> <p> metrics/bw-ft </p>
+          <sum>
+            <product> <p> aero/beta-rad </p> <v> -0.06 </v> </product>
+            <product> <p> fcs/left-aileron-pos-rad </p> <v> 0.18 </v> </product>
+            <product>
+              <p> aero/bi2vel </p> <p> velocities/p-aero-rad_sec </p> <v> -0.48 </v>
+            </product>
+            <product>
+              <p> aero/bi2vel </p> <p> velocities/r-aero-rad_sec </p> <v> 0.1 </v>
+            </product>
+          </sum>
+        </product>
+      </function>
+    </axis>
+
+    <axis name="PITCH">
+      <function name="aero/pitch">
+        <product>
+          <p> aero/qbar-area </p> <p> metrics/cbarw-ft </p>
+          <sum>
+            <v> 0.05 </v>
+            <product> <p> aero/alpha-rad </p> <v> -0.7 </v> </product>
+            <product> <p> fcs/elevator-pos-rad </p> <v> -1.0 </v> </product>
+            <product>
+              <p> aero/ci2vel </p> <p> velocities/q-aero-rad_sec </p> <v> -14 </v>
+            </product>
+          </sum>
+        </product>
+      </function>
+    </axis>
+
+    <axis name="YAW">
+      <function name="aero/yaw">
+        <product>
+          <p> aero/qbar-area </p> <p> metrics/bw-ft </p>
+          <sum>
+            <product> <p> aero/beta-rad </p> <v> 0.09 </v> </product>
+            <product> <p> fcs/rudder-pos-rad </p> <v> 0.06 </v> </product>
+            <product>
+              <p> aero/bi2vel </p> <p> velocities/r-aero-rad_sec </p> <v> -0.12 </v>
+            </product>
+          </sum>
+        </product>
+      </function>
+    </axis>
+  </aerodynamics>
+</fdm_config>

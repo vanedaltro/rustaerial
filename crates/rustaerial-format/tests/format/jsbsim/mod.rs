@@ -1,6 +1,7 @@
 //! Aircraft of JSBSim. `conformance/references/with_jsbsim.py` compares them with JSBSim.
 
 pub(crate) mod aerodynamics;
+mod controls;
 mod convert;
 mod ground;
 
@@ -8,10 +9,9 @@ use std::cell::Cell;
 use std::path::{Path, PathBuf};
 use std::{fs, io};
 
-use rustaerial_format::{Files, Loaded, Loader, Memory, Severity, load_file};
+use rustaerial_format::{Files, Loaded, Loader, Memory, load_file};
 use rustaerial_math::Vec3;
 use rustaerial_model::JointKind;
-use rustaerial_model::aircraft::Missing;
 
 use crate::mistakes::{Example, examples};
 
@@ -115,22 +115,6 @@ fn a_file_is_read_once_for_all_parts_that_name_it() {
     assert_eq!(stored.iter().find(|stored| stored.name == "own/x").unwrap().start, 3.0);
 }
 
-#[test]
-fn parts_of_a_control_system_give_names_that_come_later() {
-    let text = aircraft(
-        "<flight_control><channel name='all'><fcs_function name='Pitch Sum'>
-            <output>fcs/own-output</output></fcs_function></channel></flight_control>
-        <system><channel name='b'><pid name='ap/hold'/></channel></system>",
-    );
-    let loaded = Loader::new().load_text(&text, "a.xml").unwrap();
-    let mut properties = loaded.builder.aircraft()[0].properties.clone();
-    for name in ["fcs/pitch-sum", "fcs/own-output", "ap/hold", "ap/hold/kp"] {
-        let found = properties.find(name, &[]);
-        assert_eq!(found, Err(Missing::Later("add-flight-control")), "{name}");
-    }
-    assert_eq!(properties.find("ap/other", &[]), Err(Missing::Unknown));
-}
-
 /// The aircraft that JSBSim publishes. None of its files are in this repository, because of
 /// its licence. `with_jsbsim.py --fetch` gets them at a fixed commit and compares their
 /// checksum, and `RUSTAERIAL_JSBSIM` says where they are.
@@ -161,9 +145,7 @@ fn published_aircraft_have_no_mistakes_in_their_files() {
     let names = names_in(&folder);
     for name in &names {
         if let Err(error) = load_file(folder.join(format!("aircraft/{name}/{name}.xml"))) {
-            let errors = error.report.messages().iter().filter(|m| m.severity == Severity::Error);
-            let errors: Vec<_> = errors.map(ToString::to_string).collect();
-            failures.push(format!("{name}:\n{}", errors.join("\n")));
+            failures.push(format!("{name}:\n{error}"));
         }
     }
     println!("{} aircraft", names.len());

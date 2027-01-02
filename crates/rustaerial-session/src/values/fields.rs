@@ -47,6 +47,7 @@ pub(crate) enum Owner {
     Rotor(usize),
     Battery(usize),
     Drag(usize),
+    Controller(usize),
     Shape(usize),
     Pair(usize),
     Sensor(usize),
@@ -315,6 +316,9 @@ pub(crate) fn fields<'a>(
             rotor.map_or_default(|spec| self::rotor(spec, paths))
         }
         Owner::Battery(number) => builder.batteries_mut().get_mut(number).map_or_default(battery),
+        Owner::Controller(number) => {
+            builder.controllers_mut().get_mut(number).map_or_default(super::controllers::fields)
+        }
         Owner::Drag(number) => {
             let drag = builder.drags_mut().get_mut(number);
             drag.map_or_default(|spec| self::drag(spec, paths))

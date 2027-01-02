@@ -23,11 +23,19 @@ pub trait Action<T: Real>: Send + Sync {
         0
     }
 
+    /// The places in [`State::properties`] of this vehicle that it sets too, such as the commands
+    /// of an aircraft. All vehicles have the same number of them.
+    fn properties(&self, agent: usize) -> &[usize] {
+        let _ = agent;
+        &[]
+    }
+
     /// The action that counts as the one before the first. Rotors begin with the speed
     /// that belongs to it.
     fn start(&self, action: &mut [T]);
 
-    /// Writes the control value of each actuator of the vehicle. Called before every engine
+    /// Writes the control value of each actuator of the vehicle into `controls`, and behind them
+    /// those of its [`properties`](Self::properties). Called before every engine
     /// step, and once at the start of an episode. [`View::action`] is the action that has
     /// arrived at the vehicle, which can be an earlier one if actions take time.
     fn control(&self, view: &View<'_, T>, memory: &mut [T], controls: &mut [T]);

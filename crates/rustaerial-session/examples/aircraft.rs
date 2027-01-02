@@ -11,6 +11,8 @@
 //! more times, each after as many steps again, and gives a list of `rows`.
 //! `"points": [{"aero/x": 1}, {"aero/x": 2}]` begins anew for each of them, changes those
 //! values too, and gives `rows` with what is read after `steps`.
+//! `"track": [{"in/a": 1}, {"in/a": 2}]` makes a step for each of them, changes those values before
+//! it, and gives `rows` with what is read after it.
 //! `{"file": "brick.xml", "later": ["fcs/x"]}` asks which change brings names of JSBSim that
 //! have no value yet.
 //! `conformance/references/with_jsbsim.py` compares the answers with JSBSim.
@@ -39,6 +41,8 @@ struct Question {
     steps: u64,
     #[serde(default)]
     points: Vec<BTreeMap<String, Data>>,
+    #[serde(default)]
+    track: Vec<BTreeMap<String, Data>>,
     read: Option<Vec<String>>,
 }
 
@@ -98,6 +102,11 @@ fn answer(question: Question) -> Result<Value, SessionError> {
     let mut rows = Vec::new();
     for _ in 0..question.samples {
         failed |= !session.step(question.steps)?.failures.is_empty();
+        rows.push(read(&session, paths));
+    }
+    for values in question.track {
+        session.change(&changes_of(values))?;
+        failed |= !session.step(1)?.failures.is_empty();
         rows.push(read(&session, paths));
     }
     Ok(json!({ "warnings": warnings, "failed": failed, "values": values, "rows": rows }))

@@ -25,6 +25,36 @@ def test_results_do_not_depend_on_threads(short: dict[str, Any]) -> None:
     assert batches[0].episodes.min() > 0
 
 
+def test_a_policy_replaces_a_channel_of_an_aircraft() -> None:
+    task = {
+        "model": str(rustaerial.example("aircraft/courier/courier.xml")),
+        "action": {
+            "term": "properties",
+            "names": ["fcs/elevator-pos-rad"],
+            "off": ["hold/pitch-is-on"],
+            "low": -0.4,
+            "high": 0.4,
+        },
+        "random": [
+            {"term": "start_place", "places": [[0, 0, 120, 40]]},
+            {"term": "start_speed", "speed": 14},
+        ],
+        "observation": ["attitude", "velocity", "turn_rate"],
+        "steps_per_action": 2,
+        "time_limit": 60,
+    }
+    batch = Batch(task, envs=4)
+    assert batch.actions.shape == (4, 1, 1)
+    # The elevator stays in the middle, and the channels for roll, yaw and speed go on.
+    for _ in range(600):
+        batch.step(np.zeros(batch.actions.shape))
+    names = [field.name for field in batch.observation_fields]
+    seen = dict(zip(names, batch.observations[:, 0].T, strict=True))
+    speed = np.linalg.norm([seen[f"velocity/{axis}"] for axis in "xyz"], axis=0)
+    assert speed == pytest.approx(15.24, abs=0.5)  # 50 ft/s
+    assert (seen["attitude/z_z"] > 0.99).all() and (batch.episodes == 0).all()
+
+
 def test_wind_turbulence_and_gusts(short: dict[str, Any]) -> None:
     """In a model that has none of them."""
     air = [

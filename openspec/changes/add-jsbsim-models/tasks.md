@@ -2,7 +2,7 @@
 
 ## 1. Language
 
-- [ ] 1.1 Implement properties with both naming systems, and verify units for every name that JSBSim's catalogue lists for four aircraft. Both systems work, and no name has a wrong unit. But of the 754 names for `c172x` only 431 exist here, of 820 for `f16` 486, of 644 for `737` 347, and of 458 for `ball` 286. The script says for each other name which change brings it or that only a function of the file uses it, so this stays open until those are done
+- [ ] 1.1 Implement properties with both naming systems, and verify units for every name that JSBSim's catalogue lists for four aircraft. Both systems work, and no name has a wrong unit. But of the 754 names for `c172x` only 398 exist here, of 820 for `f16` 453, of 644 for `737` 314, and of 458 for `ball` 253. The script says for each other name which change brings it or that only a function of the file uses it, so this stays open until those are done. With `add-flight-control` it is 511 of 764 names for `c172x`, 552 of 824 for `f16`, 356 of 644 for `737` and 257 of 458 for `ball`
 - [x] 1.2 Implement and compile functions, and verify each operation against JSBSim
 - [x] 1.3 Implement tables, and verify inside, at and beyond the edges
 

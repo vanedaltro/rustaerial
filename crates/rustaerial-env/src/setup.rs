@@ -2,7 +2,9 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use rustaerial_math::{Real, Vec3};
-use rustaerial_model::{Body, JointKind, Model, SensorTarget, State, Target, TendonPart};
+use rustaerial_model::aircraft::Properties;
+use rustaerial_model::{Model, SensorTarget, State};
+use rustaerial_sim::multirotor::{Vehicle, actuated_bodies, is_free};
 
 use crate::draw::MOST_VEHICLES;
 use crate::settings::suggestion;
@@ -41,25 +43,6 @@ impl Field {
     pub fn vector(unit: &str) -> Vec<Self> {
         ["x", "y", "z"].map(|name| Self::new(name, unit)).into()
     }
-}
-
-/// What one agent flies: a body with a free joint, and all that hangs on it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Vehicle {
-    /// The name of the body, which is also that of the agent.
-    pub name: String,
-    /// The number of the body, and of those that hang on it.
-    pub bodies: Range<usize>,
-    /// Where its 7 positions begin: 3 for the place in the world, 4 for the attitude.
-    pub positions: usize,
-    /// Where its 6 velocities begin: 3 in world axes, 3 of turning in body axes.
-    pub velocities: usize,
-    /// The numbers of its actuators.
-    pub actuators: Vec<usize>,
-    /// The place of the control value of each of these.
-    pub controls: Vec<usize>,
-    /// The numbers of its rotors.
-    pub rotors: Vec<usize>,
 }
 
 /// The numbers of one command term in the row of an agent.
@@ -130,6 +113,8 @@ pub struct Setup<T> {
     pub action_limit: u32,
     /// The commands, which are made before all other terms.
     pub commands: Vec<CommandPlace>,
+    /// The names of each aircraft of the model. Empty outside of tasks.
+    pub aircraft: Vec<Properties>,
     /// How many numbers the action of one agent has. Zero while the action term is made.
     pub action_size: usize,
 }
@@ -295,11 +280,6 @@ fn body_of_sensor<T: Real>(model: &Model<T>, sensor: usize) -> Option<usize> {
     }
 }
 
-fn is_free<T: Real>(model: &Model<T>, body: &Body<T>) -> bool {
-    let joint = model.joints().get(body.joints.start).filter(|_| !body.joints.is_empty());
-    joint.is_some_and(|joint| joint.kind == JointKind::Free)
-}
-
 /// Finds the vehicles by name, or all if there are no names.
 pub(crate) fn vehicles<T: Real>(
     model: &Model<T>,
@@ -337,62 +317,7 @@ pub(crate) fn vehicles<T: Real>(
         if vehicles.iter().any(|other| other.name == name) {
             return Err(error(format!("'{name}' is there twice")));
         }
-        let own = &model.bodies()[body];
-        // Those that hang on it come right after it, each after its parent.
-        let hanging = model.bodies()[body + 1..].iter().take_while(|other| other.parent >= body);
-        let bodies = body..body + 1 + hanging.count();
-        let is_own = |owner: &Option<usize>| owner.is_some_and(|owner| bodies.contains(&owner));
-        let actuators: Vec<usize> =
-            (0..owners.len()).filter(|&index| is_own(&owners[index])).collect();
-        let mut controls = Vec::with_capacity(actuators.len());
-        for &actuator in &actuators {
-            let own = &model.actuators()[actuator].controls;
-            if own.len() != 1 {
-                let name = model.actuator_name(actuator);
-                return Err(error(format!(
-                    "the actuator '{name}' of '{vehicle}' has {} control values; environments need \
-                     actuators with one",
-                    own.len(),
-                    vehicle = model.body_name(body),
-                )));
-            }
-            controls.push(own.start);
-        }
-        let rotors = 0..model.rotors().len();
-        let rotors = rotors.filter(|&rotor| bodies.contains(&model.rotors()[rotor].body));
-        vehicles.push(Vehicle {
-            name: name.to_owned(),
-            positions: own.positions.start,
-            velocities: own.velocities.start,
-            rotors: rotors.collect(),
-            bodies,
-            actuators,
-            controls,
-        });
+        vehicles.push(Vehicle::new(model, body, &owners).map_err(error)?);
     }
     Ok(vehicles)
-}
-
-/// The body on which each actuator acts, or whose rotor it commands.
-fn actuated_bodies<T: Real>(model: &Model<T>) -> Vec<Option<usize>> {
-    let actuators = model.actuators().iter().enumerate();
-    let body = |(index, actuator): (usize, &rustaerial_model::Actuator<T>)| {
-        let rotor = model.rotors().iter().find(|rotor| rotor.actuator == index);
-        rotor.map(|rotor| rotor.body).or(match actuator.target {
-            Target::Nothing => None,
-            Target::Body(body) => Some(body),
-            // That of the first part that is in a body.
-            Target::Tendon(tendon) => {
-                let parts = &model.tendon_parts()[model.tendons()[tendon].parts.clone()];
-                parts.iter().find_map(|part| match part {
-                    TendonPart::Joint { joint, .. } => Some(model.joints()[*joint].body),
-                    TendonPart::Site(place) => Some(place.body),
-                    TendonPart::Around { .. } | TendonPart::Pulley { .. } => None,
-                })
-            }
-            Target::Joint { joint, .. } => Some(model.joints()[joint].body),
-            Target::Site(site) | Target::SiteAgainst { site, .. } => Some(site.body),
-        })
-    };
-    actuators.map(body).collect()
 }

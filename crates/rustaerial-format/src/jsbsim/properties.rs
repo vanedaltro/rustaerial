@@ -6,13 +6,7 @@ use super::read::{contents, text};
 use crate::document::Element;
 use crate::report::Report;
 
-/// The parts that are not simulated yet but give properties that functions use, and the
-/// change that brings them.
-const CONTROLS: [&str; 3] = ["system", "autopilot", "flight_control"];
-const CONTROLS_CHANGE: &str = "add-flight-control";
-
-/// Defines all properties of the file, and notes the names that would come from parts that
-/// are not simulated.
+/// Defines all properties of the file.
 pub(super) fn read(root: Element<'_>, properties: &mut Properties, report: &mut Report) {
     for section in root.children() {
         // Its own parts come first.
@@ -31,11 +25,13 @@ pub(super) fn read(root: Element<'_>, properties: &mut Properties, report: &mut 
                 define(*part, has_file, properties, report);
             }
         }
-        if CONTROLS.contains(&section.name()) {
-            for part in own.into_iter().chain(others) {
-                promise(part, properties);
-            }
-        }
+    }
+}
+
+/// The same for an aircraft in our own format, whose other sections have no properties.
+pub(super) fn read_controls(root: Element<'_>, properties: &mut Properties, report: &mut Report) {
+    for section in super::controls::sections(root) {
+        read_parts(&contents(section), properties, report);
     }
 }
 
@@ -94,24 +90,4 @@ fn name_and_start(element: Element<'_>, report: &mut Report) -> Option<(String, 
         }
     }
     Some((name, start))
-}
-
-/// Notes the names that a channel or component of a control system gives.
-fn promise(part: Element<'_>, properties: &mut Properties) {
-    let mut waiting = vec![part];
-    while let Some(element) = waiting.pop() {
-        if element.name() == "output" {
-            properties.promise(&text(element), CONTROLS_CHANGE);
-        } else if let Some(name) = element.value("name") {
-            let name = name.trim();
-            if name.contains('/') {
-                properties.promise(name, CONTROLS_CHANGE);
-            } else {
-                // Without a folder, it is in that of the controls and in small letters.
-                let name = name.to_lowercase().replace(char::is_whitespace, "-");
-                properties.promise(&format!("fcs/{name}"), CONTROLS_CHANGE);
-            }
-        }
-        waiting.extend(element.children());
-    }
 }

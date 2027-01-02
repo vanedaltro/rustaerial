@@ -270,6 +270,29 @@ pub trait ForceStage<T: Real>: Send + Sync {
         false
     }
 
+    /// Runs the control systems of aircraft, which read and change their numbers in `next`, the
+    /// [`State::properties`] of the step that comes. `input` is the motion that the last step
+    /// reached, and `works` has the memory of each aircraft.
+    ///
+    /// This is called once at the end of each step of a model that has such systems, and twice
+    /// at the start of a flight. `elapsed` is the time since the last call, zero at the start.
+    fn control(
+        &self,
+        input: &StageInput<'_, T>,
+        works: &mut [AircraftWork<T>],
+        elapsed: T,
+        next: &mut [T],
+    ) {
+        let _ = (input, works, elapsed, next);
+    }
+
+    /// Lets the [`Controller`](crate::Controller)s of the model give the control values for the
+    /// step that begins. They also change what they remember in [`State::properties`]. This is
+    /// only called for models that have some.
+    fn steer(&self, model: &Model<T>, state: &mut State<T>) {
+        let _ = (model, state);
+    }
+
     /// Notes in `next`, the [`State::air`] after this step of the length `step`, how turbulence
     /// and the like go on. `next` begins as the numbers at the start of the step. This is called
     /// once in each step, after everything was computed at its start, if the model keeps such
@@ -370,6 +393,26 @@ impl<T: Real> Stages<T> {
         self.list.iter().fold(false, |again, (_, stage)| {
             stage.remember(input, forces, accelerations, next) || again
         })
+    }
+
+    /// Lets every stage run its control systems, see [`ForceStage::control`].
+    pub fn control(
+        &self,
+        input: &StageInput<'_, T>,
+        works: &mut [AircraftWork<T>],
+        elapsed: T,
+        next: &mut [T],
+    ) {
+        for (_, stage) in &self.list {
+            stage.control(input, works, elapsed, next);
+        }
+    }
+
+    /// Lets every stage give control values, see [`ForceStage::steer`].
+    pub fn steer(&self, model: &Model<T>, state: &mut State<T>) {
+        for (_, stage) in &self.list {
+            stage.steer(model, state);
+        }
     }
 
     /// Lets every stage move what the copy keeps of the air on.

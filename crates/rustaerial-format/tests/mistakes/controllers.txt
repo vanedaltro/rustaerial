@@ -1,0 +1,176 @@
+# A controller that flies
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<default><rotor diameter="0.24" inertia="4e-5" ct="0.11" cp="0.045"><motor time_constant="0.04"/></rotor></default>
+<rotor name="r1" actuator="m1" spin="cw"/><rotor name="r2" actuator="m2" spin="ccw"/>
+<rotor name="r3" actuator="m3" spin="cw"/><rotor name="r4" actuator="m4" spin="ccw"/>
+<controller name="it" body="drone" level="position"/>
+</aerial>
+]]></text></custom>
+<worldbody><body name="drone" pos="0 0 1"><freejoint/><inertial pos="0 0 0" mass="1.2" diaginertia="0.01 0.01 0.02"/><site name="s1" pos="0.15 0.15 0"/><site name="s2" pos="-0.15 0.15 0"/><site name="s3" pos="-0.15 -0.15 0"/><site name="s4" pos="0.15 -0.15 0"/></body>
+<body name="box" pos="3 0 1"><freejoint/><geom size="0.1"/></body></worldbody>
+<actuator><motor name="m1" site="s1" gear="0 0 1 0 0 0.0156" ctrlrange="0 8"/><motor name="m2" site="s2" gear="0 0 1 0 0 -0.0156" ctrlrange="0 8"/><motor name="m3" site="s3" gear="0 0 1 0 0 0.0156" ctrlrange="0 8"/><motor name="m4" site="s4" gear="0 0 1 0 0 -0.0156" ctrlrange="0 8"/></actuator>
+</mujoco>
+# Settings of a controller that are wrong (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<default><rotor diameter="0.24" inertia="4e-5" ct="0.11" cp="0.045"><motor time_constant="0.04"/></rotor></default>
+<rotor name="r1" actuator="m1" spin="cw"/><rotor name="r2" actuator="m2" spin="ccw"/>
+<rotor name="r3" actuator="m3" spin="cw"/><rotor name="r4" actuator="m4" spin="ccw"/>
+<controller name="a" body="dorne" level="fast" rate="0" rate_gain="-1"/>
+<controller name="b" body="drone" most_rate="1 2" most_tilt="2 rad" speed="3"/>
+<controller name="c" level="rates"/>
+</aerial>
+]]></text></custom>
+<worldbody><body name="drone" pos="0 0 1"><freejoint/><inertial pos="0 0 0" mass="1.2" diaginertia="0.01 0.01 0.02"/><site name="s1" pos="0.15 0.15 0"/><site name="s2" pos="-0.15 0.15 0"/><site name="s3" pos="-0.15 -0.15 0"/><site name="s4" pos="0.15 -0.15 0"/></body>
+<body name="box" pos="3 0 1"><freejoint/><geom size="0.1"/></body></worldbody>
+<actuator><motor name="m1" site="s1" gear="0 0 1 0 0 0.0156" ctrlrange="0 8"/><motor name="m2" site="s2" gear="0 0 1 0 0 -0.0156" ctrlrange="0 8"/><motor name="m3" site="s3" gear="0 0 1 0 0 0.0156" ctrlrange="0 8"/><motor name="m4" site="s4" gear="0 0 1 0 0 -0.0156" ctrlrange="0 8"/></actuator>
+</mujoco>
+> main.xml:6:22: error: <controller>: there is no body 'dorne'; did you mean 'drone'?
+> main.xml:6:35: error: <controller>: attribute 'level' must be 'mixer' or 'rates' or 'attitude' or 'velocity' or 'position'
+> main.xml:6:48: error: <controller>: attribute 'rate' must be greater than 0
+> main.xml:6:57: error: <controller>: attribute 'rate_gain' must be greater than 0
+> main.xml:7:1: error: <controller>: attribute 'level' is missing
+> main.xml:7:35: error: <controller>: attribute 'most_rate' needs 3 numbers
+> main.xml:7:69: error: <controller>: unknown attribute 'speed'
+> main.xml:8:1: error: <controller>: attribute 'body' is missing
+# A controller with limits that are not possible (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<default><rotor diameter="0.24" inertia="4e-5" ct="0.11" cp="0.045"><motor time_constant="0.04"/></rotor></default>
+<rotor name="r1" actuator="m1" spin="cw"/><rotor name="r2" actuator="m2" spin="ccw"/>
+<rotor name="r3" actuator="m3" spin="cw"/><rotor name="r4" actuator="m4" spin="ccw"/>
+<controller name="it" body="drone" level="attitude" most_tilt="1.5"/>
+</aerial>
+]]></text></custom>
+<worldbody><body name="drone" pos="0 0 1"><freejoint/><inertial pos="0 0 0" mass="1.2" diaginertia="0.01 0.01 0.02"/><site name="s1" pos="0.15 0.15 0"/><site name="s2" pos="-0.15 0.15 0"/><site name="s3" pos="-0.15 -0.15 0"/><site name="s4" pos="0.15 -0.15 0"/></body>
+<body name="box" pos="3 0 1"><freejoint/><geom size="0.1"/></body></worldbody>
+<actuator><motor name="m1" site="s1" gear="0 0 1 0 0 0.0156" ctrlrange="0 8"/><motor name="m2" site="s2" gear="0 0 1 0 0 -0.0156" ctrlrange="0 8"/><motor name="m3" site="s3" gear="0 0 1 0 0 0.0156" ctrlrange="0 8"/><motor name="m4" site="s4" gear="0 0 1 0 0 -0.0156" ctrlrange="0 8"/></actuator>
+</mujoco>
+> main.xml:6:1: error: <controller>: its largest tilt must be from 0.01 to 1.4 rad
+# A tilt in degrees
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<default><rotor diameter="0.24" inertia="4e-5" ct="0.11" cp="0.045"><motor time_constant="0.04"/></rotor></default>
+<rotor name="r1" actuator="m1" spin="cw"/><rotor name="r2" actuator="m2" spin="ccw"/>
+<rotor name="r3" actuator="m3" spin="cw"/><rotor name="r4" actuator="m4" spin="ccw"/>
+<controller name="it" body="drone" level="attitude" most_tilt="30 deg"/>
+</aerial>
+]]></text></custom>
+<worldbody><body name="drone" pos="0 0 1"><freejoint/><inertial pos="0 0 0" mass="1.2" diaginertia="0.01 0.01 0.02"/><site name="s1" pos="0.15 0.15 0"/><site name="s2" pos="-0.15 0.15 0"/><site name="s3" pos="-0.15 -0.15 0"/><site name="s4" pos="0.15 -0.15 0"/></body>
+<body name="box" pos="3 0 1"><freejoint/><geom size="0.1"/></body></worldbody>
+<actuator><motor name="m1" site="s1" gear="0 0 1 0 0 0.0156" ctrlrange="0 8"/><motor name="m2" site="s2" gear="0 0 1 0 0 -0.0156" ctrlrange="0 8"/><motor name="m3" site="s3" gear="0 0 1 0 0 0.0156" ctrlrange="0 8"/><motor name="m4" site="s4" gear="0 0 1 0 0 -0.0156" ctrlrange="0 8"/></actuator>
+</mujoco>
+# Two controllers for one vehicle (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<default><rotor diameter="0.24" inertia="4e-5" ct="0.11" cp="0.045"><motor time_constant="0.04"/></rotor></default>
+<rotor name="r1" actuator="m1" spin="cw"/><rotor name="r2" actuator="m2" spin="ccw"/>
+<rotor name="r3" actuator="m3" spin="cw"/><rotor name="r4" actuator="m4" spin="ccw"/>
+<controller name="it" body="drone" level="position"/>
+<controller name="other" body="drone" level="rates"/>
+</aerial>
+]]></text></custom>
+<worldbody><body name="drone" pos="0 0 1"><freejoint/><inertial pos="0 0 0" mass="1.2" diaginertia="0.01 0.01 0.02"/><site name="s1" pos="0.15 0.15 0"/><site name="s2" pos="-0.15 0.15 0"/><site name="s3" pos="-0.15 -0.15 0"/><site name="s4" pos="0.15 -0.15 0"/></body>
+<body name="box" pos="3 0 1"><freejoint/><geom size="0.1"/></body></worldbody>
+<actuator><motor name="m1" site="s1" gear="0 0 1 0 0 0.0156" ctrlrange="0 8"/><motor name="m2" site="s2" gear="0 0 1 0 0 -0.0156" ctrlrange="0 8"/><motor name="m3" site="s3" gear="0 0 1 0 0 0.0156" ctrlrange="0 8"/><motor name="m4" site="s4" gear="0 0 1 0 0 -0.0156" ctrlrange="0 8"/></actuator>
+</mujoco>
+> main.xml:7:1: error: <controller>: this body has a controller already
+# A vehicle without rotors (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<default><rotor diameter="0.24" inertia="4e-5" ct="0.11" cp="0.045"><motor time_constant="0.04"/></rotor></default>
+<rotor name="r1" actuator="m1" spin="cw"/><rotor name="r2" actuator="m2" spin="ccw"/>
+<rotor name="r3" actuator="m3" spin="cw"/><rotor name="r4" actuator="m4" spin="ccw"/>
+<controller name="it" body="box" level="position"/>
+</aerial>
+]]></text></custom>
+<worldbody><body name="drone" pos="0 0 1"><freejoint/><inertial pos="0 0 0" mass="1.2" diaginertia="0.01 0.01 0.02"/><site name="s1" pos="0.15 0.15 0"/><site name="s2" pos="-0.15 0.15 0"/><site name="s3" pos="-0.15 -0.15 0"/><site name="s4" pos="0.15 -0.15 0"/></body>
+<body name="box" pos="3 0 1"><freejoint/><geom size="0.1"/></body></worldbody>
+<actuator><motor name="m1" site="s1" gear="0 0 1 0 0 0.0156" ctrlrange="0 8"/><motor name="m2" site="s2" gear="0 0 1 0 0 -0.0156" ctrlrange="0 8"/><motor name="m3" site="s3" gear="0 0 1 0 0 0.0156" ctrlrange="0 8"/><motor name="m4" site="s4" gear="0 0 1 0 0 -0.0156" ctrlrange="0 8"/></actuator>
+</mujoco>
+> main.xml:6:1: error: <controller>: its rotors cannot turn it about every axis and lift it at the same time; without a controller, each can still be told what to do
+# A vehicle that is held (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<default><rotor diameter="0.24" inertia="4e-5" ct="0.11" cp="0.045"><motor time_constant="0.04"/></rotor></default>
+<rotor name="r1" actuator="m1" spin="cw"/><rotor name="r2" actuator="m2" spin="ccw"/>
+<rotor name="r3" actuator="m3" spin="cw"/><rotor name="r4" actuator="m4" spin="ccw"/>
+<controller name="it" body="drone" level="position"/>
+</aerial>
+]]></text></custom>
+<worldbody><body name="drone" pos="0 0 1"><joint type="hinge" axis="0 0 1"/><inertial pos="0 0 0" mass="1.2" diaginertia="0.01 0.01 0.02"/><site name="s1" pos="0.15 0.15 0"/><site name="s2" pos="-0.15 0.15 0"/><site name="s3" pos="-0.15 -0.15 0"/><site name="s4" pos="0.15 -0.15 0"/></body>
+<body name="box" pos="3 0 1"><freejoint/><geom size="0.1"/></body></worldbody>
+<actuator><motor name="m1" site="s1" gear="0 0 1 0 0 0.0156" ctrlrange="0 8"/><motor name="m2" site="s2" gear="0 0 1 0 0 -0.0156" ctrlrange="0 8"/><motor name="m3" site="s3" gear="0 0 1 0 0 0.0156" ctrlrange="0 8"/><motor name="m4" site="s4" gear="0 0 1 0 0 -0.0156" ctrlrange="0 8"/></actuator>
+</mujoco>
+> main.xml:6:1: error: <controller>: only a body with a free joint can fly
+# Rotors that are too weak (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<default><rotor diameter="0.24" inertia="4e-5" ct="0.11" cp="0.045"><motor time_constant="0.04"/></rotor></default>
+<rotor name="r1" actuator="m1" spin="cw"/><rotor name="r2" actuator="m2" spin="ccw"/>
+<rotor name="r3" actuator="m3" spin="cw"/><rotor name="r4" actuator="m4" spin="ccw"/>
+<controller name="it" body="drone" level="position"/>
+</aerial>
+]]></text></custom>
+<worldbody><body name="drone" pos="0 0 1"><freejoint/><inertial pos="0 0 0" mass="1.2" diaginertia="0.01 0.01 0.02"/><site name="s1" pos="0.15 0.15 0"/><site name="s2" pos="-0.15 0.15 0"/><site name="s3" pos="-0.15 -0.15 0"/><site name="s4" pos="0.15 -0.15 0"/></body>
+<body name="box" pos="3 0 1"><freejoint/><geom size="0.1"/></body></worldbody>
+<actuator><motor name="m1" site="s1" gear="0 0 1 0 0 0.0156" ctrlrange="0 2"/><motor name="m2" site="s2" gear="0 0 1 0 0 -0.0156" ctrlrange="0 2"/><motor name="m3" site="s3" gear="0 0 1 0 0 0.0156" ctrlrange="0 2"/><motor name="m4" site="s4" gear="0 0 1 0 0 -0.0156" ctrlrange="0 2"/></actuator>
+</mujoco>
+> main.xml:6:1: error: <controller>: its rotors lift 8.0000 N, but it weighs 11.7720 N
+# A mixer needs no weight that its rotors carry
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<default><rotor diameter="0.24" inertia="4e-5" ct="0.11" cp="0.045"><motor time_constant="0.04"/></rotor></default>
+<rotor name="r1" actuator="m1" spin="cw"/><rotor name="r2" actuator="m2" spin="ccw"/>
+<rotor name="r3" actuator="m3" spin="cw"/><rotor name="r4" actuator="m4" spin="ccw"/>
+<controller name="it" body="drone" level="mixer"/>
+</aerial>
+]]></text></custom>
+<worldbody><body name="drone" pos="0 0 1"><freejoint/><inertial pos="0 0 0" mass="1.2" diaginertia="0.01 0.01 0.02"/><site name="s1" pos="0.15 0.15 0"/><site name="s2" pos="-0.15 0.15 0"/><site name="s3" pos="-0.15 -0.15 0"/><site name="s4" pos="0.15 -0.15 0"/></body>
+<body name="box" pos="3 0 1"><freejoint/><geom size="0.1"/></body></worldbody>
+<actuator><motor name="m1" site="s1" gear="0 0 1 0 0 0.0156" ctrlrange="0 2"/><motor name="m2" site="s2" gear="0 0 1 0 0 -0.0156" ctrlrange="0 2"/><motor name="m3" site="s3" gear="0 0 1 0 0 0.0156" ctrlrange="0 2"/><motor name="m4" site="s4" gear="0 0 1 0 0 -0.0156" ctrlrange="0 2"/></actuator>
+</mujoco>
+# A position without gravity (accepted by MuJoCo)
+<mujoco><option gravity="0 0 0"/><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<default><rotor diameter="0.24" inertia="4e-5" ct="0.11" cp="0.045"><motor time_constant="0.04"/></rotor></default>
+<rotor name="r1" actuator="m1" spin="cw"/><rotor name="r2" actuator="m2" spin="ccw"/>
+<rotor name="r3" actuator="m3" spin="cw"/><rotor name="r4" actuator="m4" spin="ccw"/>
+<controller name="it" body="drone" level="position"/>
+</aerial>
+]]></text></custom>
+<worldbody><body name="drone" pos="0 0 1"><freejoint/><inertial pos="0 0 0" mass="1.2" diaginertia="0.01 0.01 0.02"/><site name="s1" pos="0.15 0.15 0"/><site name="s2" pos="-0.15 0.15 0"/><site name="s3" pos="-0.15 -0.15 0"/><site name="s4" pos="0.15 -0.15 0"/></body>
+<body name="box" pos="3 0 1"><freejoint/><geom size="0.1"/></body></worldbody>
+<actuator><motor name="m1" site="s1" gear="0 0 1 0 0 0.0156" ctrlrange="0 8"/><motor name="m2" site="s2" gear="0 0 1 0 0 -0.0156" ctrlrange="0 8"/><motor name="m3" site="s3" gear="0 0 1 0 0 0.0156" ctrlrange="0 8"/><motor name="m4" site="s4" gear="0 0 1 0 0 -0.0156" ctrlrange="0 8"/></actuator>
+</mujoco>
+> main.xml:6:1: error: <controller>: only the level 'mixer' works without gravity
+# A timestep that would take for ever (accepted by MuJoCo)
+<mujoco><option timestep="1e-300"/><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<default><rotor diameter="0.24" inertia="4e-5" ct="0.11" cp="0.045"><motor time_constant="0.04"/></rotor></default>
+<rotor name="r1" actuator="m1" spin="cw"/><rotor name="r2" actuator="m2" spin="ccw"/>
+<rotor name="r3" actuator="m3" spin="cw"/><rotor name="r4" actuator="m4" spin="ccw"/>
+<controller name="it" body="drone" level="position"/>
+</aerial>
+]]></text></custom>
+<worldbody><body name="drone" pos="0 0 1"><freejoint/><inertial pos="0 0 0" mass="1.2" diaginertia="0.01 0.01 0.02"/><site name="s1" pos="0.15 0.15 0"/><site name="s2" pos="-0.15 0.15 0"/><site name="s3" pos="-0.15 -0.15 0"/><site name="s4" pos="0.15 -0.15 0"/></body>
+<body name="box" pos="3 0 1"><freejoint/><geom size="0.1"/></body></worldbody>
+<actuator><motor name="m1" site="s1" gear="0 0 1 0 0 0.0156" ctrlrange="0 8"/><motor name="m2" site="s2" gear="0 0 1 0 0 -0.0156" ctrlrange="0 8"/><motor name="m3" site="s3" gear="0 0 1 0 0 0.0156" ctrlrange="0 8"/><motor name="m4" site="s4" gear="0 0 1 0 0 -0.0156" ctrlrange="0 8"/></actuator>
+</mujoco>
+> main.xml:6:1: error: <controller>: 200000 steps of 1e-300 s are not enough to find out how fast its rotors react, and more would take too long in a model with 3 bodies; use a longer timestep
+# A rotor that pushes to the side (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<default><rotor diameter="0.24" inertia="4e-5" ct="0.11" cp="0.045"><motor time_constant="0.04"/></rotor></default>
+<rotor name="r1" actuator="m1" spin="cw"/><rotor name="r2" actuator="m2" spin="ccw"/>
+<rotor name="r3" actuator="m3" spin="cw"/><rotor name="r4" actuator="m4" spin="ccw"/>
+<controller name="it" body="drone" level="position"/>
+</aerial>
+]]></text></custom>
+<worldbody><body name="drone" pos="0 0 1"><freejoint/><inertial pos="0 0 0" mass="1.2" diaginertia="0.01 0.01 0.02"/><site name="s1" pos="0.15 0.15 0"/><site name="s2" pos="-0.15 0.15 0"/><site name="s3" pos="-0.15 -0.15 0"/><site name="s4" pos="0.15 -0.15 0"/></body>
+<body name="box" pos="3 0 1"><freejoint/><geom size="0.1"/></body></worldbody>
+<actuator><motor name="m1" site="s1" gear="0 0 1 0 0 0.0156" ctrlrange="0 8"/><motor name="m2" site="s2" gear="0 0 1 0 0 -0.0156" ctrlrange="0 8"/><motor name="m3" site="s3" gear="0 0 1 0 0 0.0156" ctrlrange="0 8"/><motor name="m4" site="s4" gear="1 0 0 0 0 -0.0156" ctrlrange="0 8"/></actuator>
+</mujoco>
+> main.xml:5:60: warning: <rotor>: the gear of this actuator has a torque of 0.0156 for each unit of thrust, which is not used: 'ct', 'cp' and 'diameter' of the rotor give 0.0156
+> main.xml:6:1: error: <controller>: not all of its rotors push up along its z axis

@@ -1,0 +1,84 @@
+<?xml version="1.0"?>
+<!-- Integrators and controllers, for references/controls_with_jsbsim.py.
+     Their own names are not in out/, because the numbers below them always read as zero in
+     JSBSim and not here. -->
+<flight_control name="controllers">
+  <property value="1"> in/a </property>
+  <property value="0.5"> in/b </property>
+  <property value="1"> in/positive-c </property>
+  <property> in/switch-stop </property>
+  <property> in/switch-again </property>
+  <property> in/whole-trigger </property>
+
+  <channel name="methods">
+    <integrator name="sum/integrator"> <input> in/a </input> <c1> 0.7 </c1> <output> out/integrator </output> </integrator>
+    <integrator name="sum/rect"> <input> in/a </input> <c1 type="rect"> 1 </c1> <output> out/rect </output> </integrator>
+    <integrator name="sum/trap"> <input> in/a </input> <c1 type="trap"> 1 </c1> <output> out/trap </output> </integrator>
+    <integrator name="sum/ab2"> <input> in/a </input> <c1 type="ab2"> 1 </c1> <output> out/ab2 </output> </integrator>
+    <integrator name="sum/ab3"> <input> in/a </input> <c1 type="ab3"> 1 </c1> <output> out/ab3 </output> </integrator>
+    <pid name="sum/pid-rect"> <input> in/a </input> <ki type="rect"> 1 </ki> <output> out/pid-rect </output> </pid>
+    <pid name="sum/pid-trap"> <input> in/a </input> <ki type="trap"> 1 </ki> <output> out/pid-trap </output> </pid>
+    <pid name="sum/pid-ab2"> <input> in/a </input> <ki> 1 </ki> <output> out/pid-ab2 </output> </pid>
+    <pid name="sum/pid-ab3"> <input> -in/a </input> <ki type="ab3"> in/b </ki> <output> out/pid-ab3 </output> </pid>
+  </channel>
+
+  <channel name="sums">
+    <pid name="sum/p"> <input> in/a </input> <kp> 3 </kp> <output> out/p </output> </pid>
+    <pid name="sum/d"> <input> in/a </input> <kd> 0.2 </kd> <output> out/d </output> </pid>
+    <pid name="sum/rate-of-property">
+      <input> in/a </input> <kp> 1 </kp> <kd> in/b </kd> <pvdot> -in/positive-c </pvdot>
+      <output> out/rate-of-property </output>
+    </pid>
+    <pid name="sum/Roll-Hold">
+      <input> in/a </input> <kp> in/positive-c </kp> <ki type="trap"> in/b </ki> <kd> 0.01 </kd>
+      <clipto> <min> -1 </min> <max> 2 </max> </clipto>
+      <output> out/roll-order </output>
+    </pid>
+    <pid name="sum/standard" type="standard">
+      <input> in/a </input> <kp> 2 </kp> <ki type="ab3"> 0.5 </ki> <kd> 0.01 </kd>
+      <output> out/standard </output>
+    </pid>
+  </channel>
+
+  <channel name="triggers">
+    <integrator name="sum/stopped">
+      <input> in/a </input> <c1 type="ab3"> 1 </c1> <trigger> in/switch-stop </trigger>
+      <output> out/stopped </output>
+    </integrator>
+    <pid name="sum/stopped-or-reset">
+      <input> in/a </input> <kp> 1 </kp> <ki type="ab3"> 2 </ki> <trigger> in/whole-trigger </trigger>
+      <output> out/stopped-or-reset </output>
+    </pid>
+    <pid name="sum/reset">
+      <input> in/a </input> <ki type="trap"> 2 </ki> <trigger> -in/switch-stop </trigger>
+      <output> out/reset </output>
+    </pid>
+    <pid name="sum/only-proportional">
+      <input> in/a </input> <kp> 1 </kp> <trigger> -in/switch-stop </trigger>
+      <output> out/only-proportional </output>
+    </pid>
+    <!-- The actuator stops the integral as soon as it is at its end. -->
+    <pid name="sum/order">
+      <input> in/a </input> <kp> 0.5 </kp> <ki> 1 </ki> <trigger> out/servo/saturated </trigger>
+      <output> out/order </output>
+    </pid>
+    <actuator name="out/servo">
+      <input> out/order </input> <clipto> <min> -0.6 </min> <max> 0.6 </max> </clipto>
+    </actuator>
+  </channel>
+
+  <!-- The order to begin with a value comes from another channel, as long as the switch is on. -->
+  <channel name="start" execute="in/switch-again">
+    <summer> <input> in/b </input> <output> sum/begun/initial-integrator-value </output> </summer>
+  </channel>
+  <channel name="begun">
+    <integrator name="sum/begun"> <input> in/a </input> <c1> 1 </c1> <output> out/begun </output> </integrator>
+  </channel>
+
+  <channel name="slow" execrate="4">
+    <pid name="sum/slow">
+      <input> in/a </input> <kp> 1 </kp> <ki> 1 </ki> <kd> 0.1 </kd>
+      <output> out/slow </output>
+    </pid>
+  </channel>
+</flight_control>

@@ -1,0 +1,110 @@
+# Switches
+<fdm_config name="a"><metrics/><ground_reactions/>
+<mass_balance><ixx>1</ixx><iyy>1</iyy><izz>1</izz><emptywt unit="KG">2</emptywt></mass_balance>
+<flight_control name="b">
+  <property>own/a</property>
+  <channel name="c">
+    <switch name="d"><default/><test value="1">own/a gt</test><test> own/a gt 1 </test></switch>
+    <switch name="e"><test value="1">own/a is 2</test><test value="1" logic="or">own/a == 2</test></switch>
+    <switch name="f"><test value="1"/><test value="1"><case>own/a == 2</case></test></switch>
+    <switch name="g"><test value="own/b" LOGIC="OR">own/a == own/c
+      1 == own/a</test></switch>
+    <switch name="h"><default value="own/b"/><gain>2</gain></switch>
+    <switch name="i"><default value="1"/><delay>-1</delay></switch>
+  </channel>
+</flight_control>
+</fdm_config>
+> main.xml:6:22: warning: <default>: it needs a value, so it has no effect
+> main.xml:6:32: warning: <test>: 'own/a gt' is not a condition; write each in its own line with spaces, as in 'gear/gear-pos-norm gt 0.5'; the test has no effect
+> main.xml:6:63: warning: <test>: it needs a value, so it has no effect
+> main.xml:7:22: warning: <test>: 'is' does not compare; use eq, ne, lt, le, gt or ge; the test has no effect
+> main.xml:7:55: warning: <test>: the logic 'or' is not known; use AND or OR; the test has no effect
+> main.xml:8:22: warning: <test>: there is no condition in it; the test has no effect
+> main.xml:8:55: warning: <case>: only tests can be in a test; the test has no effect
+> main.xml:9:22: warning: <test>: a test has no 'LOGIC', so that has no effect
+> main.xml:9:22: warning: <test>: this uses the property 'own/c', which nothing defines: it is zero unless something changes it; did you mean 'own/a'?
+> main.xml:9:22: warning: <test>: this uses the property '1', which nothing defines: it is zero unless something changes it
+> main.xml:9:22: warning: <test>: this uses the property 'own/b', which nothing defines: it is zero unless something changes it; did you mean 'own/a'?
+> main.xml:11:46: warning: <gain>: a switch does not have this, so it has no effect
+> main.xml:12:42: error: <delay>: a delay of -120 steps is not possible
+# Distributors
+<fdm_config name="a"><metrics/><ground_reactions/>
+<mass_balance><ixx>1</ixx><iyy>1</iyy><izz>1</izz><emptywt unit="KG">2</emptywt></mass_balance>
+<flight_control name="b">
+  <property>own/a</property>
+  <channel name="c">
+    <distributor name="d"><case/></distributor>
+    <distributor name="e" type="inclusive">
+      <case><test>own/a</test><property value="1">own/a</property></case>
+    </distributor>
+    <distributor name="f" type="exclusive">
+      <case><property value="1">own/b</property><property>own/a</property><output>own/a</output></case>
+      <case><property value="own/c">own/a</property><property value="1">aero/qbar-psf</property></case>
+    </distributor>
+  </channel>
+</flight_control>
+</fdm_config>
+> main.xml:6:5: error: <distributor>: its type must be inclusive or exclusive
+> main.xml:8:13: error: <test>: 'own/a' is not a condition; write each in its own line with spaces, as in 'gear/gear-pos-norm gt 0.5'
+> main.xml:11:13: warning: <property>: this uses the property 'own/b', which nothing defines: it is zero unless something changes it; did you mean 'own/a'?
+> main.xml:11:49: error: <property>: it needs a value
+> main.xml:11:75: warning: <output>: a case does not have this, so it has no effect
+> main.xml:12:13: warning: <property>: this uses the property 'own/c', which nothing defines: it is zero unless something changes it; did you mean 'own/a'?
+> main.xml:12:53: error: <property>: 'aero/qbar-psf' is computed, so a component cannot give it a value
+# Scales, dead bands and kinematics
+<fdm_config name="a"><metrics/><ground_reactions/>
+<mass_balance><ixx>1</ixx><iyy>1</iyy><izz>1</izz><emptywt unit="KG">2</emptywt></mass_balance>
+<flight_control name="b">
+  <property>own/a</property>
+  <channel name="c">
+    <aerosurface_scale name="d"><input>own/a</input></aerosurface_scale>
+    <aerosurface_scale name="e"><input>own/a</input><domain><min>1</min></domain><range><max>2</max></range></aerosurface_scale>
+    <aerosurface_scale name="f"><input>own/a</input><domain><min>1</min><max>1</max></domain><range><min>1</min><max>x</max></range></aerosurface_scale>
+    <aerosurface_scale name="g"><input>own/a</input><domain><min>1</min><max>1</max></domain><range><min>1</min><max>2</max></range><zero_centered>0</zero_centered></aerosurface_scale>
+    <deadband name="h"><width>own/b</width><gain>own/a</gain></deadband>
+    <kinematic name="i"><input>own/a</input></kinematic>
+    <kinematic name="j"><input>own/a</input><traverse><setting><position>1</position><time>1</time></setting></traverse></kinematic>
+    <kinematic name="k"><input>own/a</input><gain>1</gain><traverse>
+      <setting><position>1</position><time>1</time></setting>
+      <setting><position>0</position><time>1</time></setting>
+      <setting><position>2</position></setting>
+      <setting><position>2</position><time>soon</time></setting>
+    </traverse></kinematic>
+  </channel>
+</flight_control>
+</fdm_config>
+> main.xml:6:5: error: <aerosurface_scale>: it needs a <range>
+> main.xml:7:53: warning: <domain>: it needs <min> and <max>, so it has no effect
+> main.xml:7:82: error: <range>: it needs <min> and <max>
+> main.xml:8:113: error: <max>: 'x' is not a finite number
+> main.xml:9:5: error: <aerosurface_scale>: the ends of its <domain> are the same
+> main.xml:10:5: error: <deadband>: it needs an <input>
+> main.xml:11:5: error: <kinematic>: it needs a <traverse>
+> main.xml:12:45: error: <traverse>: it needs at least two <setting> elements
+> main.xml:13:45: warning: <gain>: a kinematic does not have this, so it has no effect
+> main.xml:15:7: error: <setting>: its position is below that of the setting before
+> main.xml:16:7: error: <setting>: it needs a <time>
+> main.xml:17:38: error: <time>: 'soon' is not a finite number
+# Waypoints and angles
+<fdm_config name="a"><metrics/><ground_reactions/>
+<mass_balance><ixx>1</ixx><iyy>1</iyy><izz>1</izz><emptywt unit="KG">2</emptywt></mass_balance>
+<flight_control name="b">
+  <property>own/a</property>
+  <channel name="c">
+    <angle name="d" unit="GRAD"><source_angle unit="deg">own/a</source_angle><target_angle>own/a</target_angle></angle>
+    <angle name="e"><source_angle>own/b</source_angle></angle>
+    <waypoint_heading name="f" unit="M"><source_latitude>own/a</source_latitude><target_latitude>47</target_latitude></waypoint_heading>
+    <waypoint_distance name="g" unit="NM"><source_latitude>own/a</source_latitude><source_longitude>own/a</source_longitude><target_latitude>own/a</target_latitude><target_longitude>own/a</target_longitude><radius>1</radius></waypoint_distance>
+  </channel>
+</flight_control>
+</fdm_config>
+> main.xml:6:5: error: <angle>: unknown unit 'GRAD'; use RAD or DEG
+> main.xml:6:33: warning: <source_angle>: the unit 'deg' is not known, so it counts as RAD; use DEG or RAD
+> main.xml:7:5: error: <angle>: it needs a <target_angle>
+> main.xml:7:21: warning: <source_angle>: this uses the property 'own/b', which nothing defines: it is zero unless something changes it; did you mean 'own/a'?
+> main.xml:8:5: error: <waypoint_heading>: unknown unit 'M'; use RAD or DEG
+> main.xml:8:5: error: <waypoint_heading>: it needs a <source_longitude>
+> main.xml:8:5: error: <waypoint_heading>: it needs a <target_longitude>
+> main.xml:8:81: warning: <target_latitude>: this uses the property '47', which nothing defines: it is zero unless something changes it
+> main.xml:9:5: error: <waypoint_distance>: unknown unit 'NM'; use FT or M
+> main.xml:9:207: warning: <radius>: a waypoint_distance does not have this, so it has no effect

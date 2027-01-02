@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<!-- Thrown from a hill, 120 m above the sea, with the motor still off. -->
+<initialize name="launch">
+  <latitude unit="DEG"> 0 </latitude>
+  <longitude unit="DEG"> 0 </longitude>
+  <altitude unit="M"> 120 </altitude>
+  <vt unit="KTS"> 27 </vt>
+  <alpha unit="DEG"> 3 </alpha>
+  <gamma unit="DEG"> 0 </gamma>
+  <psi unit="DEG"> 30 </psi>
+</initialize>

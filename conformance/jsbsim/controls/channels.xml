@@ -1,0 +1,32 @@
+<?xml version="1.0"?>
+<!-- Channels that do not run in every step, for references/controls_with_jsbsim.py. -->
+<flight_control name="channels">
+  <property> in/a </property>
+  <property value="1"> in/switch-one </property>
+  <property value="1"> in/switch-two </property>
+
+  <channel name="every">
+    <summer name="out/count"> <input> out/count </input> <bias> 1 </bias> </summer>
+    <summer name="out/time"> <input> simulation/sim-time-sec </input> </summer>
+    <!-- This one is written later, so it is that of the step before. -->
+    <summer name="out/late"> <input> out/slow </input> </summer>
+  </channel>
+  <channel name="slow" execrate="4">
+    <summer name="out/slow"> <input> in/a </input> </summer>
+    <summer name="out/slow-count"> <input> out/slow-count </input> <bias> 1 </bias> </summer>
+    <actuator name="out/slow-rate"> <input> in/a </input> <rate_limit> 3 </rate_limit> </actuator>
+    <actuator name="out/slow-delay">
+      <input> in/a </input> <delay> 0.1 </delay>
+    </actuator>
+  </channel>
+  <channel name="zero" execrate="0">
+    <summer name="out/zero"> <input> in/a </input> </summer>
+  </channel>
+  <channel name="switched" execute="in/switch-one">
+    <summer name="out/switched"> <input> in/a </input> </summer>
+  </channel>
+  <channel name="both" execrate="3" execute="in/switch-two">
+    <summer name="out/both"> <input> in/a </input> </summer>
+    <summer name="out/both-count"> <input> out/both-count </input> <bias> 1 </bias> </summer>
+  </channel>
+</flight_control>

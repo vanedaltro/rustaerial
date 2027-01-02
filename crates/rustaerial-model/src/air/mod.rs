@@ -22,6 +22,7 @@
 //! [`State::random`]: crate::State::random
 
 use std::ops::Range;
+use std::sync::Arc;
 
 use rustaerial_math::{Frame, Real};
 
@@ -139,7 +140,7 @@ pub struct AirModel<T> {
     /// All wind fields. Their numbers are in [`numbers`](Self::numbers).
     pub fields: Vec<Field<T>>,
     /// Long lists of the parts, such as the grids of wind fields, one after the other.
-    pub numbers: Vec<T>,
+    pub numbers: Arc<Vec<T>>,
     /// The bodies that move on their own, each with all that hangs on it: a drone with its
     /// arms is one vehicle. Each has its own turbulence, and a gust can begin for each at
     /// another moment.
@@ -190,13 +191,28 @@ impl<T: Real> AirModel<T> {
             downbursts: downbursts.iter().map(|spec| spec.compile(&mut plan)).collect(),
             fields: fields.iter().map(|spec| spec.compile(&mut plan)).collect(),
             own: plan.keep(own.iter().map(|number| T::from_f64(*number))),
-            numbers: plan.numbers,
+            numbers: Arc::new(plan.numbers),
             start: plan.start,
             vehicles,
             vehicle_of,
             is_uniform: is_level && has_no_gusts,
             is_level,
             is_lasting: has_no_gusts && own.is_empty(),
+        }
+    }
+
+    /// The same atmosphere without any wind of its own. What each copy keeps has the same places.
+    pub(crate) fn without_wind(&self) -> Self {
+        Self {
+            profile: Profile::Uniform,
+            turbulence: None,
+            gusts: Vec::new(),
+            downbursts: Vec::new(),
+            fields: Vec::new(),
+            is_uniform: true,
+            is_level: true,
+            is_lasting: self.own.is_empty(),
+            ..self.clone()
         }
     }
 

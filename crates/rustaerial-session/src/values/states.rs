@@ -1,6 +1,6 @@
 //! Reads and changes the numbers in the states of copies.
 
-use rustaerial::dynamics::{Workspace, forward, motion};
+use rustaerial::dynamics::{Workspace, forward, motion, start_control_systems};
 use rustaerial::math::{Frame, Quat};
 use rustaerial::model::{BatchState, CopyMut, CopyRef, Quantity, Stages, StateError};
 use rustaerial::sim::with_model_stages;
@@ -126,7 +126,11 @@ impl Motions {
         copy.load(&mut self.state);
         // Cannot fail, because the state came from this model.
         let _ = match &self.stages {
-            Some(stages) => forward(model, stages, &self.state, &mut self.workspace),
+            Some(stages) => {
+                // Before the first step, this shows what control systems do at the start.
+                let _ = start_control_systems(model, stages, &mut self.state, &mut self.workspace);
+                forward(model, stages, &self.state, &mut self.workspace)
+            }
             None => motion(model, &self.state, &mut self.workspace),
         };
     }

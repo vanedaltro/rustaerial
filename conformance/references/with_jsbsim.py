@@ -18,6 +18,7 @@ import hashlib
 import json
 import math
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -37,7 +38,7 @@ FOLDERS = ("aircraft", "engine", "systems")
 CHECKSUM = "1d3a503b3507625c54cb7528c5e80c06379a55dd5d6f987b81d1e17b08600cc6"
 
 # The units are compared with these. Together they have nearly every name that exists.
-PUBLISHED = ("c172x", "f16", "737", "ball")
+PUBLISHED = ("c172x", "f16", "737", "ball", "F450")
 
 FOOT = 0.3048
 EARTH_RADIUS = 6378137.0
@@ -76,9 +77,11 @@ MOTION = (
     r"|position/(?!vrp)|aero/((mag-)?(alpha|beta)-|alpha-wing|qbar|bi2vel|ci2vel|Re$)(?!max|min)"
 )
 
-# The names of the parts in systems/GNCUtilities.xml and systems/Autopilot.xml. Both files have
-# entities, which our reader refuses. As these systems are not simulated, that is a warning.
-NOT_READ = ("ap/", "guidance/", "navigation/")
+# A wheel that a control system steers has its order in a number of our own.
+INVENTED = {"fcs/steer-order-deg"}
+
+# The name in the warning about a value that another change brings.
+NOT_YET = r"'([^']*)' is not simulated yet"
 
 # Names whose values cannot be the same.
 WITHOUT_COMPARISON = {
@@ -129,6 +132,37 @@ def ask(questions):
     return answers
 
 
+def without_controls(root, name, folder):
+    """Copies an aircraft and its systems into a folder, with all channels switched off.
+
+    To compare the rest of an aircraft, our engine gets what the controls of JSBSim do. Then ours
+    must not write over it. `controls_with_jsbsim.py` compares control systems.
+    Their delays go too: they never run, but would ask for room for 2e12 numbers when a step of
+    1e-12 s looks at a single moment.
+    """
+    for part in (f"aircraft/{name}", "systems"):
+        if (root / part).exists():
+            shutil.copytree(root / part, folder / part)
+    for path in folder.rglob("*.xml"):
+        text = path.read_text(encoding="utf-8", errors="surrogateescape")
+        text = re.sub(r"(<channel\b[^>]*?)\s+execute\s*=\s*(\"[^\"]*\"|'[^']*')", r"\1", text)
+        text = re.sub(r"<channel\b", '<channel execute="fcs/is-never-on"', text)
+        text = re.sub(r"<delay\b.*?</delay>", "", text, flags=re.DOTALL)
+        sections = r"(<(?:flight_control|autopilot|system)\b[^>]*(?<!/)>)"
+        text = re.sub(sections, r"\1<property>fcs/is-never-on</property>", text)
+        path.write_text(text, encoding="utf-8", errors="surrogateescape")
+    return folder
+
+
+def has(program, name):
+    """Whether JSBSim has a property. Its list leaves out those with others below them."""
+    try:
+        program[name]
+    except KeyError:
+        return False
+    return True
+
+
 def planet(gravity, folder, height=STATE["ic/h-sl-ft"] * FOOT, size=1):
     """A ball that stands still, with this gravity where the aircraft is.
 
@@ -151,8 +185,8 @@ def planet(gravity, folder, height=STATE["ic/h-sl-ft"] * FOOT, size=1):
     return path
 
 
-def fly_jsbsim(root, name, gravity, properties):
-    """All values in JSBSim at STATE."""
+def fly_jsbsim(root, name, gravity, properties, others):
+    """All values in JSBSim at STATE, with those of `others` that its list leaves out."""
     jsbsim.FGJSBBase().debug_lvl = 0
     with tempfile.TemporaryDirectory() as folder:
         program = jsbsim.FGFDMExec(str(root))
@@ -175,7 +209,12 @@ def fly_jsbsim(root, name, gravity, properties):
             program.run()
         # Each line ends with whether it can be changed.
         lines = program.query_property_catalog("").splitlines()
-        return {path: program[path] for path in (line.rpartition(" ")[0].strip() for line in lines)}
+        names = [line.rpartition(" ")[0].strip() for line in lines]
+        # It ends the program for names that it could not have.
+        folders = {path.partition("/")[0] for path in names} - {"contact", "simulation"}
+        others = [path for path in others if path.partition("/")[0] in folders]
+        names += [path for path in others if path not in names and has(program, path)]
+        return {path: program[path] for path in names}
 
 
 def our_state(state=STATE):
@@ -216,10 +255,12 @@ def compare(root, name):
     first = {"file": str(path)}
     known = ask([first, first | {"read": ["simulation/gravity"]}])
     gravity = -known[1]["values"]["simulation/gravity"][2]
-    known = known[0]["values"]
+    # These only have a number that somebody can set.
+    unknown = {name for text in known[0]["warnings"] for name in re.findall(NOT_YET, text)}
+    known = {path: value for path, value in known[0]["values"].items() if path not in unknown}
     body = next(path for path in known if path.endswith("/angular_velocity")).rpartition("/")[0]
     fixed = settings(known)
-    theirs = fly_jsbsim(root, name, gravity, fixed)
+    theirs = fly_jsbsim(root, name, gravity, fixed, known)
     changes = {f"{body}/{part}": value for part, value in our_state().items()}
     changes |= WIND | fixed | {"position/h-sl-ft": STATE["ic/h-sl-ft"]}
     names = [path for path in theirs if path in known]
@@ -229,6 +270,11 @@ def compare(root, name):
     # Our own contact model has values in one of these folders too.
     folders = {path.partition("/")[0] for path in theirs} - {"contact", "simulation"}
     invented = [p for p in known if p.partition("/")[0] in folders and p not in theirs]
+    # JSBSim has the forces of engines only with engines.
+    has_engines = any(path.startswith("propulsion/engine") for path in theirs)
+    of_engines = r"(forces|moments)/\w+-prop-.*"
+    invented = [path for path in invented if path not in INVENTED]
+    invented = [path for path in invented if has_engines or not re.fullmatch(of_engines, path)]
     return theirs, ours, later, invented
 
 
@@ -247,7 +293,7 @@ def report(name, found):
     theirs, ours, later, invented = found
     is_own = name == "brick"
     wrong = [f"{path} is no name of JSBSim" for path in invented]
-    missing = [path for path in later if not later[path] and not path.startswith(NOT_READ)]
+    missing = [path for path in later if not later[path]]
     wrong += [f"{path} is missing" for path in missing]
     # Where nothing happens, a wrong unit stays hidden.
     seen, zeros = 0, []

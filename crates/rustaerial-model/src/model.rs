@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::ops;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -5,6 +6,7 @@ use rustaerial_math::{Quat, Real, SpatialMotion, Vec3};
 
 use crate::air::AirModel;
 use crate::aircraft::Aircraft;
+use crate::controller::Controller;
 use crate::state::Sizes;
 use crate::{
     Actuator, Battery, ConstraintOptions, ContactMode, ContactParameters, ConvexPart, CurvePoint,
@@ -271,6 +273,7 @@ pub struct Model<T> {
     pub(crate) aircraft: Vec<Aircraft<T>>,
     /// What [`State::properties`](crate::State::properties) is at the start.
     pub(crate) property_start: Vec<T>,
+    pub(crate) controllers: Vec<Controller>,
     pub(crate) air: AirModel<T>,
     pub(crate) reference_positions: Vec<T>,
     pub(crate) spring_positions: Vec<T>,
@@ -289,6 +292,7 @@ pub struct Model<T> {
     pub(crate) equality_names: Vec<String>,
     pub(crate) tendon_names: Vec<String>,
     pub(crate) aircraft_names: Vec<String>,
+    pub(crate) controller_names: Vec<String>,
     /// The number of each body, by the order in which it was added.
     pub(crate) numbers: Vec<usize>,
     /// How many numbers a state has of each quantity.
@@ -323,6 +327,19 @@ impl<T: Real> Model<T> {
         self.id.0
     }
 
+    /// The same model in air that does not move, for what depends on the vehicle alone. Only
+    /// [`Variation::wind`](crate::Variation::wind) moves the air there. It is this one if that is
+    /// so already.
+    #[must_use]
+    pub fn in_still_air(&self) -> Cow<'_, Self> {
+        if self.air.is_uniform() && self.options.wind == Vec3::ZERO {
+            return Cow::Borrowed(self);
+        }
+        let options = Options { wind: Vec3::ZERO, ..self.options };
+        let air = self.air.without_wind();
+        Cow::Owned(Self { id: Id::new(), options, air, ..self.clone() })
+    }
+
     /// The settings.
     #[must_use]
     pub fn options(&self) -> &Options<T> {
@@ -348,7 +365,28 @@ impl<T: Real> Model<T> {
         &self.aircraft
     }
 
-    /// What the named values of all aircraft are at the start.
+    /// Whether an aircraft has a control system, which runs at the end of each step.
+    #[inline]
+    #[must_use]
+    pub fn has_control_systems(&self) -> bool {
+        self.aircraft.iter().any(|aircraft| !aircraft.control.is_empty())
+    }
+
+    /// All controllers of vehicles with rotors, in the order in which they were added.
+    #[inline]
+    #[must_use]
+    pub fn controllers(&self) -> &[Controller] {
+        &self.controllers
+    }
+
+    /// The name of a controller. Empty if it has none or does not exist.
+    #[must_use]
+    pub fn controller_name(&self, controller: usize) -> &str {
+        self.controller_names.get(controller).map_or("", String::as_str)
+    }
+
+    /// What the named values of all aircraft are at the start, and after them those of all
+    /// controllers.
     #[must_use]
     pub fn property_start(&self) -> &[T] {
         &self.property_start

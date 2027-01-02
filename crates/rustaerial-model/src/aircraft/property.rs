@@ -1,7 +1,6 @@
 //! The names that an aircraft answers to.
 
-use std::collections::{HashMap, HashSet};
-use std::hash::{DefaultHasher, Hasher};
+use std::collections::HashMap;
 
 use super::geometry::Geometry;
 use super::ground::{self, ContactSpec};
@@ -45,11 +44,6 @@ pub struct Properties {
     views: Vec<Listed<'static>>,
     /// The place of each of them.
     view_places: HashMap<String, usize>,
-    /// Names that come from a part of the file that is not simulated, and the change that
-    /// brings it.
-    promised: HashMap<String, &'static str>,
-    /// Their hashes, as [`folders`] gives them.
-    promised_hashes: HashSet<u64>,
 }
 
 impl Properties {
@@ -70,8 +64,6 @@ impl Properties {
             functions: HashMap::new(),
             views: Vec::new(),
             view_places: HashMap::new(),
-            promised: HashMap::new(),
-            promised_hashes: HashSet::new(),
         };
         let point = geometry.reference_point;
         for (name, unit, start) in [
@@ -175,11 +167,7 @@ impl Properties {
         }
         // What a part of the file would give is better known than what a program has.
         // A component has values of its own below its name.
-        let known = folders(name).filter(|(_, hash)| self.promised_hashes.contains(hash));
-        let known: Vec<_> = known.map(|(folder, _)| folder).collect();
-        let change = known.into_iter().rev().find_map(|folder| self.promised.get(folder).copied());
-        let change = change.or_else(|| names::later(name));
-        Err(change.map_or(Missing::Unknown, Missing::Later))
+        Err(names::later(name).map_or(Missing::Unknown, Missing::Later))
     }
 
     /// The same, but nothing that was not used so far is added.
@@ -215,7 +203,6 @@ impl Properties {
         let name = &*tidy(name);
         let is_new = names::known(name).is_none() && self.own(name).is_none();
         if is_new {
-            self.promised.remove(name);
             self.keep(name, "", start);
         }
         is_new
@@ -258,13 +245,6 @@ impl Properties {
             self.functions.insert(name.to_owned(), register);
         }
         is_new
-    }
-
-    /// Notes that a part of the file that is not simulated would give this name.
-    pub fn promise(&mut self, name: &str, change: &'static str) {
-        let name = tidy(name);
-        self.promised_hashes.extend(folders(&name).last().map(|(_, hash)| hash));
-        self.promised.entry(name.into_owned()).or_insert(change);
     }
 
     /// All names with their unit and whether they can be changed, those in SI units first:
@@ -340,7 +320,7 @@ impl Properties {
     /// All names that a function could mean, for suggestions.
     pub fn all_names(&self) -> impl Iterator<Item = &str> {
         let known = names::all().map(|known| known.name);
-        let own = self.functions.keys().chain(self.places.keys()).chain(self.promised.keys());
+        let own = self.functions.keys().chain(self.places.keys());
         let own = own.chain(self.view_places.keys());
         known.chain(own.map(String::as_str))
     }
@@ -367,24 +347,6 @@ pub struct Listed<'a> {
     pub is_writable: bool,
     /// Whether it is a name in SI units, and not one of JSBSim.
     pub is_si: bool,
-}
-
-/// The folders around a name, the outermost first, and then the name itself, each with its hash.
-///
-/// Each hash goes on from the one before. To look every folder up from its start would take
-/// minutes for a name with very many.
-fn folders(name: &str) -> impl Iterator<Item = (&str, u64)> {
-    let (mut hasher, mut end) = (DefaultHasher::new(), 0);
-    name.split('/').map(move |part| {
-        if end > 0 {
-            hasher.write(b"/");
-        }
-        hasher.write(part.as_bytes());
-        // The part before ended at the slash.
-        let whole = &name[..end + part.len()];
-        end += part.len() + 1;
-        (whole, hasher.finish())
-    })
 }
 
 /// The name without what makes no difference: spaces around it, a slash at its start, and

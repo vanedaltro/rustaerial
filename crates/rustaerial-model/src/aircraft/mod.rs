@@ -12,9 +12,11 @@
 //!
 //! The numbers of a copy are in [`State::properties`](crate::State::properties). For each
 //! aircraft there are first those of [`Aircraft::HEAD`], then the stored ones, and last what
-//! is remembered from the step before.
+//! is remembered from the step before. Those of a [control system](ControlSpec) come after them.
 
 mod aerodynamics;
+mod control;
+mod engine;
 mod external;
 mod geometry;
 mod ground;
@@ -26,11 +28,16 @@ mod signal;
 mod table;
 mod view;
 
+use std::borrow::Cow;
 use std::ops::Range;
 
 use rustaerial_math::{Real, SpatialForce};
 
 pub use aerodynamics::{AeroAxis, AeroFrame, AeroTerm, Aerodynamics};
+pub use control::{
+    Age, Channel, Control, ControlSpec, Keeps, Logic, Seen, SeenAt, Slot, SlotAt, Timed,
+};
+pub use engine::{Engine, EngineResult, EngineSpec, EngineValue, EnginesSpec};
 pub use external::{External, ExternalForce, ExternalForceSpec, ExternalFrame, ExternalSpec};
 pub use geometry::Geometry;
 pub use ground::{
@@ -64,6 +71,10 @@ pub struct AircraftSpec {
     pub registers: Registers,
     /// The tables of all programs.
     pub tables: TableSpecs,
+    /// What changes the stored numbers from step to step.
+    pub control: ControlSpec,
+    /// Electric motors with propellers.
+    pub engines: EnginesSpec,
     /// The forces of the air.
     pub aerodynamics: Aerodynamics,
     /// Points that touch the ground.
@@ -82,10 +93,22 @@ impl AircraftSpec {
             properties: Properties::new(geometry),
             registers: Registers::default(),
             tables: TableSpecs::default(),
+            control: ControlSpec::default(),
+            engines: EnginesSpec::default(),
             aerodynamics: Aerodynamics::default(),
             ground: GroundSpec::default(),
             external: ExternalSpec::default(),
         }
+    }
+
+    /// The same, with the delays of its control system counted for this timestep.
+    pub(crate) fn fitting(&self, timestep: f64) -> Result<Cow<'_, Self>, String> {
+        if !self.control.needs_recount(timestep) {
+            return Ok(Cow::Borrowed(self));
+        }
+        let mut spec = self.clone();
+        spec.control.recount(&mut spec.registers, timestep)?;
+        Ok(Cow::Owned(spec))
     }
 
     /// The first thing that is wrong. The body is checked elsewhere.
@@ -102,12 +125,15 @@ impl AircraftSpec {
             Source::Constant(value) => is_finite(value),
             Source::Stored(place) => place < stored.len(),
             Source::Ground(contact, _) => contact < self.ground.contacts.len(),
+            Source::Engine(engine, _) => engine < self.engines.len(),
             Source::Signal(_) | Source::Air(_) | Source::Random { .. } => true,
             Source::Register(register) => register.index() < self.registers.contents().len(),
+            // Only control systems have it.
+            Source::Magnetic(_) => false,
         };
         let contents = self.registers.contents();
         let is_possible = contents.iter().all(|content| match content {
-            Content::Constant(value) => is_finite(*value),
+            Content::Constant(value) | Content::Timestep(value) => is_finite(*value),
             Content::View(view) | Content::Before(view) => is_known(view) && is_finite(view.factor),
             Content::Result => true,
         });
@@ -115,6 +141,9 @@ impl AircraftSpec {
             return Err("a number in its functions is not finite, or a value does not exist".into());
         }
         self.tables.check::<T>()?;
+        let (contacts, engines) = (self.ground.contacts.len(), self.engines.len());
+        self.control.check::<T>(contents.len(), stored.len(), contacts, engines)?;
+        self.engines.check::<T>(self.tables.tables.len(), stored.len())?;
         self.aerodynamics.check(contents.len())?;
         self.ground.check::<T>(contents.len(), stored.len())?;
         self.external.check(contents.len(), stored.len())
@@ -188,9 +217,13 @@ pub struct Aircraft<T> {
     /// How many of `loads` have to be computed first. They come at the beginning.
     pub computed: usize,
     /// Where those of each part begin, and the end.
-    part_starts: [usize; 6],
+    part_starts: [usize; 7],
     /// The tables.
     pub tables: Tables<T>,
+    /// What changes the stored numbers from step to step.
+    pub control: Control,
+    /// Electric motors with propellers.
+    pub engines: Vec<Engine<T>>,
     /// The forces of the air.
     pub aerodynamics: Aerodynamics,
     /// Points that touch the ground.
@@ -219,6 +252,8 @@ impl<T: Real> Aircraft<T> {
 pub struct AircraftWork<T> {
     /// The registers.
     pub registers: Vec<T>,
+    /// The force of the engines, in body axes and about the origin of the body.
+    pub propulsion: SpatialForce<T>,
     /// The force of the air, in body axes and about the origin of the body.
     pub aerodynamics: SpatialForce<T>,
     /// That of the ground.
@@ -227,6 +262,8 @@ pub struct AircraftWork<T> {
     pub external: SpatialForce<T>,
     /// What the points that touch the ground did.
     pub contacts: Vec<ContactResult<T>>,
+    /// What the engines did.
+    pub engines: Vec<EngineResult<T>>,
 }
 
 impl<T: Real> AircraftWork<T> {
@@ -235,10 +272,12 @@ impl<T: Real> AircraftWork<T> {
     pub fn new(aircraft: &Aircraft<T>) -> Self {
         let mut work = Self {
             registers: vec![T::ZERO; aircraft.registers],
+            propulsion: SpatialForce::ZERO,
             aerodynamics: SpatialForce::ZERO,
             ground: SpatialForce::ZERO,
             external: SpatialForce::ZERO,
             contacts: vec![ContactResult::default(); aircraft.ground.contacts.len()],
+            engines: vec![EngineResult::default(); aircraft.engines.len()],
         };
         work.start_over(aircraft);
         work
@@ -254,6 +293,7 @@ impl<T: Real> AircraftWork<T> {
 
     /// Takes the forces away. The registers keep what they have.
     pub(crate) fn reset(&mut self) {
+        self.propulsion = SpatialForce::ZERO;
         self.aerodynamics = SpatialForce::ZERO;
         self.ground = SpatialForce::ZERO;
         self.external = SpatialForce::ZERO;
@@ -277,6 +317,9 @@ pub(crate) fn add_aircraft<T: Real>(model: &mut Model<T>, spec: &AircraftSpec) {
         let register = Register(number);
         match content {
             Content::Constant(value) => constants.push((register, T::from_f64(*value))),
+            Content::Timestep(count) => {
+                constants.push((register, model.options.timestep * T::from_f64(*count)));
+            }
             Content::View(view) | Content::Before(view) => loads.push(Load {
                 register,
                 view: *view,
@@ -304,6 +347,7 @@ pub(crate) fn add_aircraft<T: Real>(model: &mut Model<T>, spec: &AircraftSpec) {
     let kept = kept.collect();
     let start_of = |number: usize| loads.partition_point(|load| (load.part() as usize) < number);
     let part_starts = std::array::from_fn(start_of);
+    let control = spec.control.compile(stored, &mut model.property_start);
     model.aircraft_names.push(spec.name.clone());
     model.aircraft.push(Aircraft {
         body,
@@ -320,6 +364,8 @@ pub(crate) fn add_aircraft<T: Real>(model: &mut Model<T>, spec: &AircraftSpec) {
         computed,
         part_starts,
         tables: spec.tables.compile(),
+        control,
+        engines: spec.engines.compile(),
         aerodynamics: spec.aerodynamics.compile(),
         ground: spec.ground.compile(),
         external: spec.external.compile(),
