@@ -1,8 +1,8 @@
 //! What acts on the bodies at a moment, for programs that show it.
 
-use rustaerial::flight::rotor_loads;
-use rustaerial::math::Vec3;
-use rustaerial::model::{Model, StageInput, Stages};
+use rustaerial::flight::{air_at, rotor_loads};
+use rustaerial::math::{Frame, Vec3};
+use rustaerial::model::{MassProperties, Model, StageInput, Stages};
 use rustaerial::sim::with_model_stages;
 
 use crate::{Moment, Reader, SessionError};
@@ -14,8 +14,11 @@ use crate::{Moment, Reader, SessionError};
 /// between bodies is not here either.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Loads {
-    /// The velocity of the air.
-    pub wind: Vec3<f64>,
+    /// The velocity of the air with all wind, at the centre of each of the
+    /// [`vehicles`](Reader::vehicles).
+    pub winds: Vec<Vec3<f64>>,
+    /// Whether the wind can differ between the rotors of a vehicle.
+    pub has_local_wind: bool,
     /// Every rotor, in the order of the model.
     pub rotors: Vec<RotorAction>,
     /// Every body that something else acts on: drag, actuators without a rotor, and the
@@ -39,6 +42,8 @@ pub struct RotorAction {
     pub side: Vec3<f64>,
     /// Its diameter.
     pub diameter: f64,
+    /// The velocity of the air with all wind, at its centre.
+    pub wind: Vec3<f64>,
     /// How fast it turns in rad/s. Above zero, it turns about `axis` by the right-hand rule.
     pub speed: f64,
     /// Its thrust.
@@ -128,9 +133,11 @@ impl Reader {
             let size = &mut sizes[rotor.body];
             *size = [size[0] + force.norm(), size[1] + turn.norm()];
             let pose = bodies[rotor.body].pose;
+            let position = pose.point_to_parent(rotor.position);
             rotors.push(RotorAction {
                 body: rotor.body,
-                position: pose.point_to_parent(rotor.position),
+                position,
+                wind: air_at(&input, rotor.body, position).velocity,
                 axis: pose.rotation * rotor.axis,
                 side: pose.rotation * side(rotor.axis),
                 diameter: rotor.diameter,
@@ -155,8 +162,15 @@ impl Reader {
             })
         });
         let contacts = workspace.contacts().iter().filter(|contact| contact.is_touching(model));
+        let winds = roots(model).into_iter().filter_map(|body| {
+            let pose = |part: usize| bodies.get(part).map(|motion| motion.pose);
+            let (_, center) = mass_and_center(model, &state.masses, body, pose)?;
+            Some(air_at(&input, body, center).velocity)
+        });
+        let air = model.air();
         Ok(Loads {
-            wind: state.wind(model),
+            winds: winds.collect(),
+            has_local_wind: !air.is_level() || air.turbulence.is_some(),
             rotors,
             others: others.collect(),
             contacts: contacts
@@ -180,20 +194,31 @@ impl Reader {
         let model = moment.model();
         let mut vehicles = Vec::new();
         for body in roots(model) {
-            let (mut mass, mut sum) = (0.0, Vec3::ZERO);
-            // From the body, so that small distances stay exact far away.
-            let Some(origin) = self.motions.pose(body).map(|pose| pose.position) else { continue };
-            let members = members(model, body);
-            for (part, own) in members.clone().zip(&self.motions.state().masses[members]) {
-                let Some(pose) = self.motions.pose(part) else { continue };
-                mass += own.mass;
-                sum += (pose.point_to_parent(own.center) - origin) * own.mass;
-            }
-            let center = if mass > 0.0 { origin + sum * (1.0 / mass) } else { origin };
+            let (motions, masses) = (&self.motions, &self.motions.state().masses);
+            let found = mass_and_center(model, masses, body, |part| motions.pose(part));
+            let Some((mass, center)) = found else { continue };
             vehicles.push(Vehicle { body, center, mass });
         }
         Ok(vehicles)
     }
+}
+
+/// The mass of a body with all that hangs on it, and its centre in the world.
+fn mass_and_center(
+    model: &Model<f64>,
+    masses: &[MassProperties<f64>],
+    body: usize,
+    pose: impl Fn(usize) -> Option<Frame<f64>>,
+) -> Option<(f64, Vec3<f64>)> {
+    // From the body, so that small distances stay exact far away.
+    let origin = pose(body)?.position;
+    let (mut mass, mut sum) = (0.0, Vec3::ZERO);
+    for part in members(model, body) {
+        let (Some(pose), Some(own)) = (pose(part), masses.get(part)) else { continue };
+        mass += own.mass;
+        sum += (pose.point_to_parent(own.center) - origin) * own.mass;
+    }
+    Some((mass, if mass > 0.0 { origin + sum * (1.0 / mass) } else { origin }))
 }
 
 /// The bodies with joints that hang on nothing with joints.

@@ -479,12 +479,13 @@ pub(super) fn most_thrusts<T: Real>(
     stages: &Stages<T>,
     state: &State<T>,
 ) -> Result<Vec<f64>, String> {
+    let model = &*model.in_still_air();
     let mut full = State {
         variation: state.variation.clone(),
         batteries: state.batteries.clone(),
         ..State::new(model)
     };
-    full.variation.wind = -model.options().wind;
+    full.variation.wind = Vec3::ZERO;
     for actuator in model.actuators() {
         if let (Some(range), 1) = (actuator.control_range, actuator.controls.len()) {
             full.controls[actuator.controls.start] =

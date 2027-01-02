@@ -70,6 +70,9 @@ pub(crate) fn to_mujoco(aircraft: &Document, compiled: &Compiled, path: &str) ->
             new.set(element, "year", &year.to_string());
         }
     }
+    if builder.air.atmosphere.is_some() {
+        new.add(block, "atmosphere");
+    }
     let element = new.add(block, "aircraft");
     new.set(element, "name", &spec.name);
     new.set(element, "body", &body.name);

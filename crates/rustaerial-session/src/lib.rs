@@ -157,6 +157,7 @@ mod record;
 mod render;
 mod replay;
 mod run;
+mod schedule;
 mod session;
 mod state_changes;
 mod storage;
@@ -196,6 +197,7 @@ pub use run::{CopyFailure, Length, RunEnd, RunSummary, Speed};
 pub use rustaerial::format::{Disk, Files};
 #[cfg(feature = "cad")]
 pub use rustaerial_cad::{BatterySettings, Confidence, MotorSettings, Settings, Unit};
+pub use schedule::LaterChange;
 pub use session::{Change, LoadRequest, ModelSource, Reading, Session, SessionInfo};
 pub use storage::{Access, Storage};
 pub use values::{ValueInfo, ValueKind, When};

@@ -148,6 +148,7 @@ Some tests need many small examples instead of a motion. Their data and the scri
 | `crates/rustaerial-dynamics/tests/data/truth.py` | What all sensors show that MuJoCo has: on two vehicles with contacts, limits and actuators, 149 rays at all shapes, and 30 pairs of shapes at three distances |
 | `crates/rustaerial-flight/tests/data/fluid.py` | Fluid forces on 160 random bodies, from MuJoCo |
 | `crates/rustaerial-flight/tests/data/atmosphere.py` | The standard atmosphere, from JSBSim |
+| `crates/rustaerial-flight/tests/data/turbulence.py` | The strength of turbulence by height, and its spectra, from the formulas of the specification |
 | `crates/rustaerial-format/tests/data/schema.py` | The elements and attributes that MuJoCo knows |
 | `crates/rustaerial-format/tests/data/saved.py` | Our portable files after MuJoCo loaded and saved them, to see that the aerial block survives. It also lets MuJoCo fly `examples/quadrotor.xml` |
 | `crates/rustaerial-format/tests/data/compile.py` | What MuJoCo compiles from our test models, and how it refuses wrong files |
@@ -181,6 +182,8 @@ RUSTAERIAL_JSBSIM=$PWD/../jsbsim-aircraft cargo test -p rustaerial-format --test
 `conformance/references/controls_with_jsbsim.py` needs no folder. It compares control systems after each step, for steps, ramps and random signals. Each file in `conformance/jsbsim/controls` is one `flight_control` section, and the script finds new ones by itself. It also follows the stick of our aircraft `mule` to its elevator, and finds out how many steps late a control system sees each value. Files with a delay in seconds also run with 50 and 1,000 steps a second.
 
 `conformance/references/power_with_jsbsim.py` takes the folder again. It compares the electric engine alone, with its propeller changed in several ways, and then flights with control systems and commands that change: our aircraft `courier`, and with the folder the F450 under power and the c172x and f16 in a glide. The limits are 1 ft and 0.2 degrees on a flat Earth, and a tenth of that with steps of 1/960 s, because what is left has to come from the steps. With the round Earth of JSBSim it only prints the differences. `--write` makes the flight of the courier for `crates/rustaerial-session/tests/jsbsim.rs`.
+
+`conformance/references/air_with_jsbsim.py` compares wind and air by their names in JSBSim, at one moment or along a flight. Its cases are in `conformance/references/air_cases`, one file for each topic. These are steady wind, the standard atmosphere, days that differ from it, and gusts. Turbulence has other random numbers than JSBSim, so its strength and spectrum are compared, in records of 1,000 s.
 
 `conformance/references/speed_with_jsbsim.py` is no test. It measures the steps of both programs for [the benchmarks](../docs/benchmarks.md#aircraft-beside-jsbsim).
 

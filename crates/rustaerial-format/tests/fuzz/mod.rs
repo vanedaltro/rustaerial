@@ -161,6 +161,20 @@ fn winged(root: &Path) -> Model {
     Model { files: vec![(main.clone(), drone.into_bytes())], main, start: None }
 }
 
+/// The example on a hot day, with a downburst and wind from a file.
+fn windy(root: &Path) -> Model {
+    let drone = fs::read_to_string(root.join("examples/quadrotor.xml")).unwrap();
+    let air = "<atmosphere temperature_offset='20 K' sea_level_pressure='1000 hPa' humidity='0.5'/>\
+        <wind><downburst position='90 0 0' radius='800 m' speed='9' height='50 m'/>\
+        <field file='jet.csv' position='0 0 1' outside='edge'/></wind>";
+    let main = "windy.xml".to_owned();
+    let drone = drone.replace("</aerial>", &format!("{air}</aerial>"));
+    let wind = b"t, y, z, u\n0, 0, 0, 1\n0, 1, 0, 2\n0, 0, 3, 3\n0, 1, 3, 4\n\
+        2, 0, 0, 5\n2, 1, 0, 6\n2, 0, 3, 7\n2, 1, 3, 8\n";
+    let files = vec![(main.clone(), drone.into_bytes()), ("jet.csv".to_owned(), wind.to_vec())];
+    Model { files, main, start: None }
+}
+
 /// Splitmix64 by Sebastiano Vigna, which is in the public domain.
 struct Random(u64);
 
@@ -231,6 +245,7 @@ impl Corpus {
         }
         models.push(winged(&root.join("../..")));
         models.push(converted(&root.join("../..")));
+        models.push(windy(&root.join("../..")));
         for list in ["pairs", "forces", "rest", "motion"] {
             models.extend(contact_models(&root.join(format!("tests/contact/{list}.json"))));
         }

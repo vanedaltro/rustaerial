@@ -1,6 +1,7 @@
 //! Every state, input and parameter of a model, with a path, a unit and a
 //! description.
 
+mod air;
 mod aircraft;
 mod controllers;
 pub(crate) mod fields;
@@ -11,9 +12,11 @@ mod units;
 
 use std::collections::HashMap;
 
+use air::AirReading;
 pub(crate) use aircraft::Scale;
 use rustaerial::Model;
 use rustaerial::format::Files;
+use rustaerial::math::Vec3;
 use rustaerial::model::aircraft::View;
 use rustaerial::model::{
     Actuator, BodyHandle, CopyRef, EqualityKind, JointKind, Law, ModelBuilder, Quantity,
@@ -100,6 +103,8 @@ pub(crate) enum Source {
     Scaled { slots: Slots, scale: Scale },
     /// What follows from the motion of an aircraft and the forces on it.
     Aircraft { number: usize, view: View },
+    /// The air at a point of a body.
+    Air { body: usize, point: Vec3<f64>, reading: AirReading },
 }
 
 /// Some numbers of a quantity, one after the other.
@@ -190,6 +195,8 @@ impl Values {
         for number in 0..model.controllers().len() {
             list.controller(model, number);
         }
+        let bodies: Vec<_> = bodies.into_iter().map(|(_, path)| path).collect();
+        list.air(model, &bodies);
         // These come last: whether they exist depends on parameters, and the numbers of
         // the others must stay.
         list.constraints(model);

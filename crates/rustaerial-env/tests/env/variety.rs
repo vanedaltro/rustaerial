@@ -3,6 +3,7 @@
 use std::time::Instant;
 
 use rustaerial_env::{EnvBatch, Registry, ResetMode, Task, TermSpec, Value};
+use rustaerial_model::air::GustMemory;
 use rustaerial_model::{State, StateError};
 
 use crate::common::{
@@ -80,6 +81,17 @@ fn everything_is_spread_as_the_task_says() {
     check("wind", [0.0, 2.0], &|state| state.variation.wind.norm());
     let side = |state: &State<f64>| state.variation.wind.y.atan2(state.variation.wind.x);
     check("side of the wind", [-std::f64::consts::PI, std::f64::consts::PI], &side);
+    let air = batch.setup().model.air();
+    let turbulence = air.turbulence.as_ref().unwrap().settings_place();
+    check("turbulence", [0.0, 8.0], &|state| state.air[turbulence + 1]);
+    check("severity", [1.0, 6.0], &|state| state.air[turbulence + 2]);
+    let gust = air.gusts[0].place();
+    check("gust", [0.0, 5.0], &|state| state.air[gust + GustMemory::SPEED]);
+    check("start of the gust", [0.0, 0.2], &|state| state.air[gust + GustMemory::START]);
+    check("rise of the gust", [0.01, 0.1], &|state| state.air[gust + GustMemory::RISE]);
+    let weather = air.atmosphere.weather_place().unwrap();
+    check("temperature", [-15.0, 20.0], &|state| state.air[weather]);
+    check("pressure", [98_000.0, 104_000.0], &|state| state.air[weather + 2]);
     // Different numbers do not go together.
     let product = |state: &State<f64>| {
         let rotors = &state.variation.rotors;
@@ -296,7 +308,8 @@ fn a_factor_of_zero_is_refused() {
     assert_eq!(result, Err(StateError::Variation));
 }
 
-/// Numbers are drawn once for each episode, so an action hardly takes longer.
+/// Numbers are drawn once for each episode, so an action hardly takes longer. Turbulence, gusts
+/// and weather are left out: they are computed in every step, as `docs/wind.md` says.
 #[test]
 fn variety_costs_little() {
     let new = |random: Vec<TermSpec>| {
@@ -305,7 +318,9 @@ fn variety_costs_little() {
         let options = options(256, 1, ResetMode::SameStep);
         EnvBatch::<f32>::new(&task, &quadrotor(), &options, Registry::default()).unwrap()
     };
-    let mut batches = [new(Vec::new()), new(everything())];
+    let mut drawn = everything();
+    drawn.retain(|term| !["turbulence", "gust", "weather"].contains(&&term.term[..]));
+    let mut batches = [new(Vec::new()), new(drawn)];
     // In turns and the least of many, because other programs only add. Each time from the start:
     // without a pilot, drones whose motors differ or fail soon crash, and contacts take time that
     // has nothing to do with the drawn numbers. The others fly on.

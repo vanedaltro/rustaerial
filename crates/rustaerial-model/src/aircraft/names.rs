@@ -8,6 +8,7 @@ use std::f64::consts::PI;
 use super::geometry::Geometry;
 use super::signal::Signal::{self, self as V};
 use super::view::{Source, View};
+use crate::air::{self, AirValue};
 
 const FOOT: f64 = 0.3048;
 const POUND: f64 = 0.453_592_37;
@@ -15,45 +16,34 @@ const POUND: f64 = 0.453_592_37;
 const POUND_FORCE: f64 = POUND * 9.806_65;
 const SLUG: f64 = POUND_FORCE / FOOT;
 const KNOT: f64 = 1852.0 / 3600.0;
-/// The values of the standard atmosphere at sea level, U.S. Standard Atmosphere 1976.
-const TEMPERATURE: f64 = 288.15;
-const PRESSURE: f64 = 101_325.0;
-const DENSITY: f64 = PRESSURE * 28.9644 / (8314.32 * TEMPERATURE);
-/// The square root of 1.4 times pressure through density.
-const SOUND_SPEED: f64 = 340.294_1;
 
 /// A unit of JSBSim: its name, and how much one of it is in SI units.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct Unit(pub &'static str, pub f64);
+pub(crate) struct Unit(pub &'static str, pub f64);
 
-pub(super) const ONE: Unit = Unit("1", 1.0);
-const S: Unit = Unit("s", 1.0);
+pub(crate) const ONE: Unit = Unit("1", 1.0);
+pub(crate) const S: Unit = Unit("s", 1.0);
 const M: Unit = Unit("m", 1.0);
 const KM: Unit = Unit("km", 1000.0);
-pub(super) const FT: Unit = Unit("ft", FOOT);
+pub(crate) const FT: Unit = Unit("ft", FOOT);
 pub(super) const INCH: Unit = Unit("in", FOOT / 12.0);
-pub(super) const FPS: Unit = Unit("ft/s", FOOT);
+pub(crate) const FPS: Unit = Unit("ft/s", FOOT);
 const KT: Unit = Unit("kt", KNOT);
 const RAD: Unit = Unit("rad", 1.0);
 pub(super) const DEG: Unit = Unit("deg", PI / 180.0);
-const RAD_S: Unit = Unit("rad/s", 1.0);
+pub(crate) const RAD_S: Unit = Unit("rad/s", 1.0);
 const DEG_S: Unit = Unit("deg/s", PI / 180.0);
 const RAD_S2: Unit = Unit("rad/s2", 1.0);
 const FPS2: Unit = Unit("ft/s2", FOOT);
 const GEE: Unit = Unit("g", 9.806_65);
 const SQFT: Unit = Unit("ft2", FOOT * FOOT);
-const PSF: Unit = Unit("lbf/ft2", POUND_FORCE / (FOOT * FOOT));
-const RANKINE: Unit = Unit("degR", 5.0 / 9.0);
-const SLUG_FT3: Unit = Unit("slug/ft3", SLUG / (FOOT * FOOT * FOOT));
+pub(crate) const PSF: Unit = Unit("lbf/ft2", POUND_FORCE / (FOOT * FOOT));
+pub(crate) const RANKINE: Unit = Unit("degR", 5.0 / 9.0);
+pub(crate) const SLUG_FT3: Unit = Unit("slug/ft3", SLUG / (FOOT * FOOT * FOOT));
 const SLUGS: Unit = Unit("slug", SLUG);
 const SLUG_FT2: Unit = Unit("slug*ft2", SLUG * FOOT * FOOT);
 pub(super) const LBF: Unit = Unit("lbf", POUND_FORCE);
 pub(super) const LBF_FT: Unit = Unit("lbf*ft", POUND_FORCE * FOOT);
-/// Shares of the values at sea level.
-const THETA: Unit = Unit("1", TEMPERATURE);
-const DELTA: Unit = Unit("1", PRESSURE);
-const SIGMA: Unit = Unit("1", DENSITY);
-const SOUND: Unit = Unit("1", SOUND_SPEED);
 
 /// What stands behind a name.
 #[derive(Clone, Copy, Debug)]
@@ -62,10 +52,10 @@ pub(super) enum Behind {
     /// A number that each copy keeps. Names with the same one are views on it. The number
     /// is what it is at the start, in SI units, unless the file says otherwise.
     Stored(&'static str, &'static str, f64),
-    /// It is always the same, in SI units.
-    Constant(f64),
     /// It follows from the size of the aircraft, in SI units.
     Geometry(fn(&Geometry<f64>) -> f64),
+    /// It belongs to the air.
+    Air(AirValue),
 }
 
 /// A name of JSBSim.
@@ -97,17 +87,28 @@ const fn share(name: &'static str) -> Name {
     stored(name, ONE, name, "1")
 }
 
-const fn constant(name: &'static str, unit: Unit, value: f64) -> Name {
-    Name { behind: Behind::Constant(value), ..signal(name, unit, Signal::Altitude) }
-}
-
 const fn metric(name: &'static str, unit: Unit, value: fn(&Geometry<f64>) -> f64) -> Name {
     Name { behind: Behind::Geometry(value), ..signal(name, unit, Signal::Altitude) }
 }
 
+/// A name of a value of the air. [`crate::air`] has the lists of them.
+pub(crate) const fn air_name(name: &'static str, unit: Unit, value: AirValue) -> Name {
+    Name { behind: Behind::Air(value), ..signal(name, unit, Signal::Altitude) }
+}
+
+/// All names: [`NAMES`] and those of the air.
+pub(super) fn all() -> impl Iterator<Item = &'static Name> {
+    NAMES.iter().chain(air::names())
+}
+
+/// What stands behind a name of this engine.
+pub(super) fn known(name: &str) -> Option<&'static Name> {
+    all().find(|known| known.name == name)
+}
+
 impl Name {
     /// It counts in the other direction, because JSBSim's axes point right and down.
-    const fn against(self) -> Self {
+    pub(crate) const fn against(self) -> Self {
         Self { factor: -self.factor, ..self }
     }
 
@@ -116,7 +117,7 @@ impl Name {
         Self { takes_size: true, ..self }
     }
 
-    const fn writable(self) -> Self {
+    pub(crate) const fn writable(self) -> Self {
         Self { is_writable: true, ..self }
     }
 
@@ -126,13 +127,23 @@ impl Name {
         self.is_writable
     }
 
+    /// The value of the air behind it, if there is one.
+    #[cfg(test)]
+    pub(crate) fn air_value(&self) -> Option<AirValue> {
+        match self.behind {
+            Behind::Air(value) => Some(value),
+            _ => None,
+        }
+    }
+
     pub(super) fn view(&self, source: Source) -> View {
         View { source, factor: self.factor, takes_size: self.takes_size }
     }
 }
 
 /// Every name that this engine answers to, besides those that belong to a part of an
-/// aircraft, such as `gear/unit[2]/compression-ft`.
+/// aircraft, such as `gear/unit[2]/compression-ft`, and those of turbulence, gusts and
+/// weather.
 pub static NAMES: &[Name] = &[
     signal("position/h-sl-ft", FT, V::Altitude).writable(),
     signal("position/h-sl-meters", M, V::Altitude).writable(),
@@ -178,9 +189,9 @@ pub static NAMES: &[Name] = &[
     signal("velocities/q-rad_sec", RAD_S, V::AngularVelocityY).against(),
     signal("velocities/r-rad_sec", RAD_S, V::AngularVelocityZ).against(),
     // The air does not turn, and the Earth neither.
-    signal("velocities/p-aero-rad_sec", RAD_S, V::AngularVelocityX),
-    signal("velocities/q-aero-rad_sec", RAD_S, V::AngularVelocityY).against(),
-    signal("velocities/r-aero-rad_sec", RAD_S, V::AngularVelocityZ).against(),
+    signal("velocities/p-aero-rad_sec", RAD_S, V::AirAngularVelocityX),
+    signal("velocities/q-aero-rad_sec", RAD_S, V::AirAngularVelocityY).against(),
+    signal("velocities/r-aero-rad_sec", RAD_S, V::AirAngularVelocityZ).against(),
     signal("velocities/pi-rad_sec", RAD_S, V::AngularVelocityX),
     signal("velocities/qi-rad_sec", RAD_S, V::AngularVelocityY).against(),
     signal("velocities/ri-rad_sec", RAD_S, V::AngularVelocityZ).against(),
@@ -226,25 +237,19 @@ pub static NAMES: &[Name] = &[
     stored("aero/alpha-min-rad", RAD, "aero/alpha-min", "rad"),
     signal("simulation/sim-time-sec", S, V::Time),
     signal("atmosphere/T-R", RANKINE, V::Temperature),
-    signal("atmosphere/theta", THETA, V::Temperature),
     signal("atmosphere/P-psf", PSF, V::Pressure),
-    signal("atmosphere/delta", DELTA, V::Pressure),
     signal("atmosphere/rho-slugs_ft3", SLUG_FT3, V::Density),
-    signal("atmosphere/sigma", SIGMA, V::Density),
     signal("atmosphere/a-fps", FPS, V::SoundSpeed),
-    signal("atmosphere/a-ratio", SOUND, V::SoundSpeed),
-    constant("atmosphere/T-sl-R", RANKINE, TEMPERATURE),
-    constant("atmosphere/P-sl-psf", PSF, PRESSURE),
-    constant("atmosphere/rho-sl-slugs_ft3", SLUG_FT3, DENSITY),
-    constant("atmosphere/a-sl-fps", FPS, SOUND_SPEED),
     signal("atmosphere/wind-north-fps", FPS, V::WindNorth).writable(),
     signal("atmosphere/wind-east-fps", FPS, V::WindEast).writable(),
     signal("atmosphere/wind-down-fps", FPS, V::WindUp).against().writable(),
-    signal("atmosphere/total-wind-north-fps", FPS, V::WindNorth),
-    signal("atmosphere/total-wind-east-fps", FPS, V::WindEast),
-    signal("atmosphere/total-wind-down-fps", FPS, V::WindUp).against(),
+    signal("atmosphere/total-wind-north-fps", FPS, V::LocalWindNorth),
+    signal("atmosphere/total-wind-east-fps", FPS, V::LocalWindEast),
+    signal("atmosphere/total-wind-down-fps", FPS, V::LocalWindUp).against(),
     signal("atmosphere/wind-mag-fps", FPS, V::WindSpeed),
     signal("atmosphere/psiw-rad", RAD, V::WindDirection),
+    // Nothing in JSBSim 1.3.3 uses it.
+    share("atmosphere/updownburst/number-of-cells"),
     signal("inertia/mass-slugs", SLUGS, V::Mass),
     // The weight on Earth of this mass, whatever gravity is here.
     signal("inertia/weight-lbs", Unit("lbf", POUND), V::Mass),
@@ -433,7 +438,8 @@ const LATER: &[(&str, &str)] = &[
     ("accelerations/uidot-", "add-planet-model"),
     ("accelerations/vidot-", "add-planet-model"),
     ("accelerations/widot-", "add-planet-model"),
-    ("atmosphere/", "add-atmosphere-and-wind"),
+    // The seed of the turbulence there. Here a run has one seed for everything.
+    ("atmosphere/randomseed", "add-scripts-and-outputs"),
     ("fcs/throttle-", "add-engine-library"),
     ("fcs/mixture-", "add-engine-library"),
     ("fcs/advance-", "add-engine-library"),

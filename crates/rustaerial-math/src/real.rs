@@ -66,6 +66,9 @@ pub trait Real:
     /// e to this power.
     #[must_use]
     fn exp(self) -> Self;
+    /// e to this power less 1, with all its digits also where the power is near zero.
+    #[must_use]
+    fn exp_m1(self) -> Self;
     /// The natural logarithm, NaN below zero.
     #[must_use]
     fn ln(self) -> Self;
@@ -122,6 +125,10 @@ macro_rules! real {
             #[inline]
             fn exp(self) -> Self {
                 $type::exp(self)
+            }
+            #[inline]
+            fn exp_m1(self) -> Self {
+                $type::exp_m1(self)
             }
             #[inline]
             fn ln(self) -> Self {

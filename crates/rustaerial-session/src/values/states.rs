@@ -196,7 +196,7 @@ impl Source {
 
     /// Whether [`read_copy`](Self::read_copy) needs somebody who looked at the copy.
     pub fn needs_motions(&self) -> bool {
-        matches!(self, Self::Motion { .. } | Self::Aircraft { .. })
+        matches!(self, Self::Motion { .. } | Self::Aircraft { .. } | Self::Air { .. })
     }
 
     /// The numbers of a value that a copy has, or none if it is a parameter.
@@ -222,6 +222,11 @@ impl Source {
                 let value = motions.and_then(|motions| motions.aircraft(model, number, view));
                 if let Some(value) = value {
                     with(value);
+                }
+            }
+            Self::Air { body, point, reading } => {
+                if let Some(motions) = motions {
+                    motions.air(model, (body, point), reading, with);
                 }
             }
             Self::ChargeLeft(number) => {

@@ -48,6 +48,8 @@ pub(super) fn read<'a>(context: &mut Context<'a, '_>, blocks: &[(usize, Element<
         for element in block.children_named("place") {
             reader.place(element);
         }
+        // The place says where north is.
+        reader.air(*block);
         // Rotors refer to batteries, which can stand anywhere.
         for element in block.children_named("battery") {
             reader.battery(element);
@@ -179,7 +181,7 @@ pub(super) struct Item<'a> {
 }
 
 impl<'a> Item<'a> {
-    fn new(entry: &'static Entry, layers: Vec<Element<'a>>) -> Self {
+    pub(super) fn new(entry: &'static Entry, layers: Vec<Element<'a>>) -> Self {
         Self { entry, layers, is_broken: Cell::new(false) }
     }
 
@@ -188,7 +190,7 @@ impl<'a> Item<'a> {
         self.layers.iter().rev().find_map(|layer| Some((*layer, layer.value(name)?)))
     }
 
-    fn word(&self, name: &str) -> Option<&'a str> {
+    pub(super) fn word(&self, name: &str) -> Option<&'a str> {
         self.given(name).map(|(_, value)| value)
     }
 

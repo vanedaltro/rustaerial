@@ -3,6 +3,7 @@
 //! The reader follows this table, and [`schema`](super::schema) writes it as an
 //! XML schema, so the two cannot disagree.
 
+use super::air::{ATMOSPHERE, WIND};
 use super::parts;
 use super::units::{Per, Quantity};
 use crate::names::Kind;
@@ -85,11 +86,11 @@ pub(super) enum Sign {
 }
 
 impl Field {
-    const fn new(name: &'static str, value: Value, about: &'static str) -> Self {
+    pub(super) const fn new(name: &'static str, value: Value, about: &'static str) -> Self {
         Self { name, about, value, need: Need::Optional, in_defaults: true }
     }
 
-    const fn number(
+    pub(super) const fn number(
         name: &'static str,
         quantity: Quantity,
         sign: Sign,
@@ -99,11 +100,11 @@ impl Field {
     }
 
     /// An attribute that belongs to one element only.
-    const fn own(self) -> Self {
+    pub(super) const fn own(self) -> Self {
         Self { in_defaults: false, ..self }
     }
 
-    const fn needed(self, need: Need) -> Self {
+    pub(super) const fn needed(self, need: Need) -> Self {
         Self { need, ..self }
     }
 }
@@ -126,7 +127,8 @@ impl Entry {
     }
 }
 
-const NAME: Field = Field::new("name", Value::Name, "Its name, for others to refer to").own();
+pub(super) const NAME: Field =
+    Field::new("name", Value::Name, "Its name, for others to refer to").own();
 const CLASS: Field =
     Field::new("class", Value::Class, "The default class whose attributes it takes over").own();
 
@@ -140,6 +142,8 @@ pub(super) static AERIAL: Entry = Entry {
     children: &[
         &DEFAULT,
         &PLACE,
+        &ATMOSPHERE,
+        &WIND,
         &BATTERY,
         &ROTOR,
         &DRAG,
@@ -499,7 +503,8 @@ pub(super) const SITE: &str = "site";
 
 static BAROMETER: Entry = sensor_at_site(
     "barometer",
-    "A sensor for the pressure of the still air, in Pa. It follows the standard atmosphere",
+    "A sensor for the pressure of the still air, in Pa. It follows <atmosphere>, or the standard \
+     one without it",
 );
 static AIRSPEED: Entry = sensor_at_site(
     "airspeed",
@@ -637,8 +642,6 @@ pub(super) const NOISE_DENSITY: &str = "noise_density";
 /// Elements that `docs/model-format.md` promises, with the change that brings
 /// each. Until then they are mistakes, because the model would not fly as written.
 pub(super) const LATER: &[(&str, &str)] = &[
-    ("atmosphere", "add-atmosphere-and-wind"),
-    ("wind", "add-atmosphere-and-wind"),
     ("wing", "add-vtol-aerodynamics"),
     ("surface", "add-vtol-aerodynamics"),
     ("airfoil", "add-vtol-aerodynamics"),

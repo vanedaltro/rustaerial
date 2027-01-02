@@ -1,0 +1,72 @@
+# Hold a quadrotor at a point outdoors: in wind from any side, turbulence and a gust.
+#
+# It is the task `hover` with other air, and the same ways to cheat do not pay. Drifting with the
+# wind does not pay either: after 2 m the episode is over, and each moment near the point earns
+# more than calm flight costs.
+#
+# The policy does not see the wind. What it can see is that it leans and stays where it is.
+name = "wind"
+model = "quadrotor.xml"
+# The model asks for Runge-Kutta 4, which takes 2.5 times as long.
+integrator = "euler"
+contact = "detect"
+sensors = false
+# Of 2 ms each: the policy acts 100 times a second.
+steps_per_action = 5
+time_limit = 5
+observation = ["target_offset", "velocity", "attitude", "turn_rate"]
+
+[action]
+term = "motor"
+# About the thrust that carries the drone.
+start = -0.264
+
+[[command]]
+term = "position"
+position = [0, 0, 1]
+
+[[random]]
+term = "start_position"
+spread = [0.5, 0.5, 0.5]
+
+# The same during an episode, from any side. The drone leans by about 6 degrees in 12 m/s. A policy
+# that only knows still air holds the point up to about 8 m/s.
+[[random]]
+term = "wind"
+speed = [0, 12]
+
+# The turbulence that a wind of up to 12 m/s at 6 m makes. It comes on top.
+[[random]]
+term = "turbulence"
+wind_speed = [0, 12]
+
+# One in each episode, from any side.
+[[random]]
+term = "gust"
+speed = [0, 8]
+time = [1, 4]
+rise = [0.2, 0.5]
+hold = [0, 0.5]
+fall = [0.2, 0.5]
+
+[[reward]]
+term = "closeness"
+width = 0.5
+
+# The wide one shows the way from far, but 5 cm beside the target it is still 0.995.
+[[reward]]
+term = "closeness"
+name = "precision"
+width = 0.1
+weight = 0.5
+
+[[reward]]
+term = "turning"
+weight = -0.01
+
+[[end]]
+term = "too_far"
+distance = 2
+
+[[end]]
+term = "touching"

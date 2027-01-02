@@ -27,6 +27,8 @@ pub(crate) struct Memory<T> {
     properties: [Vec<T>; 2],
     /// The control values before the controllers of the model gave others.
     controls: Vec<T>,
+    /// What the copy keeps of the air after the step, and before it once it is over.
+    air: Vec<T>,
 }
 
 impl<T: Real> Memory<T> {
@@ -43,6 +45,7 @@ impl<T: Real> Memory<T> {
             drives: vec![[T::ZERO; 2]; model.actuators().len()],
             properties: [model.property_start().to_vec(), model.property_start().to_vec()],
             controls: vec![T::ZERO; model.control_count()],
+            air: model.air().start.clone(),
         }
     }
 
@@ -52,6 +55,10 @@ impl<T: Real> Memory<T> {
 
     pub fn property_count(&self) -> usize {
         self.properties[0].len()
+    }
+
+    pub fn air_count(&self) -> usize {
+        self.air.len()
     }
 }
 
@@ -115,6 +122,11 @@ pub fn step<T: Real>(
     if has_aircraft {
         state.properties.copy_from_slice(&workspace.memory.properties[1]);
     }
+    // The control systems run where the next step begins, in the air of that moment.
+    let changes_air = !model.air().is_lasting();
+    if changes_air {
+        std::mem::swap(&mut state.air, &mut workspace.memory.air);
+    }
     let is_done = is_measured
         && state.is_finite()
         && (!has_controls || control_after(model, stages, state, workspace));
@@ -147,6 +159,8 @@ pub fn step<T: Real>(
         Quantity::Activations
     } else if !is_finite(&state.properties) {
         Quantity::Properties
+    } else if !is_finite(&state.air) {
+        Quantity::Air
     } else if is_measured {
         Quantity::Batteries
     } else {
@@ -163,6 +177,9 @@ pub fn step<T: Real>(
     }
     if has_controllers {
         state.controls.copy_from_slice(&workspace.memory.controls);
+    }
+    if changes_air {
+        std::mem::swap(&mut state.air, &mut workspace.memory.air);
     }
     Err(StateError::NotFinite { quantity: state.not_finite().unwrap_or(result) })
 }
@@ -318,6 +335,21 @@ fn note_start<T: Real>(
     }
 }
 
+/// Lets what the copy keeps of the air go on by a step. The state changes only when the step is
+/// over, so that all parts of it see the same gust.
+#[inline(never)]
+fn advance_air<T: Real>(
+    model: &Model<T>,
+    stages: &Stages<T>,
+    state: &State<T>,
+    workspace: &mut Workspace<T>,
+) {
+    let Workspace { bodies, rotors, memory, .. } = workspace;
+    let input = StageInput { model, state, bodies, rotor_accelerations: &rotors.accelerations };
+    memory.air.copy_from_slice(&state.air);
+    stages.advance_air(&input, model.options().timestep, &mut memory.air);
+}
+
 /// First the velocities, then the positions with the new velocities. This makes
 /// Euler's method keep the energy of an oscillation on average, as in MuJoCo.
 fn euler<T: Real>(
@@ -334,6 +366,9 @@ fn euler<T: Real>(
     }
     if !model.sensors().is_empty() {
         sensors::measure_due(model, stages, state, workspace, implicit);
+    }
+    if !model.air().is_lasting() {
+        advance_air(model, stages, state, workspace);
     }
     let Workspace { accelerations, actuation, memory, .. } = workspace;
     add(&memory.velocities, accelerations, time, &mut state.velocities);
@@ -382,6 +417,9 @@ fn runge_kutta<T: Real>(
         }
         if moment == Moment::Start && !model.sensors().is_empty() {
             sensors::measure_due(model, stages, state, workspace, Implicit::NONE);
+        }
+        if moment == Moment::Start && !model.air().is_lasting() {
+            advance_air(model, stages, state, workspace);
         }
         let Workspace { accelerations, actuation, memory, .. } = &mut *workspace;
         if has_activations {

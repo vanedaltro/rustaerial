@@ -47,6 +47,36 @@ def test_values_have_names_and_can_be_changed() -> None:
     assert simulation.time == 0 and simulation[HEIGHT] == 2
 
 
+def test_wind_changes_during_a_flight() -> None:
+    model = QUADROTOR.read_text().replace(
+        '<aerial version="1">',
+        """<aerial version="1"><atmosphere/><wind><turbulence wind_speed="0 m/s"/>
+        <gust name="side" velocity="0 6 0 m/s" rise="0.05 s" hold="1 s" begin="waits"/></wind>""",
+    )
+    simulation = Simulation(
+        model, HOVER, copies=2, settle_rotors=True, text_folder=QUADROTOR.parent
+    )
+    speeds = []
+    for change in [
+        {},
+        {"air/wind": [5, 0, 0]},
+        {"gust/side/running": True},
+        {"air/turbulence/wind_speed": 10},
+    ]:
+        simulation.change(change, copy=None)
+        simulation.run(0.1)
+        speeds.append(simulation.read_copies("body/chassis/wind"))
+    assert np.allclose(speeds[0], 0)
+    assert np.allclose(speeds[1], [5, 0, 0])
+    assert np.allclose(speeds[2], [5, 6, 0])
+    # Each copy has its own turbulence.
+    assert not np.allclose(speeds[3][0], speeds[3][1])
+    warm = simulation["body/chassis/air_density"]
+    simulation.change({"air/temperature_offset": 30}, copy=0)
+    assert simulation["body/chassis/air_density"] < 0.95 * warm  # type: ignore[operator]
+    assert simulation.read_copies("body/chassis/air_density")[1] == pytest.approx(warm, rel=1e-3)
+
+
 def test_an_aircraft_of_jsbsim(tmp_path: Path) -> None:
     sailplane = rustaerial.example("aircraft/sailplane/sailplane.xml")
     simulation = Simulation(sailplane, {"fcs/elevator-pos-rad": -0.01}, keyframe="launch")

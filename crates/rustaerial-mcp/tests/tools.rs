@@ -124,6 +124,37 @@ async fn values_are_found_and_changed() {
     assert_eq!(assistant.ask("set_values", set).await.data["model"]["time_s"], 0.0);
 }
 
+/// An assistant changes the wind between two parts of a flight, and the gust starts by its name.
+#[tokio::test]
+async fn the_wind_changes_during_a_flight() {
+    let assistant = assistant().await;
+    let model = fs::read_to_string(assistant.folder.path().join("quadrotor.xml")).unwrap();
+    let model = model.replace(
+        "<aerial version=\"1\">",
+        "<aerial version=\"1\"><wind><gust name=\"side\" velocity=\"0 6 0 m/s\" rise=\"0.05 s\" hold=\"1 s\" \
+         begin=\"waits\"/></wind>",
+    );
+    fs::write(assistant.folder.path().join("windy.xml"), model).unwrap();
+    let control = "actuator/*/control=2.943";
+    let load = json!({ "file": "windy.xml", "set": [control], "settle_rotors": true });
+    assistant.ask("load_model", load).await;
+    let mut winds = Vec::new();
+    for set in
+        [json!(["air/wind=0 0 0"]), json!(["air/wind=5 0 0"]), json!(["gust/side/running=true"])]
+    {
+        assistant.ask("set_values", json!({ "model": "model-1", "set": set })).await;
+        assistant.ask("run", json!({ "model": "model-1", "seconds": 0.1 })).await;
+        let wind = json!({ "model": "model-1", "path": "body/chassis/wind" });
+        let wind = assistant.ask("list_values", wind).await;
+        winds.push(of(&wind.data["values"], "body/chassis/wind")["value"].clone());
+    }
+    for (found, expected) in winds.iter().zip([[0.0, 0.0], [5.0, 0.0], [5.0, 6.0]]) {
+        for (axis, expected) in expected.into_iter().enumerate() {
+            assert!((number(&found[axis]) - expected).abs() < 1e-9, "{winds:?}");
+        }
+    }
+}
+
 /// A run in two parts gives the bits of the session, in the state and in every curve.
 #[tokio::test]
 async fn a_run_has_the_numbers_of_the_session() {

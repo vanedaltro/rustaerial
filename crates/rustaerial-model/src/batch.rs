@@ -623,6 +623,7 @@ impl<'a, T: Real> CopyRef<'a, T> {
             equalities,
             held_places,
             properties,
+            air,
         } = state;
         *time = self.time();
         *time_carry = self.quantity(Quantity::TimeCarry).get(0).unwrap_or_default();
@@ -661,6 +662,10 @@ impl<'a, T: Real> CopyRef<'a, T> {
         let numbers = self.quantity(Quantity::Properties);
         if numbers.len() + properties.len() > 0 {
             refill(properties, numbers.iter());
+        }
+        let numbers = self.quantity(Quantity::Air);
+        if numbers.len() + air.len() > 0 {
+            refill(air, numbers.iter());
         }
     }
 }
@@ -904,6 +909,9 @@ impl<'a, T: Real> CopyMut<'a, T> {
         if !state.properties.is_empty() {
             let properties = state.properties.iter().copied();
             self.quantity_mut(Quantity::Properties).write(0, properties);
+        }
+        if !state.air.is_empty() {
+            self.quantity_mut(Quantity::Air).write(0, state.air.iter().copied());
         }
     }
 

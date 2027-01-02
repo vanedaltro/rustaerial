@@ -45,7 +45,7 @@ fn the_rotors_of_a_hovering_drone_carry_a_quarter_of_its_weight_each() {
         assert!(near(rotor.axis, Vec3::new(0.0, 0.0, 1.0), 1e-9));
         assert!(near(rotor.side, Vec3::new(1.0, 0.0, 0.0), 1e-9));
     }
-    assert!(loads.contacts.is_empty() && loads.wind == Vec3::ZERO);
+    assert!(loads.contacts.is_empty() && loads.winds == [Vec3::ZERO]);
 }
 
 /// Everything together moves and turns the drone as Newton and Euler say. The acceleration is
@@ -65,7 +65,8 @@ fn all_loads_together_explain_the_motion() {
     session.change(&changes).unwrap();
     session.step(3000).unwrap();
     let (loads, vehicles) = look(&session);
-    assert_eq!(loads.wind, Vec3::new(3.0, -2.0, 1.0));
+    assert_eq!((&loads.winds[..], loads.has_local_wind), (&[Vec3::new(3.0, -2.0, 1.0)][..], false));
+    assert!(loads.rotors.iter().all(|rotor| rotor.wind == loads.winds[0]));
     assert_eq!((loads.rotors.len(), loads.others.len(), loads.contacts.len()), (4, 1, 0));
     let (vehicle, other) = (vehicles[0], loads.others[0]);
     assert!(near(vehicle.center, other.position, 1e-12));

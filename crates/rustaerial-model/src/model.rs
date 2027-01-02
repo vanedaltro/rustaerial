@@ -1,8 +1,10 @@
+use std::borrow::Cow;
 use std::ops;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use rustaerial_math::{Quat, Real, SpatialMotion, Vec3};
 
+use crate::air::AirModel;
 use crate::aircraft::Aircraft;
 use crate::controller::Controller;
 use crate::state::Sizes;
@@ -272,6 +274,7 @@ pub struct Model<T> {
     /// What [`State::properties`](crate::State::properties) is at the start.
     pub(crate) property_start: Vec<T>,
     pub(crate) controllers: Vec<Controller>,
+    pub(crate) air: AirModel<T>,
     pub(crate) reference_positions: Vec<T>,
     pub(crate) spring_positions: Vec<T>,
     pub(crate) velocities: usize,
@@ -324,6 +327,19 @@ impl<T: Real> Model<T> {
         self.id.0
     }
 
+    /// The same model in air that does not move, for what depends on the vehicle alone. Only
+    /// [`Variation::wind`](crate::Variation::wind) moves the air there. It is this one if that is
+    /// so already.
+    #[must_use]
+    pub fn in_still_air(&self) -> Cow<'_, Self> {
+        if self.air.is_uniform() && self.options.wind == Vec3::ZERO {
+            return Cow::Borrowed(self);
+        }
+        let options = Options { wind: Vec3::ZERO, ..self.options };
+        let air = self.air.without_wind();
+        Cow::Owned(Self { id: Id::new(), options, air, ..self.clone() })
+    }
+
     /// The settings.
     #[must_use]
     pub fn options(&self) -> &Options<T> {
@@ -374,6 +390,13 @@ impl<T: Real> Model<T> {
     #[must_use]
     pub fn property_start(&self) -> &[T] {
         &self.property_start
+    }
+
+    /// The air: how the wind and the density change with the place and the time.
+    #[inline]
+    #[must_use]
+    pub fn air(&self) -> &AirModel<T> {
+        &self.air
     }
 
     /// The name of an aircraft. Empty if it has none or does not exist.

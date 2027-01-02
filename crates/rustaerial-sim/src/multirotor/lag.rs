@@ -1,7 +1,7 @@
 //! Finds out how fast the rotors of vehicles react, by flying them.
 
 use rustaerial_dynamics::{Workspace, settle_rotors, step};
-use rustaerial_math::Real;
+use rustaerial_math::{Real, Vec3};
 use rustaerial_model::{Model, Stages, State};
 
 use super::{Airframe, Vehicle};
@@ -14,7 +14,7 @@ const MOST_STEPS: usize = 200_000;
 /// many vehicles too.
 const MOST_MOVED: usize = 4_000_000;
 
-/// Lets the rotors of all these vehicles hover, asks for a little more, and waits. Gives the
+/// Lets the rotors of all these vehicles hover in still air, asks for a little more, and waits. Gives the
 /// [`lag`](Airframe::lag) of each. They fly at the same time, so many take no more steps than one.
 ///
 /// `go_on` is asked before each step, and its error ends the work.
@@ -34,7 +34,10 @@ pub(super) fn measure<T: Real>(
         return Ok(lags);
     }
     let stopped = |problem| (0, problem);
+    // Gusts would change the speed of the rotors too.
+    let model = &*model.in_still_air();
     let mut state = State { variation: state.variation.clone(), ..State::new(model) };
+    state.variation.wind = Vec3::ZERO;
     // The controllers of the model would change the values that are given here.
     for controller in model.controllers() {
         state.properties[controller.numbers.start] = T::ZERO;

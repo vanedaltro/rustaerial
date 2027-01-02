@@ -488,7 +488,7 @@ impl ControlSpec {
                     Source::Register(register) => is_known(register),
                     Source::Ground(contact, _) => contact < contacts,
                     Source::Engine(engine, _) => engine < engines,
-                    Source::Signal(_) | Source::Random { .. } => true,
+                    Source::Signal(_) | Source::Air(_) | Source::Random { .. } => true,
                     Source::Magnetic(axis) => axis < 3,
                 }
         });

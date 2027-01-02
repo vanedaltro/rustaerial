@@ -1,0 +1,106 @@
+# Downbursts without their values (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<wind><downburst position="5 0 m" radius="0 m"/><downburst name="a" position="0 0 0" radius="1 km" speed="12 m/s"/></wind>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body></worldbody></mujoco>
+> main.xml:3:7: error: <downburst>: attribute 'speed' is missing
+> main.xml:3:18: error: <downburst>: attribute 'position' needs 3 numbers, and 'm' is none
+> main.xml:3:35: error: <downburst>: attribute 'radius' must be greater than 0
+> main.xml:3:86: error: <downburst>: attribute 'radius' has the unit 'km', but a length is in m, cm, mm, inch, in, ft; did you mean 'cm'?
+# Downbursts that are too large or too fast (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<wind><downburst position="0 0 0" radius="2e6" speed="1"/><downburst position="0 0 0" radius="500 m" speed="4000 km/h" height="30 m"/></wind>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body></worldbody></mujoco>
+> main.xml:3:7: error: <downburst>: the radius and the height must be from 1 cm to 1000 km
+> main.xml:3:59: error: <downburst>: the speed must be from -1000 to 1000 m/s
+# Two downbursts with one name (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<wind><downburst name="a" position="0 0 0" radius="900 m" speed="12"/><downburst name="a" position="9 0 0" radius="900 m" speed="12"/></wind>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body></worldbody></mujoco>
+> main.xml:3:82: error: <downburst>: the name 'a' is already that of the downburst at main.xml:3:7
+# Wind fields without a file (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<wind><field/><field file=""/><field file="no.csv" outside="still"/></wind>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body></worldbody></mujoco>
+> main.xml:3:7: error: <field>: attribute 'file' is missing
+> main.xml:3:22: error: <field>: attribute 'file' must name a file
+> main.xml:3:38: error: <field>: there is no file 'no.csv'
+> main.xml:3:52: error: <field>: attribute 'outside' must be 'nothing' or 'edge'
+# A wind field with another heading (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<wind><field file="air/w.csv" factor="2 m"/></wind>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body></worldbody></mujoco>
+@ air/w.csv
+x,y,speed
+0,0,1
+> main.xml:3:31: error: <field>: attribute 'factor' has no unit, but 'm' is behind the number
+> air/w.csv:1:5: error: the first line must name the columns, which can be t, x, y, z, u, v and w, and not 'speed'
+# A wind field with wrong rows (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<wind><field file="w.csv"/></wind>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body></worldbody></mujoco>
+@ w.csv
+x y u v
+0 0 1 2
+1 0 1
+0 1 one 2
+1 1 1 2 3
+> w.csv:3:1: error: this row has 3 of 4 numbers
+> w.csv:4:5: error: 'one' is not a number
+> w.csv:5:9: error: this row has more than 4 numbers
+# A wind field with a hole (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<wind><field file="w.csv"/></wind>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body></worldbody></mujoco>
+@ w.csv
+x y u
+0 0 1
+1 0 1
+0 1 1
+> w.csv: error: the file has 3 places, but the grid of its 2 x, 2 y, 1 z and 1 t has 4; there is none at x = 1, y = 1, z = 0, t = 0
+# A wind field with a row too many (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<wind><field file="w.csv"/></wind>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body></worldbody></mujoco>
+@ w.csv
+t u
+0 1
+1 1
+0 2
+> w.csv:4:1: error: line 2 has the same place already
+# A wind field with other distances (accepted by MuJoCo)
+<mujoco><custom><text name="rustaerial"><![CDATA[
+<aerial version="1">
+<wind><field file="w.csv"/></wind>
+</aerial>
+]]></text></custom>
+<worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/></body></worldbody></mujoco>
+@ w.csv
+z w
+0 1
+1 1
+3 2
+> w.csv:3:1: error: z = 1 does not fit: the places along z must be evenly spaced, which would be every 1.5

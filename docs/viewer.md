@@ -64,7 +64,7 @@ The menu *Show* puts these on top of the 3D view. The keys `1` to `8` do the sam
 | `1` | Forces | Red: the thrust of each rotor. Orange: all else on a body, such as drag. Weight is left out, because it is always the same |
 | `2` | Torques | Violet, along the axis about which they turn a body, by the right-hand rule. Those of rotors are beside them |
 | `3` | Rotor speeds | An arc: how far the rotor turns in the time that the view names, and which way |
-| `4` | Wind | A blue arrow towards each vehicle |
+| `4` | Wind | A blue arrow towards each vehicle, with the wind there. Where the [wind](wind.md) can differ from place to place, also one before each rotor |
 | `5` | Contacts | Green: points where shapes touch, and the force there |
 | `6` | Centres of mass | A yellow point for each vehicle |
 | `7` | Frames | The axes of the world and of all bodies: x red, y green, z blue |
@@ -103,7 +103,7 @@ rustaerial render examples/race.xml --output race.png --size 640x360
 
 ![A drone above a floor, with its shadow and parts of two gates](images/race.png)
 
-It needs a graphics card, or a driver that draws with the processor: Windows has one, and on Linux the package is `mesa-vulkan-drivers`. In Rust, the crate `rustaerial-render` also gives distances and the numbers of bodies and shapes, for many cameras and copies at once.
+`--show wind,forces` draws the arrows of the app on top, and prints how long they are. It needs a graphics card, or a driver that draws with the processor: Windows has one, and on Linux the package is `mesa-vulkan-drivers`. In Rust, the crate `rustaerial-render` also gives distances and the numbers of bodies and shapes, for many cameras and copies at once.
 
 [MuJoCo support](mjcf-support.md#what-is-drawn) says what of a file is drawn and what is not. The app warns about the latter when it opens a model.
 

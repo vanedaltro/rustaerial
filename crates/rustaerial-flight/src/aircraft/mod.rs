@@ -64,7 +64,9 @@ impl<T: Real> AircraftForces<T> {
     ) -> Option<T> {
         let (number, aircraft) = (aircraft, input.model.aircraft().get(aircraft)?);
         let is_there = match view.source {
-            Source::Constant(_) | Source::Signal(_) | Source::Random { .. } => true,
+            Source::Constant(_) | Source::Signal(_) | Source::Air(_) | Source::Random { .. } => {
+                true
+            }
             Source::Stored(place) => aircraft.stored + place < aircraft.numbers.end,
             Source::Register(register) => register.index() < aircraft.registers,
             Source::Ground(contact, _) => contact < aircraft.ground.contacts.len(),

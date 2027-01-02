@@ -9,8 +9,8 @@ use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 use common::{
-    DRAWING, EXAMPLE, HOVER, Outcome, SAILPLANE, WAYPOINTS, can_draw, finish, folder, program, run,
-    words,
+    DRAWING, EXAMPLE, HOVER, Outcome, SAILPLANE, WAYPOINTS, can_draw, finish, folder, program,
+    repository, run, words,
 };
 use rustaerial_session::{Change, Length, LoadRequest, RecordRate, RecordRequest, Session, Speed};
 use serde_json::{Value, json};
@@ -284,6 +284,43 @@ fn a_session_and_the_program_write_the_same_recording() {
     }
 }
 
+/// The flight of the program is that of a session which changes the wind between two runs.
+#[test]
+fn the_wind_can_change_during_a_run() {
+    let folder = folder();
+    let answer = fly(
+        folder.path(),
+        &["--seconds", "1", "--at", "0.5 air/wind=0 0 0", "--at", "0.2 air/wind=6 0 0"],
+    );
+    let answer = answer.json();
+    let settings = HOVER.iter().filter(|text| text.contains('='));
+    let changes = settings.map(|text| Change::from_text(text).unwrap()).collect();
+    let request = LoadRequest {
+        changes,
+        settle_rotors: true,
+        ..LoadRequest::file(repository().join(EXAMPLE))
+    };
+    let mut session = Session::load(&request).unwrap();
+    for (seconds, wind) in [(0.2, Some("6 0 0")), (0.3, Some("0 0 0")), (0.5, None)] {
+        session.run(Length::Seconds(seconds), Speed::Fast).unwrap();
+        if let Some(wind) = wind {
+            session.change(&[Change::from_text(&format!("air/wind={wind}")).unwrap()]).unwrap();
+        }
+    }
+    let velocity = session.read("body/chassis/velocity", 0).unwrap();
+    assert_eq!(final_value(&answer, "body/chassis/velocity"), json!(velocity));
+    assert!(final_value(&answer, "body/chassis/velocity")[0].as_f64().unwrap() > 0.01);
+    // A mistake is found before the flight, and nothing is written.
+    for (at, problem) in
+        [("2 air/wind=1 0 0", "not in the run"), ("air/wind=1 0 0", "is not of the form")]
+    {
+        let words = ["--seconds", "1", "--at", at, "--record", "flight.csv"];
+        let outcome = fly(folder.path(), &words);
+        assert!(outcome.code != 0 && outcome.err.contains(problem), "{outcome:?}");
+        assert!(!folder.path().join("flight.csv").exists());
+    }
+}
+
 #[test]
 fn several_threads_are_used_when_they_gain_and_the_output_says_so() {
     let folder = folder();
@@ -504,7 +541,7 @@ fn the_examples_in_the_help_work() {
         let (_, examples) = help.out.split_once("Examples:").unwrap();
         let examples = examples.replace("\\\n", "");
         if command == "render" && !can_draw(folder.path()) {
-            count += 2;
+            count += 3;
             continue;
         }
         for line in examples.lines().map(str::trim).filter(|line| line.starts_with("rustaerial ")) {
@@ -519,7 +556,7 @@ fn the_examples_in_the_help_work() {
             count += 1;
         }
     }
-    assert_eq!(count, 20);
+    assert_eq!(count, 22);
     let help = run(folder.path(), &["--help"]).out;
     for (code, meaning) in [(0, "Success"), (2, "Wrong use"), (3, "The model"), (4, "The sim")] {
         assert!(help.contains(&format!("\n  {code}  {meaning}")), "{help}");
@@ -695,6 +732,15 @@ fn a_picture_is_drawn_as_the_model_is_at_that_moment() {
     let later = fs::read(at("later.png")).unwrap();
     assert_ne!(later, before);
     assert_eq!(fs::read(at("again.png")).unwrap(), later);
+
+    // Arrows for the wind, also for one that came on the way.
+    let windy = [&turned[..], &["--at", "0.1 air/wind=9 0 0"]].concat();
+    let plain = draw("windy.png", &windy).json();
+    assert!(plain["scales"].is_null(), "{plain}");
+    let answer = draw("arrows.png", &[&windy[..], &["--show", "wind,centers"]].concat()).json();
+    assert!(answer["scales"][0].as_str().unwrap().contains("m/s"), "{answer}");
+    let [windy, arrows] = ["windy.png", "arrows.png"].map(|name| fs::read(at(name)).unwrap());
+    assert_ne!(windy, arrows);
 
     // After a failure, the picture is that of the last valid state.
     let fails = ["--set", "body/chassis/velocity/x=1e200", "--seconds", "0.1"];

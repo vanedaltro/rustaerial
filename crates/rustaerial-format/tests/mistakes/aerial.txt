@@ -59,13 +59,13 @@
 > main.xml:2:9: error: <aerial>: attribute 'version' must be a number such as 1 or 1.2
 # What later changes bring (accepted by MuJoCo)
 <mujoco><custom><text name="rustaerial"><![CDATA[
-<aerial version="1"><wing/><wind/><rotors/></aerial>
+<aerial version="1"><wing/><tank/><rotors/></aerial>
 ]]></text></custom>
 <worldbody><body name="hull"><freejoint/><inertial pos="0 0 0" mass="1" diaginertia="1 1 1"/><site name="nose"/></body></worldbody>
 <actuator><motor name="front" site="nose"/></actuator>
 </mujoco>
 > main.xml:2:21: error: <wing>: this element is not supported yet; add-vtol-aerodynamics brings it
-> main.xml:2:28: error: <wind>: this element is not supported yet; add-atmosphere-and-wind brings it
+> main.xml:2:28: error: <tank>: this element is not supported yet; add-engine-library brings it
 > main.xml:2:35: error: <rotors>: this element is unknown inside <aerial>; did you mean 'rotor'?
 # Missing attributes, with and without defaults (accepted by MuJoCo)
 <mujoco><custom><text name="rustaerial"><![CDATA[

@@ -47,6 +47,7 @@ impl Key {
             Source::Ground(contact, value) => (2, contact, value as u8),
             Source::Random { number, is_normal } => (3, number as usize, u8::from(is_normal)),
             Source::Engine(engine, value) => (10, engine, value as u8),
+            Source::Air(value) => (11, value.number(), 0),
             Source::Magnetic(axis) => (9, usize::from(axis), 0),
         };
         let View { factor, takes_size, .. } = view;

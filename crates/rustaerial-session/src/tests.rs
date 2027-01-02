@@ -58,6 +58,7 @@ fn find_every_number(mut session: Session) {
         sensor_faults: _,
         variation: _,
         properties: _,
+        air: _,
     } = State::new(&model);
     for path in ["simulation/steps", "simulation/seed", "simulation/copy"] {
         session.read(path, 0).unwrap();
@@ -86,6 +87,13 @@ fn find_every_number(mut session: Session) {
                     *number = 1.0 - *number;
                     continue;
                 }
+                let is_running = |gust: &rustaerial::model::air::Gust<f64>| {
+                    index == gust.place() + rustaerial::model::air::GustMemory::RUNS
+                };
+                if quantity == Quantity::Air && model.air().gusts.iter().any(is_running) {
+                    *number = 1.0 - *number;
+                    continue;
+                }
                 let has_axes = |sensor: usize| {
                     use rustaerial::model::SensorForm::{Distances, Numbers};
                     !matches!(model.sensors()[sensor].kind.info().form, Numbers | Distances)
@@ -107,7 +115,8 @@ fn find_every_number(mut session: Session) {
                 let is_unused = (is_of_fault && index % 4 > 1 && !has_axes(index / 4))
                     || (quantity == Quantity::HeldPlaces && !has_places(index / 7))
                     || (quantity == Quantity::Properties
-                        && (is_learned || model.aircraft().iter().any(is_memory)));
+                        && (is_learned || model.aircraft().iter().any(is_memory)))
+                    || (quantity == Quantity::Air && model.air().is_memory(index));
                 if index >= of_world && !is_unused {
                     expected.insert(next.to_bits(), (quantity, index));
                 }
@@ -121,13 +130,17 @@ fn find_every_number(mut session: Session) {
         }
     }
     assert!(expected.is_empty(), "without a name: {:?}", expected.values());
-    // A pattern that finds nothing is an error.
-    if !model.equalities().is_empty() {
-        let equalities = session.read_all("equality/*/active", 1).unwrap();
-        assert_eq!(equalities.len(), model.equalities().len());
-        for (equality, active) in model.equalities().iter().zip(equalities) {
-            assert_eq!(active.data, Data::Flag(!equality.is_active));
-        }
+    // A pattern that finds nothing is an error, and an aircraft has no equalities.
+    let equalities = session.read_all("equality/*/active", 1);
+    let equalities = if model.equalities().is_empty() {
+        assert!(equalities.is_err());
+        Vec::new()
+    } else {
+        equalities.unwrap()
+    };
+    assert_eq!(equalities.len(), model.equalities().len());
+    for (equality, active) in model.equalities().iter().zip(equalities) {
+        assert_eq!(active.data, Data::Flag(!equality.is_active));
     }
     if model.sensors().is_empty() {
         return;
@@ -150,6 +163,7 @@ fn every_part_of_a_description_has_parameters() {
     // Exclusions, meshes and height fields have no numbers of their own that could change.
     let known = [
         "options",
+        "air",
         "bodies",
         "actuators",
         "rotors",
@@ -184,6 +198,7 @@ fn every_part_of_a_description_has_parameters() {
     assert_eq!(has(&session, is_body), 4 * 6);
     for wanted in [
         (|owner| matches!(owner, Owner::Options)) as fn(&Owner) -> bool,
+        |owner| matches!(owner, Owner::Air(_)),
         |owner| matches!(owner, Owner::Joint(..)),
         |owner| matches!(owner, Owner::Ellipsoid(..)),
         |owner| matches!(owner, Owner::Actuator(_)),
@@ -303,8 +318,13 @@ fn every_state_and_input_changes_for_one_copy_and_for_all() {
             .collect();
         for path in states {
             let read = |session: &Session, copy| session.read(&path, copy).unwrap();
-            let old = read(&session, 0);
-            let new = if path.ends_with("effectiveness") {
+            // Turbulence is different in each copy.
+            let (old, last) = (read(&session, 0), read(&session, 2));
+            let is_share = |path: &str| {
+                let ends = ["effectiveness", "turbulence/gain", "turbulence/rhythm"];
+                ends.iter().any(|end| path.ends_with(end))
+            };
+            let new = if is_share(&path) {
                 Data::Number(0.5)
             } else if path.ends_with("/fault") {
                 Data::Text("frozen".into())
@@ -314,7 +334,7 @@ fn every_state_and_input_changes_for_one_copy_and_for_all() {
             session.change(&change(&path, new, Some(1))).unwrap();
             let new = read(&session, 1);
             assert_ne!(new, old, "{path}");
-            assert_eq!([read(&session, 0), read(&session, 2)], [old.clone(), old], "{path}");
+            assert_eq!([read(&session, 0), read(&session, 2)], [old, last], "{path}");
             session.change(&change(&path, new.clone(), None)).unwrap();
             for copy in 0..3 {
                 assert_eq!(read(&session, copy), new, "{path}");

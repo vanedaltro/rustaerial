@@ -24,6 +24,8 @@ pub(crate) const TABLE: usize = 16;
 /// For a register, instruction, name or number in a table of an aircraft: as it is described, and
 /// compiled.
 pub(crate) const AIRCRAFT_PART: usize = 200;
+/// For each line of a wind field: as a row, in its grid, and compiled.
+pub(crate) const GRID_POINT: usize = 250;
 /// For each number of a height field or keyframe.
 pub(crate) const NUMBER: usize = 32;
 /// For each pair of shapes that may touch.

@@ -8,8 +8,8 @@ use std::f64::consts::TAU;
 use std::sync::Arc;
 
 use rustaerial_math::{Frame, Vec3};
-use rustaerial_render::{Arrow, Axes, Highlight, Overlay, Point, Rgba, Trail};
-use rustaerial_session::{Loads, Moment, Reader, RotorAction, SessionError};
+use rustaerial_render::{Arrow, Axes, Highlight, Overlay, Point, Rgba, Trail, World};
+use rustaerial_session::{Loads, Moment, Reader, RotorAction, Session, SessionError};
 
 use crate::Timeline;
 use crate::kept::Kept;
@@ -23,7 +23,7 @@ pub enum Mark {
     Torques,
     /// Arcs for how fast rotors turn, and which way.
     RotorSpeeds,
-    /// An arrow for the wind at each vehicle.
+    /// An arrow for the wind at each vehicle, and at each rotor where it can differ.
     Wind,
     /// Points where shapes touch, with arrows for the forces there.
     Contacts,
@@ -291,13 +291,21 @@ fn show_loads(
             arrow(other.position, other.torque * scales.torque, TORQUE);
         }
     }
-    let speed = loads.wind.norm();
-    if marks.has(Mark::Wind) && speed > 0.0 {
-        for center in centers {
-            // It blows towards the vehicle and ends before it.
-            let way = loads.wind * scales.wind;
-            let end = *center - loads.wind * (1.2 * scales.radius / speed);
-            arrow(end - way, way, WIND);
+    if marks.has(Mark::Wind) {
+        // It blows towards a thing and ends at this distance from its middle.
+        let mut blow = |wind: Vec3<f64>, middle: Vec3<f64>, distance: f64| {
+            let (way, speed) = (wind * scales.wind, wind.norm());
+            if speed > 0.0 {
+                arrow(middle - wind * (distance / speed) - way, way, WIND);
+            }
+        };
+        for (center, wind) in centers.iter().zip(&loads.winds) {
+            blow(*wind, *center, 1.2 * scales.radius);
+        }
+        if loads.has_local_wind {
+            for rotor in &loads.rotors {
+                blow(rotor.wind, rotor.position, 0.6 * rotor.diameter);
+            }
         }
     }
     if marks.has(Mark::Contacts) {
@@ -343,6 +351,22 @@ fn show_speed(rotor: &RotorAction, scales: &Scales, width: f64, overlay: &mut Ov
     let to = end + on * (angle.signum() * 2.0 * width);
     overlay.trails.push(Trail { points, width: 3.0, color: SPEED, oldest_color: SPEED });
     overlay.arrows.push(Arrow { from: end, to, width: 0.6 * width, color: SPEED });
+}
+
+/// The marks for a single picture of copy 0 as it is now, and what their lengths mean. There are
+/// no trails, because nobody has seen where the vehicles were.
+///
+/// # Errors
+///
+/// When something cannot be calculated.
+pub fn marks_now(session: &Session, marks: Marks) -> Result<(Overlay, Vec<String>), SessionError> {
+    let moment = session.moment();
+    let world = World::new(session.model().clone(), session.scene())?;
+    let scales = Scales::new(&moment, world.focus().1)?;
+    let mut overlay = Overlay::new();
+    let show = Show { marks, chosen: None, trail: &[] };
+    show.fill(&mut overlay, &scales, &mut Reader::new(&moment)?, &moment)?;
+    Ok((overlay, scales.legend(marks)))
 }
 
 /// Where all vehicles were at a moment.
@@ -506,6 +530,31 @@ mod tests {
             overlay.arrows.iter().fold(Vec3::ZERO, |sum, arrow| sum + (arrow.to - arrow.from));
         assert!((sum.z - 2.0 * 9.81 * scales.force).abs() < 1e-3 * scales.force, "{sum:?}");
         assert!(overlay.points.iter().all(|point| point.position.z.abs() < 1e-3));
+    }
+
+    /// Turbulence, a gust and a profile are in the arrows, and each rotor has its own.
+    #[test]
+    fn wind_that_differs_has_an_arrow_at_each_rotor() {
+        let quadrotor = std::fs::read_to_string(format!("{EXAMPLES}/quadrotor.xml")).unwrap();
+        let wind = "<aerial version='1'><wind velocity='4 0 0' profile='power'>
+            <turbulence wind_speed='8 m/s'/><gust velocity='0 3 0' rise='0.1' hold='9'/></wind>";
+        let text = quadrotor.replacen(r#"<aerial version="1">"#, wind, 1);
+        assert_ne!(text, quadrotor);
+        let mut session = Session::load(&LoadRequest::text(text)).unwrap();
+        session.run(Length::Seconds(0.3), Speed::Fast).unwrap();
+        let (overlay, scales) = show(&session, &[Mark::Wind]);
+        assert_eq!(overlay.arrows.len(), 5);
+        let paths = ["body/chassis", "rotor/front_left", "rotor/rear_left"];
+        for (path, arrow) in paths.into_iter().zip(&overlay.arrows) {
+            let wind = session.read(&format!("{path}/wind"), 0).unwrap();
+            let [x, y, z] = wind.numbers().unwrap()[..] else { panic!("{wind:?}") };
+            let wind = Vec3::new(x, y, z);
+            assert!(wind.y > 1.0 && wind.x > 0.5, "{wind:?}");
+            // The value of a body is that at its origin, which is its centre of mass here.
+            assert!(near(arrow.to - arrow.from, wind * scales.wind, 1e-9), "{path}");
+        }
+        let way = |number: usize| overlay.arrows[number].to - overlay.arrows[number].from;
+        assert_ne!(way(1), way(2));
     }
 
     #[test]

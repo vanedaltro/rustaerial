@@ -55,6 +55,31 @@ def test_a_policy_replaces_a_channel_of_an_aircraft() -> None:
     assert (seen["attitude/z_z"] > 0.99).all() and (batch.episodes == 0).all()
 
 
+def test_wind_turbulence_and_gusts(short: dict[str, Any]) -> None:
+    """In a model that has none of them."""
+    air = [
+        {"term": "wind", "speed": [2, 8]},
+        {"term": "turbulence", "wind_speed": [5, 15]},
+        {"term": "gust", "speed": [5, 10], "time": [0, 0.1], "rise": 0.05},
+        {"term": "weather", "temperature_offset": [-20, 20]},
+    ]
+    still = {**short, "random": []}
+    drifts = []
+    for random in [[], *([term] for term in air), air]:
+        batch = Batch({**still, "random": random}, envs=40, seed=3)
+        actions = np.full(batch.actions.shape, -0.264)
+        for _ in range(20):
+            batch.step(actions)
+        names = [field.name for field in batch.observation_fields]
+        drifts.append(batch.observations[:, 0, names.index("velocity/x")].std())
+    # Without, all do the same. Warm air only carries less. Each of the others pushes to the sides.
+    assert drifts[0] < 1e-6 and drifts[4] < 1e-6
+    assert min(drifts[1], drifts[2], drifts[3]) > 1e-3
+    assert drifts[5] > drifts[1]
+    with pytest.raises(rustaerial.TaskError, match="severity"):
+        Batch({**still, "random": [{"term": "turbulence", "severity": 9}]}, envs=1)
+
+
 def test_reset_and_save(short: dict[str, Any]) -> None:
     batch = Batch(short, envs=5, seed=1)
     first = batch.observations.copy()

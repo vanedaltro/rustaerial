@@ -3,19 +3,20 @@ use rustaerial_model::{
     ForceStage, Forces, Model, Place, Sensor, SensorKind, SensorTarget, StageInput,
 };
 
-use crate::{EarthField, standard_atmosphere};
+use crate::EarthField;
+use crate::air::{self, Flow};
 
-/// What sensors measure of the air and of the Earth: the pressure for barometers, and the
-/// magnetic field if the model has a [`Place`] with a year. It adds no force, so its
-/// [`StageKind`](rustaerial_model::StageKind) does not matter.
+/// What sensors measure of the air and of the Earth: the pressure for barometers, the airspeed
+/// where the wind is not the same everywhere, and the magnetic field if the model has a
+/// [`Place`] with a year. It also lets turbulence and gusts go on from step to step. It adds no
+/// force, so its [`StageKind`](rustaerial_model::StageKind) does not matter.
 ///
-/// Without this stage a barometer shows zero, and a magnetometer the constant field of the
-/// options.
+/// Without this stage a barometer shows zero, a magnetometer the constant field of the options,
+/// an airspeed sensor knows only the steady wind, and turbulence stays as it is.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Surroundings<T> {
-    /// The altitude of the origin of the world.
-    altitude: T,
     magnetic: Option<MagneticField<T>>,
+    is_uniform: bool,
 }
 
 /// The magnetic field around the origin of the world, in world axes.
@@ -57,7 +58,7 @@ impl MagneticField<f64> {
 }
 
 impl<T: Real> Surroundings<T> {
-    /// `None` if the model has no sensor that needs it.
+    /// `None` if the model has no sensor and no wind that needs it.
     #[must_use]
     pub fn new(model: &Model<T>) -> Option<Self> {
         let has = |kind| model.sensors().iter().any(|sensor| sensor.kind == kind);
@@ -69,24 +70,34 @@ impl<T: Real> Surroundings<T> {
                 at_origin: at_origin.cast(),
                 slope: Mat3::from_rows(slope.x.cast(), slope.y.cast(), slope.z.cast()),
             });
-        if magnetic.is_none() && !has(SensorKind::Barometer) {
+        let is_uniform = model.air().is_uniform();
+        if magnetic.is_none() && is_uniform && !has(SensorKind::Barometer) {
             return None;
         }
-        let altitude = T::from_f64(place.unwrap_or_default().altitude);
-        Some(Self { altitude, magnetic })
+        Some(Self { magnetic, is_uniform })
     }
 }
 
 impl<T: Real> ForceStage<T> for Surroundings<T> {
     fn apply(&self, _: &StageInput<'_, T>, _: &mut Forces<T>) {}
 
+    fn advance_air(&self, input: &StageInput<'_, T>, step: T, next: &mut [T]) {
+        air::advance(input, step, next);
+    }
+
     fn measure(&self, input: &StageInput<'_, T>, sensor: &Sensor<T>, values: &mut [T]) -> bool {
         let SensorTarget::Site { site, .. } = &sensor.target else { return false };
         let pose = input.bodies[site.body].pose * site.frame;
         match (sensor.kind, &self.magnetic) {
             (SensorKind::Barometer, _) => {
-                let altitude = self.altitude + pose.position.z;
-                values[0] = standard_atmosphere(altitude).pressure;
+                values[0] = air::atmosphere::air(input, pose.position).pressure;
+                true
+            }
+            (SensorKind::Airspeed, _) if !self.is_uniform => {
+                let point = site.frame.position;
+                let wind = Flow::new(input).velocity(site.body, point);
+                let through_air = input.bodies[site.body].air_velocity(point, wind);
+                values[0] = site.frame.rotation.transpose_mul(through_air).x;
                 true
             }
             (SensorKind::Magnetometer, Some(field)) => {

@@ -2,6 +2,7 @@
 
 use rustaerial_dynamics::{Workspace, step};
 use rustaerial_math::{Quat, SpatialForce, Vec3};
+use rustaerial_model::air::TurbulenceSpec;
 use rustaerial_model::{
     ActuatorSpec, BodyHandle, BodySpec, ControlLevel, ControllerSettings, ControllerSpec,
     Integrator, JointKind, JointSpec, MassProperties, Model, ModelBuilder, MountSpec, Range,
@@ -38,6 +39,8 @@ fn drone(integrator: Integrator) -> Model<f64> {
         level: ControlLevel::Position,
         settings: ControllerSettings::default(),
     });
+    // A step changes what the copy keeps of the air too.
+    builder.air.turbulence = Some(TurbulenceSpec { wind_speed: 8.0, ..TurbulenceSpec::default() });
     builder.build().unwrap()
 }
 
@@ -65,5 +68,6 @@ fn a_failed_step_gives_back_what_the_controller_changed() {
         step(&model, &stages, &mut good, &mut workspace).unwrap();
         assert_ne!(good.controls, before.controls);
         assert_ne!(good.properties, before.properties);
+        assert_ne!(good.air, before.air);
     }
 }
