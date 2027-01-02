@@ -6,7 +6,8 @@ use rustaerial::model::air::AirSlot;
 use rustaerial::model::aircraft::{Listed, Signal, Source as From, View};
 use rustaerial::model::{Quantity, StageInput};
 
-use super::{Check, List, Motions, Slots, Source, ValueInfo, ValueKind, When};
+use super::units::UNKNOWN;
+use super::{Check, List, Motions, Shape, Slots, Source, ValueInfo, ValueKind, When};
 use crate::names::segment;
 
 /// A number of the state under a name with another unit or origin. The value is
@@ -18,6 +19,11 @@ pub(crate) struct Scale {
 }
 
 impl Scale {
+    /// Whether the value is the number itself.
+    pub fn is_none(self) -> bool {
+        self == Self { factor: 1.0, offset: 0.0 }
+    }
+
     pub fn value(self, number: f64) -> f64 {
         (number + self.offset) * self.factor
     }
@@ -61,6 +67,23 @@ impl List<'_> {
                 None => Source::Aircraft { number, view },
             };
             self.entries.push(super::Entry { info, source });
+        }
+        let aircraft = &model.aircraft()[number];
+        let (first, end) = (aircraft.numbers.start, aircraft.numbers.end);
+        let after = aircraft.stored + aircraft.stored_count;
+        let state = ValueKind::State;
+        let description = "What it remembers of the last step, such as whether there was one and how \
+                           fast its velocity changed";
+        let shape = |count| Shape(&[], Check::Finite, count);
+        let place = (Quantity::Properties, first);
+        let count = aircraft.stored - first;
+        self.state(format!("{path}/step_memory"), state, UNKNOWN, place, shape(count), description);
+        if end > after {
+            let description = "What its control system remembers of earlier steps, such as in filters \
+                               and delays; its length depends on the settings";
+            let place = (Quantity::Properties, after);
+            let name = format!("{path}/control_memory");
+            self.state(name, state, UNKNOWN, place, shape(end - after), description);
         }
     }
 }

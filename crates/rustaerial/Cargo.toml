@@ -8,6 +8,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+rustaerial-analysis.workspace = true
 rustaerial-dynamics.workspace = true
 rustaerial-env.workspace = true
 rustaerial-flight.workspace = true

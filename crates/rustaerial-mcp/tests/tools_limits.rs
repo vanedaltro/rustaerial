@@ -9,6 +9,9 @@ use serde_json::{Map, Value, json};
 
 /// A call of each tool that works, one after the other, with every argument that it has.
 fn calls(file: &str, value: &str) -> Vec<(&'static str, Value)> {
+    let flight = json!({
+        "numbers": [], "kind": "flight", "vehicle": null, "speed_of": "air", "prefer": "nearest",
+    });
     vec![
         ("list_files", json!({ "folder": ".", "from": 0 })),
         ("check_model", json!({ "file": file, "strict": false })),
@@ -16,7 +19,7 @@ fn calls(file: &str, value: &str) -> Vec<(&'static str, Value)> {
             "load_model",
             json!({
                 "file": file, "strict": false, "set": [format!("{value}=0.5")], "seed": 1,
-                "keyframe": "@0", "settle_rotors": true, "copies": 2,
+                "keyframe": "@0", "settle_rotors": true, "copies": 2, "start": null,
             }),
         ),
         (
@@ -50,6 +53,28 @@ fn calls(file: &str, value: &str) -> Vec<(&'static str, Value)> {
             json!({ "file": file, "to": "plain", "output": "b.xml", "overwrite": true }),
         ),
         ("convert_model", json!({ "file": "b.xml", "to": "portable", "in_place": true })),
+        (
+            "trim",
+            json!({
+                "model": "model-1", "flight": flight, "begin": true, "file": "start.json",
+                "overwrite": true,
+            }),
+        ),
+        (
+            "linearize",
+            json!({
+                "model": "model-1", "flight": flight, "around_trim": false, "states": [],
+                "inputs": [], "outputs": [], "steps": 1, "file": "linear.npz", "overwrite": true,
+            }),
+        ),
+        ("linearize", json!({ "model": "model-1", "around_trim": false, "sampled_s": 0.1 })),
+        (
+            "sweep",
+            json!({
+                "model": "model-1", "over": ["speed=0,1"], "flight": flight, "file": "s.csv",
+                "overwrite": true, "from": 1,
+            }),
+        ),
         ("write_model_file", json!({ "file": "c.xml", "text": "<a/>", "overwrite": true })),
         ("edit_model_file", json!({ "file": "c.xml", "edits": [{ "old": "a", "new": "b" }] })),
     ]
@@ -69,8 +94,8 @@ async fn assistant() -> Assistant {
 
 /// Every number has its unit in its name or beside it, or counts something.
 fn check_units(name: &str, value: &Value, around: &Map<String, Value>, at: &str) {
-    const UNITS: [&str; 7] = ["_s", "_kg", "_m", "_n", "_pixels", "_bytes", "_hz"];
-    const COUNTS: [&str; 29] = [
+    const UNITS: [&str; 9] = ["_s", "_kg", "_m", "_n", "_w", "_pixels", "_bytes", "_hz", "_share"];
+    const COUNTS: [&str; 36] = [
         "bodies",
         "joints",
         "actuators",
@@ -100,6 +125,14 @@ fn check_units(name: &str, value: &Value, around: &Map<String, Value>, at: &str)
         "position_m",
         "force_on_second_n",
         "time_s",
+        // These have the units of the states, inputs and outputs, or of the axes.
+        "a",
+        "b",
+        "c",
+        "d",
+        "drift",
+        "at",
+        "to",
     ];
     // These have the unit of their curve or value, and those of a table are in `columns`.
     const NEEDS_UNIT: [&str; 7] = ["min", "max", "mean", "first", "last", "value", "points"];
@@ -190,10 +223,16 @@ async fn wrong_arguments_are_named() {
         for argument in properties.keys() {
             assert!(good.contains_key(argument), "{name} has the untested argument {argument}");
             for wrong in [json!({}), json!([[]]), json!(-1.5), json!("\u{0}?")] {
-                let is_text = good[argument].is_string();
-                let is_number = matches!(&**argument, "start_s" | "end_s" | "seconds" | "rate_hz");
+                // A start does not go together with a keyframe, so it is left out above.
+                let is_text = good[argument].is_string() || argument == "start";
+                let is_number = matches!(
+                    &**argument,
+                    "start_s" | "end_s" | "seconds" | "rate_hz" | "sampled_s"
+                );
                 if (is_text && wrong.is_string() && argument != "to")
                     || (is_number && wrong.is_number())
+                    // No numbers, which is a hover.
+                    || (argument == "flight" && (wrong.is_object() || wrong.is_array()))
                 {
                     // These have the right type, and their meaning is tested elsewhere.
                     continue;
@@ -240,6 +279,7 @@ async fn senseless_requests_say_what_to_do() {
         }
         arguments
     };
+    let flight = |flight: Value| json!({ "model": "model-1", "flight": flight });
     for (tool, arguments, expected) in [
         ("list_files", json!({ "folder": "none" }), "none:"),
         ("list_files", json!({ "folder": ".." }), "outside of the folders"),
@@ -292,6 +332,23 @@ async fn senseless_requests_say_what_to_do() {
         ("save_result", json!({ "result": "result-1", "file": "a.txt" }), ".csv or .parquet"),
         ("read_model_file", json!({ "file": "model.xml", "from": 9999 }), "none left"),
         ("convert_model", json!({ "file": "model.xml", "to": "plain" }), "Give either"),
+        ("load_model", json!({ "file": "model.xml", "start": "none.json" }), "none.json"),
+        ("load_model", json!({ "file": "model.xml", "start": "../a.json" }), "outside"),
+        ("trim", flight(json!({ "numbers": ["sped=1"] })), "sped"),
+        ("trim", flight(json!({ "numbers": ["speed"] })), "name=number"),
+        ("trim", flight(json!({ "numbers": many })), "at most 200"),
+        ("trim", flight(json!({ "numbers": [long] })), "at most 1000 letters"),
+        ("trim", flight(json!({ "vehicle": long })), "at most 1000 letters"),
+        ("trim", flight(json!({ "vehicle": "nobody" })), "nobody"),
+        ("trim", json!({ "model": "model-1", "file": "start.txt" }), ".json"),
+        ("trim", json!({ "model": "model-1", "file": "../start.json" }), "outside"),
+        ("linearize", flight(json!({ "numbers": ["speed=900"] })), "steady"),
+        ("linearize", json!({ "model": "model-1", "states": ["roll speed"] }), "roll speed"),
+        ("linearize", json!({ "model": "model-1", "steps": 1, "sampled_s": 1 }), "steps"),
+        ("linearize", json!({ "model": "model-1", "file": "model.xml" }), ".npz"),
+        ("sweep", json!({ "model": "model-1", "over": [] }), ""),
+        ("sweep", json!({ "model": "model-1", "over": ["speed=0..1:20001"] }), "at most 20000"),
+        ("sweep", json!({ "model": "model-1", "over": ["speed=0,1"], "from": 2 }), "none left"),
     ] {
         for arguments in [arguments.clone(), from_start(tool, arguments)] {
             if arguments["set"] == json!([]) && arguments["from_start"] == true {
@@ -338,10 +395,15 @@ async fn answers_are_short_for_the_largest_models() {
         json!({ "result": "result-1", "full": true, "values": ["body/0*"] }),
     ));
     calls.push(("render_image", json!({ "model": "model-1", "width": 64, "height": 64 })));
+    // It has more states than a linear model can have, and perhaps nothing can draw here.
+    let may_be_refused = |tool: &str, answer: &Said| match tool {
+        "linearize" => answer.data["message"].as_str().unwrap().contains("at most 600 states"),
+        _ => tool == "render_image",
+    };
     for (tool, arguments) in calls {
         let answer = assistant.call(tool, arguments).await;
         assert!(
-            !answer.is_error || tool == "render_image",
+            !answer.is_error || may_be_refused(tool, &answer),
             "{tool}: {} {}",
             answer.words,
             answer.data

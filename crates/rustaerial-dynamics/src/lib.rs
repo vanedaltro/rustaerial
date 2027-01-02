@@ -16,6 +16,7 @@
 //! - [`step_accelerations`] computes those that a step with implicit damping
 //!   uses.
 //! - [`settle_rotors`] gives the rotors the speeds that fit their commands.
+//! - [`hold()`] lets what aircraft remember go on while nothing moves, to find steady states.
 //! - A [`Mobility`] tells how much inertia a joint or actuator feels.
 //! - A [`Workspace`] holds the memory for all of them. Each thread has its own.
 //!
@@ -51,7 +52,9 @@ mod collision;
 mod constraint;
 mod forward;
 mod free;
+mod hold;
 mod kinematics;
+mod moment;
 mod rotors;
 mod sensors;
 mod step;
@@ -62,6 +65,8 @@ pub use attach::attach;
 pub use collision::Contact;
 pub use constraint::SolverReport;
 pub use forward::{ActuatorMotion, Mobility, Workspace, forward, motion, step_accelerations};
+pub use hold::{Hold, hold};
+pub use moment::forward_at_moment;
 pub use sensors::measure;
 pub use step::{settle_rotors, start_control_systems, step};
 pub use tendon::TendonMotion;

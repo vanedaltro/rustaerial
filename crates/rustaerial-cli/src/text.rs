@@ -43,7 +43,7 @@ fn contents(model: &SessionInfo) -> String {
     )
 }
 
-fn counted(count: usize, one: &str) -> String {
+pub fn counted(count: usize, one: &str) -> String {
     format!("{count} {one}{}", if count == 1 { "" } else { "s" })
 }
 
@@ -399,13 +399,13 @@ pub fn bench(report: &BenchReport) -> String {
     text
 }
 
-fn line(text: &mut String, line: &str) {
+pub fn line(text: &mut String, line: &str) {
     // Writing to a text cannot fail.
     let _ = writeln!(text, "{line}");
 }
 
 /// Columns below each other. The last one can be of any length.
-fn table<const N: usize>(rows: impl Iterator<Item = [String; N]>) -> String {
+pub fn table<const N: usize>(rows: impl Iterator<Item = [String; N]>) -> String {
     let rows: Vec<_> = rows.collect();
     let width = |column: usize| rows.iter().map(|row| row[column].chars().count()).max();
     let widths: [usize; N] = std::array::from_fn(|column| width(column).unwrap_or(0));
@@ -444,11 +444,11 @@ fn data(data: &Data) -> String {
 }
 
 /// Six digits, which is enough to look at. JSON and recordings have all of them.
-fn number(number: f64) -> String {
+pub fn number(number: f64) -> String {
     number_of(number, 6)
 }
 
-fn number_of(number: f64, digits: usize) -> String {
+pub fn number_of(number: f64, digits: usize) -> String {
     let rounded: f64 = format!("{number:.*e}", digits - 1).parse().unwrap_or(number);
     let size = rounded.abs();
     if size != 0.0 && !(1e-4..1e7).contains(&size) {

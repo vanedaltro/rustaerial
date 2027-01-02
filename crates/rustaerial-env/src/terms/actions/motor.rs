@@ -1,6 +1,7 @@
 use rustaerial_math::Real;
-use rustaerial_model::Range;
+use rustaerial_model::{Range, State};
 
+use super::share;
 use crate::registry::Action;
 use crate::{EnvError, Field, Settings, Setup, View};
 
@@ -55,6 +56,14 @@ impl<T: Real> Action<T> for Motor<T> {
 
     fn start(&self, action: &mut [T]) {
         action.fill(self.start);
+    }
+
+    fn start_from(&self, setup: &Setup<T>, agent: usize, state: &State<T>, action: &mut [T]) {
+        let controls = &setup.vehicles[agent].controls;
+        let ranges = &self.ranges[agent * controls.len()..];
+        for ((action, &place), range) in action.iter_mut().zip(controls).zip(ranges) {
+            *action = share(range, state.controls[place]);
+        }
     }
 
     fn control(&self, view: &View<'_, T>, _: &mut [T], controls: &mut [T]) {

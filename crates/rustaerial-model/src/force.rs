@@ -276,6 +276,8 @@ pub trait ForceStage<T: Real>: Send + Sync {
     ///
     /// This is called once at the end of each step of a model that has such systems, and twice
     /// at the start of a flight. `elapsed` is the time since the last call, zero at the start.
+    /// If it is longer than a timestep, as for a steady state, one call stands for all this time,
+    /// and every channel that is on runs.
     fn control(
         &self,
         input: &StageInput<'_, T>,
@@ -284,6 +286,13 @@ pub trait ForceStage<T: Real>: Send + Sync {
         next: &mut [T],
     ) {
         let _ = (input, works, elapsed, next);
+    }
+
+    /// Notes in `next`, the [`State::properties`], what changes from step to step by itself, as it
+    /// is in the end if the motion and everything else stay as they are, such as the speed of an
+    /// engine of an aircraft. No step calls this: it is for steady states.
+    fn settle(&self, input: &StageInput<'_, T>, next: &mut [T]) {
+        let _ = (input, next);
     }
 
     /// Lets the [`Controller`](crate::Controller)s of the model give the control values for the
@@ -405,6 +414,13 @@ impl<T: Real> Stages<T> {
     ) {
         for (_, stage) in &self.list {
             stage.control(input, works, elapsed, next);
+        }
+    }
+
+    /// Lets every stage note where what it changes by itself ends, see [`ForceStage::settle`].
+    pub fn settle(&self, input: &StageInput<'_, T>, next: &mut [T]) {
+        for (_, stage) in &self.list {
+            stage.settle(input, next);
         }
     }
 

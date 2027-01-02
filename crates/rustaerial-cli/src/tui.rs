@@ -26,7 +26,8 @@ Examples:
 
 #[derive(Debug, Args)]
 pub struct Tui {
-    /// The model file, or a recording and its model
+    /// The model file, with a recording of it or a start that `rustaerial trim` has written if
+    /// there is one
     #[arg(
         required_unless_present = "training",
         num_args = 1..=2,
@@ -39,7 +40,7 @@ pub struct Tui {
         long,
         value_name = "NAME",
         num_args = 0..=1,
-        conflicts_with_all = ["files", "strict", "set", "timestep", "seed", "keyframe", "settle_rotors"]
+        conflicts_with_all = ["files", "strict", "set", "timestep", "seed", "keyframe", "start", "settle_rotors"]
     )]
     #[allow(clippy::option_option, reason = "clap says so whether there was a name")]
     training: Option<Option<String>>,

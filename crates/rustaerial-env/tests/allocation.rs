@@ -6,11 +6,12 @@
 mod common;
 
 use std::alloc::{GlobalAlloc, Layout, System};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use common::{EXAMPLES, act, batch, full, options, short_hover};
-use rustaerial_env::ResetMode;
+use rustaerial_env::{ResetMode, Task, TermSpec, Value};
 use rustaerial_format::Loader;
 use rustaerial_sim::Simulation;
 
@@ -61,6 +62,19 @@ fn steps_and_resets_allocate_nothing() {
         assert!(count <= most, "{count} with {threads} threads");
         kept.push(batch);
     }
+    // Episodes that begin in steady flights, which were all found before the first one.
+    let numbers = BTreeMap::from([("speed".to_owned(), Value::from([0.0, 4.0]))]);
+    let trim = TermSpec::new("start_trim").with("numbers", Value::Table(numbers));
+    let task = Task { random: vec![trim], ..short_hover() };
+    let mut steady = batch::<f32>(&task, &options(40, 1, ResetMode::SameStep)).unwrap();
+    steady.step().unwrap();
+    let before = ALLOCATIONS.load(Ordering::Relaxed);
+    for call in 0..500 {
+        act(&mut steady, call);
+        steady.step().unwrap();
+    }
+    assert_eq!(ALLOCATIONS.load(Ordering::Relaxed) - before, 0);
+    assert!(steady.episodes().iter().all(|episode| *episode > 0));
     // A model with a controller of its own, which flies beside the policies of the others.
     let model = Loader::new().load_file(format!("{EXAMPLES}/waypoint_drone.xml")).unwrap().model;
     let mut simulation = Simulation::new(Arc::new(model), 9).unwrap();

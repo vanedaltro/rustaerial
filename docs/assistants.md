@@ -73,6 +73,9 @@ The server needs no graphics card; without one, or a driver that draws in softwa
 | `list_values` | Finds masses, speeds, control values and settings, with their units | no |
 | `set_values` | Changes values of a loaded model, never of the file | no |
 | `run` | Simulates, and keeps the curves as `result-1` and so on | no |
+| `trim` | Finds a [steady flight](trim.md) and the controls for it, and lets the model begin there if asked | if asked |
+| `linearize` | Gives the linear model around a steady flight, for control design | if asked |
+| `sweep` | Finds the steady flights over a grid of numbers | if asked |
 | `read_result` | Shows curves in short, or every row of a part | no |
 | `save_result` | Writes a result as CSV or Parquet | yes |
 | `render_image` | Shows a picture, and writes it as PNG if a file is named | if asked |
@@ -107,12 +110,12 @@ Numbers and files are those of the command line, to the last bit. A test compare
 - Nothing that exists is replaced without `overwrite`, except by `edit_model_file` and `convert_model` with `in_place`, which are there for that. A result or picture never replaces a file of its model.
 - A file that is protected from writing is not replaced either.
 - With `in_place`, `convert_model` also changes the files that the model includes or attaches, whatever their names end with.
-- Otherwise, text is written only to files that end with `.xml`, `.urdf`, `.csv` or `.dat`.
+- Otherwise, text is written only to files that end with `.xml`, `.urdf`, `.csv` or `.dat`. A start of `trim` ends with `.json`, and a linear model with `.npz` or `.mat`.
 - `edit_model_file` refuses a piece that is not there exactly once. If one edit is wrong, none is made. If another program changes the file at the same moment, its change can be lost.
 
 ### What it cannot do yet
 
-- Import CAD files, trim and linearize.
+- Import CAD files.
 - Read recordings that are already on the disk.
 
 ## What it can read besides
@@ -158,12 +161,13 @@ The first one stores the token in the settings of Claude Code, and other users o
 | Memory for the curves of one result | 16 MiB |
 | Text of one answer; of one resource | 32 KiB; 64 KiB |
 | Paths in one call; letters of a path or search; words of a search | 200; 1000; 20 |
+| Points of one sweep; states of a linear model | 20,000; 600 |
 | Picture | 2,073,600 pixels, as 1920 by 1080 has |
 | One message of the client | 1 MiB |
 | Without HTTP: answers that the client has not read | 16. Then no more requests are read, and after 60 s the client counts as gone |
 | With HTTP: open connections; clients | 32; 16. One that says nothing for 5 minutes is forgotten. A connection ends after a refusal, and if the client takes nothing of an answer for 10 s |
 
-A run that reaches the time limit returns what it has and says that it is incomplete; it can go on with another call. Every call can be cancelled, and reports its progress if the client asks for it. When the client is gone, its work ends. Only with HTTP and a client that speaks a version of the protocol before 2026-07-28 can a call go on until its time limit, if the client drops the connection without a word.
+A run that reaches the time limit returns what it has and says that it is incomplete; it can go on with another call. Every call can be cancelled, and `run` reports its progress if the client asks for it. When the client is gone, its work ends. Only with HTTP and a client that speaks a version of the protocol before 2026-07-28 can a call go on until its time limit, if the client drops the connection without a word.
 
 These limits cannot be changed on the command line. Somebody who writes a program with the crate `rustaerial-mcp` can choose others.
 

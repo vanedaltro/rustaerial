@@ -1,0 +1,39 @@
+<!--
+  Takes the place of the control system of examples/aircraft/courier, so that the commands that
+  trims of JSBSim move get to the surfaces. Used by modes.py beside it, and by
+  crates/rustaerial-analysis/tests/modes.rs.
+-->
+<flight_control name="commands">
+  <channel name="commands">
+    <summer name="commands/elevator">
+      <input> fcs/elevator-cmd-norm </input>
+      <input> fcs/pitch-trim-cmd-norm </input>
+      <clipto> <min> -1 </min> <max> 1 </max> </clipto>
+    </summer>
+    <pure_gain name="commands/elevator-position">
+      <input> commands/elevator </input>
+      <gain> 0.4 </gain>
+      <output> fcs/elevator-pos-rad </output>
+    </pure_gain>
+    <summer name="commands/aileron">
+      <input> fcs/aileron-cmd-norm </input>
+      <input> fcs/roll-trim-cmd-norm </input>
+      <clipto> <min> -1 </min> <max> 1 </max> </clipto>
+    </summer>
+    <pure_gain name="commands/aileron-position">
+      <input> commands/aileron </input>
+      <gain> 0.35 </gain>
+      <output> fcs/left-aileron-pos-rad </output>
+    </pure_gain>
+    <summer name="commands/rudder">
+      <input> fcs/rudder-cmd-norm </input>
+      <input> fcs/yaw-trim-cmd-norm </input>
+      <clipto> <min> -1 </min> <max> 1 </max> </clipto>
+    </summer>
+    <pure_gain name="commands/rudder-position">
+      <input> commands/rudder </input>
+      <gain> 0.3 </gain>
+      <output> fcs/rudder-pos-rad </output>
+    </pure_gain>
+  </channel>
+</flight_control>

@@ -18,6 +18,8 @@ pub const DRAWING: &str = "examples/cad/quadcopter.step";
 /// An aircraft of JSBSim, and a start for it.
 pub const SAILPLANE: &str = "examples/aircraft/sailplane/sailplane.xml";
 const LAUNCH: &str = "examples/aircraft/sailplane/launch.xml";
+/// A drone with a wing and rotors that tilt.
+pub const TILT_ROTOR: &str = "examples/tilt_rotor.xml";
 /// The control value with which the example hovers: a quarter of its weight.
 pub const HOVER: [&str; 3] = ["--set", "actuator/*/control=2.943", "--settle-rotors"];
 
@@ -33,7 +35,7 @@ pub fn folder() -> TempDir {
     fs::create_dir_all(folder.path().join("examples/aircraft/courier/Engines")).unwrap();
     let courier = ["courier.xml", "launch.xml", "Engines/motor.xml", "Engines/propeller.xml"]
         .map(|file| format!("examples/aircraft/courier/{file}"));
-    let files = [EXAMPLE, WAYPOINTS, DRAWING, SAILPLANE, LAUNCH].map(str::to_owned);
+    let files = [EXAMPLE, WAYPOINTS, TILT_ROTOR, DRAWING, SAILPLANE, LAUNCH].map(str::to_owned);
     for file in files.iter().chain(&courier) {
         fs::copy(repository().join(file), folder.path().join(file)).unwrap();
     }

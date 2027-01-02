@@ -1,0 +1,99 @@
+<!-- A small aircraft that hovers on four rotors. The two in front turn forward for the cruise, in
+     which its wing carries all of its weight at about 14 m/s. The numbers are simple ones of our
+     own, and follow no real aircraft. docs/trim.md finds its steady flights. -->
+<mujoco model="tilt_rotor">
+  <option timestep="0.002" integrator="RK4"/>
+  <custom>
+    <text name="rustaerial"><![CDATA[
+<aerial version="1">
+  <default>
+    <rotor diameter="0.3" inertia="5e-5" ct="0.11" cp="0.045">
+      <motor time_constant="0.05"/>
+    </rotor>
+  </default>
+  <rotor name="front_left" actuator="front_left" spin="cw"/>
+  <rotor name="front_right" actuator="front_right" spin="ccw"/>
+  <rotor name="rear_left" actuator="rear_left" spin="ccw"/>
+  <rotor name="rear_right" actuator="rear_right" spin="cw"/>
+  <aerodynamics name="wing" body="hull">
+    <metrics>
+      <wingarea unit="M2">0.16</wingarea>
+      <wingspan unit="M">1.1</wingspan>
+      <chord unit="M">0.15</chord>
+    </metrics>
+    <!-- The lift over the angle of attack. Beyond 0.25 the wing stalls. -->
+    <function name="wing/cl">
+      <table>
+        <independentVar>angle_of_attack</independentVar>
+        <tableData>
+          -1.57  0
+          -0.25 -0.8
+           0.25  1.3
+           0.35  0.9
+           1.57  0
+        </tableData>
+      </table>
+    </function>
+    <axis name="LIFT">
+      <function name="wing/lift">
+        <product>
+          <property>dynamic_pressure</property> <property>metrics/wing-area</property>
+          <property>wing/cl</property>
+        </product>
+      </function>
+    </axis>
+    <axis name="DRAG">
+      <function name="wing/drag">
+        <product>
+          <property>dynamic_pressure</property> <property>metrics/wing-area</property>
+          <sum>
+            <value>0.06</value>
+            <product>
+              <value>0.06</value> <property>wing/cl</property> <property>wing/cl</property>
+            </product>
+          </sum>
+        </product>
+      </function>
+    </axis>
+    <axis name="SIDE">
+      <function name="wing/side">
+        <product>
+          <property>dynamic_pressure</property> <property>metrics/wing-area</property>
+          <value>-0.3</value> <property>sideslip</property>
+        </product>
+      </function>
+    </axis>
+  </aerodynamics>
+</aerial>
+    ]]></text>
+  </custom>
+  <worldbody>
+    <light pos="0 0 40"/>
+    <geom name="floor" type="plane" size="100 100 0.1"/>
+    <body name="hull" pos="0 0 20">
+      <freejoint/>
+      <inertial pos="0 0 0" mass="1.7" diaginertia="0.02 0.02 0.03"/>
+      <geom name="hull" type="capsule" fromto="0.15 0 0 -0.3 0 0" size="0.04"/>
+      <geom name="wing" type="box" size="0.07 0.55 0.006"/>
+      <site name="rear_left" pos="-0.2 0.2 0"/>
+      <site name="rear_right" pos="-0.2 -0.2 0"/>
+      <!-- The front rotors push up at 0 and forward at 90 degrees. -->
+      <body name="arm" pos="0.2 0 0">
+        <joint name="tilt" axis="0 1 0"/>
+        <inertial pos="0 0 0.02" mass="0.3" diaginertia="0.004 0.001 0.004"/>
+        <geom name="arm" type="capsule" fromto="0 -0.2 0 0 0.2 0" size="0.012"/>
+        <site name="front_left" pos="0 0.2 0.03"/>
+        <site name="front_right" pos="0 -0.2 0.03"/>
+      </body>
+    </body>
+  </worldbody>
+  <actuator>
+    <!-- Control is thrust in newtons. -->
+    <motor name="front_left" site="front_left" gear="0 0 1 0 0 0.02" ctrlrange="0 12"/>
+    <motor name="front_right" site="front_right" gear="0 0 1 0 0 -0.02" ctrlrange="0 12"/>
+    <motor name="rear_left" site="rear_left" gear="0 0 1 0 0 -0.02" ctrlrange="0 12"/>
+    <motor name="rear_right" site="rear_right" gear="0 0 1 0 0 0.02" ctrlrange="0 12"/>
+    <!-- Control is the angle of the tilt in radians. -->
+    <position name="tilt_servo" joint="tilt" kp="50" kv="1" ctrlrange="-0.3 1.6"/>
+  </actuator>
+</mujoco>

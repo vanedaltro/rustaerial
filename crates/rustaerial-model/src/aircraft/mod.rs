@@ -35,7 +35,7 @@ use rustaerial_math::{Real, SpatialForce};
 
 pub use aerodynamics::{AeroAxis, AeroFrame, AeroTerm, Aerodynamics};
 pub use control::{
-    Age, Channel, Control, ControlSpec, Keeps, Logic, Seen, SeenAt, Slot, SlotAt, Timed,
+    Age, Channel, Control, ControlSpec, Keeps, Logic, Seen, SeenAt, Slot, SlotAt, StepAt, Timed,
 };
 pub use engine::{Engine, EngineResult, EngineSpec, EngineValue, EnginesSpec};
 pub use external::{External, ExternalForce, ExternalForceSpec, ExternalFrame, ExternalSpec};
@@ -133,7 +133,9 @@ impl AircraftSpec {
         };
         let contents = self.registers.contents();
         let is_possible = contents.iter().all(|content| match content {
-            Content::Constant(value) | Content::Timestep(value) => is_finite(*value),
+            Content::Constant(value) | Content::Timestep(value) | Content::Growth(value) => {
+                is_finite(*value)
+            }
             Content::View(view) | Content::Before(view) => is_known(view) && is_finite(view.factor),
             Content::Result => true,
         });
@@ -203,6 +205,9 @@ pub struct Aircraft<T> {
     pub numbers: Range<usize>,
     /// The first stored number in the state.
     pub stored: usize,
+    /// How many stored numbers there are. What comes after them has no name: it is remembered
+    /// from the step before.
+    pub stored_count: usize,
     /// The place of the angle of attack of the largest lift among the stored numbers, if
     /// something uses it.
     pub stall_angle: Option<usize>,
@@ -237,6 +242,9 @@ impl<T: Real> Aircraft<T> {
     /// there how fast the three velocities in body axes changed, the lift, the square of its
     /// coefficient, and the hysteresis of the stall.
     pub const HEAD: usize = 7;
+
+    /// Where in them the three changes of the velocity are.
+    pub const RATES: usize = 1;
 
     /// The registers that a part gives.
     #[inline]
@@ -317,7 +325,7 @@ pub(crate) fn add_aircraft<T: Real>(model: &mut Model<T>, spec: &AircraftSpec) {
         let register = Register(number);
         match content {
             Content::Constant(value) => constants.push((register, T::from_f64(*value))),
-            Content::Timestep(count) => {
+            Content::Timestep(count) | Content::Growth(count) => {
                 constants.push((register, model.options.timestep * T::from_f64(*count)));
             }
             Content::View(view) | Content::Before(view) => loads.push(Load {
@@ -347,7 +355,9 @@ pub(crate) fn add_aircraft<T: Real>(model: &mut Model<T>, spec: &AircraftSpec) {
     let kept = kept.collect();
     let start_of = |number: usize| loads.partition_point(|load| (load.part() as usize) < number);
     let part_starts = std::array::from_fn(start_of);
-    let control = spec.control.compile(stored, &mut model.property_start);
+    let stored_count = spec.properties.stored().len();
+    let control =
+        spec.control.compile(stored, &mut model.property_start, spec.registers.contents());
     model.aircraft_names.push(spec.name.clone());
     model.aircraft.push(Aircraft {
         body,
@@ -356,6 +366,7 @@ pub(crate) fn add_aircraft<T: Real>(model: &mut Model<T>, spec: &AircraftSpec) {
         geometry: spec.properties.geometry().cast(),
         numbers: first..model.property_start.len(),
         stored,
+        stored_count,
         stall_angle: spec.properties.place_of(Properties::STALL_ANGLE),
         registers: spec.registers.contents().len(),
         constants,
